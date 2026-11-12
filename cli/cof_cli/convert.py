@@ -683,3 +683,184 @@ def preset_card(src: Path, manifest: dict, pid: str | None, keep_personal: bool 
     info["minor"] = minor
     return card, info
 
+
+# CHARX (Character Card V3 § CHARX): a ZIP with card.json at the root and assets under assets/{type}/{images|audio|…}/,
+# referenced as `embeded://<path>` — the spec's spelling.
+CHARX_EXCLUDED = ("voice", "volume3d", "motion", "posture", "identity_weights", "files")      # categories a CHARX has no place for (carried by the .cof only)
+
+
+def _charx_name(s: str) -> str:
+    """An ASCII file name for an asset (CHARX paths are ASCII)."""
+    import unicodedata
+    s = unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode()
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", s).strip("-.").lower() or "asset"
+
+
+def _image_ok(src: Path, a: dict | None, v: dict | None) -> bool:
+    """An image the CHARX may carry: a readable image file, never from an intimate variant nor one flagged nude (any preset)."""
+    if not a or not a.get("path") or not str(a.get("mediaType", "")).startswith("image/") or not (src / safe_rel(a["path"])).is_file():
+        return False
+    v = v or {}
+    return v.get("kind") != "intimate" and v.get("nudity") is not True and a.get("nudity") is not True
+
+
+def _lorebook(src: Path, p: dict, data: dict) -> dict | None:
+    """The preset's lorebook: the card's character_book, else the variant's lorebook.json (`lorebook_v3` or a bare lorebook)."""
+    book = data.get("character_book")
+    if not isinstance(book, dict) and p.get("lorebook") and (src / safe_rel(p["lorebook"])).is_file():
+        try:
+            obj = json.loads((src / safe_rel(p["lorebook"])).read_text("utf-8"))
+        except ValueError:
+            obj = None
+        if isinstance(obj, dict):
+            book = obj.get("data") if obj.get("spec") == "lorebook_v3" and isinstance(obj.get("data"), dict) else obj
+    if not isinstance(book, dict):
+        return None
+    book = copy.deepcopy(book)
+    book["entries"] = [e for e in book.get("entries") or [] if isinstance(e, dict)]
+    if not isinstance(book.get("extensions"), dict):
+        book["extensions"] = {}
+    return book
+
+
+def memory_keys(manifest: dict, node: dict, lang: str) -> list[str]:
+    """Lorebook keys of a memory: its tags, its people, its place and its objects (RFC 0005), each label also cut before a
+    comma (« the Saône embankment, Lyon » → « the Saône embankment »)."""
+    from .memories import text_in as mtext
+    from .model import resolve_variant
+    raw = [str(t).replace("-", " ") for t in node.get("tags") or [] if isinstance(t, str)]
+    for w in node.get("who") or []:
+        if not isinstance(w, dict) or w.get("identity") == "self":
+            continue
+        raw.append(mtext(w.get("label"), lang) or ((manifest.get("identities") or {}).get(w.get("identity") or "") or {}).get("name") or "")
+    where = node.get("where") or {}
+    if isinstance(where, dict):
+        env = str(where.get("environment") or "").partition("/")[2]
+        raw.append(mtext(where.get("label"), lang) or ((resolve_variant(manifest, "appearance", env) or {}).get("label") if env else "") or "")
+    raw += memory_objects(manifest, node, lang)
+    out: list[str] = []
+    for k in raw:
+        for x in (k.strip(), k.split(",")[0].strip()):
+            if x and x.lower() not in {o.lower() for o in out}:
+                out.append(x)
+    return out
+
+
+def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal: bool = False, keep_dangerous: bool = False, source_name: str = "") -> dict:
+    """A CHARX file (Character Card V3 container) from one preset: card.json (the preset's card with the psyche, as
+    preset_card), data.assets (the main icon — the preset's front head view, else its primary image —, its expression
+    images as `emotion` assets, its background), data.character_book (the preset's lorebook followed by one entry per
+    canon memory gist; personal and secret memories never, explicit ones never for a minor preset) and x_cof.json (what
+    the CHARX could not carry). No image of an intimate variant or flagged nude is ever written. Returns the counts."""
+    import zipfile
+    from . import __version__
+    from .memories import gist_text, when_label
+    from .model import asset_index, default_preset_id, first, preset_primary_image, resolved
+    from .psyche import preset_nodes
+    manifest = json.loads((src / "manifest.json").read_text("utf-8"))
+    pid = preset or default_preset_id(manifest)
+    card, info = preset_card(src, manifest, pid, keep_personal, keep_dangerous)
+    data = card["data"]
+    r = resolved(manifest, pid)
+    A = asset_index(manifest)
+    owner = {aid: v for v in r.get("appearance", []) for aid in v.get("images") or []}
+    files: dict[str, Path] = {}
+    assets: list[dict] = []
+    withheld = 0
+
+    def add(kind: str, name: str, path: str) -> None:
+        ext = Path(path).suffix.lower().lstrip(".") or "bin"
+        rel = f"assets/{kind}/images/{_charx_name(name)}.{ext}"
+        if rel in files:
+            return
+        files[rel] = src / safe_rel(path)
+        assets.append({"type": kind, "uri": "embeded://" + rel, "name": name, "ext": ext})
+
+    faces = [v for v in r.get("appearance", []) if v.get("kind") in ("face", "reference-set", "character-sheet", "body")]
+    icon = next((aid for v in faces for aid in v.get("images") or [] if (A.get(aid) or {}).get("subject") == "head" and (A.get(aid) or {}).get("angle") == "front"), None)
+    icon = icon or preset_primary_image(manifest, pid)
+    if icon and _image_ok(src, A.get(icon), owner.get(icon)):
+        add("icon", "main", A[icon]["path"])
+    elif icon:
+        withheld += 1
+    if not any(a["type"] == "icon" for a in assets):
+        th = manifest.get("thumbnail")
+        if th and pid == default_preset_id(manifest) and not icon and (src / safe_rel(th)).is_file():
+            add("icon", "main", th)                    # the file's thumbnail is the default preset's picture
+        else:
+            assets.append({"type": "icon", "uri": "ccdefault:", "name": "main", "ext": "png"})   # V3: the host's default icon
+    seen_names: set[str] = set()
+    for v in r.get("appearance", []):
+        for aid in v.get("images") or []:
+            a = A.get(aid) or {}
+            if a.get("role") != "expression":
+                continue
+            if not _image_ok(src, a, v):
+                withheld += 1; continue
+            name = str(a.get("emotion") or next(iter(a.get("labels") or []), "") or aid)
+            if name in seen_names:
+                name = f"{name}-{aid}"
+            seen_names.add(name)
+            add("emotion", name, a["path"])
+    env = first(r, "appearance", "environment")
+    if env:
+        aid = next((x for x in env.get("images") or [] if _image_ok(src, A.get(x), env)), None)
+        if aid:
+            add("background", env["_id"], A[aid]["path"])
+    data["assets"] = assets
+
+    # lorebook: the preset's own, then the canon memories (one entry per gist, in the preset's language)
+    p = first(r, "personality") or {}
+    book = _lorebook(src, p, data)
+    mst: dict = {}
+    _, kept, personal_dropped = memory_section(src, manifest, pid, keep_personal, False, mst)
+    explicit_dropped = 0
+    entries = []
+    for vid, rv, node in kept:
+        if info.get("minor") and (node.get("explicit") or rv.get("nudity") is True):
+            explicit_dropped += 1; continue
+        lang, text = gist_text(manifest, vid, node, pid)
+        if not text.strip():
+            continue
+        label = rv.get("label") or vid
+        mark = [when_label(rv.get("kind"), node, lang)]
+        if node.get("disclosure") == "guarded":
+            mark.append("guarded: only when it matters")
+        if node.get("fidelity", "clear") in ("faded", "fragment"):
+            mark.append(f"{node['fidelity']}: recalled with hesitation")
+        keys = memory_keys(manifest, node, lang) or [label]
+        entries.append({"keys": keys, "content": f"Memory — {label}" + (f" ({'; '.join(m for m in mark if m)})" if any(mark) else "") + f": {text.strip()}",
+                        "extensions": {"cof": {"memory": vid}}, "enabled": True, "insertion_order": 0, "case_sensitive": False,
+                        "use_regex": False, "constant": False, "name": label, "comment": f"COF memory {vid}"})
+    if entries:
+        if book is None:
+            book = {"name": f"{data.get('name') or 'Character'} — memories", "extensions": {}, "entries": []}
+        base = max([e.get("insertion_order", 0) for e in book["entries"] if isinstance(e.get("insertion_order"), (int, float))] or [0])
+        next_id = max([e.get("id", 0) for e in book["entries"] if isinstance(e.get("id"), int)] or [0]) + 1
+        for i, e in enumerate(entries):
+            e["insertion_order"] = int(base) + 10 * (i + 1)
+            e["id"] = next_id + i
+        book["entries"] += entries
+    if book is not None:
+        data["character_book"] = book
+
+    from .memories import effective_media
+    not_carried = [c for c in CHARX_EXCLUDED if r.get(c)]
+    if any(effective_media(manifest, vid) for vid, _, _ in kept):
+        not_carried.append("memory media (images, sound, video)")
+    if sum(len(v.get("images") or []) for v in r.get("appearance", [])) > len(files):
+        not_carried.append("appearance images other than the icon, expressions and background (views, outfits, accessories)")
+    not_carried.append("rights as text only (card.json data.extensions.cof.rights and this file)")
+    x_cof = {"cof": manifest.get("cof"), "cof_cli": __version__, "source": source_name or src.name, "id": manifest.get("id"), "preset": pid,
+             "left_out": {"memories": {"personal": personal_dropped, "secret": mst.get("secret_dropped", 0), **({"explicit_minor_preset": explicit_dropped} if explicit_dropped else {})},
+                          "psyche_nodes": dict(info["psyche_left_out"]), "images_withheld": withheld},
+             "not_carried": not_carried, "psyche_nodes": info["psyche_nodes"], "memory_entries": len(entries),
+             "rights": data["extensions"]["cof"]["rights"]}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("card.json", json.dumps(card, ensure_ascii=False, indent=2))
+        for rel, path in files.items():
+            z.write(path, rel, compress_type=zipfile.ZIP_STORED)
+        z.writestr("x_cof.json", json.dumps(x_cof, ensure_ascii=False, indent=2))
+    return {**info, "assets": len(assets), "images": len(files), "memory_entries": len(entries), "personal_dropped": personal_dropped,
+            "secret_dropped": mst.get("secret_dropped", 0), "explicit_dropped": explicit_dropped, "images_withheld": withheld, "not_carried": not_carried, "pid": pid}

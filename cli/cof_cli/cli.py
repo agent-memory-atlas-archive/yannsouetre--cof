@@ -340,7 +340,7 @@ def cmd_export(a):
         r = resolved(manifest, pid)
         A = asset_index(manifest)
         kp, kd = getattr(a, "keep_personal", False), getattr(a, "keep_dangerous", False)
-        if fmt in ("png", "card"):
+        if fmt in ("png", "card", "charx"):
             if pid not in (manifest.get("presets") or {}):
                 print(f"ERROR  no preset {pid!r} in this file", file=sys.stderr); return 1
             rep = Report()
@@ -406,6 +406,20 @@ def cmd_export(a):
         elif fmt == "card":
             out = out or Path(f"{_fname(manifest)}.card.json")
             out.write_text(json.dumps(card, ensure_ascii=False, indent=2), "utf-8")
+        elif fmt == "charx":
+            from .convert import export_charx
+            out = out or Path(f"{_fname(manifest)}.charx")
+            try:
+                done = export_charx(d, out, pid, keep_personal=kp, keep_dangerous=kd, source_name=src.name)
+            except ValueError as e:
+                print(f"ERROR  {e}", file=sys.stderr); return 1
+            if done["payloads_removed"]:
+                print("WARN   not exported: a user's personal data in the card (data.extensions." + ", data.extensions.".join(done["payloads_removed"]) + ")")
+            _print_card_info(done)
+            print(f"CHARX: card.json · {done['images']} image(s) · lorebook: {done['memory_entries']} memory entries"
+                  + (f" ({done['personal_dropped']} personal and {done['secret_dropped']} secret memories left out)" if done["personal_dropped"] or done["secret_dropped"] else "")
+                  + (f" · {done['images_withheld']} image(s) withheld (intimate or nude)" if done["images_withheld"] else "")
+                  + " · not carried: " + ", ".join(done["not_carried"]) + " (x_cof.json)")
         else:
             print(f"unsupported format: {fmt}", file=sys.stderr)
             return 1
@@ -846,7 +860,7 @@ def main(argv=None) -> int:
     s.add_argument("--inspect", action="store_true", help="print the structure of the files with every value redacted (to share an unknown export's shape), write nothing")
     s.add_argument("--keep-png", action="store_true", help="plain card import: keep the PNG as the head.front view")
     s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_import)
-    s = sub.add_parser("export", help="folder/.cof → png | soul | card | agent (OpenClaw-style workspace: AGENTS.md, SOUL.md, IDENTITY.md, MEMORY.md, skills/, memories) | hermes (a Hermes Agent profile: SOUL.md, memories/MEMORY.md in § entries, skills/) — from the default preset or --preset; png and card carry the psyche as « Who she is » in data.personality"); s.add_argument("src"); s.add_argument("--format", choices=["png", "soul", "card", "agent", "hermes"], required=True); s.add_argument("-o", "--out"); s.add_argument("--preset"); s.add_argument("--keep-personal", action="store_true", help="agent, hermes, png, card: also export `visibility: personal` memories and psyche nodes (dropped by default)"); s.add_argument("--keep-dangerous", action="store_true", help="agent, hermes, png, card: also render psyche nodes of risk `dangerous` (dropped by default: an agent acts — RFC 0004 § 3 septies)"); s.add_argument("--keep-secrets", action="store_true", help="agent / hermes: also write memories of `disclosure: secret` (left out by default: an agent talks); AGENTS.md (Hermes: SOUL.md) then says they are never revealed"); s.set_defaults(fn=cmd_export)
+    s = sub.add_parser("export", help="folder/.cof → png | soul | card | charx (Character Card V3 container: card.json, icon, expressions, background, lorebook with the canon memories, x_cof.json) | agent (OpenClaw-style workspace: AGENTS.md, SOUL.md, IDENTITY.md, MEMORY.md, skills/, memories) | hermes (a Hermes Agent profile: SOUL.md, memories/MEMORY.md in § entries, skills/) — from the default preset or --preset; png, card and charx carry the psyche as « Who she is » in data.personality"); s.add_argument("src"); s.add_argument("--format", choices=["png", "soul", "card", "charx", "agent", "hermes"], required=True); s.add_argument("-o", "--out"); s.add_argument("--preset"); s.add_argument("--keep-personal", action="store_true", help="agent, hermes, png, card, charx: also export `visibility: personal` memories and psyche nodes (dropped by default)"); s.add_argument("--keep-dangerous", action="store_true", help="agent, hermes, png, card, charx: also render psyche nodes of risk `dangerous` (dropped by default: an agent acts — RFC 0004 § 3 septies)"); s.add_argument("--keep-secrets", action="store_true", help="agent / hermes: also write memories of `disclosure: secret` (left out by default: an agent talks); AGENTS.md (Hermes: SOUL.md) then says they are never revealed"); s.set_defaults(fn=cmd_export)
     s = sub.add_parser("migrate", help="folder v0.2 … v0.5 → v1.0; --psyche converts the 1.0 lists (goals, fears, values, behaviours) into psyche nodes (1.2)"); s.add_argument("dir"); s.add_argument("--psyche", action="store_true", help="write psyche nodes from psyche.json goals / fears / values and the card's cof.goals / cof.fears / cof.behavior (the lists stay); idempotent"); s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_migrate)
     s = sub.add_parser("merge", help="merge several .cof files/folders (same name, nickname, fictional status and morphology class ⇒ same identity, otherwise multiple identities)"); s.add_argument("sources", nargs="+"); s.add_argument("-o", "--out", required=True); s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_merge)
     s = sub.add_parser("extract", help="extract a preset, a character (--identity), or the presets carrying one or more tags (intersection), into a lighter COF folder"); s.add_argument("src"); g = s.add_mutually_exclusive_group(required=True); g.add_argument("--preset"); g.add_argument("--identity", help="one character: all its presets, elements, files and rights"); g.add_argument("--tag", action="append", help="repeatable: --tag english --tag age-12"); s.add_argument("-o", "--out", required=True); s.add_argument("--json", action="store_true"); s.add_argument("--all-audiences", "--no-intimate", dest="no_intimate", action="store_true", help="all-audiences slice: drop intimate / nude variants and the media of explicit memories (gist kept), allowSexualUsage = false"); s.add_argument("--keep-personal", action="store_true", help="keep `visibility: personal` memories and psyche nodes (a user's data; dropped by default)"); s.add_argument("--no-risk", action="store_true", help="risk purge (RFC 0004 § 3 septies): drop psyche nodes of risk `inappropriate` and `dangerous` (and the contradictions that lose a side); separate from --all-audiences"); s.set_defaults(fn=cmd_extract)
