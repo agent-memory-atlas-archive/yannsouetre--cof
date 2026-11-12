@@ -241,8 +241,8 @@ if("IntersectionObserver" in window){const io=new IntersectionObserver(es=>{if(e
 v1 = ND["val1"]
 legend = "".join(f'<span><i style="background:{c}"></i>{k}</span>' for k, c in KINDS.items() if k != "rule")
 def cell(x): return f'<td class="{x[0]}">{x[1]}</td>' if isinstance(x, tuple) else f"<td>{x}</td>"
-# page 1: a text personality vs a psyche (Yann, 6 Nov.). The last row changes in 1.3, when card / PNG export carries the
-# psyche (hunt finding H5-09) — docs/roadmap.md.
+# page 1: a text personality vs a psyche (Yann, 6 Nov.). The last row changed in 1.2.3: card, PNG and .charx exports carry
+# the psyche as « Who she is » text (hunt finding H5-09) — docs/roadmap.md. The page is regenerated at release.
 TXT_ROWS = [
     ("what it is", "a few paragraphs", "nodes: convictions with a strength, dates, reasons, links to memories"),
     ("to write", ("y", "minutes — anyone can"), ("n", "longer — a tool proposes nodes from your text, you tick; a generator and an assisted mode are on the 1.3 roadmap")),
@@ -251,7 +251,7 @@ TXT_ROWS = [
     ("several uses — work, intimate, all audiences", ("n", "one copy per use, drifting apart"), ("y", "presets that select from one set")),
     ("<i>why</i>", ("n", "implicit — the model improvises"), ("y", "a fear points to the memory that explains it")),
     ("privacy", ("n", "all or nothing"), ("y", "secret, guarded, personal: what a user lived stays theirs")),
-    ("works with", ("y", "every app and every model"), ("n", "COF tools; others get it as text (<code>SOUL.md</code>) — card and PNG export do not carry it yet")),
+    ("works with", ("y", "every app and every model"), ("y", "COF tools as nodes; every other app as text — <code>SOUL.md</code>, and the card, PNG and <code>.charx</code> exports")),
 ]
 TXT_CMP = "".join(f"<tr><th>{r[0]}</th>{cell(r[1])}{cell(r[2])}</tr>" for r in TXT_ROWS)
 

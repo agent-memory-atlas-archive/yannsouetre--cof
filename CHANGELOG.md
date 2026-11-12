@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.3 — unreleased
+
+**The psyche leaves with the card.** Tooling only, no change to the format.
+
+- **`cof-cli` — card and PNG exports carry the psyche (hunt finding H5-09).** `cof export --format card` and `--format png` append the « Who she is » section of `SOUL.md` (the same renderer, the same purges as the agent export) to the card's `data.personality`, after the author's text and never in place of it, never in `system_prompt`; `data.extensions.cof` records `psyche_rendered`, the ids of the nodes rendered, what was left out and the rights. Personal and `dangerous` nodes stay behind unless `--keep-personal` / `--keep-dangerous`, `secret` nodes always (one line says there are things she does not tell), `inappropriate` ones too for a minor preset. A card already holding the text (`cof psyche text --into-card`) does not get it twice. SillyTavern, Chub and RisuAI now see the values, wants, fears and wound of a 1.2 character.
+- **`cof-cli` — the flagship's default preset exports as a card.** A preset whose personality is free text (`kind: description`, Clara Mercier's default) failed with « no personality variant (card.json) »; it now gets a card built from it (name, the text as `description`, the preset's greeting as `first_mes`), and so does a preset with a psyche and no personality.
+- **`cof-cli` — new `cof export --format charx`**: the Character Card V3 container — `card.json` (the card above), the main icon, expression images as `emotion` assets, the background, referenced as `embeded://assets/<type>/images/…`; the preset's lorebook followed by one entry per canon memory (gist in the preset's language, keys from its tags, people, place and objects; personal and secret memories never); `x_cof.json` says what was left out and what a CHARX cannot carry (voice, motion, 3D, memory media; rights as text). No image of an intimate variant or flagged nude is written; card, PNG and CHARX exports refuse a file `cof validate` refuses.
+- Tests: cof-cli 188 → 196 (`cli/tests/test_card_psyche_charx.py`).
+
 ## 1.2.2 — 2026-11-15 (builder round-trip, tile view, agent hosts)
 
 **Open, edit, build: nothing else moves.** Tooling only, no change to the format: a 1.2.2 tool reads and writes exactly the files a 1.2.0 tool does.
