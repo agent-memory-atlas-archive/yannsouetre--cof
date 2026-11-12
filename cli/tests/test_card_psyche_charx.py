@@ -88,10 +88,41 @@ def test_card_and_png_carry_the_psyche_without_its_hidden_nodes(tmp_path):
     pc = read_card_from_png(png.read_bytes())
     assert pc["data"]["personality"] == data["personality"]
     assert gist(d, "fear3") not in json.dumps(pc, ensure_ascii=False)
-    keep = tmp_path / "k.json"                                                    # asked: personal and dangerous come along, secrets never
+    keep = tmp_path / "k.json"                                                    # asked: personal and dangerous come along, secrets stay unless asked too
     assert main(["export", str(d), "--preset", "en-agent", "--format", "card", "--keep-personal", "--keep-dangerous", "-o", str(keep)]) == 0
     kp = json.loads(keep.read_text("utf-8"))["data"]["personality"]
     assert gist(d, "fear3") in kp and gist(d, "want3") in kp and gist(d, "wound1") not in kp
+
+
+def test_card_warns_what_it_leaves_out_and_what_it_carries_on_request(tmp_path):
+    """« Permissive, but it warns » (12 Nov. 2026): one line for what was left out and the flag that includes it, one line
+    when the user forces inclusion; --keep-secrets is honoured, secrets rendered marked, with one line saying so."""
+    d = clara(tmp_path)
+    out = tmp_path / "c.json"
+    r = cof("export", d, "--preset", "en-agent", "--format", "card", "-o", out)
+    assert r.returncode == 0, r.stdout + r.stderr
+    left = [l for l in r.stdout.splitlines() if l.startswith("WARN   left out:")]
+    assert len(left) == 1 and "personal 1 psyche node (--keep-personal)" in left[0] and "dangerous 1 psyche node (--keep-dangerous)" in left[0] \
+        and "secret 1 psyche node (--keep-secrets)" in left[0], r.stdout
+    assert "included on request" not in r.stdout
+    r = cof("export", d, "--preset", "en-agent", "--format", "card", "--keep-secrets", "--keep-personal", "-o", out)
+    assert r.returncode == 0, r.stdout + r.stderr
+    forced = [l for l in r.stdout.splitlines() if l.startswith("WARN   included on request:")]
+    assert len(forced) == 1 and "personal 1 psyche node" in forced[0] and "secret 1 psyche node (marked: the character never reveals them)" in forced[0], r.stdout
+    data = json.loads(out.read_text("utf-8"))["data"]
+    line = next(l for l in data["personality"].splitlines() if gist(d, "wound1") in l)
+    assert line.rstrip().endswith("secret") or "· secret" in line
+    assert "Lines marked `secret` are secrets she never reveals" in data["personality"]
+    assert "There are things she does not tell." not in data["personality"]
+    assert "wound1" in data["extensions"]["cof"]["psyche_nodes"]
+    charx = tmp_path / "c.charx"                                                    # the CHARX: secret memories in the lorebook, marked
+    r = cof("export", d, "--format", "charx", "--keep-secrets", "-o", charx)
+    assert r.returncode == 0, r.stdout + r.stderr
+    book = json.loads(zipfile.ZipFile(charx).read("card.json"))["data"]["character_book"]
+    e = next(e for e in book["entries"] if "burned the letter" in e["content"])
+    assert "secret: Clara Mercier never tells it, hints at it or confirms it" in e["content"]
+    assert "secret 1 memory and 1 psyche node (marked" in r.stdout
+    assert json.loads(zipfile.ZipFile(charx).read("x_cof.json"))["kept_on_request"] == {"secret_memories": 1, "secret_psyche_nodes": 1}
 
 
 def test_card_export_is_idempotent_on_a_card_already_holding_the_psyche(tmp_path):
@@ -162,8 +193,8 @@ def test_charx_is_a_v3_container(tmp_path):
 
 
 def test_charx_of_a_cof_file_and_card_round_trip(tmp_path):
-    """`cof import` has no CHARX reader (its tolerant zip path keeps the name and description only — out of scope for
-    1.2.3); the card.json inside imports as a plain card, psyche text and lorebook included."""
+    """The card.json inside a CHARX still imports as a plain card, psyche text and lorebook included (the CHARX itself has
+    its own reader since 1.2.3: test_charx_import.py)."""
     work = tmp_path / "clara"; shutil.copytree(CLARA, work)                       # `cof pack` refreshes the folder's manifest in place: never the example
     packed = tmp_path / "clara.cof"
     assert cof("pack", work, "-o", packed).returncode == 0
@@ -171,7 +202,7 @@ def test_charx_of_a_cof_file_and_card_round_trip(tmp_path):
     assert cof("export", packed, "--preset", "fr", "--format", "charx", "-o", out).returncode == 0
     z = zipfile.ZipFile(out)
     x = json.loads(z.read("x_cof.json"))
-    assert x["source"] == "clara.cof" and x["preset"] == "fr"
+    assert x["source"] == "clara.cof" and x["preset"] == "fr" and x["language"] == "fr"
     cj = tmp_path / "card.json"; cj.write_bytes(z.read("card.json"))
     data = json.loads(cj.read_text("utf-8"))["data"]
     assert data["personality"].startswith("## Qui elle est")                     # the preset's language
@@ -183,21 +214,95 @@ def test_charx_of_a_cof_file_and_card_round_trip(tmp_path):
     assert back["personality"] == data["personality"] and back["character_book"]["entries"] == data["character_book"]["entries"]
 
 
-def test_charx_refuses_what_validate_refuses(tmp_path):
-    """Hard rule: an intimate variant in a minor preset makes the file NOT CONFORMANT, and nothing is exported."""
+def test_exports_refuse_only_hard_rule_violations(tmp_path):
+    """Hard rule 1: an intimate variant in a minor preset is refused for every format, whatever the flags (--strict or not)."""
     d = tmp_path / "m"; shutil.copytree(ROOT / "tests/fixtures/mixed-age", d)
     m = load(d); m["presets"]["young"]["slots"]["appearance"].append("i1"); save(d, m)
     for fmt in ("charx", "card", "png"):
         out = tmp_path / f"x.{fmt}"
-        r = cof("export", d, "--preset", "young", "--format", fmt, "-o", out)
-        assert r.returncode == 1 and "NOT CONFORMANT" in r.stderr and not out.exists()
-    out = tmp_path / "ok.charx"                                                    # the conformant file: the adult preset's intimate images never travel
+        r = cof("export", d, "--preset", "young", "--format", fmt, "--keep-personal", "--keep-secrets", "--keep-dangerous", "-o", out)
+        assert r.returncode == 1 and "hard-rule violation" in r.stderr and "under 18" in r.stderr and not out.exists(), r.stdout + r.stderr
+        r = cof("export", d, "--format", fmt, "-o", out)                            # the default (adult) preset: the file breaks a hard rule all the same
+        assert r.returncode == 1 and "hard-rule violation" in r.stderr and not out.exists()
+    out = tmp_path / "ok.charx"                                                    # the conformant file: the adult preset's intimate images never travel unasked
     assert cof("export", ROOT / "tests/fixtures/mixed-age", "--format", "charx", "-o", out).returncode == 0
     names = zipfile.ZipFile(out).namelist()
     assert not any("intimate" in n or "/i1" in n for n in names)
+    r = cof("export", ROOT / "tests/fixtures/mixed-age", "--preset", "young", "--format", "charx", "--keep-intimate", "-o", tmp_path / "y.charx")
+    assert r.returncode == 1 and "hard rule 1" in r.stderr and "under 18" in r.stderr and not (tmp_path / "y.charx").exists()
+
+
+def test_other_validation_errors_warn_and_strict_refuses(tmp_path):
+    d = tmp_path / "c"; shutil.copytree(CLARA, d)
+    m = load(d); m["presets"]["default"]["label"] = "x" * 200; save(d, m)        # a schema error, no hard rule involved
+    rep = Report(); validate_dir(d, rep, recompute=False); assert not rep.ok
+    for fmt in ("card", "png", "charx"):
+        out = tmp_path / f"c.{fmt}"
+        r = cof("export", d, "--format", fmt, "-o", out)
+        assert r.returncode == 0 and out.exists() and "WARN   the file does not validate" in r.stdout and "--strict refuses" in r.stdout, r.stdout + r.stderr
+        out.unlink()
+        r = cof("export", d, "--format", fmt, "--strict", "-o", out)
+        assert r.returncode == 1 and "NOT CONFORMANT" in r.stderr and not out.exists()
+
+
+def test_real_person_and_licensed_character(tmp_path):
+    """Hard rule 2: a real person needs a valid consent for a card (conversational-persona, and likeness-image when an image
+    goes with it). Hard rule 3: a licensed character whose rights forbid modification is not rewritten into a card."""
+    d = tmp_path / "c"; shutil.copytree(CLARA, d)
+    m = load(d); m["fictional"] = False; m["identities"]["id1"]["fictional"] = False; save(d, m)
+    out = tmp_path / "c.json"
+    r = cof("export", d, "--format", "card", "-o", out)
+    assert r.returncode == 1 and "hard rule 2" in r.stderr and "conversational-persona" in r.stderr and not out.exists(), r.stdout + r.stderr
+    m["identities"]["id1"]["consent"] = {"subject_is_real_person": True, "scope": ["conversational-persona"], "granted": "2026-01-01"}
+    m["rights"]["consent"] = m["identities"]["id1"]["consent"]; save(d, m)
+    assert cof("export", d, "--format", "card", "-o", out).returncode == 0
+    r = cof("export", d, "--format", "charx", "-o", tmp_path / "c.charx")           # an image goes with a CHARX: likeness-image too
+    assert r.returncode == 1 and "likeness-image" in r.stderr
+    m["identities"]["id1"]["consent"]["expires"] = "2020-01-01"; m["rights"]["consent"] = m["identities"]["id1"]["consent"]; save(d, m)
+    r = cof("export", d, "--format", "card", "-o", out)
+    assert r.returncode == 1 and "expired" in r.stderr
+    d2 = tmp_path / "l"; shutil.copytree(CLARA, d2)
+    m = load(d2); m["tags"]["ip"] = {"original": False, "franchise": "The Glass Orchard (an invented saga)", "based_on": None}; save(d2, m)
+    r = cof("export", d2, "--format", "card", "-o", out)
+    assert r.returncode == 1 and "hard rule 3" in r.stderr, r.stdout + r.stderr
+    m["rights"]["permissions"]["modification"] = "allowModification"; save(d2, m)
+    r = cof("export", d2, "--format", "card", "-o", out)
+    assert r.returncode == 0 and "the rights holder's terms apply" in r.stdout, r.stdout + r.stderr
+
+
+def test_keep_intimate_images_and_explicit_memories(tmp_path):
+    """Images flagged nude and explicit memories stay out of a CHARX unless --keep-intimate (with a warning); never for a minor."""
+    from cof_cli.convert import HardRule, export_charx
+    d = tmp_path / "c"; shutil.copytree(CLARA, d)
+    m = load(d); m["elements"]["appearance"]["variants"]["e1"]["nudity"] = True
+    m["tags"]["content"] = sorted(set(m["tags"]["content"]) - {"none"} | {"nudity"}); save(d, m)
+    rep = Report(); validate_dir(d, rep, recompute=False); assert rep.ok, rep.errors
+    out = tmp_path / "a.charx"
+    r = cof("export", d, "--format", "charx", "-o", out)
+    assert r.returncode == 0 and "1 intimate or nude image (--keep-intimate)" in r.stdout, r.stdout + r.stderr
+    assert not any(n.startswith("assets/background/") for n in zipfile.ZipFile(out).namelist())
+    r = cof("export", d, "--format", "charx", "--keep-intimate", "-o", out)
+    assert r.returncode == 0 and "WARN   included on request: 1 intimate or nude image" in r.stdout, r.stdout + r.stderr
+    x = json.loads(zipfile.ZipFile(out).read("x_cof.json"))
+    assert x["intimate_images"] == ["assets/background/images/e1.jpg"] and x["kept_on_request"] == {"intimate_images": 1}
+    r = cof("export", d, "--preset", "en-12", "--format", "card", "--keep-intimate", "-o", tmp_path / "y.json")
+    assert r.returncode == 1 and "hard rule 1" in r.stderr and not (tmp_path / "y.json").exists()
+    try:
+        export_charx(d, tmp_path / "y.charx", "en-12", keep_intimate=True); assert False
+    except HardRule as e:
+        assert "under 18" in str(e)
+    mem = tmp_path / "mem"; shutil.copytree(ROOT / "tests/fixtures/memories", mem)       # an explicit memory (the agent export's fixture)
+    m = load(mem); m["elements"]["memories"]["variants"]["m3"]["nudity"] = True; m["tags"]["content"] = ["nudity"]; save(mem, m)
+    n = json.loads((mem / m["elements"]["memories"]["variants"]["m3"]["memory"]).read_text("utf-8")); n["explicit"] = "nudity"
+    (mem / m["elements"]["memories"]["variants"]["m3"]["memory"]).write_text(json.dumps(n), "utf-8")
+    done = export_charx(mem, tmp_path / "m.charx", "default")
+    assert done["explicit_dropped"] == 1 and not any(e["extensions"]["cof"].get("memory") == "m3" for e in json.loads(zipfile.ZipFile(tmp_path / "m.charx").read("card.json"))["data"].get("character_book", {}).get("entries", []))
+    done = export_charx(mem, tmp_path / "m2.charx", "default", keep_intimate=True)
+    assert done["explicit_dropped"] == 0 and done["kept_on_request"] == {"explicit_memories": 1}
 
 
 def test_image_filter():
+    assert _image_ok(CLARA, {"path": "elements/appearance/a1/body.front.jpg", "mediaType": "image/jpeg"}, {"kind": "intimate"}, keep_intimate=True)
     assert not _image_ok(CLARA, {"path": "elements/appearance/a1/body.front.jpg", "mediaType": "image/jpeg"}, {"kind": "intimate"})
     assert not _image_ok(CLARA, {"path": "elements/appearance/a1/body.front.jpg", "mediaType": "image/jpeg"}, {"kind": "face", "nudity": True})
     assert _image_ok(CLARA, {"path": "elements/appearance/a1/body.front.jpg", "mediaType": "image/jpeg"}, {"kind": "reference-set"})
