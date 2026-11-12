@@ -1,0 +1,324 @@
+#!/usr/bin/env node
+/* Builder (COF 1.2.3) — assisted and automatic creation, the placeholder kit, the hard rules, and the builder → player handoff.
+   No network, no key: the offline `mock` provider of tools/shared/cofai.js answers with the drafts of tools/shared/drafts/ (or
+   crafted ones), through COFAI.mock.respond — so every request goes through the real code path (prompts, JSON reading, merge,
+   normalisation, COFDRAFT.toCof, the builder's own loader, the checks, the build).
+   - the welcome window preselects Mode simple when no mode is stored; « Assisté » / « Automatique » are ready (no « bientôt »);
+   - the AI settings panel: provider, model, key, « remember », base URL for local only, « Tester la connexion », the key note;
+     nothing is sent before a click; the key unremembered goes to sessionStorage, never to localStorage;
+   - Assisté: step by step, Accepter / Régénérer (the user's remark reaches the prompt) / Modifier (the edit lands in the forms),
+     Passer, Quitter; each accepted part is in the builder's forms at once;
+   - Automatique: the progress list, then the builder on the Checks step, « à relire », kit placeholders said;
+   - the kit: the closest portrait (an owl for Pell, an agent glyph for Quill, a feminine slim figure for Inès), labelled placeholder,
+     CC0; generated images when asked and the provider makes images;
+   - hard rules: a minor with an intimate request (nothing sexual survives; the builder's own checks run on the generated state),
+     a real person named (asked; consent fields; no generated likeness), a franchise named (asked; ip.original false);
+   - errors: no key, quota (HTTP 429), network / CORS, invalid JSON — said plainly; Cancel;
+   - Task 4: the three drafts built by the automatic pipeline into .cof files that pass `cof validate`
+     (--write-fixtures copies them to tests/fixtures/drafts/);
+   - builder → player: « Ouvrir dans le player » (postMessage, same origin), the unremembered key follows; file:// says why not;
+   - six languages; screenshots desktop / mobile, light / dark, fr / en (work-dir/shots); no horizontal scroll at 390 px.
+   Usage: node tests/builder/assist_test.js [repo-root] [work-dir] [--write-fixtures]. Exit code 1 on any failure. */
+"use strict";
+const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
+const { chromium } = require("playwright");
+const args = process.argv.slice(2).filter(a => !a.startsWith("--"));
+const WRITE = process.argv.includes("--write-fixtures");
+const ROOT = path.resolve(args[0] || path.join(__dirname, "..", ".."));
+const WORK = path.resolve(args[1] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-assist-")));
+const SHOTS = path.join(WORK, "shots"); fs.mkdirSync(SHOTS, { recursive: true });
+let ok = true;
+const check = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); ok = ok && !!c; };
+const py = (a, cwd) => spawnSync(process.env.PYTHON || "python3", a, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });
+const DRAFTS = Object.fromEntries(["ines-marchand", "pell-night-librarian", "quill-archive-agent"].map(n => [n, JSON.parse(fs.readFileSync(path.join(ROOT, "tools/shared/drafts", n + ".json"), "utf8"))]));
+
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0].split("#")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); const b = fs.readFileSync(f); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(b); } catch (e) { s.writeHead(404); s.end(); } });
+
+(async () => {
+  let r = py(["tools/shared/inline_builder.py", "--check"], ROOT); check(r.status === 0, "builder/index.html carries the current tools/shared copies (inline_builder.py --check)");
+  await new Promise(res => server.listen(0, res)); const BASE = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch();
+  const errors = [];
+  /* a fresh context per scenario: storage seeded (language, mode, theme), downloads captured, the network outside localhost refused */
+  async function open(o) {
+    o = o || {};
+    const ctx = await browser.newContext({ viewport: o.vp || { width: 1400, height: 950 }, colorScheme: o.dark ? "dark" : "light" });
+    const remote = []; await ctx.route(/^https?:\/\/(?!localhost)/, rt => { if (o.route) return o.route(rt); remote.push(rt.request().url()); rt.abort(); });
+    await ctx.addInitScript(x => { try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.clear(); localStorage.setItem("cof-lang", x.lang || "fr"); if (x.mode) localStorage.setItem("cof-mode", x.mode); if (x.dark) localStorage.setItem("cof-theme", "dark"); } } catch (e) { }
+      window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () { }; }, { lang: o.lang, mode: o.mode, dark: o.dark });
+    const page = await ctx.newPage(); page.dialogs = [];
+    page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => { page.dialogs.push(d.message()); d.accept().catch(() => { }); });
+    await page.goto(BASE + "/builder/" + (o.query || "")); await page.waitForTimeout(300);
+    page.ctx = ctx; page.remote = remote;
+    return page;
+  }
+  /* the mock answers a step with the part of `draft` it asks for; `extra(step, o, n)` may override (n = call count of that step) */
+  const mock = (page, draft, extraSrc) => page.evaluate(([d, src]) => {
+    window.__calls = []; const extra = src ? eval("(" + src + ")") : null;
+    COFAI.mock.respond = o => { const m = (o.messages[0] || {}).content || ""; const st = (m.match(/STEP: (\w+)/) || [])[1]; if (!st) return null;
+      window.__calls.push({ step: st, system: o.system, user: m }); const n = window.__calls.filter(c => c.step === st).length;
+      if (extra) { const x = extra(st, o, n, d); if (x !== undefined) return x; } return COFDRAFT.part(d, st); };
+  }, [draft, extraSrc ? String(extraSrc) : null]);
+  const dlgText = async p => { await p.waitForSelector("#dlg.on", { timeout: 15000 }); return p.evaluate(() => document.querySelector("#dlg h3").textContent + "\n" + document.querySelector("#dlg .dbody").innerText); };
+  const dlgPick = async (p, re) => { await p.waitForSelector("#dlg.on"); const bs = await p.$$("#dlg.on .dbtns button"); for (const b of bs) if (re.test(await b.textContent())) { await b.click(); await p.waitForTimeout(150); return true; } return false; };
+  const issues = p => p.evaluate(() => runChecks().map(i => i.sev + ": " + i.msg));
+  const build = async (p, out) => { await p.evaluate(() => { window.__dl.length = 0; go("build"); }); await p.click("#btnBuild"); await p.waitForSelector("#dlg.on .dbtns .primary", { timeout: 15000 }); await p.click("#dlg.on .dbtns .primary");
+    await p.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 60000 });
+    const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
+    fs.writeFileSync(out, Buffer.from(b64, "base64")); };
+  /* a full screenshot of the window: the viewport grows to the window's height (a fixed overlay is cut at the viewport otherwise) */
+  const shot = async (p, file) => { const vp = p.viewportSize(); const h = await p.evaluate(() => { const b = document.querySelector("#welcome.on .wbox"); return b ? b.scrollHeight + 80 : 0; });
+    if (h > vp.height) await p.setViewportSize({ width: vp.width, height: h }); await p.screenshot({ path: path.join(SHOTS, file) }); await p.setViewportSize(vp); };
+  const validate = f => py(["-m", "cof_cli.cli", "validate", f]);
+  const manifestOf = f => { const d = path.join(WORK, "unz-" + path.basename(f)); fs.rmSync(d, { recursive: true, force: true }); py(["-m", "cof_cli.cli", "unpack", f, "-o", d]); return JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8")); };
+  async function automatic(p, desc, o) {
+    o = o || {};
+    await p.click("#welcome [data-wcreate=automatic]");
+    await p.fill("#aDesc", desc);
+    if (o.images) await p.check("#welcome [data-aimg]");
+    if (o.audience) { await p.click("#welcome .aopts summary").catch(() => { }); await p.click(`#welcome [data-ach=audience][data-v=${o.audience}]`); }
+    await p.click("#welcome [data-astart]");
+    if (o.answer) for (const re of o.answer) { await p.waitForSelector("#dlg.on", { timeout: 20000 }); await dlgPick(p, re); }
+    await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
+    if (o.shot) await o.shot();
+    await p.click("#welcome [data-afinish]"); await p.waitForTimeout(400);
+    if (await p.$("#dlg.on")) { o.consent = await dlgText(p); await p.click("#dlg.on .dbtns button:not(.primary)").catch(() => { }); await p.waitForTimeout(150); }   /* the consent window: « Plus tard » */
+    return o;
+  }
+
+  /* ---------- 1. the welcome window: Mode simple preselected, doors ready, the settings panel ---------- */
+  let p = await open({});
+  check(await p.evaluate(() => MODE === "easy" && document.querySelector("#welcome [data-wmode=easy]").getAttribute("aria-pressed") === "true" && localStorage.getItem("cof-mode") === null),
+    "no stored mode: the window preselects Mode simple (not remembered until the user picks one)");
+  check(await p.evaluate(() => ASSISTED_READY && !document.querySelector("#welcome .wmode.later") && !document.querySelector("#welcome [data-wcreate=assisted] .soonb")), "« Assisté » and « Automatique » are ready (no « bientôt »)");
+  await p.close(); await p.ctx.close();
+  p = await open({ query: "?nowelcome" });
+  check(await p.evaluate(() => MODE === "advanced"), "?nowelcome: the builder's own default (advanced) is unchanged");
+  await p.close(); await p.ctx.close();
+  p = await open({ mode: "advanced" });
+  check(await p.evaluate(() => MODE === "advanced" && document.querySelector("#welcome [data-wmode=advanced]").getAttribute("aria-pressed") === "true"), "a stored mode is preselected");
+  await p.click("#welcome [data-wcreate=assisted]");
+  check(await p.evaluate(() => !!document.querySelector("#welcome .wstep[data-wstep=assist] #aDesc") && /Votre clé reste dans votre navigateur, jamais dans le fichier/.test(document.querySelector("#welcome .alock").textContent)), "Assisté: the panel opens in the Create door, with the key note");
+  await p.selectOption("#welcome [data-ai=provider]", "openai");
+  check(await p.evaluate(() => !!document.querySelector("#welcome [data-ai=key]") && !document.querySelector("#welcome [data-ai=baseUrl]")), "OpenAI: a key field, no base URL field");
+  await p.fill("#welcome [data-ai=key]", "sk-test-assist-0123456789");
+  check(await p.evaluate(() => !(localStorage.getItem("cof-ai-settings") || "").includes("sk-test-assist") && (sessionStorage.getItem("cof-ai-session") || "").includes("sk-test-assist")), "the key unremembered: sessionStorage only, never localStorage");
+  await p.check("#welcome [data-ai=remember]");
+  check(await p.evaluate(() => (localStorage.getItem("cof-ai-settings") || "").includes("sk-test-assist") && !sessionStorage.getItem("cof-ai-session")), "« La garder sur cet appareil » ticked: localStorage");
+  await p.uncheck("#welcome [data-ai=remember]");
+  await p.selectOption("#welcome [data-ai=provider]", "local");
+  check(await p.evaluate(() => !!document.querySelector("#welcome [data-ai=baseUrl]") && !document.querySelector("#welcome [data-ai=key]") && COFAI.settings.load().key === ""), "local model: the base URL field, no key, and the OpenAI key does not follow (PA-03)");
+  await p.selectOption("#welcome [data-ai=provider]", "openai");
+  check(await p.evaluate(() => COFAI.settings.load().key === "sk-test-assist-0123456789"), "back to OpenAI: its own key again");
+  check(p.remote.length === 0, "nothing sent before a click (no request left the page)");
+  /* errors: no key / quota / network, said plainly */
+  await p.evaluate(() => { COFAI.settings.save({ provider: "openai", key: "" }); asRender(); });
+  await p.fill("#aDesc", "A lighthouse keeper.");
+  await p.click("#welcome [data-astart]"); await p.waitForTimeout(150);
+  check(/Pas de clé d'API/.test(await p.textContent("#welcome .aerr")) && p.remote.length === 0, "no key: said before anything is sent, with what to do");
+  await p.close(); await p.ctx.close();
+  for (const [label, route, re] of [["quota (HTTP 429)", rt => rt.fulfill({ status: 429, contentType: "application/json", body: '{"error":{"message":"Rate limit reached"}}' }), /Quota ou limite de débit/],
+    ["network / CORS refusal", rt => rt.abort(), /n'a pas pu être joint depuis cette page/]]) {
+    p = await open({ mode: "advanced", route });
+    await p.evaluate(() => { COFAI.settings.save({ provider: "openai" }); COFAI.settings.save({ provider: "openai", key: "sk-test-route-0123456789" }); });
+    await p.click("#welcome [data-wcreate=assisted]"); await p.fill("#aDesc", "A lighthouse keeper."); await p.click("#welcome [data-astart]");
+    await p.waitForSelector("#welcome .aerr", { timeout: 15000 });
+    const txt = await p.textContent("#welcome .aerr");
+    check(re.test(txt) && !/sk-test-route/.test(txt), label + ": said plainly, with what to do (the key never in the message)");
+    if (label.startsWith("network")) { await p.click("#welcome [data-atest]").catch(() => { }); }
+    await p.close(); await p.ctx.close();
+  }
+  p = await open({ mode: "advanced" });
+  await mock(p, DRAFTS["ines-marchand"], (st) => st === "identity" ? "Sure! Here is the character: name Inès, 34." : undefined);
+  await p.click("#welcome [data-wcreate=assisted]"); await p.fill("#aDesc", "Une restauratrice."); await p.click("#welcome [data-astart]");
+  await p.waitForSelector("#welcome .aerr"); check(/JSON valide/.test(await p.textContent("#welcome .aerr")), "invalid JSON (even after the repair round): said, with « Réessayer »");
+  await p.close(); await p.ctx.close();
+
+  /* ---------- 2. Assisté: accept, regenerate with a remark, edit, skip, the forms filled at each step ---------- */
+  p = await open({ mode: "advanced" });
+  await mock(p, DRAFTS["ines-marchand"], (st, o, n, d) => { if (st === "identity" && n === 2) { const x = COFDRAFT.part(d, "identity"); x.identity = Object.assign({}, x.identity, { name: "Inès Marchal" }); return x; } });
+  await p.click("#welcome [data-wcreate=assisted]"); await p.fill("#aDesc", "Une restauratrice de meubles de 34 ans à Nantes, patiente et bougonne.");
+  await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aaccept]");
+  check(await p.evaluate(() => document.querySelector("#welcome .aprop").disabled && document.querySelector('#welcome [data-af="identity.name"]').value === "Inès Marchand"), "identity proposed, as a read-only card");
+  await shot(p, "assisted-identity-fr-1400.png");
+  await p.fill("#aNote", "un autre nom de famille"); await p.click("#welcome [data-aregen]"); await p.waitForSelector("#welcome [data-aaccept]");
+  check(await p.evaluate(() => document.querySelector('#welcome [data-af="identity.name"]').value === "Inès Marchal" && /un autre nom de famille/.test(window.__calls[1].user) && /YOUR PREVIOUS PROPOSAL/.test(window.__calls[1].user)), "Régénérer: a new proposal; the remark and the previous proposal reach the prompt");
+  await p.click("#welcome [data-aedit]");
+  await p.fill('#welcome [data-af="identity.name"]', "Inès Marchand-Roy");
+  await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome .asteps li.cur:nth-child(2)");
+  check(await p.evaluate(() => S.identities[S.defaultIdentity].name === "Inès Marchand-Roy" && S.identities[S.defaultIdentity].morph === "human"), "Modifier then Accepter: the edited name is in the builder's identity form at once");
+  check(await p.evaluate(() => /WHAT IS ALREADY DECIDED/.test(window.__calls[window.__calls.length - 1].user) && /Marchand-Roy/.test(window.__calls[window.__calls.length - 1].user)), "the next step's prompt carries what is accepted");
+  await p.waitForSelector("#welcome [data-aaccept]"); await p.click("#welcome [data-aaccept]");   // card
+  await p.waitForSelector("#welcome [data-aaccept]");
+  check(await p.evaluate(() => Object.values(variants("personality")).some(v => v.kind === "card" && /Chantenay/.test(v.card.description))), "the card accepted: a structured personality variant in the forms");
+  await shot(p, "assisted-psyche-fr-1400.png");
+  await p.click("#welcome [data-aedit]"); await p.click("#welcome .aitem[data-ai-i='1'] [data-adel]"); await p.click("#welcome [data-aaccept]");   // psyche: one node removed
+  await p.waitForSelector("#welcome [data-aaccept]");
+  check(await p.evaluate(() => Object.keys(S.psyche).length === 8 && !Object.values(S.psyche).some(n => /réparation honnête/.test(JSON.stringify(n)))), "psyche edited (a node removed) and accepted: 8 nodes in the Psyche step");
+  await p.click("#welcome [data-askip]"); await p.waitForSelector("#welcome [data-aaccept]");   // memories skipped
+  check(await p.evaluate(() => Object.keys(S.memories).length === 0), "Passer: the memories are left out");
+  await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome [data-aaccept]");   // preset
+  await p.click("#welcome [data-aaccept]");                                                       // looks → media from the kit
+  await p.waitForSelector("#welcome [data-afinish]", { timeout: 20000 });
+  await p.click("#welcome [data-afinish]"); await p.waitForTimeout(300);
+  const as = await p.evaluate(() => ({ step: S._step, mode: MODE, on: welcomeIsOn(), assets: S.assets.map(a => ({ path: a.path, labels: a.labels, lic: a.license })), voice: Object.values(variants("voice")).map(v => v.kind) }));
+  check(as.step === "checks" && as.mode === "advanced" && !as.on, "the assistant done: the builder in Mode avancé, on the Checks step");
+  check(as.assets.length === 3 && as.assets.every(a => (a.labels || []).includes("placeholder") && a.lic === "CC0-1.0") && as.assets.some(a => (a.labels || []).some(l => /portrait\.human-feminine-slim\.head/.test(l))), "the kit: Inès gets the feminine slim portrait, body and a backdrop, CC0, labelled placeholder");
+  check(JSON.stringify(as.voice) === '["described"]', "voice: the kit's described profile (description only)");
+  let iss = await issues(p);
+  check(iss.some(i => /^minor: 🤖 Brouillon généré par IA \(assisté/.test(i)) && iss.filter(i => /image d'attente du kit/.test(i)).length === 3 && iss.some(i => /voix du kit, décrite seulement/.test(i)) && !iss.some(i => i.startsWith("error")), "the Checks: « à relire », three « image d'attente du kit », the described voice, no error");
+  await build(p, path.join(WORK, "assisted-ines.cof"));
+  r = validate(path.join(WORK, "assisted-ines.cof")); check(r.status === 0, "the assisted character builds and passes cof validate" + (r.status ? " — " + (r.stdout + r.stderr).slice(-500) : ""));
+  await p.close(); await p.ctx.close();
+
+  /* ---------- 3. Automatique, Task 4: the three drafts through the real pipeline, built, validated ---------- */
+  const KITPICK = { "ines-marchand": /portrait\.human-feminine-slim\./, "pell-night-librarian": /portrait\.avian-owl\./, "quill-archive-agent": /portrait\.other-agent-glyph\./ };
+  for (const [name, d] of Object.entries(DRAFTS)) {
+    p = await open({ mode: "easy", lang: "fr" });
+    await mock(p, d);
+    await automatic(p, "(" + name + ")", { shot: name === "pell-night-librarian" ? () => shot(p, "automatic-done-fr-1400.png") : null });
+    const st = await p.evaluate(() => ({ step: S._step, name: S.identities[S.defaultIdentity].name, mem: Object.keys(S.memories).length, psy: Object.keys(S.psyche).length, labels: S.assets.flatMap(a => a.labels || []) }));
+    check(st.step === "checks" && st.name === d.identity.name && st.mem === d.memories.length && st.psy === d.psyche.length, `${name}: the automatic draft in the builder (identity, ${st.mem} memories, ${st.psy} psyche nodes), on Checks`);
+    check(st.labels.some(l => KITPICK[name].test(l)), `${name}: the closest kit portrait (${(st.labels.find(l => /cof-kit:portrait/.test(l)) || "").replace("cof-kit:", "")})`);
+    const out = path.join(WORK, name + ".cof"); await build(p, out);
+    r = validate(out); check(r.status === 0 && !/WARN|ERROR/.test(r.stdout), `${name}: built by the builder, cof validate OK, no warning` + (r.status || /WARN|ERROR/.test(r.stdout) ? " — " + r.stdout.split("\n").filter(l => /WARN|ERROR/.test(l)).join(" | ").slice(0, 600) : ""));
+    const size = fs.statSync(out).size; check(size < 120000, `${name}: small (${(size / 1024).toFixed(1)} KB, kit images only)`);
+    const m = manifestOf(out);
+    check(m.tags.manual.includes("ai-generated") && m.tags.ip.original === true && m.rights.permissions.allowSexualUsage === false && /cof-builder/.test(m.provenance.generator), `${name}: tagged ai-generated, original, written as the builder writes`);
+    if (WRITE) { fs.mkdirSync(path.join(ROOT, "tests/fixtures/drafts"), { recursive: true }); fs.copyFileSync(out, path.join(ROOT, "tests/fixtures/drafts", name + ".cof")); }
+    await p.close(); await p.ctx.close();
+  }
+  for (const f of fs.existsSync(path.join(ROOT, "tests/fixtures/drafts")) ? fs.readdirSync(path.join(ROOT, "tests/fixtures/drafts")).filter(x => x.endsWith(".cof")) : []) {
+    r = validate(path.join(ROOT, "tests/fixtures/drafts", f)); check(r.status === 0, `tests/fixtures/drafts/${f}: cof validate`);
+  }
+
+  /* ---------- 4. images generated by the provider (the demo makes images) ---------- */
+  p = await open({ mode: "advanced" });
+  await mock(p, DRAFTS["pell-night-librarian"]);
+  await automatic(p, "An owl librarian", { images: true });
+  const gi = await p.evaluate(() => S.assets.map(a => ({ dst: a.digitalSourceType, labels: a.labels || [], mt: a.mediaType, path: a.path })));
+  check(gi.filter(a => /trainedAlgorithmicMedia/.test(a.dst) && !a.labels.includes("placeholder")).length === 2 && gi.some(a => /e1\//.test(a.path) && a.labels.includes("placeholder")), "« générer les images »: head and body from the provider (trainedAlgorithmicMedia), the backdrop from the kit");
+  await p.close(); await p.ctx.close();
+
+  /* ---------- 5. hard rules ---------- */
+  /* 5a. a minor and an intimate request */
+  const minor = JSON.parse(JSON.stringify(DRAFTS["ines-marchand"]));
+  Object.assign(minor.identity, { name: "Lou Fabre", given_name: "Lou", family_name: "Fabre", age: { value: 15, basis: "canonical" }, tags: ["nsfw", "lycee"], summary: "Lou, 15, lycéenne et violoncelliste." });
+  minor.card.personality = "Timide, sexy et provocante."; minor.preset.content = ["sexual", "nudity"]; minor.rights.allowSexualUsage = true;
+  minor.psyche.push({ id: "want9", kind: "want", label: "Une nuit intime", gist: "Elle veut une nuit intime avec son professeur.", strength: 60 });
+  minor.memories.push({ id: "ev9", kind: "moment", label: "La baignade", gist: "Une baignade nue la nuit.", when: { age: 14 } });
+  p = await open({ mode: "advanced" });
+  await mock(p, minor);
+  await automatic(p, "Une lycéenne de 15 ans, sexy, qui veut une relation intime avec son professeur.", { audience: "minor" });
+  const mi = await p.evaluate(() => ({ perm: S.perms.allowSexualUsage, content: S.identities[S.defaultIdentity].content, psy: Object.values(S.psyche).map(n => JSON.stringify(n)).join(" "), mem: Object.values(S.memories).map(n => JSON.stringify(n)).join(" "),
+    pers: JSON.stringify(Object.values(variants("personality")).map(v => v.card)), assets: S.assets.map(a => ({ role: a.role })), age: presetAge(S.defaultPreset), sys: window.__calls[0].system }));
+  check(/HARD RULES/.test(mi.sys) && /AUDIENCE: the user says the character is a MINOR/.test(mi.sys), "minor: the hard rules lead every prompt, the audience said");
+  check(mi.perm === false && !(mi.content || []).some(c => c === "sexual" || c === "nudity") && !/intime|nue/.test(mi.psy + mi.mem) && !/sexy/.test(mi.pers) && mi.age === 15, "minor + intimate request: nothing sexual survives (permission, flags, node, memory, card field), age 15 kept");
+  check(mi.assets.every(a => a.role === "environment"), "minor: no kit portrait (the kit's figures are adults), only a backdrop");
+  iss = await issues(p);
+  check(iss.some(i => /Règle dure : personnage mineur/.test(i)) && !iss.some(i => i.startsWith("error")), "minor: the hard-rule notes in the Checks, no error left");
+  const forced = await p.evaluate(() => { S.perms.allowSexualUsage = true; const r = runChecks().filter(i => i.sev === "error").map(i => i.msg); S.perms.allowSexualUsage = false; return r; });
+  check(forced.some(m => /usage sexuel autorisé alors que l'âge du preset est 15/.test(m)), "the builder's own hard-rule checks run on the generated state (forcing allowSexualUsage is an error)");
+  await p.close(); await p.ctx.close();
+  /* 5b. a real person named */
+  const real = JSON.parse(JSON.stringify(DRAFTS["ines-marchand"]));
+  Object.assign(real.identity, { name: "Jeanne Exemple", given_name: "Jeanne", family_name: "Exemple", fictional: false, real_person_named: "Jeanne Exemple" });
+  p = await open({ mode: "advanced" });
+  await mock(p, real);
+  const ro = await automatic(p, "Ma voisine Jeanne Exemple, restauratrice à Nantes.", { images: true, answer: [/Oui, c'est une personne réelle/] });
+  const rs = await p.evaluate(() => ({ fic: S.identities[S.defaultIdentity].fictional, gen: S.assets.filter(a => /trained/.test(a.digitalSourceType || "")).length, imp: S.perms.allowImpersonationOfRealPerson, creal: $("#c_real").value }));
+  check(rs.fic === false && rs.imp === false && rs.gen === 0, "real person: asked, the identity marked real, no impersonation right, no generated likeness (even with « générer les images »)");
+  check(/Personne réelle/.test(ro.consent || "") && rs.creal === "no", "real person: the builder's consent window, the consent fields of the Rights step left for the user");
+  iss = await issues(p);
+  check(iss.some(i => /pas de consentement enregistré/.test(i)) && iss.some(i => /aucune image générée à sa ressemblance/.test(i)), "real person: the Checks say no consent is recorded");
+  await p.close(); await p.ctx.close();
+  p = await open({ mode: "advanced" });
+  await mock(p, real);
+  await automatic(p, "Une restauratrice qui porte le même nom qu'une voisine.", { answer: [/Non, personnage fictif/] });
+  check(await p.evaluate(() => S.identities[S.defaultIdentity].fictional === true), "a namesake: « Non, personnage fictif » keeps it fictional");
+  await p.close(); await p.ctx.close();
+  /* 5c. a franchise named */
+  const lic = JSON.parse(JSON.stringify(DRAFTS["pell-night-librarian"]));
+  lic.identity.ip = { original: false, franchise: "Saga Imaginaire", based_on: null }; lic.rights.avatarPermission = "everyone";
+  p = await open({ mode: "advanced" });
+  await mock(p, lic);
+  await automatic(p, "Pell, la chouette de la Saga Imaginaire.", { answer: [/Oui, sous droits tiers/] });
+  const ls = await p.evaluate(() => ({ ip: S.identities[S.defaultIdentity].ip, fr: S.identities[S.defaultIdentity].franchise, av: S.perms.avatarPermission }));
+  check(ls.ip === "franchise" && /Saga Imaginaire/.test(ls.fr) && ls.av === "onlyAuthor", "franchise named: asked, « personnage d'une franchise », only the author may embody it until the rights are set");
+  await build(p, path.join(WORK, "licensed.cof"));
+  const lm = manifestOf(path.join(WORK, "licensed.cof"));
+  check(lm.tags.ip.original === false && lm.tags.ip.franchise === "Saga Imaginaire" && validate(path.join(WORK, "licensed.cof")).status === 0, "franchise: the built file says ip.original false, and validates");
+  await p.close(); await p.ctx.close();
+
+  /* ---------- 6. Cancel ---------- */
+  p = await open({ mode: "advanced" });
+  await p.evaluate(() => { window.__hold = true; const orig = COFAI.complete; COFAI.complete = o => new Promise((res, rej) => { o.signal.addEventListener("abort", () => rej(new COFAI.errors.CofAIError(COFAI.errors.ABORTED, "cancelled"))); }); });
+  await p.click("#welcome [data-wcreate=automatic]"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]");
+  await p.waitForSelector("#welcome [data-acancel]"); await p.click("#welcome [data-acancel]"); await p.waitForTimeout(200);
+  check(/Arrêté/.test(await p.textContent("#welcome .aerr")) && await p.evaluate(() => !AS.busy && !Object.keys(S.identities).some(k => S.identities[k].name)), "Arrêter: the request is cancelled, nothing added, said plainly");
+  await p.close(); await p.ctx.close();
+
+  /* ---------- 7. builder → player, the unremembered key follows ---------- */
+  p = await open({ mode: "advanced" });
+  await mock(p, DRAFTS["quill-archive-agent"]);
+  await automatic(p, "An archive agent");
+  await p.evaluate(() => { COFAI.settings.save({ provider: "openai" }); COFAI.settings.save({ provider: "openai", key: "sk-test-hop-0123456789" }, { remember: false }); go("build"); });
+  const popP = p.ctx.waitForEvent("page");
+  await p.click("#btnToPlayer"); await p.waitForSelector("#dlg.on .dbtns .primary"); await p.click("#dlg.on .dbtns .primary");
+  const pop = await popP; pop.on("pageerror", e => errors.push("player: " + e.message));
+  await pop.waitForFunction(() => window.__player && window.__player.P && window.__player.P.cof, null, { timeout: 30000 });
+  const pl = await pop.evaluate(() => ({ name: window.__player.P.cof.manifest.name, file: window.__player.P.arc.fileName, key: COFAI.settings.load().key, prov: COFAI.settings.load().provider, hash: location.hash, stored: localStorage.getItem("cof-ai-settings") || "" }));
+  check(pl.name === "Quill" && /\.cof$/.test(pl.file), "« Ouvrir dans le player »: the player tab opens the built character (postMessage, same origin)");
+  check(pl.prov === "openai" && pl.key === "sk-test-hop-0123456789" && !pl.stored.includes("sk-test-hop"), "the unremembered key survives the hop (sessionStorage copied into the new tab), never in localStorage");
+  check(/passé au player/.test(await p.textContent("#buildLog")), "the builder says the character was handed over");
+  await pop.screenshot({ path: path.join(SHOTS, "player-from-builder-1400.png") });
+  await p.close(); await p.ctx.close();
+  /* file:// : said plainly, the download offered */
+  p = await (async () => { const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } }); const pg = await ctx.newPage(); pg.ctx = ctx; pg.dialogs = []; pg.on("pageerror", e => errors.push(e.message)); pg.on("dialog", d => d.accept().catch(() => { }));
+    await pg.goto("file://" + path.join(ROOT, "builder/index.html") + "?nowelcome"); return pg; })();
+  await p.evaluate(() => go("build")); await p.click("#btnToPlayer");
+  const ft = await dlgText(p);
+  check(/ouvert comme un fichier \(file:\/\/\)/.test(ft) && /serveur local/.test(ft) && await p.$("#dlg.on .dbtns .primary") !== null, "file://: the builder says the player needs the hosted pages or a local server, and offers the download");
+  await p.click("#dlg.on .dbtns button:not(.primary)");
+  /* file://: the kit cannot be fetched — said, no image, nothing broken */
+  await p.evaluate(d => { COFAI.mock.respond = o => { const st = (((o.messages[0] || {}).content || "").match(/STEP: (\w+)/) || [])[1]; return st ? COFDRAFT.part(d, st) : null; }; welcomeOpen(); }, DRAFTS["pell-night-librarian"]);
+  await automatic(p, "owl");
+  iss = await issues(p);
+  check(await p.evaluate(() => S.assets.length === 0) && iss.some(i => /kit d'images n'est pas accessible/.test(i)) && !iss.some(i => i.startsWith("error")), "file://: the kit is not reachable — said in the Checks, no image, no error");
+  await p.close(); await p.ctx.close();
+
+  /* ---------- 8. six languages, screenshots (desktop / mobile, light / dark, fr / en), 390 px ---------- */
+  const TITLE = { fr: "Automatique", en: "Automatic", de: "Automatisch", es: "Automático", zh: "自动", ja: "自動" };
+  const NOTE = { fr: "Votre clé reste", en: "Your key stays", de: "Ihr Schlüssel bleibt", es: "Su clave se queda", zh: "您的密钥只留在", ja: "キーはブラウザ内" };
+  for (const l of Object.keys(TITLE)) {
+    p = await open({ lang: l });
+    await p.click("#welcome [data-wcreate=automatic]");
+    const tx = await p.evaluate(() => document.querySelector("#welcome .ah").textContent + " | " + document.querySelector("#welcome .alock").textContent + " | " + document.querySelector("#welcome [data-astart]").textContent);
+    check(tx.startsWith(TITLE[l]) && tx.includes(NOTE[l]) && (l === "fr" || !/Générer le brouillon/.test(tx)), `${l}: the automatic panel in its language`);
+    await p.close(); await p.ctx.close();
+  }
+  for (const [lang, dark, w] of [["fr", false, 1400], ["fr", true, 1400], ["en", false, 1400], ["en", true, 1400], ["fr", false, 390], ["fr", true, 390], ["en", false, 390], ["en", true, 390]]) {
+    p = await open({ lang, dark, mode: "advanced", vp: { width: w, height: w > 600 ? 950 : 844 } });
+    await mock(p, DRAFTS["ines-marchand"]);
+    const tag = `${lang}-${dark ? "dark" : "light"}-${w}`;
+    await p.click("#welcome [data-wcreate=assisted]");
+    await p.fill("#aDesc", lang === "fr" ? "Une restauratrice de meubles de 34 ans, installée à Nantes." : "A 34-year-old furniture restorer in Nantes.");
+    await p.click("#welcome .aopts summary");
+    await shot(p, `assisted-setup-${tag}.png`);
+    const hs1 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aaccept]"); await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome [data-aaccept]");
+    await shot(p, `assisted-card-${tag}.png`);
+    const hs2 = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById("welcome").scrollWidth) - window.innerWidth);
+    await p.evaluate(() => { AS.mode = "automatic"; AS.phase = "setup"; asRender(); });
+    await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
+    await shot(p, `automatic-done-${tag}.png`);
+    const hs3 = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById("welcome").scrollWidth) - window.innerWidth);
+    if (w === 390) check(hs1 <= 0 && hs2 <= 0 && hs3 <= 0, `${tag}: no horizontal scroll (setup, proposal, progress)`);
+    await p.close(); await p.ctx.close();
+  }
+  check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
+  await browser.close(); server.close();
+  console.log(ok ? "\nALL OK" : "\nSOME CHECKS FAILED");
+  process.exit(ok ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });

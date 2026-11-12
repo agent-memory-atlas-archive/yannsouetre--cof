@@ -187,3 +187,20 @@ The third-party one: two emotions as expressions of the icon's face (`role: expr
 environment, a remote icon never fetched (its link and `ccdefault:` stay in the card), a `user_icon` and a missing emotion not
 read, two `../` paths ignored, no COF notice; built and valid. Then the simple mode (an icon-only card stays simple; a card with
 expressions switches to advanced and says so) and three refusals (no `card.json`, 5 000 members, `card.json` not JSON).
+
+## Assisted and automatic creation, the kit, builder → player (COF 1.2.3)
+
+```
+node tests/builder/assist_test.js [repo-root] [work-dir] [--write-fixtures]
+```
+
+No network, no key: the offline `mock` provider answers with the drafts of `tools/shared/drafts/` (or crafted ones) through
+`COFAI.mock.respond`, so every request goes through the real code path (prompts, JSON reading, merge, `COFDRAFT.normalize`,
+`COFDRAFT.toCof`, the builder's own loader, the checks, the build). Checks `inline_builder.py --check`; the welcome window's Mode simple
+preselection; the AI settings (per-provider keys, sessionStorage vs « remember », base URL for local only, nothing sent before a click);
+Assisté (accept, regenerate with a remark, edit, remove a node, skip, leave) with the forms filled at each step; Automatique for the three
+drafts, built and accepted by `cof validate` with no warning (`--write-fixtures` refreshes `tests/fixtures/drafts/`); the kit choice;
+generated images; the hard rules (a minor with an intimate request — and the builder's own checks on the generated state —, a real person
+named, a namesake, a franchise named); the errors (no key, HTTP 429, network refusal, invalid JSON); Stop; « Ouvrir dans le player » (the
+built file in the player tab, the unremembered key carried over); `file://` (the handoff refused with the download offered, the kit not
+reachable); six languages; screenshots desktop / mobile, light / dark, fr / en in `<work-dir>/shots`; no horizontal scroll at 390 px.
