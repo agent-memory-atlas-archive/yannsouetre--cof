@@ -84,7 +84,7 @@ Un reparto viaja junto, y cada personaje conserva su propio aspecto, su voz, sus
 
 <table>
 <tr>
-<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="El builder de COF en su versión fácil, con Clara Mercier cargada"></a><br><b>Builder</b> — suelta fotos, una tarjeta y una muestra de voz; obtienes un <code>.cof</code>. Sin conexión, en tu navegador.</td>
+<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="El builder de COF en modo simple: una tarjeta, una foto y una muestra de voz de Clara Mercier"></a><br><b>Builder</b> — suelta fotos, una tarjeta y una muestra de voz; obtienes un <code>.cof</code>. Sin conexión, en tu navegador.</td>
 <td width="50%"><a href="https://yannsouetre.github.io/cof/viewer/"><img src="docs/img/cof-explorer.jpg" alt="El explorador de COF mostrando los presets de Clara Mercier por idioma, edad y estilo"></a><br><b>Explorador</b> — abre cualquier <code>.cof</code>: presets, aspectos, voces, poses, derechos. Solo lectura.</td>
 </tr>
 </table>
@@ -138,7 +138,7 @@ COF es flexible a propósito: casi todo es opcional, las claves desconocidas sob
 - [`CHANGELOG.md`](CHANGELOG.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), [`GOVERNANCE.md`](GOVERNANCE.md), [`SECURITY.md`](SECURITY.md)
 
 ## Integrar, no sustituir
-Un `.cof` contiene una Character Card V3 válida y se exporta a una tarjeta PNG `ccv3`, un JSON de tarjeta, `SOUL.md`/`IDENTITY.md` y un espacio de trabajo de agente; un avatar VRM incluido es un archivo normal (`cof unpack`). La exportación a `.charx` está prevista. Las herramientas existentes no tienen nada que reescribir.
+Un `.cof` contiene una Character Card V3 válida y se exporta a una tarjeta PNG `ccv3`, un JSON de tarjeta, `SOUL.md`/`IDENTITY.md` y un espacio de trabajo de agente; un avatar VRM incluido es un archivo normal (`cof unpack`). También se exporta a `.charx` (el contenedor V3) y se importa desde él, con la psique en la tarjeta. Las herramientas existentes no tienen nada que reescribir.
 
 ## Citar
 

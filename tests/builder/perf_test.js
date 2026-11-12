@@ -53,7 +53,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await new Promise(r => server.listen(0, r));
   const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => d.accept().catch(() => {}));
-  await page.goto(`http://localhost:${server.address().port}/builder/`); await page.evaluate(() => setMode("advanced"));
+  await page.goto(`http://localhost:${server.address().port}/builder/?nowelcome`); await page.evaluate(() => setMode("advanced"));
   /* call counters on two top-level functions (a function declaration is a global binding: the builder's own calls go through the wrapper) */
   await page.evaluate(() => { window.__calls = {}; for (const n of ["memHeld", "presetAge"]) { const f = window[n]; window.__calls[n] = 0; window[n] = function () { window.__calls[n]++; return f.apply(this, arguments); }; } });
   const t0 = Date.now(); await page.setInputFiles("#fileOpen", cof);

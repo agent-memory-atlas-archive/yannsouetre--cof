@@ -41,7 +41,7 @@ html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#0c1311;
   page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, deviceScaleFactor: 1 });
   await page.addInitScript(() => { try { localStorage.setItem("cof-theme", "dark"); localStorage.setItem("cof-lang", "en"); localStorage.setItem("cof-mode", "advanced"); localStorage.setItem("cof-view-elPanel", "tiles"); } catch (e) {} });
   page.on("dialog", d => d.accept().catch(() => {}));
-  await page.goto(`${BASE}/builder/`, { waitUntil: "load" }); await page.waitForTimeout(800);
+  await page.goto(`${BASE}/builder/?nowelcome`, { waitUntil: "load" }); await page.waitForTimeout(800);   /* ?nowelcome: no welcome window (1.2.3) */
   await page.evaluate(() => { window.__prev = S.loadedManifest; }); await page.setInputFiles("#fileOpen", clara);
   await page.waitForFunction(() => S.loadedManifest !== window.__prev && !document.getElementById("busy").classList.contains("on"), null, { timeout: 120000 });
   await page.waitForTimeout(600); await page.click("#nav button[data-step=elements]"); await page.waitForTimeout(800);

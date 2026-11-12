@@ -65,7 +65,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const build = async out => { await page.evaluate(() => { window.__dl.length = 0; go("build"); }); await page.click("#btnBuild"); await page.waitForSelector("#dlg.on .dbtns .primary", { timeout: 10000 }); await page.click("#dlg.on .dbtns .primary");   /* the build confirmation (7 Nov.) */ await page.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 90000 }); const b64 = await page.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }); fs.writeFileSync(out, Buffer.from(b64, "base64")); };
   const checks = async re => { await page.evaluate(() => go("checks")); await page.click("#btnRunChecks"); await page.waitForTimeout(300); return (await page.evaluate(() => document.querySelector("#issueList").innerText)).split("\n").filter(l => re.test(l)); };
 
-  await page.goto(URL, { waitUntil: "load" }); await page.evaluate(() => setMode("advanced"));
+  await page.goto(URL + "?nowelcome", { waitUntil: "load" }); await page.evaluate(() => setMode("advanced"));
   check(await page.evaluate(() => [...document.querySelectorAll("#nav button")].map(b => b.dataset.step).join(",")) === "identity,elements,memories,psyche,presets,rights,checks,build", "eight steps, Psyché fourth");
 
   /* ---- Clara 1.2: load, list, filter, edit, build ---- */

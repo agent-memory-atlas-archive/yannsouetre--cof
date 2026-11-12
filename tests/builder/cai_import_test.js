@@ -28,7 +28,7 @@ const b64 = f => fs.readFileSync(f).toString("base64");
   const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage(); const errors = [];
   page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => d.accept().catch(() => {}));
   await page.addInitScript(() => { window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });
-  await page.goto(URL); await page.waitForTimeout(600);
+  await page.goto(URL + "?nowelcome"); await page.waitForTimeout(600);
   await page.evaluate(() => { try { localStorage.setItem("cof-lang", "en") } catch (e) {} }); await page.reload(); await page.waitForTimeout(800);
   const primary = async () => { await page.waitForSelector("#dlg.on .dbtns .primary", { timeout: 15000 }); const txt = await page.evaluate(() => document.querySelector("#dlg .dbody").innerText); await page.click("#dlg.on .dbtns .primary"); await page.waitForTimeout(150); return txt; };
   const run = async (fn, arg, clicks) => { const p = page.evaluate(fn, arg); const texts = []; for (let i = 0; i < clicks; i++) texts.push(await primary()); await p; return texts; };

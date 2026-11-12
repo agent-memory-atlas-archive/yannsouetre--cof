@@ -77,7 +77,7 @@ Un casting voyage ensemble, et chaque personnage garde son apparence, sa voix, s
 
 <table>
 <tr>
-<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="Le builder COF en version facile, avec Clara Mercier chargée"></a><br><b>Builder</b> — déposez des photos, une fiche et un extrait de voix ; vous obtenez un <code>.cof</code>. Hors ligne, dans le navigateur.</td>
+<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="Le builder COF en mode simple : une fiche, une photo et un extrait de voix pour Clara Mercier"></a><br><b>Builder</b> — déposez des photos, une fiche et un extrait de voix ; vous obtenez un <code>.cof</code>. Hors ligne, dans le navigateur.</td>
 <td width="50%"><a href="https://yannsouetre.github.io/cof/viewer/"><img src="docs/img/cof-explorer.jpg" alt="L'explorateur COF montrant les presets de Clara Mercier par langue, âge et style"></a><br><b>Explorateur</b> — ouvrez n'importe quel <code>.cof</code> : presets, apparences, voix, poses, droits. Lecture seule.</td>
 </tr>
 </table>
@@ -107,7 +107,7 @@ COF est conçu pour être rédigé par des agents : donnez au vôtre la skill [`
 COF est volontairement souple : presque tout est facultatif, les clés inconnues sont conservées, et il existe des portes de sortie explicites — un fichier 3D sans ses textures (`self_contained: false`), des poids LoRA par lien plutôt qu'intégrés, des catégories `x-` personnalisées. Cette ouverture ne tient qu'avec une **discipline sur ce qu'on y met** : le validateur bloque ce qui est dangereux ou cassé (mineurs et contenu intime, empreintes manquantes, références non résolues, exécutables non déclarés…), avertit sur ce qui est risqué (liens qui peuvent disparaître, 3D sans texture, transcriptions absentes…), et chaque auteur — humain, outil ou agent IA — fait la revue de cohérence du [§ 11.4 de la spec](spec/SPEC.fr.md) avant de publier : âges, identité, style, voix, langue, droits, provenance.
 
 ## Englober, pas remplacer
-Un `.cof` contient une Character Card V3 valide et s'exporte en carte PNG `ccv3`, en carte JSON, en `SOUL.md`/`IDENTITY.md` et en espace de travail d'agent ; un avatar VRM qu'il contient est un fichier ordinaire (`cof unpack`). L'export `.charx` est prévu. Les outils existants n'ont rien à réécrire.
+Un `.cof` contient une Character Card V3 valide et s'exporte en carte PNG `ccv3`, en carte JSON, en `SOUL.md`/`IDENTITY.md` et en espace de travail d'agent ; un avatar VRM qu'il contient est un fichier ordinaire (`cof unpack`). Il s'exporte aussi en `.charx` (le conteneur V3) et s'en importe, la psyché rendue dans la carte. Les outils existants n'ont rien à réécrire.
 
 ## Citer
 

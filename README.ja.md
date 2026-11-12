@@ -84,7 +84,7 @@ COF は、AIキャラクターを定義するすべてをひとつにまとめ�
 
 <table>
 <tr>
-<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="Clara Mercier を読み込んだ、かんたん版の COF ビルダー"></a><br><b>ビルダー</b>——写真、カード、声のサンプルをドロップすれば <code>.cof</code> ができあがります。オフラインで、ブラウザーの中で。</td>
+<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="シンプルモードの COF ビルダー：Clara Mercier のカード、写真、声のサンプル"></a><br><b>ビルダー</b>——写真、カード、声のサンプルをドロップすれば <code>.cof</code> ができあがります。オフラインで、ブラウザーの中で。</td>
 <td width="50%"><a href="https://yannsouetre.github.io/cof/viewer/"><img src="docs/img/cof-explorer.jpg" alt="Clara Mercier のプリセットを言語、年齢、スタイルごとに表示している COF エクスプローラー"></a><br><b>エクスプローラー</b>——どんな <code>.cof</code> でも開けます。プリセット、外見、声、ポーズ、権利。読み取り専用です。</td>
 </tr>
 </table>
@@ -138,7 +138,7 @@ COF は意図して柔軟につくられています。ほとんどすべてが�
 - [`CHANGELOG.md`](CHANGELOG.md)、[`CONTRIBUTING.md`](CONTRIBUTING.md)、[`GOVERNANCE.md`](GOVERNANCE.md)、[`SECURITY.md`](SECURITY.md)
 
 ## 置き換えるのではなく、包み込む
-`.cof` は有効な Character Card V3 を含み、`ccv3` PNG カード、カード JSON、`SOUL.md`／`IDENTITY.md`、エージェントのワークスペースへ書き出せます。中に入っている VRM アバターは普通のファイルです（`cof unpack`）。`.charx` への書き出しも予定しています。既存のツールは何も書き直す必要がありません。
+`.cof` は有効な Character Card V3 を含み、`ccv3` PNG カード、カード JSON、`SOUL.md`／`IDENTITY.md`、エージェントのワークスペースへ書き出せます。中に入っている VRM アバターは普通のファイルです（`cof unpack`）。`.charx`（V3 コンテナ）への書き出しと読み込みにも対応し、心理はカードにテキストとして入ります。既存のツールは何も書き直す必要がありません。
 
 ## 引用
 

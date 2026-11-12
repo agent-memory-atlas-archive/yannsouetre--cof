@@ -1,10 +1,10 @@
-# Builder guide — advanced version
+# Builder guide — advanced mode
 
-*The same guide opens from the **📖 Guide** button of the builder in advanced version. Source: `builder/guide_src.py` (it also feeds the builder window, in six languages).*
+*The same guide opens from the **📖 Guide** button of the builder in advanced mode. Source: `builder/guide_src.py` (it also feeds the builder window, in six languages).*
 
 Français : [builder-guide.fr.md](builder-guide.fr.md)
 
-## 1. The advanced version in short
+## 1. Advanced mode in short
 
 Eight steps, in the order of the left column:
 
@@ -17,7 +17,9 @@ Eight steps, in the order of the left column:
 - **7 · Checks** — what is missing or does not fit.
 - **8 · Build** — the final .cof file.
 
-Only the name, fictional or real, the morphology and the rights are required. The easy version handles only a simple character (one card, photos, one voice): a richer file stays in the advanced version.
+Only the name, fictional or real, the morphology and the rights are required. Simple mode handles only a simple character (one card, photos, one voice): a richer file stays in advanced mode.
+
+**The welcome window** opens with the builder (the 🏠 header button reopens it; “Don't show at startup” puts it away): create (empty; assisted and automatic are coming soon), open a .cof, import a card (PNG, JSON or `.charx`: the card and its lorebook, the icon as a face, the expressions, the backgrounds as environments — a remote link is never downloaded) or a Character.AI export, and choose the mode. Escape or ×: the empty form, in the chosen mode.
 
 Every list (characters, each element category including Skills and files, memories, psyche, presets) has a ☰ List / ▦ Tiles switch in its fold bar. In tiles, every folded card has the same size: « + » top-left, the code top-right, then its picture (a preset shows the top of its main photo, the face of its default look), then the name, cut with « … » when long, and under it the kind of a memory or a psyche node; a click opens the card full width. Every image preview has a 🔍 in its top-right corner that shows the image full screen (Escape, × or a click outside closes it). A card without a picture keeps the same place: a slightly lighter frame watermarked « COF element », « COF memory », « COF node », « COF preset » or « COF character », with no 🔍. An element variant shows its type, cut with « … » when long, and its « delete » button on one line; in tiles every card starts folded, even the only one in a list. The choice is remembered for each list, and in the Elements step for each category: Appearance in tiles and Personality as a list stay so from one visit to the next.
 

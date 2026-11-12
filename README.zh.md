@@ -84,7 +84,7 @@ COF 是一种开放文件格式（`.cof`，一个 ZIP 容器），它把定义�
 
 <table>
 <tr>
-<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="简易版 COF builder，已载入 Clara Mercier"></a><br><b>Builder</b>——拖入照片、一张角色卡和一段声音样本，即可得到一个 <code>.cof</code>。离线运行，就在你的网页浏览器中。</td>
+<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="简易模式下的 COF builder：Clara Mercier 的一张角色卡、一张照片和一段声音样本"></a><br><b>Builder</b>——拖入照片、一张角色卡和一段声音样本，即可得到一个 <code>.cof</code>。离线运行，就在你的网页浏览器中。</td>
 <td width="50%"><a href="https://yannsouetre.github.io/cof/viewer/"><img src="docs/img/cof-explorer.jpg" alt="COF 浏览器按语言、年龄和风格展示 Clara Mercier 的预设"></a><br><b>浏览器</b>——打开任意 <code>.cof</code>：预设、外貌、声音、姿势、权利。只读。</td>
 </tr>
 </table>
@@ -138,7 +138,7 @@ COF 有意保持灵活：几乎一切都是可选的，未知的键在往返转�
 - [`CHANGELOG.md`](CHANGELOG.md)、[`CONTRIBUTING.md`](CONTRIBUTING.md)、[`GOVERNANCE.md`](GOVERNANCE.md)、[`SECURITY.md`](SECURITY.md)
 
 ## 兼容并包，而非取而代之
-一个 `.cof` 包含一张有效的 Character Card V3，并可导出为 `ccv3` PNG 卡片、卡片 JSON、`SOUL.md`/`IDENTITY.md` 以及智能体工作区；其中的 VRM 虚拟形象就是一个普通文件（`cof unpack`）。`.charx` 导出已在计划中。现有工具无需任何重写。
+一个 `.cof` 包含一张有效的 Character Card V3，并可导出为 `ccv3` PNG 卡片、卡片 JSON、`SOUL.md`/`IDENTITY.md` 以及智能体工作区；其中的 VRM 虚拟形象就是一个普通文件（`cof unpack`）。它也能导出为 `.charx`（V3 容器）并从中导入，心理以文本写入卡片。现有工具无需任何重写。
 
 ## 引用
 

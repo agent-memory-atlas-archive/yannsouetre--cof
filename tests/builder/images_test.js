@@ -40,7 +40,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const show = async vid => { await page.evaluate(v => { go("psyche"); gotoVariant("psyche", v); }, vid); await page.waitForSelector(card(vid) + " [data-psyimg]"); };
   const thumbs = vid => page.evaluate(v => document.querySelectorAll(`#psyList .variant[data-vid="${v}"] [data-psyimg] .thumb`).length, vid);
 
-  await page.goto(URL, { waitUntil: "load" }); await page.evaluate(() => setMode("advanced"));
+  await page.goto(URL + "?nowelcome", { waitUntil: "load" }); await page.evaluate(() => setMode("advanced"));
   await open(clara);
   /* Clara's two illustrated nodes load with their images; the guitar stays an image of appearance/x1 too */
   await show("contra1");

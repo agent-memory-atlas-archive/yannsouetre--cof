@@ -17,7 +17,7 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("dialog", lambda d: d.accept())
-    page.goto(BUILDER.as_uri())
+    page.goto(BUILDER.as_uri() + "?nowelcome")
     page.set_input_files("#fileOpen", str(COF))
     page.wait_for_timeout(2500)
     with page.expect_download(timeout=60000) as dl:

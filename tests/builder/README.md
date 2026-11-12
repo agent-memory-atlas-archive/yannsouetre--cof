@@ -157,3 +157,33 @@ equal to the inherited one, an explicit memory identity, an empty card creator).
 nothing dangles; `cof validate` accepts both results. `roundtrip_safety.py` (8 checks): a crafted file with traversal, absolute, drive-letter, backslash and
 control-character entries and a variant path field pointing outside the container — all listed in the Checks, none in the output, `cof validate` OK; and a
 nudity variant of a 10-year-old in a category the builder keeps as read — a Checks error, the build refused (SAFETY-01, SAFETY-02).
+
+## The welcome window and the two modes (COF 1.2.3)
+
+```
+node tests/builder/welcome_test.js [repo-root] [work-dir]
+```
+
+Every builder test opens `builder/index.html?nowelcome`: the welcome window, shown at every opening otherwise, would cover the
+page. `welcome_test.js` checks the window itself: shown at the opening, focus on « Vide », Tab kept inside, Escape / × / Enter on
+« Vide » close it in the current mode, the mode switch and the header's refusal window for a file the simple mode cannot show,
+« Assisté » calling `openAssistedCreation` (phase 2) with its « bientôt » note, « Ne plus afficher au démarrage » remembered,
+`?nowelcome` and `#nowelcome`, the 🏠 header button, the doors (the open input, a `.cof` dropped on the window, a Character.AI card and
+history zip through the existing import, a PNG card in simple mode), « Vide » on a started character (asks, then an empty
+character), the six languages (title, « Mode simple / Mode avancé » in the header and the window, header on one line at 1440 px,
+no horizontal scroll at 390 px), a mode stored before 1.2.3 (`cof-mode = easy`), and writes twelve screenshots (1440×900 and
+390×844 top and end, light and dark, fr and en) to `<work-dir>/shots`.
+
+## `.charx` import (COF 1.2.3)
+
+```
+node tests/builder/charx_test.js [repo-root] [work-dir]
+```
+
+Exports a COPY of example 10 with `cof export --format charx` and writes hand-made third-party cards with `make_charx.py`. The COF
+one: the card and its 5 lorebook entries, the icon as a face whose age is asked (a check until it is given), the background as an
+environment, the « written by COF, the original `.cof` keeps more » notice from `x_cof.json`; built and valid with `cof validate`.
+The third-party one: two emotions as expressions of the icon's face (`role: expression`, `emotion`), the background as an
+environment, a remote icon never fetched (its link and `ccdefault:` stay in the card), a `user_icon` and a missing emotion not
+read, two `../` paths ignored, no COF notice; built and valid. Then the simple mode (an icon-only card stays simple; a card with
+expressions switches to advanced and says so) and three refusals (no `card.json`, 5 000 members, `card.json` not JSON).

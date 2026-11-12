@@ -30,7 +30,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const page = await ctx.newPage(); const errors = [], dialogs = [];
   page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => { dialogs.push(d.message()); d.accept().catch(() => {}); });
   await page.addInitScript(() => { window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });
-  await page.goto(URL); await page.waitForTimeout(800);
+  await page.goto(URL + "?nowelcome"); await page.waitForTimeout(800);
   await page.evaluate(() => { try { localStorage.setItem("cof-lang", "en") } catch (e) {} }); await page.reload(); await page.waitForTimeout(800);
   await page.setInputFiles("#fileOpen", clara); await page.waitForFunction(() => S.loadedManifest && Object.keys(variants("personality")).length > 0, null, { timeout: 60000 }); await page.waitForTimeout(800);
   const vid = await page.evaluate(() => Object.entries(variants("personality")).find(([, v]) => v.kind === "card")[0]);

@@ -84,7 +84,7 @@ A cast travels together, and each character keeps its own looks, voice, presets 
 
 <table>
 <tr>
-<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="The COF builder in its easy version, with Clara Mercier loaded"></a><br><b>Builder</b> — drop photos, a card and a voice sample; get a <code>.cof</code>. Offline, in your browser.</td>
+<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="The COF builder in simple mode: a card, a photo and a voice sample for Clara Mercier"></a><br><b>Builder</b> — drop photos, a card and a voice sample; get a <code>.cof</code>. Offline, in your browser.</td>
 <td width="50%"><a href="https://yannsouetre.github.io/cof/viewer/"><img src="docs/img/cof-explorer.jpg" alt="The COF explorer showing Clara Mercier's presets by language, age and style"></a><br><b>Explorer</b> — open any <code>.cof</code>: presets, looks, voices, poses, rights. Read-only.</td>
 </tr>
 </table>
@@ -141,7 +141,7 @@ COF is deliberately flexible: almost everything is optional, unknown keys surviv
 - [`CHANGELOG.md`](CHANGELOG.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), [`GOVERNANCE.md`](GOVERNANCE.md), [`SECURITY.md`](SECURITY.md)
 
 ## Embrace, don't replace
-A `.cof` contains a valid Character Card V3 and exports to a `ccv3` PNG card, a card JSON, `SOUL.md`/`IDENTITY.md` and an agent workspace; a VRM avatar inside is a plain file (`cof unpack`). `.charx` export is planned. Existing tools have nothing to rewrite.
+A `.cof` contains a valid Character Card V3 and exports to a `ccv3` PNG card, a card JSON, `SOUL.md`/`IDENTITY.md` and an agent workspace; a VRM avatar inside is a plain file (`cof unpack`). It also exports to and imports from `.charx` (the V3 container), the psyche rendered into the card. Existing tools have nothing to rewrite.
 
 ## Cite
 

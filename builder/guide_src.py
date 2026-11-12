@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-# Source unique du guide de la version avancée du builder : fenêtre du builder (guide.js) et pages du dépôt (docs/builder-guide*.md).
+# Source unique du guide du mode avancé du builder : fenêtre du builder (guide.js) et pages du dépôt (docs/builder-guide*.md).
 # Chaque page = (titre, [blocs]) ; un bloc = ("p", texte) ou ("ul", [items]). <b>…</b> autorisé.
 G = {}
 
 G["fr"] = [
-("La version avancée en bref", [
+("Le mode avancé en bref", [
  ("p", "Huit étapes, dans l'ordre de la colonne de gauche :"),
  ("ul", ["<b>1 · Personnage(s)</b> — qui c'est : nom, fictif ou réel, morphologie.",
          "<b>2 · Éléments</b> — tout ce qui le décrit : textes, photos, voix, LoRA, 3D, poses, mouvements, fichiers.",
@@ -14,7 +14,8 @@ G["fr"] = [
          "<b>6 · Droits</b> — ce que les autres ont le droit d'en faire.",
          "<b>7 · Contrôles</b> — ce qui manque ou ne colle pas.",
          "<b>8 · Build</b> — le fichier .cof final."]),
- ("p", "Seuls le nom, fictif ou réel, la morphologie et les droits sont obligatoires. La version facile ne gère qu'un personnage simple (une fiche, des photos, une voix) : un fichier plus riche reste en version avancée."),
+ ("p", "Seuls le nom, fictif ou réel, la morphologie et les droits sont obligatoires. Le mode simple ne gère qu'un personnage simple (une fiche, des photos, une voix) : un fichier plus riche reste en mode avancé."),
+ ("p", "<b>La fenêtre d'accueil</b> s'ouvre avec le builder (le bouton 🏠 de l'en-tête la rouvre ; « Ne plus afficher au démarrage » la range) : créer (vide ; assisté et automatique arrivent bientôt), ouvrir un .cof, importer une carte (PNG, JSON ou <code>.charx</code> : la carte et son lorebook, l'icône comme visage, les expressions, les arrière-plans comme environnements — un lien distant n'est jamais téléchargé) ou un export Character.AI, et choisir le mode. Échap ou × : le formulaire vide, dans le mode choisi."),
  ("p", "Chaque liste (personnages, chaque catégorie d'éléments dont Compétences et fichiers, souvenirs, psyché, presets) a un sélecteur ☰ Liste / ▦ Tuiles dans sa barre de pliage. En tuiles, chaque carte repliée a la même taille : « + » en haut à gauche, le code en haut à droite, puis son image (un preset montre le haut de sa photo principale, le visage de son look par défaut), puis le nom, coupé par « … » s'il est long, et dessous la sorte d'un souvenir ou d'un nœud de psyché ; un clic ouvre la carte en pleine largeur. Chaque aperçu d'image a une 🔍 en haut à droite qui montre l'image en plein écran (Échap, × ou un clic à côté la ferment). Une carte sans image garde la même place : un cadre un peu plus clair marqué en filigrane « COF élément », « COF souvenir », « COF nœud », « COF preset » ou « COF personnage », sans 🔍. Une déclinaison d'élément y montre sa sorte, coupée par « … » si elle est longue, et son bouton « supprimer » sur une même ligne ; en tuiles, toutes les cartes s'ouvrent repliées, même la seule d'une liste. Le choix est retenu pour chaque liste, et à l'étape Éléments pour chaque catégorie : Apparence en tuiles et Personnalité en liste le restent d'une visite à l'autre."),
  ("p", "<b>Créer, c'est d'abord choisir la sorte</b> : « + Ajouter une déclinaison » demande le type, « + Ajouter un souvenir » demande moment ou période, « + Ajouter un nœud » demande l'une des onze sortes de nœuds, dans une petite fenêtre. Ce choix est fait une fois pour toutes : la carte l'affiche (icône et libellé) mais ne le change plus — pour une autre sorte, créez une autre carte."),
 ]),
@@ -87,7 +88,7 @@ G["fr"] = [
 ]
 
 G["en"] = [
-("The advanced version in short", [
+("Advanced mode in short", [
  ("p", "Eight steps, in the order of the left column:"),
  ("ul", ["<b>1 · Character(s)</b> — who it is: name, fictional or real, morphology.",
          "<b>2 · Elements</b> — everything that describes it: texts, photos, voice, LoRA, 3D, poses, motion, files.",
@@ -97,7 +98,8 @@ G["en"] = [
          "<b>6 · Rights</b> — what others may do with it.",
          "<b>7 · Checks</b> — what is missing or does not fit.",
          "<b>8 · Build</b> — the final .cof file."]),
- ("p", "Only the name, fictional or real, the morphology and the rights are required. The easy version handles only a simple character (one card, photos, one voice): a richer file stays in the advanced version."),
+ ("p", "Only the name, fictional or real, the morphology and the rights are required. Simple mode handles only a simple character (one card, photos, one voice): a richer file stays in advanced mode."),
+ ("p", "<b>The welcome window</b> opens with the builder (the 🏠 header button reopens it; “Don't show at startup” puts it away): create (empty; assisted and automatic are coming soon), open a .cof, import a card (PNG, JSON or <code>.charx</code>: the card and its lorebook, the icon as a face, the expressions, the backgrounds as environments — a remote link is never downloaded) or a Character.AI export, and choose the mode. Escape or ×: the empty form, in the chosen mode."),
  ("p", "Every list (characters, each element category including Skills and files, memories, psyche, presets) has a ☰ List / ▦ Tiles switch in its fold bar. In tiles, every folded card has the same size: « + » top-left, the code top-right, then its picture (a preset shows the top of its main photo, the face of its default look), then the name, cut with « … » when long, and under it the kind of a memory or a psyche node; a click opens the card full width. Every image preview has a 🔍 in its top-right corner that shows the image full screen (Escape, × or a click outside closes it). A card without a picture keeps the same place: a slightly lighter frame watermarked « COF element », « COF memory », « COF node », « COF preset » or « COF character », with no 🔍. An element variant shows its type, cut with « … » when long, and its « delete » button on one line; in tiles every card starts folded, even the only one in a list. The choice is remembered for each list, and in the Elements step for each category: Appearance in tiles and Personality as a list stay so from one visit to the next."),
  ("p", "<b>Creating starts with the kind</b>: « + Add a variant » asks for the type, « + Add a memory » for moment or period, « + Add a node » for one of the eleven node kinds, in a small window. The choice is made once and for all: the card shows it (icon and label) but no longer changes it — for another kind, create another card."),
 ]),
@@ -170,7 +172,7 @@ G["en"] = [
 ]
 
 G["de"] = [
-("Die erweiterte Version kurz erklärt", [
+("Der erweiterte Modus kurz erklärt", [
  ("p", "Acht Schritte, in der Reihenfolge der linken Spalte:"),
  ("ul", ["<b>1 · Figur(en)</b> — wer es ist: Name, fiktiv oder real, Morphologie.",
          "<b>2 · Elemente</b> — alles, was sie beschreibt: Texte, Fotos, Stimme, LoRA, 3D, Posen, Bewegungen, Dateien.",
@@ -180,7 +182,8 @@ G["de"] = [
          "<b>6 · Rechte</b> — was andere damit tun dürfen.",
          "<b>7 · Prüfungen</b> — was fehlt oder nicht passt.",
          "<b>8 · Build</b> — die fertige .cof-Datei."]),
- ("p", "Pflicht sind nur Name, fiktiv oder real, Morphologie und Rechte. Die einfache Version kann nur eine einfache Figur (eine Karte, Fotos, eine Stimme): eine reichere Datei bleibt in der erweiterten Version."),
+ ("p", "Pflicht sind nur Name, fiktiv oder real, Morphologie und Rechte. Der einfache Modus kann nur eine einfache Figur (eine Karte, Fotos, eine Stimme): eine reichere Datei bleibt im erweiterten Modus."),
+ ("p", "<b>Das Begrüßungsfenster</b> öffnet sich mit dem Builder (die Schaltfläche 🏠 in der Kopfzeile öffnet es wieder; „Beim Start nicht mehr anzeigen“ blendet es aus): erstellen (leer; assistiert und automatisch kommen bald), eine .cof öffnen, eine Karte importieren (PNG, JSON oder <code>.charx</code>: die Karte und ihr Lorebook, das Symbol als Gesicht, die Ausdrücke, die Hintergründe als Umgebungen — ein entfernter Link wird nie heruntergeladen) oder einen Character.AI-Export, und den Modus wählen. Escape oder ×: das leere Formular im gewählten Modus."),
  ("p", "Jede Liste (Figuren, jede Elementkategorie einschließlich Skills und Dateien, Erinnerungen, Psyche, Presets) hat in ihrer Faltleiste einen Umschalter ☰ Liste / ▦ Kacheln. In Kacheln hat jede eingeklappte Karte dieselbe Größe: « + » oben links, der Code oben rechts, dann ihr Bild (ein Preset zeigt den oberen Teil seines Hauptfotos, das Gesicht seines Standard-Looks), dann der Name, bei Überlänge mit « … » gekürzt, und darunter die Art einer Erinnerung oder eines Psyche-Knotens; ein Klick öffnet die Karte in voller Breite. Jede Bildvorschau hat oben rechts eine 🔍, die das Bild im Vollbild zeigt (Escape, × oder ein Klick daneben schließt es). Eine Karte ohne Bild behält denselben Platz: ein etwas hellerer Rahmen mit dem Wasserzeichen « COF-Element », « COF-Erinnerung », « COF-Knoten », « COF-Preset » oder « COF-Figur », ohne 🔍. Eine Elementvariante zeigt ihren Typ, bei Überlänge mit « … » gekürzt, und ihre Schaltfläche « löschen » in einer Zeile; in Kacheln beginnt jede Karte eingeklappt, auch die einzige einer Liste. Die Wahl wird für jede Liste gespeichert, im Schritt Elemente für jede Kategorie: Aussehen in Kacheln und Persönlichkeit als Liste bleiben es von Besuch zu Besuch."),
  ("p", "<b>Anlegen beginnt mit der Art</b>: « + Variante hinzufügen » fragt nach dem Typ, « + Erinnerung hinzufügen » nach Moment oder Periode, « + Knoten hinzufügen » nach einer der elf Knotenarten, in einem kleinen Fenster. Die Wahl gilt ein für alle Mal: Die Karte zeigt sie (Symbol und Bezeichnung), ändert sie aber nicht mehr — für eine andere Art eine andere Karte anlegen."),
 ]),
@@ -253,7 +256,7 @@ G["de"] = [
 ]
 
 G["es"] = [
-("La versión avanzada en breve", [
+("El modo avanzado en breve", [
  ("p", "Ocho pasos, en el orden de la columna izquierda:"),
  ("ul", ["<b>1 · Personaje(s)</b> — quién es: nombre, ficticio o real, morfología.",
          "<b>2 · Elementos</b> — todo lo que lo describe: textos, fotos, voz, LoRA, 3D, poses, movimientos, archivos.",
@@ -263,7 +266,8 @@ G["es"] = [
          "<b>6 · Derechos</b> — lo que otros pueden hacer con él.",
          "<b>7 · Controles</b> — lo que falta o no encaja.",
          "<b>8 · Build</b> — el archivo .cof final."]),
- ("p", "Solo son obligatorios el nombre, ficticio o real, la morfología y los derechos. La versión fácil solo gestiona un personaje sencillo (una ficha, fotos, una voz): un archivo más rico se queda en la versión avanzada."),
+ ("p", "Solo son obligatorios el nombre, ficticio o real, la morfología y los derechos. El modo simple solo gestiona un personaje sencillo (una ficha, fotos, una voz): un archivo más rico se queda en el modo avanzado."),
+ ("p", "<b>La ventana de bienvenida</b> se abre con el builder (el botón 🏠 de la cabecera la vuelve a abrir; «No mostrar al inicio» la guarda): crear (vacío; asistido y automático llegan pronto), abrir un .cof, importar una tarjeta (PNG, JSON o <code>.charx</code>: la tarjeta y su lorebook, el icono como rostro, las expresiones, los fondos como entornos — un enlace remoto nunca se descarga) o una exportación de Character.AI, y elegir el modo. Escape o ×: el formulario vacío, en el modo elegido."),
  ("p", "Cada lista (personajes, cada categoría de elementos incluida Competencias y archivos, recuerdos, psique, presets) tiene un selector ☰ Lista / ▦ Mosaico en su barra de plegado. En mosaico, cada tarjeta plegada tiene el mismo tamaño: « + » arriba a la izquierda, el código arriba a la derecha, luego su imagen (un preset muestra la parte superior de su foto principal, la cara de su look por defecto), luego el nombre, cortado con « … » si es largo, y debajo el tipo de un recuerdo o de un nodo de psique; un clic abre la tarjeta a todo el ancho. Cada vista previa de imagen tiene una 🔍 arriba a la derecha que muestra la imagen a pantalla completa (Escape, × o un clic fuera la cierran). Una tarjeta sin imagen conserva el mismo sitio: un marco algo más claro con la marca de agua « elemento COF », « recuerdo COF », « nodo COF », « preset COF » o « personaje COF », sin 🔍. Una variante de elemento muestra su tipo, cortado con « … » si es largo, y su botón « eliminar » en una sola línea; en mosaico todas las tarjetas empiezan plegadas, incluso la única de una lista. La elección se recuerda para cada lista y, en el paso Elementos, para cada categoría: Apariencia en mosaico y Personalidad en lista se quedan así de una visita a otra."),
  ("p", "<b>Crear empieza por el tipo</b>: « + Añadir una variante » pide el tipo, « + Añadir un recuerdo » momento o periodo, « + Añadir un nodo » uno de los once tipos de nodo, en una pequeña ventana. La elección se hace de una vez por todas: la tarjeta la muestra (icono y etiqueta) pero ya no la cambia; para otro tipo, cree otra tarjeta."),
 ]),
@@ -336,7 +340,7 @@ G["es"] = [
 ]
 
 G["zh"] = [
-("高级版速览", [
+("高级模式速览", [
  ("p", "八个步骤，按左侧栏的顺序："),
  ("ul", ["<b>1 · 角色</b>——是谁：名称、虚构或真实、形态。",
          "<b>2 · 元素</b>——描述角色的一切：文本、照片、声音、LoRA、3D、姿势、动作、文件。",
@@ -346,7 +350,8 @@ G["zh"] = [
          "<b>6 · 权利</b>——他人可以怎样使用。",
          "<b>7 · 检查</b>——缺少什么、哪里不一致。",
          "<b>8 · 构建</b>——最终的 .cof 文件。"]),
- ("p", "只有名称、虚构或真实、形态和权利是必填的。简易版只处理简单角色（一张角色卡、照片、一个声音）：内容更丰富的文件留在高级版。"),
+ ("p", "只有名称、虚构或真实、形态和权利是必填的。简易模式只处理简单角色（一张角色卡、照片、一个声音）：内容更丰富的文件留在高级模式。"),
+ ("p", "<b>欢迎窗口</b>随 builder 一起打开（页眉中的 🏠 按钮可重新打开；勾选“启动时不再显示”即可收起）：创建（空白；辅助和自动即将推出）、打开 .cof、导入角色卡（PNG、JSON 或 <code>.charx</code>：角色卡及其设定集、图标作为脸部、表情、背景作为环境——远程链接从不下载）或 Character.AI 导出文件，并选择模式。按 Esc 或 ×：以所选模式进入空白表单。"),
  ("p", "每个列表（角色、包括“技能与文件”在内的每个元素类别、记忆、心理、预设）的折叠栏中都有 ☰ 列表 / ▦ 磁贴 切换。磁贴视图中，每张折叠的卡片大小相同：左上角是 « + »，右上角是代码，然后是图片（预设显示其主照片的上部，即默认造型的脸），再是名称（过长时以 « … » 截断），记忆或心理节点在名称下方显示其类别；点击即可全宽打开卡片。每个图片预览的右上角都有一个 🔍，可全屏显示图片（Esc、× 或点击外部即可关闭）。没有图片的卡片保留同样的位置：一个稍浅的框，带有水印「COF 元素」「COF 记忆」「COF 节点」「COF 预设」或「COF 角色」，没有 🔍。元素变体在同一行显示其类型（过长时以「…」截断）和「删除」按钮；在磁贴视图中，每张卡片一开始都是折叠的，即使列表中只有一张。每个列表都会记住所选视图，在“元素”步骤中则按类别分别记住：外观用磁贴、性格用列表，下次打开时保持不变。"),
  ("p", "<b>创建从选择类别开始</b>：« + 添加变体 » 询问类型，« + 添加记忆 » 询问瞬间或时期，« + 添加节点 » 询问十一种节点类别之一，都在一个小窗口中完成。这一选择一经做出便不再更改：卡片会显示它（图标和名称），但不能再修改——需要其他类别时，请新建一张卡片。"),
 ]),
@@ -419,7 +424,7 @@ G["zh"] = [
 ]
 
 G["ja"] = [
-("詳細版のあらまし", [
+("詳細モードのあらまし", [
  ("p", "左の列の順に、8 つのステップがあります："),
  ("ul", ["<b>1 · キャラクター</b> — 誰か：名前、架空か実在か、形態。",
          "<b>2 · 要素</b> — キャラクターを表すすべて：テキスト、写真、声、LoRA、3D、ポーズ、モーション、ファイル。",
@@ -429,7 +434,8 @@ G["ja"] = [
          "<b>6 · 権利</b> — 他の人に許すこと。",
          "<b>7 · チェック</b> — 足りないもの、合わないもの。",
          "<b>8 · ビルド</b> — 完成した .cof ファイル。"]),
- ("p", "必須なのは名前、架空か実在か、形態、権利だけです。かんたん版はシンプルなキャラクター（カード 1 枚、写真、声 1 つ）だけを扱います。より豊かなファイルは詳細版のままです。"),
+ ("p", "必須なのは名前、架空か実在か、形態、権利だけです。シンプルモードはシンプルなキャラクター（カード 1 枚、写真、声 1 つ）だけを扱います。より豊かなファイルは詳細モードのままです。"),
+ ("p", "<b>ようこそ画面</b>はビルダーと一緒に開きます（ヘッダーの 🏠 ボタンで再表示、「起動時に表示しない」で非表示）：作成（空から。アシストと自動は近日）、.cof を開く、カード（PNG、JSON、<code>.charx</code>：カードとそのロアブック、顔としてのアイコン、表情、環境としての背景——リモートのリンクは決してダウンロードしません）または Character.AI のエクスポートを取り込む、そしてモードを選ぶ。Esc または ×：選んだモードで空のフォーム。"),
  ("p", "どのリスト（キャラクター、「スキルとファイル」を含む各要素カテゴリ、記憶、心理、プリセット）にも、折りたたみバーに ☰ リスト / ▦ タイル の切替があります。タイルでは折りたたんだカードはすべて同じ大きさです。左上に « + »、右上にコード、続いて画像（プリセットはメイン写真の上部、つまり既定のルックの顔）、そして名前（長いときは « … » で省略）、その下に記憶や心理ノードの種類。クリックするとカードが全幅で開きます。画像プレビューには右上に 🔍 があり、画像を全画面で表示します（Esc、× または外側のクリックで閉じます）。画像のないカードも同じ場所を保ち、少し明るい枠に「COF 要素」「COF 記憶」「COF ノード」「COF プリセット」「COF キャラクター」と透かしのように表示されます（🔍 はありません）。要素のバリエーションは、種類（長い場合は「…」で省略）と「削除」ボタンを1行に表示します。タイル表示では、リストに1枚しかなくても、すべてのカードが折りたたまれた状態で始まります。表示の選択はリストごとに、「要素」ステップではカテゴリーごとに記憶されます。外見をタイル、性格をリストにすれば、次に開いたときもそのままです。"),
  ("p", "<b>作成はまず種類を選ぶことから</b>：「+ バリアントを追加」はタイプを、「+ 記憶を追加」は瞬間か期間かを、「+ ノードを追加」は 11 種類のノードのいずれかを、小さなウィンドウで尋ねます。選んだ種類は以後変わりません。カードには表示されます（アイコンと名前）が、変更はできません。別の種類にするには別のカードを作成してください。"),
 ]),
@@ -503,7 +509,7 @@ G["ja"] = [
 
 UI = {  # fr, en, de, es, zh, ja
  "Guide": ("Guide","Guide","Leitfaden","Guía","指南","ガイド"),
- "Guide de la version avancée": ("Guide de la version avancée","Advanced version guide","Leitfaden der erweiterten Version","Guía de la versión avanzada","高级版指南","詳細版ガイド"),
+ "Guide du mode avancé": ("Guide du mode avancé","Advanced mode guide","Leitfaden des erweiterten Modus","Guía del modo avanzado","高级模式指南","詳細モードガイド"),
  "Précédent": ("Précédent","Previous","Zurück","Anterior","上一页","前へ"),
  "Suivant": ("Suivant","Next","Weiter","Siguiente","下一页","次へ"),
  "Fermer": ("Fermer","Close","Schließen","Cerrar","关闭","閉じる"),

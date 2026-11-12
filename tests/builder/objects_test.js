@@ -67,7 +67,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const unfold = vid => page.evaluate(v => { (S._fold = S._fold || {})["m:memories:" + v] = false; memReveal(v); renderMemories(); }, vid).then(() => page.waitForTimeout(200));
   const rows = vid => page.evaluate(c => [...document.querySelectorAll(c + " [data-axrow=what]")].map(r => ({ sel: r.querySelector("[data-axsel]").value, n: r.querySelector("[data-axsel]").options.length, lab: r.querySelector("[data-axlab]").value, shown: !!r.querySelector("[data-axflag=shown]")?.checked })), card(vid));
 
-  await page.goto(URL, { waitUntil: "load" }); await page.evaluate(() => setMode("advanced"));
+  await page.goto(URL + "?nowelcome", { waitUntil: "load" }); await page.evaluate(() => setMode("advanced"));
   await open(claraO); await page.click("#nav button[data-step=memories]"); await page.waitForTimeout(300);
 
   /* ---- the field, its lazy picker ---- */

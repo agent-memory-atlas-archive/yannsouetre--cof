@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory(dir=str(W)) as tmp:
         def page_for():
             ctx = b.new_context(accept_downloads=True); pg = ctx.new_page()
             pg.on("pageerror", lambda e: errors.append(str(e))); pg.on("dialog", lambda d: (dialogs.append(d.message), d.accept()))
-            pg.goto(BUILDER.as_uri()); return pg
+            pg.goto(BUILDER.as_uri() + "?nowelcome"); return pg
         pg = page_for()
         pg.set_input_files("#fileOpen", str(tmp / "trav.cof")); pg.wait_for_timeout(2500)
         msgs = pg.evaluate("() => runChecks().map(i => [i.sev, i.msg])")
