@@ -84,7 +84,7 @@ A cast travels together, and each character keeps its own looks, voice, presets 
 
 <table>
 <tr>
-<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="The COF builder in its easy version, with Clara Mercier loaded"></a><br><b>Builder</b> — drop photos, a card and a voice sample; get a <code>.cof</code>. Offline, in your browser.</td>
+<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="The COF builder in simple mode: a card, a photo and a voice sample for Clara Mercier"></a><br><b>Builder</b> — drop photos, a card and a voice sample; get a <code>.cof</code>. Offline, in your browser.</td>
 <td width="50%"><a href="https://yannsouetre.github.io/cof/viewer/"><img src="docs/img/cof-explorer.jpg" alt="The COF explorer showing Clara Mercier's presets by language, age and style"></a><br><b>Explorer</b> — open any <code>.cof</code>: presets, looks, voices, poses, rights. Read-only.</td>
 </tr>
 </table>

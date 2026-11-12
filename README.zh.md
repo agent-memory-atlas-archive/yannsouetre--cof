@@ -84,7 +84,7 @@ COF 是一种开放文件格式（`.cof`，一个 ZIP 容器），它把定义�
 
 <table>
 <tr>
-<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="简易版 COF builder，已载入 Clara Mercier"></a><br><b>Builder</b>——拖入照片、一张角色卡和一段声音样本，即可得到一个 <code>.cof</code>。离线运行，就在你的网页浏览器中。</td>
+<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="简易模式下的 COF builder：Clara Mercier 的一张角色卡、一张照片和一段声音样本"></a><br><b>Builder</b>——拖入照片、一张角色卡和一段声音样本，即可得到一个 <code>.cof</code>。离线运行，就在你的网页浏览器中。</td>
 <td width="50%"><a href="https://yannsouetre.github.io/cof/viewer/"><img src="docs/img/cof-explorer.jpg" alt="COF 浏览器按语言、年龄和风格展示 Clara Mercier 的预设"></a><br><b>浏览器</b>——打开任意 <code>.cof</code>：预设、外貌、声音、姿势、权利。只读。</td>
 </tr>
 </table>

@@ -77,7 +77,7 @@ Un casting voyage ensemble, et chaque personnage garde son apparence, sa voix, s
 
 <table>
 <tr>
-<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="Le builder COF en version facile, avec Clara Mercier chargée"></a><br><b>Builder</b> — déposez des photos, une fiche et un extrait de voix ; vous obtenez un <code>.cof</code>. Hors ligne, dans le navigateur.</td>
+<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="Le builder COF en mode simple : une fiche, une photo et un extrait de voix pour Clara Mercier"></a><br><b>Builder</b> — déposez des photos, une fiche et un extrait de voix ; vous obtenez un <code>.cof</code>. Hors ligne, dans le navigateur.</td>
 <td width="50%"><a href="https://yannsouetre.github.io/cof/viewer/"><img src="docs/img/cof-explorer.jpg" alt="L'explorateur COF montrant les presets de Clara Mercier par langue, âge et style"></a><br><b>Explorateur</b> — ouvrez n'importe quel <code>.cof</code> : presets, apparences, voix, poses, droits. Lecture seule.</td>
 </tr>
 </table>

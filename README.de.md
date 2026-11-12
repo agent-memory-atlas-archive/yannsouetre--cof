@@ -84,7 +84,7 @@ Ein Ensemble reist gemeinsam, und jede Figur behält ihr eigenes Aussehen, ihre 
 
 <table>
 <tr>
-<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="Der COF-Builder in der einfachen Version, mit geladener Clara Mercier"></a><br><b>Builder</b> — Fotos, eine Karte und eine Stimmprobe ablegen; eine <code>.cof</code> erhalten. Offline, in Ihrem Browser.</td>
+<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="Der COF-Builder im einfachen Modus: eine Karte, ein Foto und eine Stimmprobe für Clara Mercier"></a><br><b>Builder</b> — Fotos, eine Karte und eine Stimmprobe ablegen; eine <code>.cof</code> erhalten. Offline, in Ihrem Browser.</td>
 <td width="50%"><a href="https://yannsouetre.github.io/cof/viewer/"><img src="docs/img/cof-explorer.jpg" alt="Der COF-Explorer mit den Presets von Clara Mercier nach Sprache, Alter und Stil"></a><br><b>Explorer</b> — jede <code>.cof</code> öffnen: Presets, Aussehen, Stimmen, Posen, Rechte. Nur lesend.</td>
 </tr>
 </table>
