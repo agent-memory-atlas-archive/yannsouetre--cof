@@ -214,6 +214,8 @@ def cmd_import(a):
             sys.stdout.write(PI.inspect(s_))
         return 0
     kinds = [PI.sniff(s_) for s_ in srcs]
+    if len(srcs) == 1 and kinds[0] == "charx":
+        return _import_charx(a, srcs[0], ages)              # Character Card V3 container (1.2.3): card, assets, the way back of our own export
     if len(srcs) == 1 and kinds[0] in ("card-png", "card-json") and not (a.persona or a.no_chats or a.keep_source or a.content or a.apparent or a.original or a.no_avatar or a.card_lang):
         return _import_card(a, srcs[0], ages)                 # a plain card: the 1.0 path, unchanged
     rep = PI.Report()
@@ -300,6 +302,46 @@ def _print_import_report(rep) -> None:
           "(personal use, no redistribution, no training). The conversations are your personal data: memories `visibility: personal`.")
 
 
+def _import_charx(a, src: Path, ages: dict):
+    from . import platform_import as PI
+    from .charx import CharxError, import_charx
+    if len(ages) > 1:
+        print("ERROR  one character: give --age N", file=sys.stderr); return 2
+    age = next(iter(ages.values()), None)
+    dest = Path(a.out) if a.out else Path(PI.folder_name(src.stem))
+    try:
+        res = import_charx(src, dest, age=age, basis="apparent" if a.apparent else "declared", no_avatar=a.no_avatar, real=a.real, lang=a.lang)
+    except PI.ImportStop as e:
+        print(f"STOP   {e}", file=sys.stderr); return e.code
+    except CharxError as e:
+        print(f"ERROR  {e} — nothing written", file=sys.stderr); return 1
+    r = Report()
+    manifest = validate_dir(dest, r, recompute=True)
+    if manifest:
+        (dest / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", "utf-8")
+        from .selfdesc import write_self_description
+        write_self_description(dest, manifest)
+    for x in reversed(res["alerts"]):
+        r.warnings.insert(0, x)
+    if a.json:
+        print(json.dumps({"folder": str(dest), **r.to_dict(), "import": res}, ensure_ascii=False, indent=2))
+        return 1 if r.errors else 0
+    print(f"COF folder created: {dest}")
+    rc = _print_report(r, False)
+    print("\nimport report")
+    for x in res["lines"]:
+        print(f"  {x}")
+    for x in res["restored"]:
+        print(f"  restored: {x}")
+    for x in res["not_restored"]:
+        print(f"  NOT RESTORED  {x}")
+    for x in res["notes"]:
+        print(f"  NOTE   {x}")
+    print("  CHECK  rights: " + ("restored from x_cof.json (the source file's)" if any("permissions" in x for x in res["restored"])
+                                 else "left at the conservative defaults (personal use, no redistribution, no training)") + "; `fictional` and tags.ip are as the card or x_cof.json say — verify them.")
+    return rc
+
+
 def _import_card(a, src: Path, ages: dict):
     if len(ages) > 1:
         print("ERROR  one character: give --age N", file=sys.stderr); return 2
@@ -340,20 +382,43 @@ def cmd_export(a):
         r = resolved(manifest, pid)
         A = asset_index(manifest)
         kp, kd = getattr(a, "keep_personal", False), getattr(a, "keep_dangerous", False)
+        ks, ki = getattr(a, "keep_secrets", False), getattr(a, "keep_intimate", False)
+        if ki and fmt not in ("png", "card", "charx"):
+            print("ERROR  --keep-intimate applies to png, card and charx", file=sys.stderr); return 2
         if fmt in ("png", "card", "charx"):
             if pid not in (manifest.get("presets") or {}):
                 print(f"ERROR  no preset {pid!r} in this file", file=sys.stderr); return 1
+            from .convert import export_hard_rules, export_warnings, hard_rule_errors, is_intimate_image
+            head_id = next((i for i in (first(r, "appearance", "face") or {}).get("images", []) if i in A and A[i].get("subject") == "head" and A[i].get("angle") == "front"), None)
+            owner = {aid: v for v in r.get("appearance", []) for aid in v.get("images") or []}
+            head_intimate = bool(head_id) and is_intimate_image(A.get(head_id), owner.get(head_id))
             rep = Report()
-            validate_dir(d, rep, recompute=False)          # a card leaves the file: never what `cof validate` refuses (minor rules, consent, rights)
-            if rep.errors:
+            validate_dir(d, rep, recompute=False)
+            if rep.errors and getattr(a, "strict", False):        # the 1.2.3 H5-09 behaviour, on request
                 for e in rep.errors:
                     print(f"ERROR  {e}", file=sys.stderr)
-                print(f"not exported: the file is NOT CONFORMANT ({len(rep.errors)} error(s)) — `cof validate` says why", file=sys.stderr)
+                print(f"not exported (--strict): the file is NOT CONFORMANT ({len(rep.errors)} error(s)) — `cof validate` says why", file=sys.stderr)
                 return 1
+            images = fmt == "charx" or (fmt == "png" and bool(head_id) and (ki or not head_intimate))
+            hard = hard_rule_errors(rep.errors) + export_hard_rules(manifest, pid, keep_intimate=ki, images=images)
+            if hard:                                       # minors, consent, rights: never overridable (« permissive, but it warns » stops here)
+                for e in hard:
+                    print(f"ERROR  {e}", file=sys.stderr)
+                print(f"not exported: {len(hard)} hard-rule violation(s) — COF never exports these, whatever the flags", file=sys.stderr)
+                return 1
+            other = [e for e in rep.errors if e not in hard]
+            if other:
+                print(f"WARN   the file does not validate ({len(other)} error(s), none a hard rule) — exported anyway; `cof validate` says why, --strict refuses:")
+                for e in other[:5]:
+                    print(f"WARN     {e}")
+                if len(other) > 5:
+                    print(f"WARN     … {len(other) - 5} more")
+            for w in export_warnings(manifest, pid):
+                print(f"WARN   {w}")
         if fmt in ("png", "card"):
             from .convert import preset_card
             try:
-                card, info = preset_card(d, manifest, pid, keep_personal=kp, keep_dangerous=kd)
+                card, info = preset_card(d, manifest, pid, keep_personal=kp, keep_dangerous=kd, keep_secrets=ks)
             except ValueError as e:
                 print(f"ERROR  {e}", file=sys.stderr); return 1
             gone = info["payloads_removed"]                # an old card may still carry a user's chat: it never leaves with an export (hunt H1-12)
@@ -361,7 +426,12 @@ def cmd_export(a):
                 print("WARN   not exported: a user's personal data in the card (data.extensions." + ", data.extensions.".join(gone) + ")")
             _print_card_info(info)
         if fmt == "png":
-            head = next((A[i]["path"] for i in (first(r, "appearance", "face") or {}).get("images", []) if i in A and A[i].get("subject") == "head" and A[i].get("angle") == "front"), None)
+            head = A[head_id]["path"] if head_id else None
+            if head and head_intimate and not ki:
+                print("WARN   left out: the front head image (an intimate or nude image) — the PNG card carries a grey placeholder; --keep-intimate uses it")
+                head = None
+            elif head and head_intimate:
+                print("WARN   included on request: the front head image is an intimate or nude image (--keep-intimate) — share this card knowingly")
             if head and head.lower().endswith(".png"):
                 png = (d / head).read_bytes()
             else:
@@ -369,7 +439,7 @@ def cmd_export(a):
                     png = _placeholder_png(d / head if head else None)
                 except ValueError as e:
                     print(f"ERROR  {e}", file=sys.stderr); return 1
-                if not head:
+                if not head_id:
                     print("WARN   this preset has no front head image: the PNG card carries a grey placeholder")
             out = out or Path(f"{_fname(manifest)}.png")
             out.write_bytes(write_card_to_png(png, card))
@@ -382,7 +452,7 @@ def cmd_export(a):
         elif fmt == "agent":
             from .convert import export_agent
             out = out or Path(f"{_fname(manifest)}-agent")
-            done = export_agent(d, out, pid, keep_personal=getattr(a, "keep_personal", False), keep_dangerous=getattr(a, "keep_dangerous", False), keep_secrets=getattr(a, "keep_secrets", False))
+            done = export_agent(d, out, pid, keep_personal=kp, keep_dangerous=kd, keep_secrets=ks)
             print(f"skills: {', '.join(done['skills']) or '—'} · memory files: {len(done['memories'])} · memories (nodes): {done.get('memory_nodes', 0)} · psyche (nodes): {done.get('psyche_nodes', 0)} · documents: {len(done['documents'])}")
             if done.get("personal_dropped") or done.get("psyche_personal_dropped"):
                 print(f"personal memories not exported: {done.get('personal_dropped', 0)}, personal psyche nodes: {done.get('psyche_personal_dropped', 0)} (--keep-personal exports them)")
@@ -393,7 +463,7 @@ def cmd_export(a):
         elif fmt == "hermes":
             from .agents import export_hermes
             out = out or Path(f"{_fname(manifest)}-hermes")
-            done = export_hermes(d, out, pid, keep_personal=getattr(a, "keep_personal", False), keep_dangerous=getattr(a, "keep_dangerous", False), keep_secrets=getattr(a, "keep_secrets", False))
+            done = export_hermes(d, out, pid, keep_personal=kp, keep_dangerous=kd, keep_secrets=ks)
             print(f"Hermes profile: SOUL.md · memories/MEMORY.md {done['hermes_memory_entries']} entries, {done['hermes_memory_chars']} chars"
                   + (f" ({done['hermes_memory_dropped']} memories left in the .cof: the host caps MEMORY.md)" if done['hermes_memory_dropped'] else "")
                   + f" · skills: {', '.join(done['skills']) or '—'} · psyche (nodes): {done.get('psyche_nodes', 0)}")
@@ -407,18 +477,18 @@ def cmd_export(a):
             out = out or Path(f"{_fname(manifest)}.card.json")
             out.write_text(json.dumps(card, ensure_ascii=False, indent=2), "utf-8")
         elif fmt == "charx":
-            from .convert import export_charx
+            from .convert import HardRule, export_charx
             out = out or Path(f"{_fname(manifest)}.charx")
             try:
-                done = export_charx(d, out, pid, keep_personal=kp, keep_dangerous=kd, source_name=src.name)
+                done = export_charx(d, out, pid, keep_personal=kp, keep_dangerous=kd, source_name=src.name, keep_secrets=ks, keep_intimate=ki)
+            except HardRule as e:
+                print(f"ERROR  {e}", file=sys.stderr); return 1
             except ValueError as e:
                 print(f"ERROR  {e}", file=sys.stderr); return 1
             if done["payloads_removed"]:
                 print("WARN   not exported: a user's personal data in the card (data.extensions." + ", data.extensions.".join(done["payloads_removed"]) + ")")
             _print_card_info(done)
             print(f"CHARX: card.json · {done['images']} image(s) · lorebook: {done['memory_entries']} memory entries"
-                  + (f" ({done['personal_dropped']} personal and {done['secret_dropped']} secret memories left out)" if done["personal_dropped"] or done["secret_dropped"] else "")
-                  + (f" · {done['images_withheld']} image(s) withheld (intimate or nude)" if done["images_withheld"] else "")
                   + " · not carried: " + ", ".join(done["not_carried"]) + " (x_cof.json)")
         else:
             print(f"unsupported format: {fmt}", file=sys.stderr)
@@ -427,15 +497,52 @@ def cmd_export(a):
     return 0
 
 
+def _plural(n: int, what: str) -> str:
+    return f"{n} {what}" if n == 1 else f"{n} {what[:-1] + 'ies' if what.endswith('y') else what + 's'}"
+
+
 def _print_card_info(info: dict) -> None:
-    """What a card / png / charx export did with the psyche (H5-09)."""
+    """What a card / png / charx export did with the psyche and the memories (H5-09), and the two warnings of « permissive,
+    but it warns »: one line for what was left out (and the flag that includes it), one for what was included on request."""
     if info.get("skeleton"):
         print("NOTE   the preset's personality is free text (or none): a card was built from it — name, description, greeting")
     if info.get("psyche_nodes"):
         print(f"psyche: {len(info['psyche_nodes'])} node(s) rendered into data.personality (« Who she is »), ids in data.extensions.cof.psyche_nodes")
     lo = info.get("psyche_left_out") or {}
-    if lo:
-        print("psyche nodes left out: " + ", ".join(f"{k} {v}" for k, v in lo.items()) + " (--keep-personal / --keep-dangerous export the first two; secret nodes never)")
+    left, forced = [], []
+    def part(n_mem: int, n_psy: int, what: str) -> str:
+        bits = ([_plural(n_mem, "memory")] if n_mem else []) + ([_plural(n_psy, "psyche node")] if n_psy else [])
+        return f"{what} " + " and ".join(bits)
+    if info.get("personal_dropped") or lo.get("personal"):
+        left.append(part(info.get("personal_dropped", 0), lo.get("personal", 0), "personal") + " (--keep-personal)")
+    if lo.get("dangerous"):
+        left.append(part(0, lo["dangerous"], "dangerous") + " (--keep-dangerous)")
+    if info.get("secret_dropped") or lo.get("secret"):
+        left.append(part(info.get("secret_dropped", 0), lo.get("secret", 0), "secret") + " (--keep-secrets)")
+    if info.get("explicit_dropped") or info.get("images_withheld"):
+        bits = ([_plural(info["images_withheld"], "intimate or nude image")] if info.get("images_withheld") else []) + \
+               ([_plural(info["explicit_dropped"], "explicit memory")] if info.get("explicit_dropped") else [])
+        left.append(" and ".join(bits) + (" (a minor preset: never)" if info.get("minor") else " (--keep-intimate)"))
+    if lo.get("inappropriate"):
+        left.append(_plural(lo["inappropriate"], "inappropriate psyche node") + " (a minor preset: never)")
+    if lo.get("contradictions"):
+        left.append(_plural(lo["contradictions"], "contradiction") + " that lost a side")
+    if left:
+        print("WARN   left out: " + "; ".join(left))
+    pk = info.get("psyche_kept_on_request") or {}
+    ko = info.get("kept_on_request") or {}
+    if pk.get("personal") or ko.get("personal_memories"):
+        forced.append(part(ko.get("personal_memories", 0), pk.get("personal", 0), "personal") + " (a user's data)")
+    if pk.get("dangerous"):
+        forced.append(part(0, pk["dangerous"], "dangerous"))
+    if pk.get("secret") or ko.get("secret_memories"):
+        forced.append(part(ko.get("secret_memories", 0), pk.get("secret", 0), "secret") + " (marked: the character never reveals them)")
+    if ko.get("intimate_images") or ko.get("explicit_memories"):
+        bits = ([_plural(ko["intimate_images"], "intimate or nude image")] if ko.get("intimate_images") else []) + \
+               ([_plural(ko["explicit_memories"], "explicit memory")] if ko.get("explicit_memories") else [])
+        forced.append(" and ".join(bits))
+    if forced:
+        print("WARN   included on request: " + "; ".join(forced) + " — this export carries them: share it knowingly")
 
 
 def cmd_merge(a):
@@ -888,7 +995,7 @@ def main(argv=None) -> int:
     s = sub.add_parser("tokens", help="token estimate per block"); s.add_argument("path"); s.set_defaults(fn=cmd_tokens)
     s = sub.add_parser("embed-text", help="write a text (.md/.txt) into a PNG as iTXt 'Description' — readable by the builder (personality + appearance)"); s.add_argument("png"); s.add_argument("text"); s.add_argument("-o", "--out"); s.set_defaults(fn=cmd_embed_text)
     s = sub.add_parser("read-text", help="show the descriptive text embedded in an image (PNG/JPEG: iTXt, XMP, EXIF)"); s.add_argument("image"); s.set_defaults(fn=cmd_read_text)
-    s = sub.add_parser("import", help="a character card (PNG/JSON, V1/V2/V3), or a platform export — Character.AI through CAI Tools or PersonaText, SillyTavern, Oobabooga, the official zip (RFC 0006): the character, and each conversation as one personal memory")
+    s = sub.add_parser("import", help="a character card (PNG/JSON, V1/V2/V3), a CHARX (Character Card V3 container: card, icon, expressions, backgrounds, lorebook; the way back of `cof export --format charx`), or a platform export — Character.AI through CAI Tools or PersonaText, SillyTavern, Oobabooga, the official zip (RFC 0006): the character, and each conversation as one personal memory")
     s.add_argument("src", nargs="+", help="files, zips or folders; several files of one character make one COF")
     s.add_argument("-o", "--out", help="output folder (a parent folder when several characters are found)")
     s.add_argument("--age", action="append", metavar="N|NAME=N", help="the character's age (years) — required to keep an avatar; NAME=N for one of several characters")
@@ -905,7 +1012,7 @@ def main(argv=None) -> int:
     s.add_argument("--inspect", action="store_true", help="print the structure of the files with every value redacted (to share an unknown export's shape), write nothing")
     s.add_argument("--keep-png", action="store_true", help="plain card import: keep the PNG as the head.front view")
     s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_import)
-    s = sub.add_parser("export", help="folder/.cof → png | soul | card | charx (Character Card V3 container: card.json, icon, expressions, background, lorebook with the canon memories, x_cof.json) | agent (OpenClaw-style workspace: AGENTS.md, SOUL.md, IDENTITY.md, MEMORY.md, skills/, memories) | hermes (a Hermes Agent profile: SOUL.md, memories/MEMORY.md in § entries, skills/) — from the default preset or --preset; png, card and charx carry the psyche as « Who she is » in data.personality"); s.add_argument("src"); s.add_argument("--format", choices=["png", "soul", "card", "charx", "agent", "hermes"], required=True); s.add_argument("-o", "--out"); s.add_argument("--preset"); s.add_argument("--keep-personal", action="store_true", help="agent, hermes, png, card, charx: also export `visibility: personal` memories and psyche nodes (dropped by default)"); s.add_argument("--keep-dangerous", action="store_true", help="agent, hermes, png, card, charx: also render psyche nodes of risk `dangerous` (dropped by default: an agent acts — RFC 0004 § 3 septies)"); s.add_argument("--keep-secrets", action="store_true", help="agent / hermes: also write memories of `disclosure: secret` (left out by default: an agent talks); AGENTS.md (Hermes: SOUL.md) then says they are never revealed"); s.set_defaults(fn=cmd_export)
+    s = sub.add_parser("export", help="folder/.cof → png | soul | card | charx (Character Card V3 container: card.json, icon, expressions, background, lorebook with the canon memories, x_cof.json) | agent (OpenClaw-style workspace: AGENTS.md, SOUL.md, IDENTITY.md, MEMORY.md, skills/, memories) | hermes (a Hermes Agent profile: SOUL.md, memories/MEMORY.md in § entries, skills/) — from the default preset or --preset; png, card and charx carry the psyche as « Who she is » in data.personality"); s.add_argument("src"); s.add_argument("--format", choices=["png", "soul", "card", "charx", "agent", "hermes"], required=True); s.add_argument("-o", "--out"); s.add_argument("--preset"); s.add_argument("--keep-personal", action="store_true", help="agent, hermes, png, card, charx: also export `visibility: personal` memories and psyche nodes (dropped by default)"); s.add_argument("--keep-dangerous", action="store_true", help="agent, hermes, png, card, charx: also render psyche nodes of risk `dangerous` (dropped by default: an agent acts — RFC 0004 § 3 septies)"); s.add_argument("--keep-secrets", action="store_true", help="agent / hermes: also write memories of `disclosure: secret` (left out by default: an agent talks); AGENTS.md (Hermes: SOUL.md) then says they are never revealed; png / card / charx: also render secret psyche nodes (and, charx, secret memories in the lorebook), marked `secret` with one line saying the character never reveals them"); s.add_argument("--keep-intimate", action="store_true", help="png, card, charx: also write images of an intimate variant or flagged nude, and (charx) explicit memories in the lorebook — left out by default; refused for a minor preset or one of unknown age (hard rule 1), whatever the flags"); s.add_argument("--strict", action="store_true", help="png, card, charx: refuse a file `cof validate` refuses (by default only hard-rule violations — minors, real persons' consent, licensed characters' rights — stop the export; other errors are warnings)"); s.set_defaults(fn=cmd_export)
     s = sub.add_parser("migrate", help="folder v0.2 … v0.5 → v1.0; --psyche converts the 1.0 lists (goals, fears, values, behaviours) into psyche nodes (1.2)"); s.add_argument("dir"); s.add_argument("--psyche", action="store_true", help="write psyche nodes from psyche.json goals / fears / values and the card's cof.goals / cof.fears / cof.behavior (the lists stay); idempotent"); s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_migrate)
     s = sub.add_parser("merge", help="merge several .cof files/folders (same name, nickname, fictional status and morphology class ⇒ same identity, otherwise multiple identities)"); s.add_argument("sources", nargs="+"); s.add_argument("-o", "--out", required=True); s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_merge)
     s = sub.add_parser("extract", help="extract a preset, a character (--identity), or the presets carrying one or more tags (intersection), into a lighter COF folder"); s.add_argument("src"); g = s.add_mutually_exclusive_group(required=True); g.add_argument("--preset"); g.add_argument("--identity", help="one character: all its presets, elements, files and rights"); g.add_argument("--tag", action="append", help="repeatable: --tag english --tag age-12"); s.add_argument("-o", "--out", required=True); s.add_argument("--json", action="store_true"); s.add_argument("--all-audiences", "--no-intimate", dest="no_intimate", action="store_true", help="all-audiences slice: drop intimate / nude variants and the media of explicit memories (gist kept), allowSexualUsage = false"); s.add_argument("--keep-personal", action="store_true", help="keep `visibility: personal` memories and psyche nodes (a user's data; dropped by default)"); s.add_argument("--no-risk", action="store_true", help="risk purge (RFC 0004 § 3 septies): drop psyche nodes of risk `inappropriate` and `dangerous` (and the contradictions that lose a side); separate from --all-audiences"); s.set_defaults(fn=cmd_extract)
