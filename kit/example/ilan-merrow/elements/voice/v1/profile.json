@@ -1,0 +1,49 @@
+{
+  "canonical": {
+    "gender_presentation": "androgynous",
+    "age_perceived": "20s",
+    "accent": "",
+    "pitch": {
+      "range": "medium",
+      "f0_median_hz": 160
+    },
+    "rate": "slow-medium",
+    "loudness": "soft",
+    "timbre": [
+      "breathy",
+      "soft",
+      "light"
+    ],
+    "expressivity": "moderate"
+  },
+  "speech_style": {
+    "register": "neutral",
+    "fillers": [],
+    "laugh": "",
+    "pauses": "short"
+  },
+  "emotion_range": [
+    "neutral",
+    "tenderness",
+    "sadness"
+  ],
+  "samples": [],
+  "kit": {
+    "kind": "described",
+    "rendered": false,
+    "note": {
+      "en": "Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.",
+      "fr": "Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."
+    },
+    "sample_text": {
+      "en": "Hello, nice to meet you. Take your time: I'm listening.",
+      "fr": "Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."
+    },
+    "tags": [
+      "adult",
+      "androgynous",
+      "soft"
+    ],
+    "license": "CC0-1.0"
+  }
+}

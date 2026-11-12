@@ -1,0 +1,219 @@
+{
+  "cof": "1.0",
+  "id": "01K9KT3XMPK2NMRW5ZQ8B4VCDE",
+  "name": "Ilan Merrow",
+  "summary": "Cartographe indépendant·e de lieux imaginaires, 34 ans ; fictif, construit uniquement avec le kit de médias types. / Freelance cartographer of imaginary places, 34; fictional, built only from the placeholder media kit.",
+  "fictional": true,
+  "morphology": {
+    "class": "human",
+    "species": "human"
+  },
+  "languages": [
+    "en",
+    "fr"
+  ],
+  "tags": {
+    "auto": [
+      "adult",
+      "human"
+    ],
+    "manual": [
+      "fiction",
+      "example",
+      "placeholder-kit"
+    ],
+    "content": [
+      "none"
+    ],
+    "ip": {
+      "original": true,
+      "franchise": null,
+      "based_on": null
+    }
+  },
+  "elements": {
+    "personality": {
+      "variants": {
+        "p1": {
+          "kind": "card",
+          "label": "Ilan Merrow",
+          "card": "elements/personality/p1/card.json",
+          "language": "en"
+        }
+      }
+    },
+    "appearance": {
+      "variants": {
+        "f1": {
+          "kind": "face",
+          "label": "Portrait (kit, flat)",
+          "images": [
+            "a-appearance-f1-head-front-webp"
+          ],
+          "style": "cartoon",
+          "age": {
+            "value": 34,
+            "unit": "years",
+            "basis": "apparent"
+          }
+        },
+        "b1": {
+          "kind": "body",
+          "label": "Full body (kit, flat)",
+          "images": [
+            "a-appearance-b1-body-front-webp"
+          ],
+          "style": "cartoon",
+          "age": {
+            "value": 34,
+            "unit": "years",
+            "basis": "apparent"
+          }
+        },
+        "e1": {
+          "kind": "environment",
+          "use": "background",
+          "label": "Cosy living room (kit) / Salon chaleureux (kit)",
+          "style": "cartoon",
+          "images": [
+            "a-appearance-e1-background-webp"
+          ]
+        }
+      }
+    },
+    "voice": {
+      "variants": {
+        "v1": {
+          "kind": "described",
+          "label": "Soft, androgynous (20s) — description only",
+          "language": "en",
+          "profile": "elements/voice/v1/profile.json"
+        }
+      }
+    }
+  },
+  "presets": {
+    "default": {
+      "label": "Default",
+      "slots": {
+        "personality": [
+          "p1"
+        ],
+        "appearance": [
+          "f1",
+          "b1",
+          "e1"
+        ],
+        "voice": [
+          "v1"
+        ]
+      },
+      "style": "cartoon",
+      "age_override": {
+        "value": 34,
+        "unit": "years",
+        "basis": "apparent"
+      },
+      "primary_image": "a-appearance-b1-body-front-webp"
+    }
+  },
+  "default_preset": "default",
+  "priorities": {
+    "visual": [
+      "identity_weights",
+      "images",
+      "avatar",
+      "descriptive"
+    ],
+    "voice": [
+      "samples",
+      "described"
+    ]
+  },
+  "assets": [
+    {
+      "id": "a-appearance-f1-head-front-webp",
+      "path": "elements/appearance/f1/head.front.webp",
+      "role": "view",
+      "mediaType": "image/webp",
+      "bytes": 5022,
+      "sha256": "0afff6e1bcc560cacad6a4fd93e28deee52a7a168e348b5ff3e9abef14529bd7",
+      "width": 512,
+      "height": 512,
+      "license": "CC0-1.0",
+      "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicMedia",
+      "generator": "cof-placeholder-kit/1.0.0 (kit/gen_kit.py)",
+      "subject": "head",
+      "angle": "front",
+      "framing": "bust",
+      "style": "cartoon"
+    },
+    {
+      "id": "a-appearance-b1-body-front-webp",
+      "path": "elements/appearance/b1/body.front.webp",
+      "role": "view",
+      "mediaType": "image/webp",
+      "bytes": 5968,
+      "sha256": "12501d04579239d558a535ab1ef303964d7d7192064e2289a965d549818bff52",
+      "width": 256,
+      "height": 512,
+      "license": "CC0-1.0",
+      "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicMedia",
+      "generator": "cof-placeholder-kit/1.0.0 (kit/gen_kit.py)",
+      "subject": "body",
+      "angle": "front",
+      "framing": "full",
+      "style": "cartoon"
+    },
+    {
+      "id": "a-appearance-e1-background-webp",
+      "path": "elements/appearance/e1/background.webp",
+      "role": "environment",
+      "mediaType": "image/webp",
+      "bytes": 10970,
+      "sha256": "3adab2eeb59e2935065edb2b74ca4394dca822568123ec55ed60b9871d69f0b7",
+      "width": 1280,
+      "height": 720,
+      "license": "CC0-1.0",
+      "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicMedia",
+      "generator": "cof-placeholder-kit/1.0.0 (kit/gen_kit.py)"
+    }
+  ],
+  "rights": {
+    "permissions": {
+      "avatarPermission": "everyone",
+      "commercialUsage": "personalProfit",
+      "modification": "allowModification",
+      "allowRedistribution": true,
+      "creditNotation": "required",
+      "allowExcessivelyViolentUsage": false,
+      "allowSexualUsage": false,
+      "allowPoliticalOrReligiousUsage": false,
+      "allowAntisocialOrHateUsage": false,
+      "allowVoiceCloning": false,
+      "allowTraining": "none",
+      "allowImpersonationOfRealPerson": false,
+      "ageRating": "PEGI-3",
+      "minUserAge": 0,
+      "aiDisclosure": true
+    },
+    "consent": null
+  },
+  "provenance": {
+    "created": "2026-11-12T12:00:00Z",
+    "modified": "2026-11-12T12:00:00Z",
+    "generator": "cof-placeholder-kit/1.0.0 (kit/gen_kit.py)",
+    "source": [],
+    "c2pa": null,
+    "signatures": []
+  },
+  "metadata": {
+    "@context": {
+      "dc": "http://purl.org/dc/elements/1.1/"
+    },
+    "dc:creator": [
+      "Yann Souetre"
+    ],
+    "dc:rights": "CC-BY-4.0 (character, text); CC0-1.0 (kit images)"
+  }
+}

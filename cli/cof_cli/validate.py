@@ -913,7 +913,8 @@ def auto_tags(manifest: dict) -> list[str]:
         at.add("multi-identity")
     st = (P.get(default_preset_id(manifest) or "") or {}).get("style")
     if st:
-        at.add(f"style-{st}")
+        # same slug as the builder: `other:duotone` -> `style-other-duotone` (the tag pattern has no colon)
+        at.add("style-" + (re.sub(r"[^a-z0-9]+", "-", str(st).lower()).strip("-") or "x"))
     return sorted(x for x in at if x)
 
 
