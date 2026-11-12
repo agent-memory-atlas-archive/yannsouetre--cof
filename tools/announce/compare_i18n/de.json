@@ -872,6 +872,40 @@
      ]
     },
     {
+     "name": "Gewichtete Auswahl von Erinnerungen und Knoten",
+     "sub": "was das Modell für diesen Moment erhält, für jeden Host spezifiziert",
+     "cells": [
+      [
+       "y",
+       "1.2.3"
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       "der Abruf ist Sache des Dienstes, nicht der Datei"
+      ],
+      [
+       "n",
+       ""
+      ]
+     ]
+    },
+    {
      "name": "Rückschreiben des Erlebten",
      "sub": "der Host fügt der Datei Erinnerungen hinzu",
      "cells": [
@@ -1360,6 +1394,74 @@
      ]
     },
     {
+     "name": "Psyche im Karten-Export getragen",
+     "sub": "die PNG- und .charx-Exporte geben die Psyche als Text wieder",
+     "cells": [
+      [
+       "y",
+       "1.2.3 · 29. Nov. 2026"
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ]
+     ]
+    },
+    {
+     "name": ".charx-Export und -Import",
+     "sub": "",
+     "cells": [
+      [
+       "y",
+       "1.2.3 (cof-cli) · 1.4 (Builder)"
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "y",
+       "es ist .charx"
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ]
+     ]
+    },
+    {
      "name": "Selbstbeschreibende Datei",
      "sub": "eine Notiz im Inneren, die sagt, was sie enthält",
      "cells": [
@@ -1501,108 +1603,6 @@
    "name": "Für COF geplant",
    "soon": true,
    "rows": [
-    {
-     "name": "Psyche im Karten-Export getragen",
-     "sub": "die PNG- und .charx-Exporte geben die Psyche als Text wieder",
-     "cells": [
-      [
-       "g",
-       "1.2.3 · 29. Nov. 2026"
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ]
-     ]
-    },
-    {
-     "name": ".charx-Export und -Import",
-     "sub": "",
-     "cells": [
-      [
-       "g",
-       "1.2.3 (cof-cli) · 1.4 (Builder)"
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "y",
-       "es ist .charx"
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ]
-     ]
-    },
-    {
-     "name": "Gewichtete Auswahl von Erinnerungen und Knoten",
-     "sub": "was das Modell für diesen Moment erhält, für jeden Host spezifiziert",
-     "cells": [
-      [
-       "g",
-       "1.2.3"
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       "der Abruf ist Sache des Dienstes, nicht der Datei"
-      ],
-      [
-       "n",
-       ""
-      ]
-     ]
-    },
     {
      "name": "Ein Referenz-Player",
      "sub": "sprechen, auswählen, illustrieren, Erlebtes in die Datei zurückschreiben",
@@ -1848,7 +1848,7 @@
  "cards_not": [
   {
    "t": "In ein einziges PNG passen",
-   "p": "Eine Karte ist ein Bild, das man überall posten kann, und sie bleibt ein Bild. Eine <code>.cof</code> ist ein Archiv. Sie <em>exportiert</em> ein <code>ccv3</code>-PNG (und bald eine <code>.charx</code>), aber die Datei selbst braucht ein Tool, das ZIPs öffnet — das kann jedes."
+   "p": "Eine Karte ist ein Bild, das man überall posten kann, und sie bleibt ein Bild. Eine <code>.cof</code> ist ein Archiv. Sie <em>exportiert</em> ein <code>ccv3</code>-PNG und eine <code>.charx</code>, aber die Datei selbst braucht ein Tool, das ZIPs öffnet — das kann jedes."
   },
   {
    "t": "Den Agenten ausführen",

@@ -872,6 +872,40 @@
      ]
     },
     {
+     "name": "Sélection pondérée des souvenirs et des nœuds",
+     "sub": "ce que le modèle reçoit pour ce moment, spécifié pour tout hôte",
+     "cells": [
+      [
+       "y",
+       "1.2.3"
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       "le rappel relève du service, pas du fichier"
+      ],
+      [
+       "n",
+       ""
+      ]
+     ]
+    },
+    {
      "name": "Retour dans le fichier du vécu",
      "sub": "l'hôte ajoute des souvenirs au fichier",
      "cells": [
@@ -1360,6 +1394,74 @@
      ]
     },
     {
+     "name": "Psyché transportée par l'export en carte",
+     "sub": "les exports PNG et .charx rendent la psyché en texte",
+     "cells": [
+      [
+       "y",
+       "1.2.3 · 29 nov. 2026"
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ]
+     ]
+    },
+    {
+     "name": "Export et import .charx",
+     "sub": "",
+     "cells": [
+      [
+       "y",
+       "1.2.3 (cof-cli) · 1.4 (builder)"
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "y",
+       "c'est .charx"
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ]
+     ]
+    },
+    {
      "name": "Fichier autodescriptif",
      "sub": "une note interne qui dit ce qu'il contient",
      "cells": [
@@ -1501,108 +1603,6 @@
    "name": "Prévu pour COF",
    "soon": true,
    "rows": [
-    {
-     "name": "Psyché transportée par l'export en carte",
-     "sub": "les exports PNG et .charx rendent la psyché en texte",
-     "cells": [
-      [
-       "g",
-       "1.2.3 · 29 nov. 2026"
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ]
-     ]
-    },
-    {
-     "name": "Export et import .charx",
-     "sub": "",
-     "cells": [
-      [
-       "g",
-       "1.2.3 (cof-cli) · 1.4 (builder)"
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "y",
-       "c'est .charx"
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ]
-     ]
-    },
-    {
-     "name": "Sélection pondérée des souvenirs et des nœuds",
-     "sub": "ce que le modèle reçoit pour ce moment, spécifié pour tout hôte",
-     "cells": [
-      [
-       "g",
-       "1.2.3"
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       "le rappel relève du service, pas du fichier"
-      ],
-      [
-       "n",
-       ""
-      ]
-     ]
-    },
     {
      "name": "Un player de référence",
      "sub": "converser, choisir, illustrer, réécrire le vécu dans le fichier",
@@ -1848,7 +1848,7 @@
  "cards_not": [
   {
    "t": "Tenir dans un seul PNG",
-   "p": "Une carte est une image que l'on peut publier partout, et elle reste une image. Un <code>.cof</code> est une archive. Il <em>exporte</em> un PNG <code>ccv3</code> (et bientôt un <code>.charx</code>), mais le fichier lui-même demande un outil qui ouvre les ZIP — tous le font."
+   "p": "Une carte est une image que l'on peut publier partout, et elle reste une image. Un <code>.cof</code> est une archive. Il <em>exporte</em> un PNG <code>ccv3</code> et un <code>.charx</code>, mais le fichier lui-même demande un outil qui ouvre les ZIP — tous le font."
   },
   {
    "t": "Exécuter l'agent",
