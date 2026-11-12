@@ -60,13 +60,93 @@ def read_card_from_png(data: bytes) -> dict:
     raise ValueError("no character card ('chara'/'ccv3' chunks) in this PNG")
 
 
+PNG_KEEP = (b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"gAMA", b"sRGB", b"iCCP")   # the image itself and its colour chunks
+
+
+def png_clean(png: bytes) -> bytes:
+    """The PNG rebuilt from its critical chunks (IHDR, PLTE, IDAT, IEND) and colour chunks (tRNS, gAMA, sRGB, iCCP) only:
+    every text, metadata or private chunk goes — an old card (tEXt / iTXt / zTXt `chara`, `ccv3`, `Chara`…), a
+    generator's prompt (`parameters`), EXIF (eXIf), XMP (iTXt), an animation (review 13 Nov., CB-02)."""
+    chunks = [(t, b) for t, b in png_chunks(png) if t in PNG_KEEP]
+    if not chunks or chunks[0][0] != b"IHDR":
+        raise ValueError("not a PNG image (no IHDR chunk first)")
+    if chunks[-1][0] != b"IEND":
+        chunks.append((b"IEND", b""))
+    return png_build(chunks)
+
+
+def _jpeg_clean(data: bytes) -> bytes:
+    """A JPEG without its metadata segments: APP1–APP15 (EXIF, XMP, IPTC, maker notes…) and COM go, except APP2
+    `ICC_PROFILE` (the colour profile) and APP14 `Adobe` (the colour transform a decoder needs); APP0 (JFIF) and every
+    image segment stay; from the start of scan on, the bytes are copied as they are."""
+    if data[:2] != b"\xff\xd8":
+        raise ValueError("not a JPEG image")
+    out, p = bytearray(b"\xff\xd8"), 2
+    while p + 4 <= len(data):
+        if data[p] != 0xFF:
+            raise ValueError("JPEG: unexpected byte between segments")
+        marker = data[p + 1]
+        if marker == 0xFF:                       # fill byte
+            p += 1; continue
+        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+            out += data[p:p + 2]; p += 2; continue
+        if marker == 0xDA or marker == 0xD9:      # start of scan (or an early end): the rest as it is
+            out += data[p:]
+            return bytes(out)
+        ln = struct.unpack(">H", data[p + 2:p + 4])[0]
+        seg = data[p:p + 2 + ln]
+        body = data[p + 4:p + 2 + ln]
+        drop = (0xE1 <= marker <= 0xEF and not (marker == 0xE2 and body.startswith(b"ICC_PROFILE\x00"))
+                and not (marker == 0xEE and body.startswith(b"Adobe"))) or marker == 0xFE
+        if not drop:
+            out += seg
+        p += 2 + ln
+    raise ValueError("JPEG: no start of scan")
+
+
+def _webp_clean(data: bytes) -> bytes:
+    """A WebP without its EXIF and XMP chunks (RIFF chunks `EXIF`, `XMP `), the VP8X flags and the RIFF size updated."""
+    if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        raise ValueError("not a WebP image")
+    out, p = [], 12
+    while p + 8 <= len(data):
+        fourcc, size = data[p:p + 4], struct.unpack("<I", data[p + 4:p + 8])[0]
+        chunk = data[p:p + 8 + size + (size & 1)]
+        if len(chunk) < 8 + size:
+            raise ValueError("WebP: truncated chunk")
+        if fourcc not in (b"EXIF", b"XMP "):
+            out.append(bytearray(chunk))
+        p += 8 + size + (size & 1)
+    for c in out:
+        if c[:4] == b"VP8X" and len(c) >= 9:
+            c[8] &= ~0x0C & 0xFF                  # flags: EXIF (0x08) and XMP (0x04) no longer present
+    body = b"WEBP" + b"".join(bytes(c) for c in out)
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+def strip_image_metadata(data: bytes) -> tuple[bytes, str | None]:
+    """(image without its metadata, None) for PNG, JPEG and WebP (CB-02); (data unchanged, a note) for any other format
+    or an image whose structure is not understood — never a failure: the caller says what it could not strip."""
+    try:
+        if data.startswith(PNG_SIG):
+            return png_clean(data), None
+        if data[:3] == b"\xff\xd8\xff":
+            return _jpeg_clean(data), None
+        if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+            return _webp_clean(data), None
+    except (ValueError, struct.error, IndexError) as e:
+        return data, f"metadata not stripped ({e})"
+    return data, "metadata not stripped (not a PNG, JPEG or WebP image)"
+
+
 def write_card_to_png(png: bytes, card: dict) -> bytes:
-    """Embed both 'ccv3' (V3) and 'chara' (V2 downgrade) chunks, replacing existing ones."""
+    """The PNG rebuilt from its image chunks only (png_clean: no old card, prompt, EXIF or XMP survives — CB-02), then
+    both 'ccv3' (V3) and 'chara' (V2 downgrade) chunks of `card`."""
     v3 = {**card, "spec": "chara_card_v3", "spec_version": "3.0"}
     v2 = {"spec": "chara_card_v2", "spec_version": "2.0", "data": {k: v for k, v in card.get("data", {}).items()
           if k not in ("assets", "nickname", "creator_notes_multilingual", "source", "group_only_greetings",
                        "creation_date", "modification_date")}}
-    chunks = [(t, b) for t, b in png_chunks(png) if not (t == b"tEXt" and (b.startswith(b"chara\x00") or b.startswith(b"ccv3\x00")))]
+    chunks = list(png_chunks(png_clean(png)))
     iend = chunks.pop()  # IEND
     for key, obj in (("chara", v2), ("ccv3", v3)):
         body = key.encode() + b"\x00" + base64.b64encode(json.dumps(obj, ensure_ascii=False).encode("utf-8"))
@@ -238,10 +318,11 @@ def strip_card_payloads(card: dict) -> list[str]:
 
 
 def card_to_cof_dir(card: dict, dest: Path, *, png: bytes | None = None, age: int | None = None,
-                    fictional: bool = True, language: str = "en", removed: list | None = None) -> Path:
+                    fictional: bool = True, language: str = "en", removed: list | None = None, original: bool = False) -> Path:
     """Character Card (V2/V3) → v0.3 directory: elements.personality.p1 (+ face.f1 from the PNG) + preset 'default'.
     The card is copied without its CARD_PAYLOADS (strip_card_payloads, on a copy: the caller's dict is untouched); the
-    keys left out are appended to `removed` when given, for the caller to say so."""
+    keys left out are appended to `removed` when given, for the caller to say so. An imported card is of unknown origin:
+    tags.ip.original is false unless the user says it is theirs (`original`, --original; review 13 Nov., CB-13)."""
     card = copy.deepcopy(card)
     gone = strip_card_payloads(card)
     if removed is not None:
@@ -258,7 +339,7 @@ def card_to_cof_dir(card: dict, dest: Path, *, png: bytes | None = None, age: in
     v3["data"]["group_only_greetings"] = [x for x in g if isinstance(x, str)] if isinstance(g, list) else []
     (pdir / "card.json").write_text(json.dumps(v3, ensure_ascii=False, indent=2) + "\n", "utf-8")
 
-    elements = {"personality": {"variants": {"p1": {"kind": "card", "label": data.get("name") or "Personality", "language": language, "card": "elements/personality/p1/card.json"}}}}
+    elements = {"personality": {"variants": {"p1": {"kind": "card", "label": (data.get("name") if isinstance(data.get("name"), str) else "") or "Personality", "language": language, "card": "elements/personality/p1/card.json"}}}}
     slots = {"personality": ["p1"]}
     assets = []
     if png:
@@ -276,11 +357,12 @@ def card_to_cof_dir(card: dict, dest: Path, *, png: bytes | None = None, age: in
     manual = [re.sub(r"[^a-z0-9-]", "-", t.lower()).strip("-") for t in (data.get("tags") or []) if isinstance(t, str)]
     manifest = {
         "cof": "1.0", "id": ulid_like(),
-        "name": data.get("name") or "Unnamed", "nickname": data.get("nickname") or "",
-        "languages": [language], "summary": (data.get("description") or "")[:300], "fictional": fictional,
+        "name": (data.get("name") if isinstance(data.get("name"), str) else "") or "Unnamed",
+        "nickname": data.get("nickname") if isinstance(data.get("nickname"), str) else "",
+        "languages": [language], "summary": (data.get("description") if isinstance(data.get("description"), str) else "")[:300], "fictional": fictional,
         "morphology": {"class": "human", "species": "human"},
         "tags": {"auto": ["humanoid", "imported-ccv3"], "manual": [t for t in manual if t][:30], "content": ["none"],
-                 "ip": {"original": True, "franchise": None, "based_on": None}},
+                 "ip": {"original": bool(original), "franchise": None, "based_on": None}},
         "elements": elements,
         "presets": {"default": {"label": "Default", "slots": slots, **({"age_override": {"value": age, "unit": "years", "basis": "declared"}} if age is not None else {})}},
         "default_preset": "default",
@@ -288,8 +370,8 @@ def card_to_cof_dir(card: dict, dest: Path, *, png: bytes | None = None, age: in
         "mapping_vocabularies": {}, "assets": assets,
         "size_class": "lite", "container": {"aligned": 0, "executableContent": "none"},
         "rights": {"permissions": default_permissions(), "consent": None},
-        "provenance": {"created": now, "modified": now, "generator": "cof-cli", "source": list(data.get("source") or []), "c2pa": None, "signatures": []},
-        "metadata": {"@context": {"dc": "http://purl.org/dc/elements/1.1/"}, "dc:creator": [data.get("creator") or ""]},
+        "provenance": {"created": now, "modified": now, "generator": "cof-cli", "source": [x for x in (data.get("source") if isinstance(data.get("source"), list) else []) if isinstance(x, str)][:20], "c2pa": None, "signatures": []},
+        "metadata": {"@context": {"dc": "http://purl.org/dc/elements/1.1/"}, "dc:creator": [data.get("creator") if isinstance(data.get("creator"), str) else ""]},
         "extensions": {},
     }
     (dest / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", "utf-8")
@@ -298,7 +380,7 @@ def card_to_cof_dir(card: dict, dest: Path, *, png: bytes | None = None, age: in
 
 # ---------- COF directory → SOUL.md / IDENTITY.md ----------
 
-def export_soul(src: Path, preset: str | None = None, keep_personal: bool = False, keep_dangerous: bool = False) -> tuple[str, str]:
+def export_soul(src: Path, preset: str | None = None, keep_personal: bool = False, keep_dangerous: bool = False, keep_secrets: bool = False) -> tuple[str, str]:
     """SOUL.md and IDENTITY.md of one preset. With a `psyche` category (1.2, RFC 0004 § 3 quinquies) SOUL.md carries a
     "Who she is" section rendered from the nodes the preset holds — personal nodes left out unless `keep_personal`,
     `dangerous` ones unless `keep_dangerous` — and the 1.0 lists (goals, fears, values, behaviours) are then left out of
@@ -319,7 +401,7 @@ def export_soul(src: Path, preset: str | None = None, keep_personal: bool = Fals
     A = asset_index(manifest)
     from .psyche import load_nodes as load_psyche, soul_section as psyche_section
     from .memories import load_nodes as load_memories
-    who, _ = psyche_section(manifest, load_psyche(src, manifest), pid, keep_personal, keep_dangerous, memory_nodes=load_memories(src, manifest))
+    who, _ = psyche_section(manifest, load_psyche(src, manifest), pid, keep_personal, keep_dangerous, memory_nodes=load_memories(src, manifest), keep_secrets=keep_secrets)
 
     lines = [f"# SOUL.md — {name}", ""]
     if p.get("kind") == "description" and (p.get("text") or "").strip():
@@ -400,11 +482,22 @@ def memory_objects(manifest: dict, node: dict, lang: str) -> list[str]:
     return out
 
 
-def memory_section(src: Path, manifest: dict, pid: str | None, keep_personal: bool = False, keep_secrets: bool = False, stats: dict | None = None) -> tuple[str, list[tuple[str, dict, dict]], int]:
+def kept_to_self(manifest: dict, pid: str | None) -> str:
+    """What a link to a withheld secret reads as (CB-10): no id, no label."""
+    from .cast import preset_gender
+    g = preset_gender(manifest, pid)
+    return {"female": "(something she keeps to herself)", "male": "(something he keeps to himself)"}.get(g or "", "(something they keep to themselves)")
+
+
+def memory_section(src: Path, manifest: dict, pid: str | None, keep_personal: bool = False, keep_secrets: bool = False, stats: dict | None = None,
+                   shown_psyche: set | None = None, drop_explicit: bool = False) -> tuple[str, list[tuple[str, dict, dict]], int]:
     """The "Memories" section of MEMORY.md (RFC 0002 § 6.4): canon gists in timeline order, each with its
     when-marker, disclosure and fidelity. Returns (markdown, [(vid, variant, node)] exported, personal nodes dropped).
     `disclosure: secret` nodes stay behind unless `keep_secrets` (hunt 1.2.2 CLI-02, decided B): an agent talks;
-    their count goes to `stats["secret_dropped"]` when a dict is given."""
+    their count goes to `stats["secret_dropped"]` when a dict is given. A `links:` line names only what the same export
+    tells: memories it keeps and the psyche nodes in `shown_psyche`; a link to a withheld secret reads « (something she
+    keeps to herself) », any other withheld target is dropped (CB-10). `drop_explicit` (a minor or unknown-age preset):
+    explicit memories never leave, whatever was validated before (hard rule 1, CB-01)."""
     from .memories import gist_text, load_nodes, preset_memories, text_in, timeline, when_label
     from .model import resolve_variant
     from .model import variant_owner
@@ -421,11 +514,17 @@ def memory_section(src: Path, manifest: dict, pid: str | None, keep_personal: bo
             dropped += 1; continue
         if node.get("disclosure") == "secret" and not keep_secrets:
             secret_dropped += 1; continue              # a secret never leaves with an agent that talks, unless asked (CLI-02)
-        kept.append((vid, resolve_variant(manifest, "memories", vid) or {}, node))
+        rv_ = resolve_variant(manifest, "memories", vid) or {}
+        if drop_explicit and (node.get("explicit") or rv_.get("nudity") is True):
+            if stats is not None:
+                stats["explicit_dropped"] = stats.get("explicit_dropped", 0) + 1
+            continue
+        kept.append((vid, rv_, node))
     if stats is not None:
         stats["secret_dropped"] = secret_dropped
     if not kept:
         return "", [], dropped
+    kept_ids = {v for v, _, _ in kept}
     lines = ["## Memories", "",
              "What the character remembers, oldest first. Markers: `secret` is never told, `guarded` only when it matters; "
              "`faded` / `fragment` memories are recalled with hesitation (RFC 0002).", ""]
@@ -434,34 +533,38 @@ def memory_section(src: Path, manifest: dict, pid: str | None, keep_personal: bo
         mark = [when_label(rv.get("kind"), node, lang) or "undated"]
         if rv.get("kind") == "period":
             mark.append("period")
-        nat = [n for n in node.get("nature") or [] if n != "experienced"]
+        nat = [n for n in (node.get("nature") if isinstance(node.get("nature"), list) else []) if isinstance(n, str) and n != "experienced"]
         mark += nat
         if node.get("disclosure", "open") != "open":
-            mark.append(node["disclosure"])
+            mark.append(str(node["disclosure"]))
         if node.get("fidelity", "clear") != "clear":
-            mark.append(node["fidelity"])
+            mark.append(str(node["fidelity"]))
         if node.get("origin") == "lived":
             mark.append("lived")
         if node.get("explicit"):
             mark.append("explicit: media withheld")
         if node.get("factual") is True and ((manifest.get("identities") or {}).get(variant_owner(manifest, "memories", vid) or "") or {}).get("fictional") is False:
             mark.append("factual")       # meaningful for a real person only (RFC 0002 § 4.2)
-        label = rv.get("label") or vid
-        lines.append(f"### {label}  ·  {' · '.join(mark)}")
+        label = str(rv.get("label") or vid)
+        lines.append(f"### {label}  ·  {' · '.join(str(x) for x in mark)}")
         lines.append("")
         lines.append(text.strip())
-        where = text_in((node.get("where") or {}).get("label"), lang)
-        who = [text_in(w.get("label"), lang) for w in node.get("who") or [] if w.get("label")]
+        where = text_in(node["where"].get("label"), lang) if isinstance(node.get("where"), dict) else ""
+        who = [text_in(w.get("label"), lang) for w in (node.get("who") if isinstance(node.get("who"), list) else []) if isinstance(w, dict) and w.get("label")]
         objs = memory_objects(manifest, node, lang)
         ctx = [f"where: {where}" if where else "", f"with: {', '.join(who)}" if who else "", f"objects: {', '.join(objs)}" if objs else ""]
         links = []
         for ln in node.get("links") or []:
-            if _accessory_link(manifest, ln):         # read as an object of the memory (RFC 0005 § 2.2), listed above
+            if not isinstance(ln, dict) or _accessory_link(manifest, ln):     # read as an object of the memory (RFC 0005 § 2.2), listed above
                 continue
-            tgt = str(ln.get("to", "")).partition("/")[2]
-            tl = (resolve_variant(manifest, "memories", tgt) or {}).get("label") or tgt
+            tc, _, tgt = str(ln.get("to", "")).partition("/")
             lab = text_in(ln.get("label"), lang)
-            links.append(f"{ln.get('type')} “{tl}”" + (f" — {lab}" if lab else ""))
+            if (tc == "memories" and tgt in kept_ids) or (tc == "psyche" and tgt in (shown_psyche or set())):
+                tl = (resolve_variant(manifest, tc, tgt) or {}).get("label") or tgt
+                links.append(f"{ln.get('type')} “{tl}”" + (f" — {lab}" if lab else ""))
+            elif tc == "memories" and (nodes.get(tgt) or {}).get("disclosure") == "secret" and (nodes.get(tgt) or {}).get("visibility") != "personal":
+                links.append(f"{ln.get('type')} {kept_to_self(manifest, pid)}")       # a withheld secret: no id, no label, no link text
+            # any other target this export does not tell (personal, explicit, another preset's, a hidden node): no line
         if links:
             ctx.append("links: " + "; ".join(links))
         ctx = [c for c in ctx if c]
@@ -472,25 +575,40 @@ def memory_section(src: Path, manifest: dict, pid: str | None, keep_personal: bo
     return "\n".join(lines).rstrip() + "\n", kept, dropped
 
 
-def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal: bool = False, keep_dangerous: bool = False, keep_secrets: bool = False) -> dict:
+def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal: bool = False, keep_dangerous: bool = False, keep_secrets: bool = False,
+                 likeness: bool = True) -> dict:
     """A ready-to-use agent workspace from one preset: SOUL.md, IDENTITY.md, avatar, skills/<name>/,
     memories at the root, documents in docs/, and COF.md (rights and provenance the agent host must honour).
     With a `memories` category (1.1): MEMORY.md = the host memory file (files/memory) followed by the canon gists in
     timeline order, and memories/<id>/ holding the media of non-explicit nodes (RFC 0002 § 6.4).
     With a `psyche` category (1.2): SOUL.md gains "Who she is" from the preset's nodes; personal nodes stay behind unless
     `keep_personal`, `dangerous` nodes unless `keep_dangerous` — an agent acts (RFC 0004 § 3 septies).
-    Memories of `disclosure: secret` are not written unless `keep_secrets`; with it, AGENTS.md says they are never told."""
+    Memories of `disclosure: secret` are not written unless `keep_secrets`; with it, AGENTS.md says they are never told.
+    Never (review 13 Nov.): an intimate or nude avatar (CB-04), a file through a symbolic link (CB-06), explicit memories of
+    a minor or unknown-age preset (CB-01), the avatar's metadata (CB-02); `likeness=False` (a real person whose consent
+    lacks likeness-image): no avatar and no memory media at all (hard rule 2)."""
     import shutil
+    from .container import inside_file
     from .model import asset_index, default_preset_id, effective_permissions, preset_identity, resolved
     manifest = json.loads((src / "manifest.json").read_text("utf-8"))
     pid = preset or default_preset_id(manifest)
     out.mkdir(parents=True, exist_ok=True)
     soul, identity = export_soul(src, pid, keep_personal=keep_personal, keep_dangerous=keep_dangerous)
     A = asset_index(manifest)
+    hot = intimate_asset_ids(manifest, src)
+    by_path = {a.get("path"): a for a in manifest.get("assets") or [] if isinstance(a, dict)}
     av = next((l.split(": ", 1)[1] for l in identity.splitlines() if l.startswith("- Avatar: ")), "")
-    if av and (src / av).is_file():
-        dst = out / ("avatar" + Path(av).suffix.lower()); shutil.copy(src / safe_rel(av), dst)
+    av_file = inside_file(src, av) if av else None
+    av_hot = bool(av) and ((by_path.get(av) or {}).get("id") in hot or (by_path.get(av) or {}).get("nudity") is True
+                           or (av == manifest.get("thumbnail") and thumbnail_intimate(manifest, src)))
+    done_av = None
+    if av_file and likeness and not av_hot:
+        dst = out / ("avatar" + Path(av).suffix.lower())
+        dst.write_bytes(strip_image_metadata(av_file.read_bytes())[0])
         identity = identity.replace(f"- Avatar: {av}", f"- Avatar: {dst.name}")
+        done_av = dst.name
+    elif av:
+        identity = identity.replace(f"- Avatar: {av}", "- Avatar: (none)")
     (out / "SOUL.md").write_text(soul, "utf-8"); (out / "IDENTITY.md").write_text(identity, "utf-8")
     done = {"skills": [], "memories": [], "documents": []}
     for v in resolved(manifest, pid).get("files", []):
@@ -515,16 +633,25 @@ def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal:
         else:
             dest = out if kind == "memory" else out / "docs"
             for a in files:
-                dest.mkdir(parents=True, exist_ok=True); shutil.copy(src / safe_rel(a["path"]), dest / Path(a["path"]).name)
+                f = inside_file(src, a["path"])
+                if f is None:
+                    continue                               # a symbolic link or a missing file: never read (CB-06)
+                dest.mkdir(parents=True, exist_ok=True); shutil.copy(f, dest / Path(a["path"]).name)
                 done["memories" if kind == "memory" else "documents"].append(Path(a["path"]).name)
     # memories category (1.1): MEMORY.md = host memory file (if any) + the canon gists; media of non-explicit nodes
     mst: dict = {}
-    section, kept, dropped = memory_section(src, manifest, pid, keep_personal, keep_secrets, mst)
+    from .psyche import load_nodes as load_psyche, select_nodes
+    psy_nodes = load_psyche(src, manifest)
+    psy_kept, pst = select_nodes(manifest, psy_nodes, pid, keep_personal, keep_dangerous)
+    shown = {v for v in psy_kept if (psy_nodes.get(v) or {}).get("disclosure") != "secret"}      # SOUL.md tells these (secrets: one line)
+    section, kept, dropped = memory_section(src, manifest, pid, keep_personal, keep_secrets, mst, shown_psyche=shown,
+                                            drop_explicit=bool(minor_reason(manifest, pid)))
     done["memory_nodes"], done["personal_dropped"] = len(kept), dropped
     done["secret_dropped"] = mst.get("secret_dropped", 0)
+    done["explicit_dropped"] = mst.get("explicit_dropped", 0)
     done["secret_kept"] = sum(1 for _, _, n in kept if n.get("disclosure") == "secret")
-    from .psyche import load_nodes as load_psyche, select_nodes
-    psy_kept, pst = select_nodes(manifest, load_psyche(src, manifest), pid, keep_personal, keep_dangerous)
+    done["avatar"] = done_av
+    done["avatar_withheld"] = "intimate" if (av_file and av_hot) else ("likeness" if (av_file and not likeness) else None)
     done["psyche_nodes"] = len(psy_kept); done["psyche_personal_dropped"] = pst["personal_dropped"]; done["dangerous_dropped"] = pst["dangerous_dropped"]
     if section:
         from .memories import media_assets
@@ -540,6 +667,10 @@ def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal:
         from .model import resolve_variant
         all_nodes = load_memories(src, manifest)
         for vid, rv, node in kept:
+            if not likeness:
+                if media_assets(manifest, vid):
+                    done.setdefault("media_withheld", []).append(vid)    # a real person without likeness-image consent: no media (hard rule 2)
+                continue
             if node.get("explicit") or rv.get("nudity") is True:      # a 1.0 nudity flag without `explicit` is nude media too (hunt H1-15)
                 continue
             msrc = media_source(manifest, vid)
@@ -552,9 +683,10 @@ def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal:
                 done.setdefault("media_withheld", []).append(vid)
                 continue
             for a in media_assets(manifest, vid):
-                if a.get("path") and (src / a["path"]).is_file():
+                f = inside_file(src, a.get("path")) if a.get("path") else None
+                if f is not None and a.get("id") not in hot:                 # never a link (CB-06), never an image an intimate variant shares (CB-04)
                     d_ = out / "memories" / safe_rel(vid); d_.mkdir(parents=True, exist_ok=True)
-                    shutil.copy(src / safe_rel(a["path"]), d_ / Path(a["path"]).name)
+                    shutil.copy(f, d_ / Path(a["path"]).name)
     perms = effective_permissions(manifest, pid)
     ident = preset_identity(manifest, pid) or {}
     note = [f"# COF.md — {ident.get('name') or manifest.get('name')} (preset `{pid}`)", "",
@@ -650,8 +782,18 @@ def preset_card(src: Path, manifest: dict, pid: str | None, keep_personal: bool 
         nick = ident.get("nickname") or next(iter(ident.get("nicknames") or []), "")
         if nick:
             card["data"]["nickname"] = nick
-    else:
-        raise ValueError("this preset has no personality variant (card.json or free text) and no psyche node to make a card from")
+    else:                                      # nothing but the identity: still a card — name, summary, greeting (CB-25)
+        info["skeleton"] = "identity"
+        greeting = text_in(preset_prompts(manifest, pid).get("greeting"), lang).strip()
+        creator = ((manifest.get("metadata") or {}).get("dc:creator") or [""])
+        card = {"spec": "chara_card_v3", "spec_version": "3.0", "data": {
+            "name": ident.get("name") or manifest.get("name") or "Unnamed",
+            "description": (ident.get("summary") or manifest.get("summary") or "").strip(),
+            "personality": "", "scenario": "", "first_mes": greeting, "mes_example": "",
+            "creator_notes": "", "system_prompt": "", "post_history_instructions": "", "alternate_greetings": [],
+            "tags": [t for t in ((manifest.get("tags") or {}).get("manual") or []) if isinstance(t, str)],
+            "creator": creator[0] if isinstance(creator, list) and creator and isinstance(creator[0], str) else "",
+            "character_version": "", "extensions": {}, "group_only_greetings": []}}
     card["spec"], card["spec_version"] = "chara_card_v3", "3.0"
     data = card["data"]
     g = data.get("group_only_greetings")              # the one V3 field the spec says MUST be present
@@ -704,18 +846,51 @@ def _charx_name(s: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "-", s).strip("-.").lower() or "asset"
 
 
-def is_intimate_image(a: dict | None, v: dict | None) -> bool:
-    """An image of an intimate variant, or flagged nude (on the variant or the asset)."""
+def intimate_asset_ids(manifest: dict, src: Path | None = None) -> set[str]:
+    """Every asset an intimate variant or a nude one refers to, in any category and any preset (CB-04: an image shared by
+    an intimate variant and a face is intimate), every asset flagged `nudity`, and — `src` given — the media of explicit
+    memories (their node says `explicit`)."""
+    from .model import resolve_variant, variant_asset_ids
+    out = {a.get("id") for a in manifest.get("assets") or [] if isinstance(a, dict) and a.get("nudity") is True}
+    mem_nodes = None
+    for cat, block in (manifest.get("elements") or {}).items():
+        for vid in ((block or {}).get("variants") or {}) if isinstance(block, dict) else {}:
+            v = resolve_variant(manifest, cat, vid) or {}
+            hot = v.get("kind") == "intimate" or v.get("nudity") is True
+            if not hot and cat == "memories" and src is not None:
+                if mem_nodes is None:
+                    from .memories import load_nodes
+                    mem_nodes = load_nodes(src, manifest)
+                hot = bool((mem_nodes.get(vid) or {}).get("explicit"))
+            if hot:
+                out |= variant_asset_ids(v)
+    out.discard(None)
+    return out
+
+
+def thumbnail_intimate(manifest: dict, src: Path | None = None) -> bool:
+    """The file's thumbnail was made from an intimate or nude image (`thumbnail_source`), CB-04."""
+    ts = manifest.get("thumbnail_source")
+    return isinstance(ts, str) and ts in intimate_asset_ids(manifest, src)
+
+
+def is_intimate_image(a: dict | None, v: dict | None, hot: set | None = None) -> bool:
+    """An image of an intimate variant, or flagged nude (on the variant or the asset); with `hot` (intimate_asset_ids),
+    also an image that ANY intimate or nude variant of the file refers to (CB-04)."""
     v = v or {}
-    return v.get("kind") == "intimate" or v.get("nudity") is True or (a or {}).get("nudity") is True
+    if v.get("kind") == "intimate" or v.get("nudity") is True or (a or {}).get("nudity") is True:
+        return True
+    return bool(hot) and (a or {}).get("id") in hot
 
 
-def _image_ok(src: Path, a: dict | None, v: dict | None, keep_intimate: bool = False) -> bool:
-    """An image the CHARX may carry: a readable image file; an intimate or nude one only when asked (--keep-intimate,
-    never for a minor preset: the caller refuses that before anything is written)."""
-    if not a or not a.get("path") or not str(a.get("mediaType", "")).startswith("image/") or not (src / safe_rel(a["path"])).is_file():
+def _image_ok(src: Path, a: dict | None, v: dict | None, keep_intimate: bool = False, hot: set | None = None) -> bool:
+    """An image the CHARX may carry: a regular image file inside the folder (never through a symbolic link, CB-06); an
+    intimate or nude one only when asked (--keep-intimate, never for a minor preset: the caller refuses that before
+    anything is written)."""
+    from .container import inside_file
+    if not a or not a.get("path") or not str(a.get("mediaType", "")).startswith("image/") or inside_file(src, a["path"]) is None:
         return False
-    return keep_intimate or not is_intimate_image(a, v)
+    return keep_intimate or not is_intimate_image(a, v, hot)
 
 
 def _lorebook(src: Path, p: dict, data: dict) -> dict | None:
@@ -784,6 +959,11 @@ def _x_node(manifest: dict, vid: str, rv: dict, node: dict, what: str, lang: str
                 objs.append({"item": ref, "label": {lang: lab}})
     if objs:
         n["what"] = objs
+    for w in n.get("who") or []:                 # a cast member named by id only: its name travels as the label (CB-27)
+        if isinstance(w, dict) and w.get("identity") not in (None, "self") and not w.get("label"):
+            nm = ((manifest.get("identities") or {}).get(w["identity"]) or {}).get("name")
+            if isinstance(nm, str) and nm:
+                w["label"] = {lang: nm}
     out = {"id": vid, "kind": rv.get("kind"), "label": rv.get("label") or vid, "node": n}
     if what == "psyche" and isinstance(rv.get("strength"), int):
         out["strength"] = rv["strength"]
@@ -793,6 +973,111 @@ def _x_node(manifest: dict, vid: str, rv: dict, node: dict, what: str, lang: str
         if rv.get("nudity") is True:
             out["nudity"] = True
     return out
+
+
+def charx_image_plan(src: Path, manifest: dict, pid: str | None, keep_intimate: bool = False) -> dict:
+    """The images a CHARX of this preset carries: the main icon (the preset's front head view, else its primary image,
+    else — default preset only — the file's thumbnail), its expression images as `emotion` assets, one background.
+    Intimate or nude images (CB-04: any variant of the file that refers to the asset; a thumbnail made from one) only with
+    `keep_intimate`; files through a symbolic link never (CB-06). Returns {assets, files (rel → Path), withheld,
+    intimate_kept, intimate_rels} — `files` empty means no image is written (hard rule 2 then needs no likeness-image)."""
+    from .container import inside_file
+    from .model import asset_index, default_preset_id, first, preset_primary_image, resolved
+    r = resolved(manifest, pid)
+    A = asset_index(manifest)
+    hot = intimate_asset_ids(manifest, src)
+    owner = {aid: v for v in r.get("appearance", []) for aid in v.get("images") or []}
+    files: dict[str, Path] = {}
+    assets: list[dict] = []
+    withheld = 0
+    intimate_kept = 0
+    intimate_rels: list[str] = []                  # the images kept on request (--keep-intimate), for the way back (x_cof.json)
+
+    def add(kind: str, name: str, path: str, intimate: bool = False) -> bool:
+        ext = Path(path).suffix.lower().lstrip(".") or "bin"
+        rel = f"assets/{kind}/images/{_charx_name(name)}.{ext}"
+        f = inside_file(src, path)
+        if rel in files or f is None:
+            return False
+        files[rel] = f
+        assets.append({"type": kind, "uri": "embeded://" + rel, "name": name, "ext": ext})
+        if intimate:
+            intimate_rels.append(rel)
+        return True
+
+    def take(aid: str | None, v: dict | None) -> bool:
+        """The image may go: readable, and not intimate unless asked; counts what is withheld and what is kept on request."""
+        nonlocal withheld, intimate_kept
+        a = A.get(aid or "")
+        if not _image_ok(src, a, v, keep_intimate, hot):
+            if a and _image_ok(src, a, v, True, hot):
+                withheld += 1
+            return False
+        if is_intimate_image(a, v, hot):
+            intimate_kept += 1
+        return True
+
+    faces = [v for v in r.get("appearance", []) if v.get("kind") in ("face", "reference-set", "character-sheet", "body")]
+    icon = next((aid for v in faces for aid in v.get("images") or [] if (A.get(aid) or {}).get("subject") == "head" and (A.get(aid) or {}).get("angle") == "front"), None)
+    icon = icon or preset_primary_image(manifest, pid)
+    if icon and take(icon, owner.get(icon)):
+        add("icon", "main", A[icon]["path"], is_intimate_image(A.get(icon), owner.get(icon), hot))
+    if not any(a["type"] == "icon" for a in assets):
+        th = manifest.get("thumbnail")
+        th_hot = thumbnail_intimate(manifest, src)
+        if th and pid == default_preset_id(manifest) and not icon and inside_file(src, th) is not None and (keep_intimate or not th_hot):
+            add("icon", "main", th, th_hot)            # the file's thumbnail is the default preset's picture
+            if th_hot:
+                intimate_kept += 1
+        else:
+            if th and pid == default_preset_id(manifest) and not icon and th_hot and not keep_intimate:
+                withheld += 1
+            assets.append({"type": "icon", "uri": "ccdefault:", "name": "main", "ext": "png"})   # V3: the host's default icon
+    seen_names: set[str] = set()
+    for v in r.get("appearance", []):
+        for aid in v.get("images") or []:
+            a = A.get(aid) or {}
+            if a.get("role") != "expression":
+                continue
+            if not take(aid, v):
+                continue
+            name = str(a.get("emotion") or next(iter(a.get("labels") or []), "") or aid)
+            if name in seen_names:
+                name = f"{name}-{aid}"
+            seen_names.add(name)
+            add("emotion", name, a["path"], is_intimate_image(a, v, hot))
+    env = first(r, "appearance", "environment")
+    if env:
+        aid = next((x for x in env.get("images") or [] if _image_ok(src, A.get(x), env, True, hot)), None)     # one background: its first image
+        if aid and take(aid, env):
+            add("background", env["_id"], A[aid]["path"], is_intimate_image(A.get(aid), env, hot))
+    return {"assets": assets, "files": files, "withheld": withheld, "intimate_kept": intimate_kept, "intimate_rels": intimate_rels}
+
+
+_X_WITHHELD_KEYS = ("revisions", "felt_then", "felt_now")      # never in x_cof.json: the card does not tell them (CB-09)
+
+
+def _x_withhold(x: dict, mem_out: set, psy_out: set) -> dict:
+    """An x_cof.json node without what the export withheld: links (and a stance's `about.node`) only to the memories and
+    psyche nodes this CHARX carries, no revisions, no feelings (CB-09)."""
+    x = copy.deepcopy(x)
+    n = x.get("node") or {}
+    for k in _X_WITHHELD_KEYS:
+        n.pop(k, None)
+
+    def out(ref) -> bool:
+        c, _, v = str(ref or "").partition("/")
+        return (c == "memories" and v in mem_out) or (c == "psyche" and v in psy_out)
+    if isinstance(n.get("links"), list):
+        n["links"] = [ln for ln in n["links"] if isinstance(ln, dict) and out(ln.get("to"))]
+        if not n["links"]:
+            del n["links"]
+    if isinstance(n.get("about"), dict) and n["about"].get("node") and not out(n["about"]["node"]):
+        n["about"] = {k: v for k, v in n["about"].items() if k != "node"}
+        if not n["about"]:
+            del n["about"]
+    x["node"] = n
+    return x
 
 
 def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal: bool = False, keep_dangerous: bool = False, source_name: str = "",
@@ -808,7 +1093,7 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
     import zipfile
     from . import __version__
     from .memories import gist_text, when_label
-    from .model import asset_index, default_preset_id, first, preset_age, preset_primary_image, resolve_variant, resolved
+    from .model import default_preset_id, effective_permissions, first, preset_age, resolve_variant, resolved
     from .psyche import load_nodes as load_psyche
     manifest = json.loads((src / "manifest.json").read_text("utf-8"))
     pid = preset or default_preset_id(manifest)
@@ -819,66 +1104,8 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
     card, info = preset_card(src, manifest, pid, keep_personal, keep_dangerous, keep_secrets)
     data = card["data"]
     r = resolved(manifest, pid)
-    A = asset_index(manifest)
-    owner = {aid: v for v in r.get("appearance", []) for aid in v.get("images") or []}
-    files: dict[str, Path] = {}
-    assets: list[dict] = []
-    withheld = 0
-    intimate_kept = 0
-    intimate_rels: list[str] = []                  # the images kept on request (--keep-intimate), for the way back (x_cof.json)
-
-    def add(kind: str, name: str, path: str, aid: str | None = None, v: dict | None = None) -> bool:
-        ext = Path(path).suffix.lower().lstrip(".") or "bin"
-        rel = f"assets/{kind}/images/{_charx_name(name)}.{ext}"
-        if rel in files:
-            return False
-        files[rel] = src / safe_rel(path)
-        assets.append({"type": kind, "uri": "embeded://" + rel, "name": name, "ext": ext})
-        if aid and is_intimate_image(A.get(aid), v):
-            intimate_rels.append(rel)
-        return True
-
-    def take(aid: str | None, v: dict | None) -> bool:
-        """The image may go: readable, and not intimate unless asked; counts what is withheld and what is kept on request."""
-        nonlocal withheld, intimate_kept
-        a = A.get(aid or "")
-        if not _image_ok(src, a, v, keep_intimate):
-            if a and _image_ok(src, a, v, True):
-                withheld += 1
-            return False
-        if is_intimate_image(a, v):
-            intimate_kept += 1
-        return True
-
-    faces = [v for v in r.get("appearance", []) if v.get("kind") in ("face", "reference-set", "character-sheet", "body")]
-    icon = next((aid for v in faces for aid in v.get("images") or [] if (A.get(aid) or {}).get("subject") == "head" and (A.get(aid) or {}).get("angle") == "front"), None)
-    icon = icon or preset_primary_image(manifest, pid)
-    if icon and take(icon, owner.get(icon)):
-        add("icon", "main", A[icon]["path"], icon, owner.get(icon))
-    if not any(a["type"] == "icon" for a in assets):
-        th = manifest.get("thumbnail")
-        if th and pid == default_preset_id(manifest) and not icon and (src / safe_rel(th)).is_file():
-            add("icon", "main", th)                    # the file's thumbnail is the default preset's picture
-        else:
-            assets.append({"type": "icon", "uri": "ccdefault:", "name": "main", "ext": "png"})   # V3: the host's default icon
-    seen_names: set[str] = set()
-    for v in r.get("appearance", []):
-        for aid in v.get("images") or []:
-            a = A.get(aid) or {}
-            if a.get("role") != "expression":
-                continue
-            if not take(aid, v):
-                continue
-            name = str(a.get("emotion") or next(iter(a.get("labels") or []), "") or aid)
-            if name in seen_names:
-                name = f"{name}-{aid}"
-            seen_names.add(name)
-            add("emotion", name, a["path"], aid, v)
-    env = first(r, "appearance", "environment")
-    if env:
-        aid = next((x for x in env.get("images") or [] if _image_ok(src, A.get(x), env, True)), None)     # one background: its first image
-        if aid and take(aid, env):
-            add("background", env["_id"], A[aid]["path"], aid, env)
+    plan = charx_image_plan(src, manifest, pid, keep_intimate)
+    assets, files, withheld, intimate_kept, intimate_rels = plan["assets"], plan["files"], plan["withheld"], plan["intimate_kept"], plan["intimate_rels"]
     data["assets"] = assets
 
     # lorebook: the preset's own, then the canon memories (one entry per gist, in the preset's language)
@@ -886,13 +1113,16 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
     book = _lorebook(src, p, data)
     mst: dict = {}
     _, kept, personal_dropped = memory_section(src, manifest, pid, keep_personal, keep_secrets, mst)
-    explicit_dropped = explicit_kept = secret_kept = personal_kept = 0
+    explicit_dropped = explicit_kept = secret_kept = personal_kept = explicit_rights = 0
     name = data.get("name") or "the character"
     entries, x_memories = [], []
+    sexual_ok = effective_permissions(manifest, pid).get("allowSexualUsage") is True
     for vid, rv, node in kept:
         if node.get("explicit") or rv.get("nudity") is True:
             if info.get("minor") or not keep_intimate:
                 explicit_dropped += 1; continue
+            if not sexual_ok:                       # --keep-intimate AND the author's allowSexualUsage, as `cof select` (CB-16)
+                explicit_dropped += 1; explicit_rights += 1; continue
             explicit_kept += 1
         lang, text = gist_text(manifest, vid, node, pid)
         if not text.strip():
@@ -928,6 +1158,9 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
     psy = load_psyche(src, manifest)
     plang = first_language(manifest, pid)
     x_psyche = [_x_node(manifest, v, resolve_variant(manifest, "psyche", v) or {}, psy[v], "psyche", plang) for v in info["psyche_nodes"] if v in psy]
+    mem_out = {e["extensions"]["cof"]["memory"] for e in entries}           # what this CHARX tells, and nothing else (CB-09)
+    x_memories = [_x_withhold(x, mem_out, set(info["psyche_nodes"])) for x in x_memories if x["id"] in mem_out]
+    x_psyche = [_x_withhold(x, mem_out, set(info["psyche_nodes"])) for x in x_psyche]
     from .cast import preset_gender
     gender = preset_gender(manifest, pid)
     from .memories import effective_media
@@ -937,6 +1170,7 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
     if sum(len(v.get("images") or []) for v in r.get("appearance", [])) > len(files):
         not_carried.append("appearance images other than the icon, expressions and background (views, outfits, accessories)")
     not_carried.append("rights as text only (card.json data.extensions.cof.rights and this file)")
+    not_carried.append("feelings (felt_then, felt_now) and revisions of memories and nodes")
     if _consent_scope_of(manifest, pid) is not None:
         not_carried.append("the consent record of a real person (never copied into a card)")
     age = preset_age(manifest, pid)
@@ -954,13 +1188,18 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
              # for the way back (`cof import` of this file): the nodes behind the lorebook entries and the « Who she is » text
              "memories": x_memories, "psyche": x_psyche, **({"psyche_text": info["psyche_text"]} if info.get("psyche_text") else {})}
     out.parent.mkdir(parents=True, exist_ok=True)
+    meta_notes: list[str] = []
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("card.json", json.dumps(card, ensure_ascii=False, indent=2))
         for rel, path in files.items():
-            z.write(path, rel, compress_type=zipfile.ZIP_STORED)
+            clean, note = strip_image_metadata(path.read_bytes())          # no EXIF / XMP / old card leaves with an image (CB-02)
+            if note:
+                meta_notes.append(f"{rel}: {note}")
+            z.writestr(zipfile.ZipInfo(rel, date_time=(1980, 1, 1, 0, 0, 0)), clean, compress_type=zipfile.ZIP_STORED)
         z.writestr("x_cof.json", json.dumps(x_cof, ensure_ascii=False, indent=2))
     return {**info, "assets": len(assets), "images": len(files), "memory_entries": len(entries), "personal_dropped": personal_dropped,
-            "secret_dropped": mst.get("secret_dropped", 0), "explicit_dropped": explicit_dropped, "images_withheld": withheld,
+            "secret_dropped": mst.get("secret_dropped", 0), "explicit_dropped": explicit_dropped, "explicit_rights": explicit_rights,
+            "images_withheld": withheld, "metadata_notes": meta_notes,
             "kept_on_request": on_request, "not_carried": not_carried, "pid": pid}
 
 
@@ -1012,46 +1251,58 @@ def hard_rule_errors(errors: list[str]) -> list[str]:
     return [e for e in errors if _HARD_ERROR.search(e)]
 
 
+def ip_named(ip: dict) -> str:
+    """The franchise or source work tags.ip names (a non-blank string), else ""."""
+    for k in ("franchise", "based_on"):
+        v = ip.get(k) if isinstance(ip, dict) else None
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return ""
+
+
+MODIFICATION_ALLOWED = ("allowModification", "allowModificationRedistribution")
+
+
 def export_hard_rules(manifest: dict, pid: str | None, *, keep_intimate: bool = False, images: bool = True, today: str | None = None) -> list[str]:
-    """What forbids a card / PNG / CHARX export of this preset, whatever the flags (beyond the validator's own errors):
-    hard rule 1 — `keep_intimate` asked for a minor preset (or one of unknown age); hard rule 2 — a real person whose consent
-    record is missing, expired, or lacks `conversational-persona` (a card plays the person) or `likeness-image` (when an image
-    goes with it); hard rule 3 — a licensed or derived character (tags.ip names a franchise or a work it is based on) whose
-    permissions say `modification: prohibited` (an export rewrites the character in another format)."""
-    from datetime import date
+    """What forbids an export of this preset in ANY format, whatever the flags (beyond the validator's own errors; review
+    13 Nov., CB-01): hard rule 1 — `keep_intimate` asked for a minor preset (or one of unknown age); hard rule 2 — a real
+    person without a valid consent (CB-05: scope `conversational-persona`, plus `likeness-image` when an image goes with it;
+    a `granted` date; `expires` a date not past — unparseable counts as expired; `age_of_subject_at_consent` ≥ 18 when
+    given), or a preset whose character cannot be resolved (PA-06); hard rule 3 — tags.ip names a franchise or a work the
+    character is based on and the effective `modification` is not explicitly allowed (missing counts as prohibited, SPEC
+    § 6 restrictive defaults; CB-15): an export rewrites the character in another format."""
     from .model import effective_permissions, preset_owner
-    from .selection import _consent_expired
+    from .selection import consent_problem
     out = []
     if keep_intimate:
         why = minor_reason(manifest, pid)
         if why:
             out.append(f"hard rule 1 (minors): --keep-intimate refused — {why}; no intimate content or nudity ever leaves with a minor")
-    scope = _consent_scope_of(manifest, pid)
-    if scope is not None:
-        need = ["conversational-persona"] + (["likeness-image"] if images else [])
-        miss = [s for s in need if s not in scope]
-        if _consent_expired(manifest, preset_owner(manifest, pid), today or date.today().isoformat()):
-            out.append("hard rule 2 (real persons): the consent record has expired — a real person is not exported without valid consent")
-        elif miss:
-            out.append(f"hard rule 2 (real persons): a real person, and the consent scope lacks {', '.join(repr(m) for m in miss)}"
-                       + (" (no consent record)" if not scope else "") + " — a card plays the person" + (" and shows their likeness" if images else "")
-                       + "; record their consent first")
+    need = ["conversational-persona"] + (["likeness-image"] if images else [])
+    why = consent_problem(manifest, preset_owner(manifest, pid), need, today)
+    if why:
+        out.append(f"hard rule 2 (real persons): {why} — an export plays the person" + (" and shows their likeness" if images else "")
+                   + "; a real person is never exported without a valid consent (record it first)")
     ip = (manifest.get("tags") or {}).get("ip") or {}
-    if ip.get("original") is False and (ip.get("franchise") or ip.get("based_on")):
-        if effective_permissions(manifest, pid).get("modification") == "prohibited":
-            what = ip.get("franchise") or ip.get("based_on")
-            out.append(f"hard rule 3 (licensed characters): a character from {what!r} whose rights say modification: prohibited — "
-                       "an export rewrites it in another format; ask the rights holder")
+    what = ip_named(ip)
+    if what:
+        mod = effective_permissions(manifest, pid).get("modification")
+        if mod not in MODIFICATION_ALLOWED:
+            out.append(f"hard rule 3 (licensed characters): a character from {what!r} whose rights do not allow modification "
+                       f"(modification: {mod if mod is not None else 'missing, read as prohibited'}) — an export rewrites it in another format; ask the rights holder")
     return out
 
 
 def export_warnings(manifest: dict, pid: str | None) -> list[str]:
-    """Rights the export does not enforce but says (the reader of the card is responsible for them)."""
-    from .model import effective_permissions
+    """Rights the export does not enforce but says (the reader of the card is responsible for them): `original: false`
+    without a named franchise (an imported card of unknown origin, CB-13/CB-15), a named franchise or source work whose
+    modification is allowed, and a franchise named while `original` is not false (contradictory)."""
     out = []
     ip = (manifest.get("tags") or {}).get("ip") or {}
-    if ip.get("original") is False and not (ip.get("franchise") or ip.get("based_on")):
-        out.append("tags.ip.original is false: the character is not the author's original work — the rights holder's terms apply to what you do with this export")
-    elif ip.get("original") is False:
-        out.append(f"licensed or derived character ({ip.get('franchise') or ip.get('based_on')}): the rights holder's terms apply to what you do with this export")
+    what = ip_named(ip)
+    if ip.get("original") is False and not what:
+        out.append("tags.ip.original is false: the character may not be the author's original work (unknown origin) — the rights holder's terms apply to what you do with this export")
+    elif what:
+        out.append(f"licensed or derived character ({what}): the rights holder's terms apply to what you do with this export"
+                   + ("" if ip.get("original") is False else " (tags.ip names it while `original` is not false: check tags.ip)"))
     return out

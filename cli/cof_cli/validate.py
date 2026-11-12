@@ -915,7 +915,18 @@ def auto_tags(manifest: dict) -> list[str]:
     if st:
         # same slug as the builder: `other:duotone` -> `style-other-duotone` (the tag pattern has no colon)
         at.add("style-" + (re.sub(r"[^a-z0-9]+", "-", str(st).lower()).strip("-") or "x"))
-    return sorted(x for x in at if x)
+    return sorted({builder_slug(x) for x in at if x})          # every auto tag slugged as the builder does (pt-BR → pt-br; CB-14)
+
+
+def builder_slug(s) -> str:
+    """The builder's `slug()` (builder/index.html), exactly: lower case, NFD with the combining marks U+0300–U+036F
+    removed, every run of characters outside [a-z0-9] → '-', '-' trimmed at both ends, then cut to 40 characters; 'x' when
+    nothing is left."""
+    import unicodedata
+    t = unicodedata.normalize("NFD", str(s or "").lower())
+    t = re.sub(r"[\u0300-\u036f]", "", t)
+    t = re.sub(r"[^a-z0-9]+", "-", t).strip("-")[:40]
+    return t or "x"
 
 
 def _perms_of(manifest: dict, cat: str, vid: str) -> dict:
