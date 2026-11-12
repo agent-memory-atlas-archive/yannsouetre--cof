@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerates the advanced-version guide from guide_src.py:
+"""Regenerates the advanced-mode guide from guide_src.py:
 - the `const GUIDE=…,GUIDE_UI=…;` line of builder/index.html (the 📖 Guide window, six languages);
 - docs/builder-guide.md (EN) and docs/builder-guide.fr.md (FR).
 Run from anywhere: python3 builder/gen_guide.py
@@ -42,8 +42,8 @@ assert n == 1, "const GUIDE line not found"
 idx.write_text(new, "utf-8")
 
 HEAD = {
-    "en": "# Builder guide — advanced version\n\n*The same guide opens from the **📖 Guide** button of the builder in advanced version. Source: `builder/guide_src.py` (it also feeds the builder window, in six languages).*\n\nFrançais : [builder-guide.fr.md](builder-guide.fr.md)\n",
-    "fr": "# Guide du builder — version avancée\n\n*Le même guide s'ouvre avec le bouton **📖 Guide** du builder en version avancée. Source : `builder/guide_src.py` (elle alimente aussi la fenêtre du builder, en six langues).*\n\nEnglish: [builder-guide.md](builder-guide.md)\n",
+    "en": "# Builder guide — advanced mode\n\n*The same guide opens from the **📖 Guide** button of the builder in advanced mode. Source: `builder/guide_src.py` (it also feeds the builder window, in six languages).*\n\nFrançais : [builder-guide.fr.md](builder-guide.fr.md)\n",
+    "fr": "# Guide du builder — mode avancé\n\n*Le même guide s'ouvre avec le bouton **📖 Guide** du builder en mode avancé. Source : `builder/guide_src.py` (elle alimente aussi la fenêtre du builder, en six langues).*\n\nEnglish: [builder-guide.md](builder-guide.md)\n",
 }
 for lang, name in (("en", "builder-guide.md"), ("fr", "builder-guide.fr.md")):
     parts = [HEAD[lang]]

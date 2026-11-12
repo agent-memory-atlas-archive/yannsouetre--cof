@@ -1,10 +1,10 @@
-# Guide du builder — version avancée
+# Guide du builder — mode avancé
 
-*Le même guide s'ouvre avec le bouton **📖 Guide** du builder en version avancée. Source : `builder/guide_src.py` (elle alimente aussi la fenêtre du builder, en six langues).*
+*Le même guide s'ouvre avec le bouton **📖 Guide** du builder en mode avancé. Source : `builder/guide_src.py` (elle alimente aussi la fenêtre du builder, en six langues).*
 
 English: [builder-guide.md](builder-guide.md)
 
-## 1. La version avancée en bref
+## 1. Le mode avancé en bref
 
 Huit étapes, dans l'ordre de la colonne de gauche :
 
@@ -17,7 +17,7 @@ Huit étapes, dans l'ordre de la colonne de gauche :
 - **7 · Contrôles** — ce qui manque ou ne colle pas.
 - **8 · Build** — le fichier .cof final.
 
-Seuls le nom, fictif ou réel, la morphologie et les droits sont obligatoires. La version facile ne gère qu'un personnage simple (une fiche, des photos, une voix) : un fichier plus riche reste en version avancée.
+Seuls le nom, fictif ou réel, la morphologie et les droits sont obligatoires. Le mode simple ne gère qu'un personnage simple (une fiche, des photos, une voix) : un fichier plus riche reste en mode avancé.
 
 Chaque liste (personnages, chaque catégorie d'éléments dont Compétences et fichiers, souvenirs, psyché, presets) a un sélecteur ☰ Liste / ▦ Tuiles dans sa barre de pliage. En tuiles, chaque carte repliée a la même taille : « + » en haut à gauche, le code en haut à droite, puis son image (un preset montre le haut de sa photo principale, le visage de son look par défaut), puis le nom, coupé par « … » s'il est long, et dessous la sorte d'un souvenir ou d'un nœud de psyché ; un clic ouvre la carte en pleine largeur. Chaque aperçu d'image a une 🔍 en haut à droite qui montre l'image en plein écran (Échap, × ou un clic à côté la ferment). Une carte sans image garde la même place : un cadre un peu plus clair marqué en filigrane « COF élément », « COF souvenir », « COF nœud », « COF preset » ou « COF personnage », sans 🔍. Une déclinaison d'élément y montre sa sorte, coupée par « … » si elle est longue, et son bouton « supprimer » sur une même ligne ; en tuiles, toutes les cartes s'ouvrent repliées, même la seule d'une liste. Le choix est retenu pour chaque liste, et à l'étape Éléments pour chaque catégorie : Apparence en tuiles et Personnalité en liste le restent d'une visite à l'autre.
 
