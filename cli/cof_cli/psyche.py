@@ -9,6 +9,8 @@ import re
 import shutil
 from pathlib import Path
 
+from .safejson import load_path
+
 from .model import resolve_preset_slots, resolve_variant
 
 KINDS = ("value", "belief", "want", "need", "fear", "wound", "stance", "taste", "habit", "contradiction", "rule")
@@ -28,12 +30,18 @@ def load_nodes(src: Path, manifest: dict) -> dict[str, dict]:
         if not rel:
             continue
         try:
-            node = json.loads((src / rel).read_text("utf-8"))
+            node = load_path(src / rel)          # BOM stripped, NaN / Infinity and deep nesting refused (safejson): unreadable
         except Exception:
             continue
         if isinstance(node, dict):
             out[vid] = node
     return out
+
+
+def points(v, default: float = 50) -> float:
+    """A strength or salience read as 0–100 points: a finite or huge number clamped, anything else `default` (PA-17)."""
+    from .selection import _clamp100
+    return _clamp100(v, default)
 
 
 def preset_nodes(manifest: dict, pid: str | None) -> list[str]:
@@ -200,7 +208,7 @@ def soul_section(manifest: dict, nodes: dict[str, dict], pid: str | None, keep_p
                 secret += 1; continue
             _, text = gist_text(manifest, v, n, pid)
             text = text.strip()
-            if int(n.get("strength", 50)) < FULL_LINE_STRENGTH:
+            if points(n.get("strength"), 50) < FULL_LINE_STRENGTH:
                 text = short_clause(text)
             marks = []
             if kind == "belief" and n.get("false_but_held"):

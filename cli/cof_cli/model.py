@@ -330,7 +330,11 @@ def _age_value(a) -> float | None:
     """Age in YEARS (every comparison is made in years: `unit: months` is divided by 12)."""
     if not (isinstance(a, dict) and isinstance(a.get("value"), (int, float)) and not isinstance(a.get("value"), bool)):
         return None
-    if not math.isfinite(a["value"]):
+    try:
+        finite = math.isfinite(a["value"])
+    except OverflowError:               # an integer too large for a float
+        finite = False
+    if not finite:
         return 0.0                      # NaN / Infinity (Python's JSON parser accepts them): an unreadable age never counts as adult
     u = a.get("unit")
     if u not in (None, "years", "months"):
