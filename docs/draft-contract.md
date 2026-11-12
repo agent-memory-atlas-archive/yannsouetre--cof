@@ -1,0 +1,99 @@
+# The character draft — contract v0.1 (COF 1.2.3, tooling)
+
+A **draft** is what a language model writes when it invents a character for COF: one pure-JSON object, flat and forgiving, that a tool then turns into a real `.cof`. The builder's *Assisted* and *Automatic* modes ask a model for a draft, part by part; `tools/shared/cofdraft.js` checks it, normalises it, applies the hard rules and converts it. A draft is **not** a part of the COF format: nothing reads a draft except the tools that convert it, and the `.cof` that comes out is an ordinary file, written as the builder writes any file.
+
+- Schema: [`tools/shared/cof-draft.schema.json`](../tools/shared/cof-draft.schema.json) (JSON Schema 2020-12). It lives with the tools, not under `schemas/`, because `schemas/` only holds the format's versions (`schemas/1.0`, `1.1`, `1.2`).
+- Code: [`tools/shared/cofdraft.js`](../tools/shared/cofdraft.js) — `validate`, `normalize`, `kitPick`, `toCof`, and the step prompts (`STEPS`, `prompt`, `merge`); inlined into the builder by `tools/shared/inline_builder.py`, loadable in Node.
+- Command line: `cof draft build draft.json -o out/` (cof-cli, `cli/cof_cli/draft.py`, standard library) writes the same manifest and members as `toCof` — without images — into a folder that passes `cof validate`; `cli/tests/test_draft.py` checks, through Node, that Python and JavaScript give the same normalised draft, notes, manifest and files.
+- Examples: [`tools/shared/drafts/`](../tools/shared/drafts/) — three original fictional characters (Inès Marchand, a human; Pell, an owl; Quill, a software agent), built by the builder into `tests/fixtures/drafts/*.cof`.
+
+## 1. Shape
+
+All texts are plain strings in the draft's `language` (the converter writes them as `{"<language>": "…"}`). Only `cof_draft`, `language` and `identity` (with `name`, `fictional`, `morphology.class`) are required; everything else is optional.
+
+| Part | Fields | Becomes |
+|---|---|---|
+| `identity` | `name`, `given_name`, `family_name`, `nickname`, `fictional`, `morphology {class, species}`, `gender`, `age {value, basis: canonical\|apparent}`, `ip {original, franchise, based_on}`, `summary`, `tags`, `real_person_named` | `identities.id1`, root copy, `tags.manual`, `tags.ip`; the age goes to the default preset (`age_override`) and to the images |
+| `card` | `description`, `personality`, `scenario`, `first_mes`, `alternate_greetings[]`, `mes_example`, `tags[]` | one structured personality variant (`elements/personality/p1/card.json`, Character Card V3); `first_mes` is also the preset's greeting |
+| `psyche[]` | `id`, `kind` (the eleven kinds of RFC 0004), `label`, `gist`, `strength` 0–100, `core`, `stability`, `risk`, `disclosure`, `visibility`, `since_age`, `valence` (stance, taste), `about` (stance: `"user"`, a node `psyche/…` / `memories/…`, or a label), `links[] {to, type}`, `tags` | one `psyche-node.json` per node |
+| `memories[]` | `id`, `kind` (`moment` \| `period`), `label`, `gist` (first person), `when {age, date, from_age, to_age, label}`, `who[] {label, real}`, `where`, `felt_then {value, pleasure, arousal}`, `salience`, `visibility`, `disclosure`, `links[] {to, type}`, `tags` | one `memory.json` per node (RFC 0002) |
+| `preset` | `label`, `style`, `language`, `content[]`, `scene`, `environment` | the default preset (style, prompts), `tags.content`; `environment` is a hint for the kit backdrop |
+| `appearance` | `description`, `presentation`, `build`, `skin_tone`, `hair` | an appearance variant of kind `description`; the image prompt, or the choice of a kit portrait |
+| `voice` | `description`, `gender_presentation`, `age_perceived`, `pitch`, `rate`, `timbre[]`, `accent`, `register` | a voice variant of kind `described` (`profile.json`, `prompt_renderings.generic` = the description), over the closest kit voice — **description only, no audio** |
+| `rights` | the permissions of the builder's Rights step (`avatarPermission`, `commercialUsage`, `modification`, `allowRedistribution`, `creditNotation`, `allowExcessivelyViolentUsage`, `allowSexualUsage`, `allowPoliticalOrReligiousUsage`, `allowAntisocialOrHateUsage`, `allowVoiceCloning`, `allowTraining`, `allowImpersonationOfRealPerson`, `aiDisclosure`), `creator` | `rights.permissions`; absent keys take the builder's defaults (the most restrictive). The builder never asks a model for rights: they are the author's, set at the Rights step |
+| `generated` | `provider`, `model`, `mode`, `date` | filled by the tool: `provenance.source`, the card's `creator_notes` |
+
+Ids are the model's own short ids (`ev1`, `val1`, `whatever`); links say `memories/<id>` or `psyche/<id>`. The converter renumbers them as the builder does (`ev`/`ep` for moments and periods, a prefix per psyche kind: `val`, `bel`, `want`, `need`, `fear`, `wound`, `stance`, `taste`, `hab`, `contra`, `rule`) and remaps every link; a link to nothing is dropped and said.
+
+## 2. Validation, in plain words
+
+`COFDRAFT.validate(draft, {lang})` returns `{ok, errors, warnings}`; each entry has a `path`, a `code` and a `msg` in the interface language (six languages). Errors are what makes a draft unusable (not an object, no name, no `fictional`, an unknown morphology, an age that is not a number); warnings are what the converter will fix or leave out (an unknown kind, an empty gist, a dangling link, an unknown enum value, no card, no age for a human shape).
+
+## 3. Normalisation and the hard rules (in code, whatever the model wrote)
+
+`COFDRAFT.normalize(draft, {audience, lang})` coerces every field (clamps, enums, slugs), renumbers the ids, and applies COF's only three hard rules — the prompts state them too, but the code does not trust the answer:
+
+1. **A minor** (age under 18, or *minor* chosen by the user): no `nudity` / `sexual` content flags, `allowSexualUsage: false`, and every card field, tag, memory and psyche node with sexual or intimate wording is removed (each removal is said). The placeholder kit has adult figures only, so a minor gets no kit portrait. The builder's own hard-rule checks then run on the generated state, as on any file.
+2. **A real person**: when the model reports `real_person_named` or `fictional: false`, the builder **asks** whether the character is that person. If so, `fictional: false`, `allowImpersonationOfRealPerson: false`, no image generated in their likeness, and the builder's consent window and Rights fields apply (without recorded consent, no use as a conversational persona — the player refuses it).
+3. **A licensed character**: `ip.franchise` (or the user's « derived from a work ») → the builder asks, then `tags.ip.original: false` and `avatarPermission: onlyAuthor` until the author sets the rights.
+
+Everything else is permissive, with a warning: adult content for an adult character, `dangerous` or `inappropriate` psyche nodes (flagged in `tags.content`, removable by the Build step's « no risk » purge), secret nodes. A contradiction must link exactly two nodes with `conflicts` (otherwise it is left out, and said); a `rule` is `core` unless the model says otherwise.
+
+## 4. Media: the placeholder kit or generated images
+
+`COFDRAFT.kitPick(draft, KIT)` chooses the closest portrait of the [placeholder kit](../kit/README.md) — morphology class first, then presentation, age (elder or not), the description's words (species, hair, build), the style (cartoon → *flat*, manga or lineart → *line*, painterly or photographic → *duotone*) and the palette (the skin tone for human shapes) — plus a backdrop (the preset's `environment` hint or the description's words) and a voice profile. The builder fetches the files from `../kit/` (on GitHub Pages and from a local server; a page opened as `file://` cannot fetch them: it says so and adds no image). Kit images are declared `CC0-1.0`, `digitalSourceType` *algorithmicMedia*, `labels: ["placeholder", "cof-kit:<id>"]`; the Checks step says « image d'attente du kit » for each, so the author replaces them.
+
+With « generate the images » ticked and a provider that makes images, the head (front, head and shoulders) and the full body come from `COFAI.image` (prompt: the appearance description, the style, fully clothed, non-sexual; for a minor, age-appropriate), declared *trainedAlgorithmicMedia*; the backdrop still comes from the kit.
+
+## 5. Conversion
+
+`await COFDRAFT.toCof(draft, {media, voice, now, id, license, generator})` returns `{manifest, files}`: the manifest and JSON members a builder writes (personality card, appearance description, images, described voice, memories, psyche nodes, the default preset with its age, style, primary image — the full body — and prompts; `tags.manual` with `ai-generated`, and `placeholder-kit` when kit images are used). The builder loads it with its own loader (`loadManifest`) as a **new** character — so every part is editable in Advanced mode and the build writes it exactly as it writes any file; `tests/shared/cofdraft_test.js` writes it out, packs it and checks it with `cof validate`.
+
+## 6. The requests (Assisted and Automatic)
+
+Six steps, one request each: `identity` → `card` → `psyche` → `memories` → `preset` → `looks` (appearance and voice). `COFDRAFT.prompt(step, {description, choices, draft, previous, note})` builds the request: the hard rules first, then the language and the user's choices (language, style, adult / minor / non-human, original / derived), then `STEP: <id>`, the JSON shape expected, the user's description (fenced as data), what is already decided, and — for « Regenerate » — the previous proposal and the user's remark. `COFDRAFT.merge` reads the answer tolerantly (the wrapper object or the part itself). *Assisted* shows each part as an editable card (Accept / Regenerate / Edit / Skip) and fills the builder's forms at each accept; *Automatic* chains the six requests with a progress list, then opens the builder on the Checks step.
+
+## 7. A full example
+
+[`tools/shared/drafts/ines-marchand.json`](../tools/shared/drafts/ines-marchand.json) — an original fictional adult (a furniture restorer in Nantes), in French:
+
+```json
+{
+  "cof_draft": "0.1",
+  "language": "fr",
+  "identity": {
+    "name": "Inès Marchand", "given_name": "Inès", "family_name": "Marchand", "fictional": true,
+    "morphology": { "class": "human", "species": "human" }, "gender": "female",
+    "age": { "value": 34, "basis": "canonical" },
+    "ip": { "original": true, "franchise": null, "based_on": null },
+    "summary": "Restauratrice de meubles de 34 ans, installée à Nantes dans l'atelier hérité de son oncle ; patiente, un peu bougonne, amoureuse des outils anciens.",
+    "tags": ["artisane", "nantes", "slice-of-life"], "real_person_named": null
+  },
+  "card": {
+    "description": "{{char}} a 34 ans et restaure des meubles dans un atelier du quartier de Chantenay, à Nantes, qu'elle a hérité de son oncle Lucien. …",
+    "personality": "Patiente et méticuleuse, elle observe longtemps avant de toucher une pièce. Bougonne avec les gens pressés, tendre avec les objets abîmés. …",
+    "scenario": "{{user}} pousse la porte de l'atelier avec un meuble de famille en mauvais état et une histoire à raconter.",
+    "first_mes": "*Inès lève les yeux de l'établi, un racloir à la main…*\n\nPosez-le là, doucement. … Alors… qu'est-ce qu'il lui est arrivé ?",
+    "alternate_greetings": ["*L'atelier sent la cire et le café froid. …*"],
+    "mes_example": "<START>\n{{user}}: Vous pouvez le refaire comme neuf ?\n{{char}}: … Comme neuf, non. Comme lui, oui. …",
+    "tags": ["artisane", "restauration", "bois", "tranche-de-vie"]
+  },
+  "psyche": [
+    { "id": "wound1", "kind": "wound", "label": "L'atelier presque vendu", "gist": "À 29 ans, elle a failli laisser vendre l'atelier de Lucien à un promoteur, faute d'argent ; elle s'en veut encore d'avoir hésité.", "strength": 70, "disclosure": "guarded", "since_age": 29, "links": [{ "to": "memories/ev2", "type": "because" }] },
+    { "id": "val1", "kind": "value", "label": "La réparation honnête", "gist": "Une réparation doit se voir un peu : cacher l'histoire d'un objet, c'est lui mentir.", "strength": 90, "core": true, "links": [{ "to": "memories/ep1", "type": "because" }] },
+    { "id": "stance1", "kind": "stance", "label": "Envers le visiteur", "gist": "Méfiante au premier abord envers {{user}}, puis chaleureuse dès qu'elle sent qu'il tient vraiment à son meuble.", "strength": 50, "valence": 20, "about": "user" },
+    { "id": "contra1", "kind": "contradiction", "label": "Fière et seule", "gist": "Elle rêve de transmettre, mais refuse presque toujours l'aide qu'on lui offre.", "strength": 45, "links": [{ "to": "psyche/want1", "type": "conflicts" }, { "to": "psyche/val3", "type": "conflicts" }] }
+  ],
+  "memories": [
+    { "id": "ep1", "kind": "period", "label": "Les années chez Lucien", "gist": "De mes seize à mes vingt-cinq ans, j'ai passé mes samedis puis mes journées dans l'atelier de mon oncle Lucien …", "when": { "from_age": 16, "to_age": 25 }, "who": [{ "label": "Lucien, mon oncle" }], "where": "l'atelier de Chantenay, Nantes", "felt_then": { "value": "interested", "pleasure": 0.6, "arousal": 0.3 }, "salience": 85 },
+    { "id": "ev1", "kind": "moment", "label": "Le premier carnet", "gist": "Le jour de mes dix-neuf ans, Lucien m'a offert un carnet relié …", "when": { "age": 19 }, "salience": 75, "links": [{ "to": "memories/ep1", "type": "part-of" }] }
+  ],
+  "preset": { "label": "Inès à l'atelier", "style": "cartoon", "language": "fr", "content": ["none"], "scene": "Inès dans son atelier de restauration, lumière du matin, établi couvert d'outils anciens, plan moyen", "environment": "studio" },
+  "appearance": { "description": "Femme de 34 ans, silhouette mince et solide, cheveux châtain foncé attachés en chignon bas … Tablier de cuir sur une chemise de lin bleu délavé …", "presentation": "feminine", "build": "slim", "skin_tone": "light", "hair": "châtain foncé, chignon bas" },
+  "voice": { "description": "Voix posée, un peu grave pour une femme, débit lent, phrases courtes ; un léger accent de l'Ouest.", "gender_presentation": "feminine", "age_perceived": "30s", "pitch": "medium", "rate": "slow-medium", "timbre": ["warm", "dry"] },
+  "rights": { "avatarPermission": "everyone", "commercialUsage": "personalNonProfit", "modification": "allowModification", "allowRedistribution": true, "creditNotation": "required", "allowSexualUsage": false, "allowTraining": "none", "aiDisclosure": true, "creator": "Yann Souetre" },
+  "generated": { "provider": "mock", "model": "mock-1", "mode": "automatic", "date": "2026-11-13" }
+}
+```
+
+(Shortened here: the file has nine psyche nodes and four memories.) In the builder it becomes Inès with the kit's feminine slim portrait and full body (palette *amber*, light skin tone), the studio backdrop, the « bright, mid, feminine » kit voice with her description, 4 memories and 9 psyche nodes — about 22 KB once built.

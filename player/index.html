@@ -264,15 +264,18 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
  *
  *   COFAI.providers                      list of {id, label, needsKey, supportsImages, defaultModel, defaultImageModel, docsUrl}
  *   COFAI.settings.load() / .save(s, {remember}) / .clear()
- *                                        {provider, model, imageModel, baseUrl, temperature, key, remember}
+ *                                        the view of the current provider: {provider, model, imageModel, baseUrl (local only),
+ *                                        temperature, key, remember}; stored per provider (see « settings » below)
  *   await COFAI.complete({system, messages:[{role, content}], temperature, maxTokens, json, signal})
  *                                        → {text, usage:{input, output}, model}  (json:true adds `json`, the parsed value)
  *   await COFAI.image({prompt, references:[{mime, base64}], size, signal}) → {mime, base64, model}
  *   COFAI.errors                         {CofAIError, NO_KEY, BAD_KEY, QUOTA, NETWORK, SAFETY, BAD_REQUEST, UNSUPPORTED, BAD_JSON, ABORTED, SERVER}
  *
- * The key: kept in memory for the page's life; written to localStorage (key `cof-ai-settings`, shared by every COF page of
- * the same origin) ONLY when the user ticks « remember on this device ». It never goes into a URL (Gemini gets it in the
- * x-goog-api-key header, not ?key=), a file, a log, an error message or a .cof.
+ * The keys (one per provider): kept in memory for the page's life; written to localStorage (key `cof-ai-settings`, shared by
+ * every COF page of the same origin) ONLY when the user ticks « remember on this device ». Unticked, they go to sessionStorage
+ * (key `cof-ai-session`): it survives a reload and the builder → player hop (a tab opened by window.open gets a
+ * copy of its opener's sessionStorage) and is forgotten when the tab closes (decided by Yann, 13 Nov. 2026). It never goes into
+ * a URL (Gemini gets it in the x-goog-api-key header, not ?key=), a file, a log, an error message or a .cof.
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -328,58 +331,116 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     return "The provider could not be reached from this page: check your connection, an ad blocker or a company proxy.";
   }
 
-  /* ---- settings ---------------------------------------------------------------------------------------------------- */
-  const STORE = "cof-ai-settings";
-  const DEFAULTS = { provider: "mock", model: "", imageModel: "", baseUrl: "", temperature: 0.8, key: "", remember: false };
-  let current = null;                            // this page's settings, key included (memory only)
+  /* ---- settings ----------------------------------------------------------------------------------------------------
+   * Kept PER PROVIDER (bug hunt PA-03): {provider, temperature, providers: {<id>: {model, imageModel, key, baseUrl}}} — a key
+   * typed for one provider is never sent to another after a switch. `baseUrl` belongs to the `local` provider only (PA-02):
+   * the hosted providers always use their own address. load() returns the VIEW of the current provider, flat:
+   * {provider, model, imageModel, baseUrl, temperature, key, remember}; save(view) writes the view back into that provider's
+   * slot. Switching provider in a save keeps every slot as it was: the view's key / model / base URL of the previous provider
+   * are not carried over (a value is taken for the new provider only when it differs from the previous provider's).
+   * Storage: localStorage `cof-ai-settings` = {v: 2, provider, temperature, remember, providers: {<id>: {model, imageModel,
+   * baseUrl, key only when « remember » is ticked}}}; sessionStorage `cof-ai-session` = {v: 2, keys: {<id>: key}} when it is
+   * not. The single-slot shape of the first 1.2.3 drafts is migrated once, when read. */
+  const STORE = "cof-ai-settings", SESSION = "cof-ai-session";
+  const SLOT = { model: "", imageModel: "", key: "", baseUrl: "" };
+  let current = null;                            // {provider, temperature, remember, providers} — keys included (memory only)
   const ls = () => { try { return G.localStorage || null; } catch (e) { return null; } };
-  function clean(s) {
-    const o = Object.assign({}, DEFAULTS, s || {});
-    if (!byId(o.provider)) o.provider = DEFAULTS.provider;
-    o.model = String(o.model || "").trim().slice(0, 200);
-    o.imageModel = String(o.imageModel || "").trim().slice(0, 200);
-    o.baseUrl = String(o.baseUrl || "").trim().slice(0, 500);
-    o.key = String(o.key || "").trim();
-    const t = Number(o.temperature);
-    o.temperature = isFinite(t) ? Math.min(2, Math.max(0, t)) : DEFAULTS.temperature;
-    o.remember = !!o.remember;
-    return o;
+  const ss = () => { try { return G.sessionStorage || null; } catch (e) { return null; } };
+  const read = (st, k) => { try { const r = st && st.getItem(k); const o = r ? JSON.parse(r) : null; return o && typeof o === "object" ? o : null; } catch (e) { return null; } };
+  const temp = x => { const t = Number(x); return isFinite(t) ? Math.min(2, Math.max(0, t)) : 0.8; };
+  function cleanSlot(id, o) {
+    o = o && typeof o === "object" ? o : {};
+    const r = { model: String(o.model || "").trim().slice(0, 200), imageModel: String(o.imageModel || "").trim().slice(0, 200), key: String(o.key || "").trim().slice(0, 500), baseUrl: "" };
+    if (id === "local") r.baseUrl = String(o.baseUrl || "").trim().slice(0, 500);   // PA-02: a base URL only for the local provider
+    return r;
+  }
+  function cleanAll(o) {
+    o = o && typeof o === "object" ? o : {};
+    const c = { provider: byId(o.provider) ? o.provider : "mock", temperature: temp(o.temperature), remember: !!o.remember, providers: {} };
+    for (const p of PROVIDERS) c.providers[p.id] = cleanSlot(p.id, (o.providers || {})[p.id]);
+    return c;
+  }
+  function view(c) {
+    const sl = c.providers[c.provider] || Object.assign({}, SLOT);
+    return { provider: c.provider, model: sl.model, imageModel: sl.imageModel, baseUrl: c.provider === "local" ? sl.baseUrl : "", temperature: c.temperature, key: sl.key, remember: c.remember };
+  }
+  function persist() {
+    const c = current;
+    try {
+      const st = ls();
+      if (st) {
+        const providers = {};
+        for (const [id, sl] of Object.entries(c.providers)) {
+          const o = {}; if (sl.model) o.model = sl.model; if (sl.imageModel) o.imageModel = sl.imageModel; if (sl.baseUrl) o.baseUrl = sl.baseUrl;
+          if (c.remember && sl.key) o.key = sl.key;           // localStorage holds a key only when « remember » is ticked
+          if (Object.keys(o).length) providers[id] = o;
+        }
+        st.setItem(STORE, JSON.stringify({ v: 2, provider: c.provider, temperature: c.temperature, remember: c.remember, providers }));
+      }
+    } catch (e) { /* private window, storage blocked: the settings live in memory */ }
+    try {
+      const st = ss();
+      if (st) {
+        const keys = {}; if (!c.remember) for (const [id, sl] of Object.entries(c.providers)) if (sl.key) keys[id] = sl.key;
+        if (Object.keys(keys).length) st.setItem(SESSION, JSON.stringify({ v: 2, keys })); else st.removeItem(SESSION);
+      }
+    } catch (e) { }
   }
   const settings = {
     load() {
-      if (current) return Object.assign({}, current);
-      let stored = null;
-      try { const st = ls(); const raw = st && st.getItem(STORE); stored = raw ? JSON.parse(raw) : null; } catch (e) { stored = null; }
-      current = clean(stored && typeof stored === "object" ? stored : {});
-      current.remember = !!(stored && stored.key);   // a stored key means the user ticked « remember »
-      return Object.assign({}, current);
+      if (current) return view(current);
+      let stored = read(ls(), STORE);
+      let sess = read(ss(), SESSION);
+      if (stored && stored.v !== 2) {               // migration of the single-slot shape: its values go to its provider only
+        const id = byId(stored.provider) ? stored.provider : "mock";
+        stored = { provider: id, temperature: stored.temperature, remember: !!stored.key,
+          providers: { [id]: { model: stored.model, imageModel: stored.imageModel, key: stored.key, baseUrl: id === "local" ? stored.baseUrl : "" } } };
+        current = cleanAll(stored); persist(); stored = read(ls(), STORE) || stored;
+      }
+      if (sess && sess.v !== 2) sess = sess.provider && typeof sess.key === "string" ? { v: 2, keys: { [sess.provider]: sess.key } } : null;
+      current = cleanAll(stored || {});
+      if (stored && stored.remember === undefined) current.remember = Object.values(stored.providers || {}).some(x => x && x.key);
+      if (sess && sess.keys) for (const [id, k] of Object.entries(sess.keys)) if (current.providers[id] && !current.providers[id].key && typeof k === "string") current.providers[id].key = k.trim().slice(0, 500);
+      return view(current);
     },
     save(s, opts) {
-      const remember = !!((opts && "remember" in opts) ? opts.remember : (s && s.remember));
-      current = clean(Object.assign({}, s, { remember }));
-      try {
-        const st = ls();
-        if (st) {
-          const out = Object.assign({}, current);
-          delete out.remember;
-          if (!remember) delete out.key;          // the key stays in memory only
-          st.setItem(STORE, JSON.stringify(out));
-        }
-      } catch (e) { /* private window, storage blocked: the settings live in memory */ }
-      return Object.assign({}, current);
+      if (!current) settings.load();
+      s = s && typeof s === "object" ? s : {};
+      const prev = current.provider, prevSlot = Object.assign({}, current.providers[prev]);
+      const id = byId(s.provider) ? s.provider : (s.provider === undefined ? prev : "mock");
+      current.provider = id;
+      if ("temperature" in s) current.temperature = temp(s.temperature);
+      current.remember = !!((opts && "remember" in opts) ? opts.remember : ("remember" in s ? s.remember : current.remember));
+      const slot = current.providers[id];
+      for (const k of ["model", "imageModel", "key", "baseUrl"]) {
+        if (!(k in s)) continue;
+        const v = String(s[k] == null ? "" : s[k]).trim();
+        if (id !== prev && (v === "" || v === String(prevSlot[k] || ""))) continue;   // a switch: the previous provider's values stay with it
+        slot[k] = v;
+      }
+      current.providers[id] = cleanSlot(id, slot);
+      persist();
+      return view(current);
     },
     clear() {
-      current = clean({});
+      current = cleanAll({});
       try { const st = ls(); if (st) st.removeItem(STORE); } catch (e) { }
-      return Object.assign({}, current);
+      try { const st = ss(); if (st) st.removeItem(SESSION); } catch (e) { }
+      return view(current);
     },
     _reset() { current = null; },                 // tests: forget the memory copy, read storage again
   };
   function effective(over) {
-    const s = clean(Object.assign(settings.load(), over || {}));
-    const p = byId(s.provider);
+    const v = settings.load();
+    const o = over && typeof over === "object" ? over : {};
+    const id = byId(o.provider) ? o.provider : v.provider;
+    const sl = id === v.provider ? v : Object.assign({}, SLOT, current.providers[id] || {});   // another provider: its own slot, never this one's key
+    const s = { provider: id, model: String(o.model || sl.model || "").trim(), imageModel: String(o.imageModel || sl.imageModel || "").trim(),
+      key: String(("key" in o ? o.key : sl.key) || "").trim(), baseUrl: id === "local" ? String(o.baseUrl || sl.baseUrl || "").trim() : "",
+      temperature: "temperature" in o ? temp(o.temperature) : v.temperature };
+    const p = byId(id);
     return Object.assign(s, { p, modelId: s.model || p.defaultModel, imageModelId: s.imageModel || p.defaultImageModel,
-      base: (s.baseUrl || p.baseUrl).replace(/\/+$/, "") });
+      base: (id === "local" && s.baseUrl ? s.baseUrl : p.baseUrl).replace(/\/+$/, "") });   // PA-02: hosted providers use their own address only
   }
 
   /* ---- transport --------------------------------------------------------------------------------------------------- */
@@ -1605,7 +1666,7 @@ const I18N = { en: {
   rule3: "Nothing is edited in place: a revision is a new node that derives from the old one.", rule4: "These memories are about you: they are marked « personal » and stay out of a « canon only » export.",
   rule5: "Hard rules: no intimate content with a minor; consent of real persons; rights of licensed characters.",
   errFile: "Cannot open this file", notCof: "not a COF file (mimetype)", tooBig: "too large or too compressed", badPath: "unsafe path in the archive", badVersion: "format {v}: run `cof migrate` (1.x expected)",
-  badIds: "non-conformant identifiers (the file may have been altered)", loading: "Opening…",
+  badIds: "non-conformant identifiers (the file may have been altered)", loading: "Opening…", fromBuilder: "Waiting for the file from the builder…",
   "err_no-key": "No API key: open the settings and paste your key.", "err_bad-key": "The key was refused by the provider.", err_quota: "Quota or rate limit reached.",
   err_network: "The provider could not be reached.", err_safety: "Refused by the provider's safety filter.", err_unsupported: "Not supported by this provider.",
   "err_bad-json": "The model did not answer valid JSON.", err_aborted: "Stopped.", err_server: "The provider returned an error.", "err_bad-request": "The request was refused.",
@@ -1660,7 +1721,7 @@ const I18N = { en: {
   rule3: "Rien n'est modifié sur place : une révision est un nouveau nœud qui dérive de l'ancien.", rule4: "Ces souvenirs parlent de vous : ils sont marqués « personal » et n'iront pas dans un export « canon seul ».",
   rule5: "Règles dures : aucun contenu intime avec un mineur ; consentement des personnes réelles ; droits des personnages sous licence.",
   errFile: "Ouverture impossible", notCof: "pas un fichier COF (mimetype)", tooBig: "trop gros ou trop compressé", badPath: "chemin dangereux dans l'archive", badVersion: "format {v} : lancez `cof migrate` (1.x attendu)",
-  badIds: "identifiants non conformes (le fichier est peut-être altéré)", loading: "Ouverture…",
+  badIds: "identifiants non conformes (le fichier est peut-être altéré)", loading: "Ouverture…", fromBuilder: "En attente du fichier envoyé par le builder…",
   "err_no-key": "Pas de clé d'API : ouvrez les réglages et collez votre clé.", "err_bad-key": "La clé a été refusée par le fournisseur.", err_quota: "Quota ou limite de débit atteint.",
   err_network: "Le fournisseur est injoignable.", err_safety: "Refusé par le filtre de sécurité du fournisseur.", err_unsupported: "Non pris en charge par ce fournisseur.",
   "err_bad-json": "Le modèle n'a pas répondu en JSON valide.", err_aborted: "Arrêté.", err_server: "Le fournisseur a renvoyé une erreur.", "err_bad-request": "La requête a été refusée.",
@@ -1708,7 +1769,7 @@ const I18N = { en: {
   download: "Erweiterte .cof herunterladen ({n})", dest: "{file} · die Originaldatei bleibt unverändert; die neue speichert Ihr Browser.", livedDone: "Gespeichert: {file} ({n} hinzugefügt).",
   rulesTitle: "Was der Player garantiert", rule1: "Die Datei wird in diesem Browser erstellt und heruntergeladen; nichts wird gesendet.", rule2: "Jedes Element der Originaldatei wird Byte für Byte kopiert; nur neue Knoten, das Manifest und COF.md ändern sich.",
   rule3: "Nichts wird überschrieben: eine Revision ist ein neuer Knoten, der vom alten abgeleitet ist.", rule4: "Diese Erinnerungen handeln von Ihnen: sie sind « personal » markiert und bleiben aus einem « nur Kanon »-Export heraus.", rule5: "Harte Regeln: keine intimen Inhalte mit Minderjährigen; Einwilligung realer Personen; Rechte lizenzierter Figuren.",
-  errFile: "Öffnen nicht möglich", notCof: "keine COF-Datei (mimetype)", tooBig: "zu groß oder zu stark komprimiert", badPath: "unsicherer Pfad im Archiv", badVersion: "Format {v}: `cof migrate` ausführen (1.x erwartet)", badIds: "nicht konforme Kennungen (Datei evtl. verändert)", loading: "Öffne…",
+  errFile: "Öffnen nicht möglich", notCof: "keine COF-Datei (mimetype)", tooBig: "zu groß oder zu stark komprimiert", badPath: "unsicherer Pfad im Archiv", badVersion: "Format {v}: `cof migrate` ausführen (1.x erwartet)", badIds: "nicht konforme Kennungen (Datei evtl. verändert)", loading: "Öffne…", fromBuilder: "Warte auf die Datei aus dem Builder…",
   "err_no-key": "Kein API-Schlüssel: öffnen Sie die Einstellungen.", "err_bad-key": "Der Schlüssel wurde abgelehnt.", err_quota: "Kontingent oder Ratenlimit erreicht.", err_network: "Der Anbieter ist nicht erreichbar.", err_safety: "Vom Sicherheitsfilter des Anbieters abgelehnt.",
   err_unsupported: "Von diesem Anbieter nicht unterstützt.", "err_bad-json": "Das Modell hat kein gültiges JSON geliefert.", err_aborted: "Gestoppt.", err_server: "Der Anbieter meldet einen Fehler.", "err_bad-request": "Die Anfrage wurde abgelehnt.",
   k_wound: "Wunde", k_value: "Wert", k_belief: "Überzeugung", k_want: "Wunsch", k_need: "Bedürfnis", k_fear: "Angst", k_stance: "Haltung", k_taste: "Vorliebe", k_habit: "Gewohnheit", k_contradiction: "Widerspruch", k_rule: "Regel", k_moment: "Moment", k_period: "Zeitraum",
@@ -1754,7 +1815,7 @@ const I18N = { en: {
   download: "Descargar el .cof ampliado ({n})", dest: "{file} · el archivo original queda intacto; el nuevo lo guarda tu navegador.", livedDone: "Guardado: {file} ({n} añadido(s)).",
   rulesTitle: "Lo que el player garantiza", rule1: "El archivo se construye y se descarga en este navegador; no se envía nada.", rule2: "Cada miembro del archivo original se copia byte a byte; solo cambian los nodos nuevos, el manifiesto y COF.md.",
   rule3: "Nada se edita en el sitio: una revisión es un nodo nuevo que deriva del antiguo.", rule4: "Estos recuerdos hablan de ti: van marcados « personal » y quedan fuera de una exportación « solo canon ».", rule5: "Reglas duras: ningún contenido íntimo con un menor; consentimiento de personas reales; derechos de personajes con licencia.",
-  errFile: "No se puede abrir", notCof: "no es un archivo COF (mimetype)", tooBig: "demasiado grande o comprimido", badPath: "ruta peligrosa en el archivo", badVersion: "formato {v}: ejecuta `cof migrate` (se espera 1.x)", badIds: "identificadores no conformes (el archivo puede estar alterado)", loading: "Abriendo…",
+  errFile: "No se puede abrir", notCof: "no es un archivo COF (mimetype)", tooBig: "demasiado grande o comprimido", badPath: "ruta peligrosa en el archivo", badVersion: "formato {v}: ejecuta `cof migrate` (se espera 1.x)", badIds: "identificadores no conformes (el archivo puede estar alterado)", loading: "Abriendo…", fromBuilder: "Esperando el archivo enviado por el builder…",
   "err_no-key": "Sin clave de API: abre los ajustes.", "err_bad-key": "El proveedor rechazó la clave.", err_quota: "Cuota o límite alcanzado.", err_network: "No se puede contactar con el proveedor.", err_safety: "Rechazado por el filtro de seguridad del proveedor.",
   err_unsupported: "No compatible con este proveedor.", "err_bad-json": "El modelo no respondió con JSON válido.", err_aborted: "Detenido.", err_server: "El proveedor devolvió un error.", "err_bad-request": "La solicitud fue rechazada.",
   k_wound: "herida", k_value: "valor", k_belief: "creencia", k_want: "deseo", k_need: "necesidad", k_fear: "miedo", k_stance: "postura", k_taste: "gusto", k_habit: "hábito", k_contradiction: "contradicción", k_rule: "regla", k_moment: "momento", k_period: "periodo",
@@ -1800,7 +1861,7 @@ const I18N = { en: {
   download: "下载扩充后的 .cof（{n}）", dest: "{file} · 原文件保持不变；新文件由浏览器保存。", livedDone: "已保存：{file}（新增 {n}）。",
   rulesTitle: "Player 的保证", rule1: "文件在此浏览器中生成并下载；不发送任何内容。", rule2: "原文件的每个成员都逐字节复制；只有新节点、清单和 COF.md 会改变。",
   rule3: "不就地修改：修订是从旧节点派生的新节点。", rule4: "这些记忆与你有关：标记为 « personal »，不会进入 « 仅正典 » 导出。", rule5: "硬性规则：未成年人绝无亲密内容；真实人物的同意；授权角色的权利。",
-  errFile: "无法打开", notCof: "不是 COF 文件（mimetype）", tooBig: "过大或压缩比过高", badPath: "归档中有危险路径", badVersion: "格式 {v}：请运行 `cof migrate`（需要 1.x）", badIds: "标识符不合规（文件可能被篡改）", loading: "正在打开…",
+  errFile: "无法打开", notCof: "不是 COF 文件（mimetype）", tooBig: "过大或压缩比过高", badPath: "归档中有危险路径", badVersion: "格式 {v}：请运行 `cof migrate`（需要 1.x）", badIds: "标识符不合规（文件可能被篡改）", loading: "正在打开…", fromBuilder: "正在等待 builder 发送的文件…",
   "err_no-key": "没有 API 密钥：请打开设置。", "err_bad-key": "服务商拒绝了密钥。", err_quota: "已达配额或速率限制。", err_network: "无法连接服务商。", err_safety: "被服务商的安全过滤器拒绝。",
   err_unsupported: "此服务商不支持。", "err_bad-json": "模型没有返回有效的 JSON。", err_aborted: "已停止。", err_server: "服务商返回错误。", "err_bad-request": "请求被拒绝。",
   k_wound: "创伤", k_value: "价值观", k_belief: "信念", k_want: "愿望", k_need: "需要", k_fear: "恐惧", k_stance: "态度", k_taste: "喜好", k_habit: "习惯", k_contradiction: "矛盾", k_rule: "准则", k_moment: "时刻", k_period: "时期",
@@ -1846,7 +1907,7 @@ const I18N = { en: {
   download: "拡張した .cof をダウンロード（{n}）", dest: "{file} · 元のファイルはそのまま、新しいファイルはブラウザが保存します。", livedDone: "保存しました：{file}（{n} 件追加）。",
   rulesTitle: "Player が保証すること", rule1: "ファイルはこのブラウザで作成・ダウンロードされ、どこにも送信されません。", rule2: "元のファイルの各メンバーはバイト単位でコピーされ、変わるのは新しいノード、マニフェスト、COF.md だけです。",
   rule3: "その場で編集しません。改訂は古いノードから派生した新しいノードです。", rule4: "これらの記憶はあなたに関するもので、« personal » と示され、« 正典のみ » の書き出しには入りません。", rule5: "厳格なルール：未成年との親密な内容なし、実在の人物の同意、ライセンスされたキャラクターの権利。",
-  errFile: "開けません", notCof: "COF ファイルではありません（mimetype）", tooBig: "大きすぎるか圧縮率が高すぎます", badPath: "アーカイブに危険なパスがあります", badVersion: "形式 {v}：`cof migrate` を実行してください（1.x が必要）", badIds: "識別子が不適合です（ファイルが改変された可能性）", loading: "開いています…",
+  errFile: "開けません", notCof: "COF ファイルではありません（mimetype）", tooBig: "大きすぎるか圧縮率が高すぎます", badPath: "アーカイブに危険なパスがあります", badVersion: "形式 {v}：`cof migrate` を実行してください（1.x が必要）", badIds: "識別子が不適合です（ファイルが改変された可能性）", loading: "開いています…", fromBuilder: "Builder から送られるファイルを待っています…",
   "err_no-key": "API キーがありません。設定を開いてください。", "err_bad-key": "プロバイダーがキーを拒否しました。", err_quota: "クォータまたはレート制限に達しました。", err_network: "プロバイダーに接続できません。", err_safety: "プロバイダーの安全フィルターで拒否されました。",
   err_unsupported: "このプロバイダーでは使えません。", "err_bad-json": "モデルが有効な JSON を返しませんでした。", err_aborted: "停止しました。", err_server: "プロバイダーがエラーを返しました。", "err_bad-request": "リクエストが拒否されました。",
   k_wound: "傷", k_value: "価値観", k_belief: "信念", k_want: "望み", k_need: "欲求", k_fear: "恐れ", k_stance: "態度", k_taste: "好み", k_habit: "習慣", k_contradiction: "矛盾", k_rule: "規範", k_moment: "瞬間", k_period: "時期",
@@ -2732,6 +2793,24 @@ document.addEventListener("drop", e => { e.preventDefault(); const f = e.dataTra
 bindSettings();
 if (window.matchMedia("(max-width:900px)").matches) setFold(true);          // the panel: open on a computer, folded on a phone
 applyLang();
+/* handed over by the builder (COF 1.2.3): the builder's « Open in the player » opens ../player/#from-builder and posts the built
+   file once this page says it is ready. Same origin only (both pages of one site, or one local server); never from file://. */
+(function fromBuilder() {
+  if (!/(^|[#&])from-builder\b/.test(location.hash.slice(1)) || !window.opener || location.origin === "null") return;
+  let got = false, n = 0;
+  const box = $("#msgs"); if (box) box.innerHTML = `<div class="m note"><div class="tx">${esc(t("fromBuilder"))}</div></div>`;
+  window.addEventListener("message", e => {
+    if (got || e.origin !== location.origin || e.source !== window.opener) return;
+    const d = e.data;
+    if (!d || typeof d !== "object" || d.type !== "cof-file" || !(d.bytes instanceof ArrayBuffer)) return;
+    got = true;
+    try { window.opener.postMessage({ type: "cof-player-got" }, location.origin); } catch (x) { }
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (x) { }
+    loadFile(new File([d.bytes], String(d.name || "character.cof").replace(/[\\/]/g, "_").slice(0, 120)));
+  });
+  const ping = () => { if (got || n++ > 120) return; try { window.opener.postMessage({ type: "cof-player-ready" }, location.origin); } catch (x) { } setTimeout(ping, 500); };
+  ping();
+})();
 window.__player = { P, openCof, writeLived, selectionFor, buildSystem, gateFor };   // tests
 
 </script>

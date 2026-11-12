@@ -27,6 +27,7 @@ def html_of(blocks):
 
 def md_of(text):
     text = re.sub(r"<b>(.*?)</b>", r"**\1**", text)
+    text = re.sub(r"<i>(.*?)</i>", r"*\1*", text)
     text = re.sub(r"<code>(.*?)</code>", r"`\1`", text)
     return text
 

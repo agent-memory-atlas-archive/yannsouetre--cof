@@ -1,6 +1,6 @@
 # Kit de médias types COF (1.2.3)
 
-Des médias génériques, originaux, sous **CC0 1.0**, pour qu'un personnage COF soit *complet sans aucune API image* : portraits par morphologie et par style, décors, descriptions de voix. C'est ce que les modes assisté et automatique du builder utilisent, et ce que le player affiche quand un personnage n'a pas d'image à lui.
+Des médias génériques, originaux, sous **CC0 1.0**, pour qu'un personnage COF soit *complet sans aucune API image* : portraits par morphologie et par style, décors, descriptions de voix. C'est ce que les modes assisté et automatique du builder utilisent (`kitPick` de `tools/shared/cofdraft.js` : morphologie, présentation, âge, style, palette ; le builder embarque un index compact et lit les fichiers dans `../kit/`), et ce que le player affiche quand un personnage n'a pas d'image à lui.
 
 Tout est de l'**art vectoriel procédural généré par du code** (`gen_kit.py`, bibliothèque standard de Python) : ni modèle d'image, ni photographie, ni personne réelle, ni univers sous licence. Toutes les figures de forme humaine sont adultes, entièrement habillées, neutres ; les autres sont non humaines. Ce sont volontairement des substituts stylisés, que l'utilisateur remplacera par ses propres images.
 

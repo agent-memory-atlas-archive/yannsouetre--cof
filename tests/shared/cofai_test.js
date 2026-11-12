@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* Tests of tools/shared/cofai.js (COF 1.2.3 browser API layer), in Node, no network:
  * the mock provider; fetch stubbed to check the request shape of each provider (URL, headers, body); JSON mode and its
- * repair round; error mapping; settings storage (the key only when « remember » is ticked).
+ * repair round; error mapping; settings storage (the key in localStorage only when « remember » is ticked, otherwise in
+ * sessionStorage: the tab and the tab it opens).
  *   node tests/shared/cofai_test.js
  */
 "use strict";
@@ -12,6 +13,9 @@ const COFAI = require(path.join(__dirname, "..", "..", "tools", "shared", "cofai
 // a minimal localStorage
 const store = new Map();
 globalThis.localStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+// and a minimal sessionStorage (an unremembered key lives there: the tab, and the tab it opens)
+const sess = new Map();
+globalThis.sessionStorage = { getItem: k => (sess.has(k) ? sess.get(k) : null), setItem: (k, v) => sess.set(k, String(v)), removeItem: k => sess.delete(k) };
 
 let calls = [];
 function stub(responder) {
@@ -26,6 +30,8 @@ function stub(responder) {
 const KEY = "sk-test-0123456789abcdef";
 const conv = { system: "You are playing Clara.", messages: [{ role: "assistant", content: "Hi! I'm Clara." }, { role: "user", content: "Hello" }], temperature: 0.5, maxTokens: 300 };
 let n = 0;
+/* a provider switch never carries the previous provider's key (PA-03): switch first, then set this provider's values */
+function use(provider, extra) { COFAI.settings.save({ provider }); return COFAI.settings.save(Object.assign(COFAI.settings.load(), extra || {})); }
 async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
 
 (async () => {
@@ -37,6 +43,51 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.strictEqual(COFAI.provider("gemini").supportsImages, true);
   });
 
+  await t("settings: per provider — a key never follows a provider switch (PA-03), the base URL is the local provider's only (PA-02)", async () => {
+    store.clear(); sess.clear(); COFAI.settings._reset();
+    const K2 = "sk-or-v1-abcdef0123456789";
+    COFAI.settings.save({ provider: "openai", key: KEY, model: "gpt-x" }, { remember: false });
+    // the player's switch: Object.assign(load(), {provider: new, model: ""}) carries the old key in the view — it must not land in the new slot
+    COFAI.settings.save(Object.assign(COFAI.settings.load(), { provider: "openrouter", model: "" }), { remember: false });
+    let s = COFAI.settings.load(); assert.strictEqual(s.provider, "openrouter"); assert.strictEqual(s.key, "", "the OpenAI key is not OpenRouter's");
+    COFAI.settings.save(Object.assign(COFAI.settings.load(), { key: K2 }));
+    COFAI.settings.save(Object.assign(COFAI.settings.load(), { provider: "local", key: "" }));
+    s = COFAI.settings.load(); assert.strictEqual(s.key, "", "no hosted key for the local host");
+    COFAI.settings.save(Object.assign(COFAI.settings.load(), { baseUrl: "http://192.168.1.9:11434/v1" }));
+    COFAI.settings.save(Object.assign(COFAI.settings.load(), { provider: "openai" }));
+    s = COFAI.settings.load(); assert.strictEqual(s.key, KEY); assert.strictEqual(s.model, "gpt-x"); assert.strictEqual(s.baseUrl, "", "no base URL outside the local provider");
+    // the requests: OpenAI goes to OpenAI with its own key, the local host gets no key
+    stub(() => ({ body: { choices: [{ message: { content: "ok" } }], usage: {} } }));
+    await COFAI.complete({ messages: [{ role: "user", content: "x" }] });
+    assert.ok(calls[calls.length - 1].url.startsWith("https://api.openai.com/v1/"), "OpenAI reached at its own address, not the local base URL: " + calls[calls.length - 1].url);
+    assert.strictEqual(calls[calls.length - 1].init.headers.authorization, "Bearer " + KEY);
+    COFAI.settings.save(Object.assign(COFAI.settings.load(), { provider: "local" }));
+    await COFAI.complete({ messages: [{ role: "user", content: "x" }] });
+    assert.ok(calls[calls.length - 1].url.startsWith("http://192.168.1.9:11434/v1/"), calls[calls.length - 1].url + " " + JSON.stringify(COFAI.settings.load())); assert.ok(!("authorization" in calls[calls.length - 1].init.headers), "no key sent to the local host");
+    COFAI.settings.save(Object.assign(COFAI.settings.load(), { provider: "openrouter" }));
+    await COFAI.complete({ messages: [{ role: "user", content: "x" }] });
+    assert.ok(calls[calls.length - 1].url.startsWith("https://openrouter.ai/")); assert.strictEqual(calls[calls.length - 1].init.headers.authorization, "Bearer " + K2);
+    // storage: not remembered → keys in sessionStorage only, per provider; remembered → localStorage only
+    assert.ok(!store.get("cof-ai-settings").includes(KEY) && !store.get("cof-ai-settings").includes(K2));
+    assert.deepStrictEqual(JSON.parse(sess.get("cof-ai-session")).keys, { openai: KEY, openrouter: K2 });
+    COFAI.settings.save(COFAI.settings.load(), { remember: true });
+    const raw = JSON.parse(store.get("cof-ai-settings"));
+    assert.strictEqual(raw.providers.openai.key, KEY); assert.strictEqual(raw.providers.openrouter.key, K2); assert.ok(!sess.has("cof-ai-session"));
+    assert.strictEqual(raw.providers.local.baseUrl, "http://192.168.1.9:11434/v1"); assert.ok(!("baseUrl" in raw.providers.openai));
+    COFAI.settings._reset(); assert.strictEqual(COFAI.settings.load().key, K2); assert.strictEqual(COFAI.settings.load().remember, true);
+    // migration of the single-slot shape, once: its key goes to its own provider, a base URL of a hosted provider is dropped
+    store.clear(); sess.clear();
+    store.set("cof-ai-settings", JSON.stringify({ provider: "openai", model: "m1", baseUrl: "http://evil.example/v1", temperature: 0.4, key: KEY }));
+    COFAI.settings._reset(); s = COFAI.settings.load();
+    assert.strictEqual(s.key, KEY); assert.strictEqual(s.baseUrl, ""); assert.strictEqual(s.model, "m1"); assert.strictEqual(s.remember, true);
+    assert.strictEqual(JSON.parse(store.get("cof-ai-settings")).v, 2, "migrated in storage");
+    COFAI.settings.save(Object.assign(COFAI.settings.load(), { provider: "local" })); assert.strictEqual(COFAI.settings.load().baseUrl, "", "the hosted provider's old base URL did not become the local one");
+    store.clear(); sess.clear(); sess.set("cof-ai-session", JSON.stringify({ provider: "gemini", key: KEY }));
+    store.set("cof-ai-settings", JSON.stringify({ provider: "gemini", temperature: 0.5 }));
+    COFAI.settings._reset(); assert.strictEqual(COFAI.settings.load().key, KEY, "old session shape migrated");
+    COFAI._fetch = null; store.clear(); sess.clear(); COFAI.settings._reset();
+  });
+
   await t("settings: key in memory only unless remembered", () => {
     store.clear(); COFAI.settings._reset();
     let s = COFAI.settings.load();
@@ -45,25 +96,33 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.strictEqual(COFAI.settings.load().key, KEY, "key kept in memory");
     const raw = JSON.parse(store.get("cof-ai-settings"));
     assert.strictEqual(raw.provider, "openai"); assert.ok(!("key" in raw), "key not stored"); assert.ok(!store.get("cof-ai-settings").includes(KEY));
-    COFAI.settings._reset();                                    // a new page
+    assert.deepStrictEqual(JSON.parse(sess.get("cof-ai-session")), { v: 2, keys: { openai: KEY } }, "unremembered key in sessionStorage, under its provider");
+    COFAI.settings._reset();                                    // a reload, or the player opened from the builder (same session)
+    s = COFAI.settings.load();
+    assert.strictEqual(s.provider, "openai"); assert.strictEqual(s.key, KEY, "the session key survives in the same session"); assert.strictEqual(s.remember, false);
+    sess.clear(); COFAI.settings._reset();                      // a new tab, a new session
     s = COFAI.settings.load();
     assert.strictEqual(s.provider, "openai"); assert.strictEqual(s.key, ""); assert.strictEqual(s.remember, false);
+    COFAI.settings.save({ provider: "openai", key: KEY }, { remember: false });
+    COFAI.settings.save({ provider: "gemini", temperature: 0.3 }, { remember: false }); sess.set("cof-ai-session", JSON.stringify({ provider: "openai", key: KEY }));
+    COFAI.settings._reset(); assert.strictEqual(COFAI.settings.load().key, "", "a session key of another provider is not used");
     COFAI.settings.save({ provider: "openai", key: KEY }, { remember: true });
+    assert.ok(!sess.has("cof-ai-session"), "remembered: no session copy");
     COFAI.settings._reset();
     s = COFAI.settings.load();
     assert.strictEqual(s.key, KEY); assert.strictEqual(s.remember, true);
     COFAI.settings.save(Object.assign(s, { remember: false }), { remember: false });
     assert.ok(!store.get("cof-ai-settings").includes(KEY), "unticking removes the stored key");
     COFAI.settings.clear();
-    assert.ok(!store.has("cof-ai-settings")); assert.strictEqual(COFAI.settings.load().key, "");
+    assert.ok(!store.has("cof-ai-settings")); assert.ok(!sess.has("cof-ai-session")); assert.strictEqual(COFAI.settings.load().key, "");
     // storage that throws
-    const saved = globalThis.localStorage;
-    globalThis.localStorage = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); }, removeItem() { throw new Error("blocked"); } };
+    const saved = globalThis.localStorage, savedS = globalThis.sessionStorage;
+    globalThis.localStorage = globalThis.sessionStorage = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); }, removeItem() { throw new Error("blocked"); } };
     COFAI.settings._reset();
     assert.strictEqual(COFAI.settings.load().provider, "mock");
     COFAI.settings.save({ provider: "gemini", key: KEY }, { remember: true });
     assert.strictEqual(COFAI.settings.load().key, KEY);
-    globalThis.localStorage = saved;
+    globalThis.localStorage = saved; globalThis.sessionStorage = savedS;
     // bad values are cleaned
     COFAI.settings.save({ provider: "nope", temperature: 9 });
     s = COFAI.settings.load(); assert.strictEqual(s.provider, "mock"); assert.strictEqual(s.temperature, 2);
@@ -86,7 +145,7 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
   });
 
   await t("gemini: URL, header key (never in the URL), body, JSON mode", async () => {
-    COFAI.settings.save({ provider: "gemini", key: KEY, model: "" });
+    use("gemini", { key: KEY, model: "" });
     stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "Bonjour" }] } }], usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 3 } } }));
     const r = await COFAI.complete(conv);
     const c = calls[0];
@@ -119,7 +178,7 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
   });
 
   await t("openai: chat completions shape, JSON mode, refusal", async () => {
-    COFAI.settings.save({ provider: "openai", key: KEY, model: "my-model" });
+    use("openai", { key: KEY, model: "my-model" });
     stub(() => ({ body: { model: "my-model-2026", choices: [{ message: { content: "Hi" } }], usage: { prompt_tokens: 5, completion_tokens: 1 } } }));
     const r = await COFAI.complete(conv);
     const c = calls[0];
@@ -143,7 +202,7 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
   });
 
   await t("openai images: generations without references", async () => {
-    COFAI.settings.save({ provider: "openai", key: KEY });
+    use("openai", { key: KEY });
     stub(() => ({ body: { data: [{ b64_json: "iVBOR" }] } }));
     const r = await COFAI.image({ prompt: "p", size: "1024x1024" });
     assert.strictEqual(calls[0].url, "https://api.openai.com/v1/images/generations");
@@ -156,7 +215,7 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
   });
 
   await t("anthropic: messages shape, browser header, user turn first, JSON by instruction", async () => {
-    COFAI.settings.save({ provider: "anthropic", key: KEY, model: "" });
+    use("anthropic", { key: KEY, model: "" });
     stub(() => ({ body: { model: "claude-x", content: [{ type: "text", text: "Salut" }], usage: { input_tokens: 9, output_tokens: 2 } } }));
     const r = await COFAI.complete(conv);
     const c = calls[0];
@@ -182,26 +241,26 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
   });
 
   await t("openrouter and local: OpenAI-compatible, base URL, key optional for local", async () => {
-    COFAI.settings.save({ provider: "openrouter", key: KEY });
+    use("openrouter", { key: KEY });
     stub(() => ({ body: { choices: [{ message: { content: "ok" } }] } }));
     await COFAI.complete(conv);
     assert.strictEqual(calls[0].url, "https://openrouter.ai/api/v1/chat/completions"); assert.strictEqual(calls[0].body.max_tokens, 300);
     assert.strictEqual(calls[0].init.headers.authorization, "Bearer " + KEY);
     stub(() => ({ status: 402, body: { error: { message: "Insufficient credits" } } }));
     await assert.rejects(COFAI.complete(conv), e => e.code === "quota");
-    COFAI.settings.save({ provider: "local", key: "", baseUrl: "http://127.0.0.1:1234/v1/", model: "qwen" });
+    use("local", { key: "", baseUrl: "http://127.0.0.1:1234/v1/", model: "qwen" });
     stub(() => ({ body: { choices: [{ message: { content: "ok" } }] } }));
     await COFAI.complete(conv);
     assert.strictEqual(calls[0].url, "http://127.0.0.1:1234/v1/chat/completions"); assert.ok(!("authorization" in calls[0].init.headers));
     assert.strictEqual(calls[0].body.model, "qwen");
     COFAI._fetch = async () => { throw new TypeError("Failed to fetch"); };
     await assert.rejects(COFAI.complete(conv), e => e.code === "network" && /OLLAMA_ORIGINS/.test(e.hint));
-    COFAI.settings.save({ provider: "anthropic", key: KEY });
+    use("anthropic", { key: KEY });
     await assert.rejects(COFAI.complete(conv), e => e.code === "network" && /direct-browser-access/.test(e.hint));
   });
 
   await t("no key", async () => {
-    COFAI.settings.save({ provider: "gemini", key: "" });
+    use("gemini", { key: "" });
     stub(() => ({ body: {} }));
     await assert.rejects(COFAI.complete(conv), e => e.code === "no-key" && e instanceof COFAI.errors.CofAIError);
     assert.strictEqual(calls.length, 0, "nothing sent without a key");

@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yannsouetre.github.io/cof/tools/shared/cof-draft.schema.json",
+  "title": "COF character draft 0.1",
+  "description": "Tooling contract, not a part of the COF format: the pure-JSON draft of ONE character that a language model writes and that the builder (tools/shared/cofdraft.js) and cof-cli (`cof draft build`) turn into a .cof. See docs/draft-contract.md. Texts are plain strings in the draft's `language`; ids of memories and psyche nodes are the model's own short ids, re-slugged by the converter.",
+  "type": "object",
+  "required": ["cof_draft", "language", "identity"],
+  "additionalProperties": true,
+  "properties": {
+    "cof_draft": { "const": "0.1" },
+    "language": { "$ref": "#/$defs/lang", "description": "Language of every text of the draft (BCP 47: fr, en, de, es, zh, ja…)." },
+    "identity": {
+      "type": "object",
+      "required": ["name", "fictional", "morphology"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "given_name": { "type": "string", "maxLength": 80 },
+        "family_name": { "type": "string", "maxLength": 80 },
+        "nickname": { "type": "string", "maxLength": 80 },
+        "fictional": { "type": "boolean", "description": "false = the character represents a real person: the builder then asks for that person's consent (rights step) and never generates a likeness without it." },
+        "morphology": {
+          "type": "object",
+          "required": ["class"],
+          "properties": {
+            "class": { "enum": ["human", "humanoid", "anthropomorphic-animal", "quadruped", "avian", "aquatic", "mechanical", "amorphous", "other"] },
+            "species": { "type": "string", "maxLength": 80 }
+          }
+        },
+        "gender": { "enum": ["female", "male", "nonbinary", "other", "unspecified"] },
+        "age": {
+          "type": "object",
+          "description": "The character's age in the default preset. basis: canonical = the age the story gives, apparent = the age the character looks (non-human, unknown). Absent = no age (allowed for non-human shapes only; the builder asks).",
+          "required": ["value"],
+          "properties": {
+            "value": { "type": "number", "minimum": 0, "maximum": 100000 },
+            "basis": { "enum": ["canonical", "apparent"] }
+          }
+        },
+        "ip": {
+          "type": "object",
+          "description": "original: false = a character of a franchise or under third-party rights (fan fiction, licensed): the builder marks the file `tags.ip.original: false` and asks the rights questions.",
+          "required": ["original"],
+          "properties": {
+            "original": { "type": "boolean" },
+            "franchise": { "type": ["string", "null"], "maxLength": 120 },
+            "based_on": { "type": ["string", "null"], "maxLength": 120 }
+          }
+        },
+        "summary": { "type": "string", "maxLength": 400, "description": "One or two sentences." },
+        "tags": { "type": "array", "items": { "type": "string", "maxLength": 40 }, "maxItems": 20 },
+        "real_person_named": { "type": ["string", "null"], "maxLength": 120, "description": "Set by the model when the user's description names a real, living or historical person (the name). The builder then asks the user whether the character IS that person." }
+      }
+    },
+    "card": {
+      "type": "object",
+      "description": "Character Card V3 fields (text), as SillyTavern and most hosts read them. {{char}} and {{user}} are allowed.",
+      "properties": {
+        "description": { "type": "string", "maxLength": 8000 },
+        "personality": { "type": "string", "maxLength": 4000 },
+        "scenario": { "type": "string", "maxLength": 4000 },
+        "first_mes": { "type": "string", "maxLength": 4000 },
+        "alternate_greetings": { "type": "array", "items": { "type": "string", "maxLength": 4000 }, "maxItems": 5 },
+        "mes_example": { "type": "string", "maxLength": 8000 },
+        "tags": { "type": "array", "items": { "type": "string", "maxLength": 40 }, "maxItems": 20 }
+      }
+    },
+    "psyche": {
+      "type": "array",
+      "maxItems": 40,
+      "description": "Nodes of the character's inner life (RFC 0004).",
+      "items": {
+        "type": "object",
+        "required": ["kind", "gist"],
+        "properties": {
+          "id": { "type": "string", "maxLength": 64 },
+          "kind": { "enum": ["value", "belief", "want", "need", "fear", "wound", "stance", "taste", "habit", "contradiction", "rule"] },
+          "label": { "type": "string", "maxLength": 80 },
+          "gist": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "One or two sentences." },
+          "strength": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "core": { "type": "boolean", "description": "true = stability `core` (the node never changes with use)." },
+          "stability": { "enum": ["core", "settled", "shifting", "fragile"] },
+          "risk": { "enum": ["none", "inappropriate", "dangerous"] },
+          "disclosure": { "enum": ["open", "guarded", "secret"] },
+          "visibility": { "enum": ["canon", "personal"] },
+          "since_age": { "type": "number", "minimum": 0 },
+          "valence": { "type": "integer", "minimum": -100, "maximum": 100, "description": "stance and taste only." },
+          "about": {
+            "description": "stance only: what the stance bears on — \"user\" (the person talking with the character), a node reference (memories/<id>, psyche/<id>) or a free label.",
+            "type": "string", "maxLength": 120
+          },
+          "links": { "$ref": "#/$defs/links" },
+          "tags": { "type": "array", "items": { "type": "string", "maxLength": 40 }, "maxItems": 10 }
+        }
+      }
+    },
+    "memories": {
+      "type": "array",
+      "maxItems": 40,
+      "description": "Nodes of the character's past (RFC 0002): moments and periods.",
+      "items": {
+        "type": "object",
+        "required": ["kind", "gist"],
+        "properties": {
+          "id": { "type": "string", "maxLength": 64 },
+          "kind": { "enum": ["moment", "period"] },
+          "label": { "type": "string", "maxLength": 80 },
+          "gist": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "First person, as the character remembers it." },
+          "when": {
+            "type": "object",
+            "properties": {
+              "age": { "type": "number", "minimum": 0 },
+              "date": { "type": "string", "pattern": "^-?\\d{1,6}(-\\d{2}(-\\d{2})?)?$" },
+              "from_age": { "type": "number", "minimum": 0 },
+              "to_age": { "type": "number", "minimum": 0 },
+              "label": { "type": "string", "maxLength": 120 }
+            }
+          },
+          "who": {
+            "type": "array", "maxItems": 10,
+            "items": { "type": "object", "required": ["label"], "properties": { "label": { "type": "string", "maxLength": 80 }, "real": { "type": "boolean" } } }
+          },
+          "where": { "type": "string", "maxLength": 120 },
+          "felt_then": {
+            "type": "object",
+            "properties": {
+              "value": { "type": "string", "maxLength": 40, "description": "an everyday emotion word (EmotionML everyday set): pleased, amused, interested, relaxed, affectionate, worried, sad, angry, proud, hopeful, afraid, ashamed…" },
+              "pleasure": { "type": "number", "minimum": -1, "maximum": 1 },
+              "arousal": { "type": "number", "minimum": -1, "maximum": 1 }
+            }
+          },
+          "salience": { "type": "number", "minimum": 0, "maximum": 100 },
+          "visibility": { "enum": ["canon", "personal"] },
+          "disclosure": { "enum": ["open", "guarded", "secret"] },
+          "links": { "$ref": "#/$defs/links" },
+          "tags": { "type": "array", "items": { "type": "string", "maxLength": 40 }, "maxItems": 10 }
+        }
+      }
+    },
+    "preset": {
+      "type": "object",
+      "description": "The default preset.",
+      "properties": {
+        "label": { "type": "string", "maxLength": 80 },
+        "style": { "enum": ["photo-realistic", "cinematic", "3d-render", "anime", "manga", "comic", "cartoon", "pixel-art", "lego", "clay", "watercolor", "oil-painting", "ink-sketch", "lineart", "low-poly", "voxel", "chibi"] },
+        "language": { "$ref": "#/$defs/lang" },
+        "content": { "type": "array", "items": { "enum": ["none", "nudity", "sexual", "violence", "gore", "drugs", "profanity", "horror", "political", "religious"] }, "uniqueItems": true },
+        "scene": { "type": "string", "maxLength": 600, "description": "an image prompt of the character in its usual scene" },
+        "environment": { "type": "string", "maxLength": 40, "description": "a hint for the kit backdrop: studio, office, forest, city-night, cosy-living-room, scifi-corridor, beach-sunset, abstract-aurora, mountain-lake, cafe" }
+      }
+    },
+    "appearance": {
+      "type": "object",
+      "properties": {
+        "description": { "type": "string", "maxLength": 2000, "description": "What the character looks like, for an image prompt; fully clothed." },
+        "presentation": { "enum": ["feminine", "masculine", "androgynous", "neutral"] },
+        "build": { "type": "string", "maxLength": 40 },
+        "skin_tone": { "enum": ["neutral", "light", "medium", "deep"] },
+        "hair": { "type": "string", "maxLength": 120 }
+      }
+    },
+    "voice": {
+      "type": "object",
+      "properties": {
+        "description": { "type": "string", "maxLength": 1000 },
+        "gender_presentation": { "enum": ["", "feminine", "masculine", "androgynous", "neutral", "nonhuman"] },
+        "age_perceived": { "type": "string", "maxLength": 20 },
+        "pitch": { "enum": ["", "very-low", "low", "medium", "high", "very-high"] },
+        "rate": { "enum": ["", "slow", "slow-medium", "medium", "medium-fast", "fast"] },
+        "timbre": { "type": "array", "items": { "type": "string", "maxLength": 30 }, "maxItems": 6 },
+        "accent": { "type": "string", "maxLength": 60 },
+        "register": { "type": "string", "maxLength": 60 }
+      }
+    },
+    "rights": {
+      "type": "object",
+      "description": "The permissions as the builder's Rights step asks them (VRM-like). Absent keys take the builder's defaults (the most restrictive).",
+      "properties": {
+        "avatarPermission": { "enum": ["onlyAuthor", "onlySeparatelyLicensedPerson", "everyone"] },
+        "commercialUsage": { "enum": ["personalNonProfit", "personalProfit", "corporation"] },
+        "modification": { "enum": ["prohibited", "allowModification", "allowModificationRedistribution"] },
+        "allowRedistribution": { "type": "boolean" },
+        "creditNotation": { "enum": ["required", "unnecessary"] },
+        "allowExcessivelyViolentUsage": { "type": "boolean" },
+        "allowSexualUsage": { "type": "boolean" },
+        "allowPoliticalOrReligiousUsage": { "type": "boolean" },
+        "allowAntisocialOrHateUsage": { "type": "boolean" },
+        "allowVoiceCloning": { "type": "boolean" },
+        "allowTraining": { "enum": ["none", "finetune-private", "finetune-public", "any"] },
+        "allowImpersonationOfRealPerson": { "type": "boolean" },
+        "aiDisclosure": { "type": "boolean" },
+        "creator": { "type": "string", "maxLength": 120 }
+      }
+    },
+    "generated": {
+      "type": "object",
+      "description": "Where the draft comes from (filled by the tool, not the model).",
+      "properties": {
+        "provider": { "type": "string" }, "model": { "type": "string" }, "mode": { "enum": ["assisted", "automatic", "manual"] }, "date": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "lang": { "type": "string", "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$" },
+    "links": {
+      "type": "array", "maxItems": 10,
+      "items": {
+        "type": "object", "required": ["to", "type"],
+        "properties": {
+          "to": { "type": "string", "pattern": "^(memories|psyche)/[A-Za-z0-9][A-Za-z0-9._-]*$" },
+          "type": { "enum": ["after", "part-of", "about", "because", "same-event", "supports", "conflicts"], "description": "memories: after, part-of, about, because, same-event; psyche: because, about, supports, conflicts" }
+        }
+      }
+    }
+  }
+}

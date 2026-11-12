@@ -51,7 +51,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   for (let i = 0; i < 8; i++) { await p.keyboard.press("Shift+Tab"); inside = inside && await focusIn(p); }
   check(inside, "Tab and Shift+Tab stay inside the window (focus trap)");
   await p.keyboard.press("Escape");
-  check(!(await on(p)) && await p.evaluate(() => MODE === "advanced" && !!document.activeElement?.closest("#identityList")), "Escape closes it as « Vide » in the current mode (advanced), focus on the character's name");
+  check(!(await on(p)) && await p.evaluate(() => MODE === "easy" && document.activeElement?.id === "e_name" && localStorage.getItem("cof-mode") === null), "Escape closes it as « Vide » in the preselected mode (Mode simple when none is stored, 1.2.3), focus on the character's name");
   await p.click("#btnWelcome"); check(await on(p), "the 🏠 header button reopens it");
   await p.keyboard.press("Enter"); check(!(await on(p)), "Enter on « Vide » closes it");
   await p.click("#btnWelcome"); await p.click("#welcome [data-wmode=easy]");
@@ -60,8 +60,9 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   check(!(await on(p)) && await p.evaluate(() => getComputedStyle(document.getElementById("easy")).display !== "none" && document.activeElement?.id === "btnWelcome"), "× closes it: the simple-mode form, focus back on the 🏠 button that reopened it");
   check(await p.evaluate(() => document.getElementById("btnMode").textContent) === "Mode avancé", "header button reads « Mode avancé » in simple mode");
   await p.click("#btnWelcome"); await p.click("#welcome [data-wcreate=assisted]");
-  check(await on(p) && await p.evaluate(() => { const n = document.querySelector("#welcome .wsoon"); return !n.hidden && /prochaine mise à jour/.test(n.textContent) && typeof openAssistedCreation === "function"; }), "« Assisté » calls openAssistedCreation (phase 2): a « bientôt » note, the window stays");
-  check(await p.evaluate(() => document.querySelectorAll("#welcome .soonb").length) >= 6, "« bientôt » marks on Assisté, Automatique, ChatGPT, Claude, Gemini; « pas dans cette version » on the 1.3 line");
+  check(await on(p) && await p.evaluate(() => !!document.querySelector("#welcome .wstep[data-wstep=assist] #aDesc") && typeof openAssistedCreation === "function"), "« Assisté » calls openAssistedCreation: the assisted panel in the window (tests/builder/assist_test.js covers it)");
+  await p.click("#welcome [data-aback]");
+  check(await p.evaluate(() => document.querySelectorAll("#welcome .soonb").length) >= 4 && await p.evaluate(() => !document.querySelector("#welcome [data-wcreate=assisted] .soonb")), "« bientôt » marks on ChatGPT, Claude, Gemini; « pas dans cette version » on the 1.3 line; none on Assisté / Automatique any more");
   await p.check("#welcome [data-wnever]");
   check(await p.evaluate(() => localStorage.getItem("cof-welcome")) === "off", "« Ne plus afficher au démarrage » stored");
   await p.reload(); await p.waitForTimeout(400);
@@ -110,7 +111,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
     const t = await p.evaluate(() => document.getElementById("wcTitle").textContent);
     const hdr = await p.evaluate(() => document.querySelector("header").offsetHeight);
     const mb = await p.evaluate(() => [document.getElementById("btnMode").textContent, [...document.querySelectorAll("#welcome [data-wmode]")].map(b => b.textContent)]);
-    check(t === TITLE[l] && mb[0] === MODES[l][0] && mb[1].join("|") === MODES[l].join("|") && hdr < 70, `${l}: title, « ${MODES[l][0]} / ${MODES[l][1]} », header on one line at 1440 px (${hdr}px)`);
+    check(t === TITLE[l] && mb[0] === MODES[l][1] && mb[1].join("|") === MODES[l].join("|") && hdr < 70, `${l}: title, « ${MODES[l][0]} / ${MODES[l][1]} » (Mode simple preselected: the header offers « ${MODES[l][1]} »), header on one line at 1440 px (${hdr}px)`);
     await p.context().close();
     p = await open({ lang: l, vp: { width: 390, height: 844 } });
     const sc = await p.evaluate(() => { const b = document.querySelector("#welcome .wbox"); return { page: document.documentElement.scrollWidth, win: document.getElementById("welcome").scrollWidth, box: b.scrollWidth - b.clientWidth, w: innerWidth }; });
