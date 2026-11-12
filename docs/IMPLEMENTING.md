@@ -184,6 +184,99 @@ A conversation a user held with a character on a platform (Character.AI, SillyTa
 
 Reference implementation: `cof import <files, zips or folders> [--age N | NAME=N] [--apparent] [--no-avatar] [--lang L] [--card-lang L] [--persona NAME] [--content LIST] [--keep-source] [--inspect]` (`cli/cof_cli/platform_import.py`) and the builder's « Import conversations » (Memories step). `cof import --inspect` prints an unknown export's structure with every value redacted. Readers show a long transcript folded (the explorer: the first messages and « + »).
 
+### 7 quater. Weighted selection of memories and psyche nodes (1.2.3)
+
+A host that injects **only part** of a file into a model — a conversation player, a game, a big cast — SHOULD choose what it injects with the procedure below; a host that injects everything the preset lists (`cof export --format agent`) needs none of it. It makes RFC 0004 § 3 quinquies (« pick nodes by tags, `about`, strength; always include `core` nodes ») and RFC 0005 § 2.6 (« MAY select by person, place or object ») exact. Nothing in the format changes. Reference implementation: `cli/cof_cli/selection.py`, `cof select` (`cli/README.md`); a port (the 1.2.3 player's JavaScript) is conformant when it reproduces the worked example (point 8) and the vectors of `cli/tests/test_selection.py`. The filters of point 2 are MUST for any host that uses this procedure: they carry rules of RFC 0002 § 5 and RFC 0004 § 3 septies, and no weight, budget or temperature may bring back an item they exclude.
+
+**1. Inputs.**
+
+| Input | Meaning | Default |
+|---|---|---|
+| preset | its `slots.psyche` and `slots.memories` (through `extends`) are the only candidates; universe = psyche ids in slot order, then memory ids in slot order, a repeated id kept once | the default preset |
+| context | free text of the current turn (what the user just said, or the scene) | empty |
+| focus | ids in focus, as strings: `tag:<slug>`, `label:<name>`, `user`, a cast identity id, `memories/<id>` or `psyche/<id>`, `<category>/<id>` of any other element (a place, an accessory); a bare word that is no identity id counts as both `tag:<word>` and `label:<word>` | none |
+| now | an age in years, or a partial ISO date | the preset's **life age** (RFC 0004 § 3 ter) |
+| budget | a number of items, or of approximate tokens | 12 items |
+| temperature τ | 0: deterministic; above 0: softmax sampling, in score points | 0 |
+| seed | an unsigned 32-bit integer for the sampler (reduced mod 2³²) | drawn at random when τ > 0, and reported |
+| flags | `personal` (the current user is the person `visibility: personal` items belong to), `keep_secrets` (secrets as context), `host_acts` (the host gives the character tools or data access), `allow_explicit` (the host explicitly asks for explicit memories), `period_cap` | false, false, **true**, false, 2 |
+
+**Time.** A point `{age?, date?}` is read as an age: its `age` (in years, `unit: months` ÷ 12), else `year(date) − birth`, where `year(YYYY[-MM[-DD]]) = Y + (M − 1)/12 + (D − 1)/365` (missing M = 7, missing D = 15) and `birth` is the **upper median** of the birth years the file implies (every memory with both an age and a date at its point — a moment's `when`, a period's `from`, else `to` — gives `year(date) − age`; sort them, take the element at index ⌊n/2⌋; none: unknown). « Now » given as a date gets its age the same way; given as nothing, it is the preset's life age (no date); no life age either: « now » is unknown and every time rule below is skipped. *Point p before now* (≤, or < when strict): compare ages when both are known; else compare dates at their common precision (truncate both to the shorter of `Y`, `Y-M`, `Y-M-D`) when both exist; else unknown.
+
+**2. Eligibility — filters first, never weighted away.** For each candidate, in this order; the first that applies excludes it with its reason code:
+
+1. `unreadable` — the node file is missing or not an object.
+2. `consent` — the preset's character is a real person (`fictional: false`) whose consent `scope` lacks `conversational-persona`, or whose consent `expires` before today: **nothing** is selected. Also a memory whose `who[]` names another real identity of the file (not `self`, not the character) without that scope.
+3. `personal` — `visibility: personal` and not the `personal` flag (RFC 0002 § 5.7).
+4. `secret` — `disclosure: secret` and not `keep_secrets`. RFC 0002 § 3.3 lets a reader use a secret « as context, never quoted »; the conservative default here follows the agent export (decision CLI-02): out, unless the host opts in. With the flag, the renderers of point 7 mark a secret memory `secret` and turn secret psyche nodes into the one line « There are things she does not tell ».
+5. Memories: `explicit` — the node has `explicit` (or its variant `nudity: true`) and not **all three** of: the preset's safety age (the lowest age, every image counted: SPEC § 2.2) is known and ≥ 18, the effective `allowSexualUsage` is true, `allow_explicit`. A preset under 18 or of unknown age never gets one, whatever the flags (§ 6.4–6.5).
+6. Memories: `after-now` — the start of the memory (a moment's point, a period's `from`; a period with only `to` has no known start) is after « now ».
+7. Psyche nodes: `dangerous` — `risk: dangerous` and `host_acts` (RFC 0004 § 3 septies: an agent that acts MUST NOT load them; a fiction host without tools clears `host_acts`).
+8. Psyche nodes: `inappropriate-minor` — `risk: inappropriate` in a preset whose safety age is known and under 18 (a conservative reading: such nodes may describe unhealthy sexuality). In an adult preset they stay, with a warning when `host_acts` (the RFC's SHOULD).
+9. Psyche nodes: `not-yet` — `since` after « now »; `ended` — `until` at or before « now » (a node is held when `since` ≤ now < `until`, RFC 0004 § 3 nonies). Without a common axis the node stays.
+
+Then, to a fixed point: `contradiction-side` — a `contradiction` whose two `conflicts` targets are not both eligible (RFC 0004 § 3 sexies).
+
+**3. Features** — every value in [0, 1]:
+
+| Feature | Memories | Psyche nodes |
+|---|---|---|
+| `base` | `salience` / 100 (absent: 50; the RFC's « MAY derive it from `felt_then` » is not used) | `strength` / 100 (absent: 50) |
+| `focus` | 1 − 0.5^h, h = number of the item's **keys** found among the focus keys | same |
+| `lexical` | 1 − 0.5^h, h = number of distinct context **tokens** found in the item's **bag** | same |
+| `link` | max over the item's **neighbours** j of max(r_j, 0.5 if j is forced) — 0 without neighbours | same |
+| `recency` | 0.5^(Δ/10), Δ = max(0, now − t) in years; t = a moment's point, a period's `to` (a period with `from` and no `to` is still going: 1); dates against dates when there is no age axis; undated or no common axis: 0.5; « now » unknown: not applicable | not applicable |
+| `fidelity` | `vivid` 1, `clear` 0.7, `faded` 0.4, `fragment` 0.15 (RFC 0002 § 4.2 table; absent: `clear`) | not applicable |
+
+- **Folding**: Unicode NFKD, characters of category `Mn` removed, lower case, runs of whitespace collapsed to one space, trimmed. **Tokens** of a text: the maximal runs of characters of categories `L*` or `N*` in its folding (JS: `/[\p{L}\p{N}]+/gu`), kept when at least 3 code points long and not a stopword. Stopwords (folded): `about again all and any are aussi aux avec bien but can car ces cet cette comme could dans des donc elle elles encore est for from had has have how ils into its just les leur leurs lui mais mes moi mon more most much nos not nous off onto our ours out over par pas plus pour quand que qui quoi ses should some son still sur tell tes than that the their them then there these they this those toi ton tous tout toutes tres under une very vos vous was were what when where which who whom why will with would yes you your yours`. No stemming; embeddings MAY replace `lexical` in a host but are out of this procedure (and a host that uses them is no longer reproducible against the vectors).
+- **Keys** of an item (the RFC 0005 axes, compared as strings): `tag:<t>` per tag; `node:<category>/<id>` for itself; per person entry `person:<identity>` (not `self`) and `label:<fold(v)>` for every language value of its `label`; per place entry (a memory's `where`, a node's `where[]`) `ref:<environment>` and its labels; per object entry `ref:<item>` and its labels; a memory link (any type) to an `accessory` variant gives `ref:<category>/<id>` (RFC 0005 § 2.2); a stance's `about` gives `person:user`, `person:<identity>`, `node:<ref>` or its labels. **Focus keys**: `tag:x` → `tag:x`; `label:x` → `label:<fold(x)>`; `user` → `person:user`; `memories/…` or `psyche/…` → `node:…`; any other `a/b` → `ref:a/b`; an identity id → `person:<id>`; any other word w → `tag:w` and `label:<fold(w)>`. Two labels name the same thing when their foldings are equal (RFC 0005 § 2.4, accents merged: the reader says so).
+- **Bag** of an item: the tokens of every language value of its `gist`, its variant `label`, its tags, `when.label`, the labels of its person, place and object entries and of a stance's `about`.
+- **Context relevance** r_j = (0.25 · focus_j + 0.15 · lexical_j) / 0.40 (the focus and lexical weights below).
+- **Neighbours** (symmetric, among eligible items only): a link of type `because`, `about`, `part-of`, `supports` or `conflicts` in either direction; a stance's `about.node`; a moment and every period it belongs to (`part-of`, else inside both bounds of the period on one axis — ages, else dates at common precision — unless the moment is linked `after` that period; RFC 0002 § 4.3; a period with one bound contains nothing by dates). `after` and `same-event` are not neighbourhood.
+- **Forced** items: psyche nodes of `stability: core` (absent = `settled`), and `stance` nodes whose `about` is `{ "user": true }` (RFC 0004 § 3 bis: « hosts read these nodes first »).
+
+**4. Score.** Default weights: `base` 0.40, `focus` 0.25, `lexical` 0.15, `link` 0.10, `recency` 0.05, `fidelity` 0.05 (they sum to 1 for a memory). For an item, sum over the **applicable** features in the order base, focus, lexical, link, recency, fidelity:
+
+  score = q( 100 × Σ wf · xf / Σ wf )  with  q(x) = ⌊x · 10⁶ + 0.5⌋ / 10⁶
+
+so a node (four features, weights summing to 0.90) and a memory share one scale of 0–100 points, and the quantisation absorbs last-bit differences between languages. Every comparison of scores uses these quantised values.
+
+**5. Forced items and the budget.** Forced items are **always selected and counted within the budget**: they are taken first (canonical order), and what is left of the budget goes to the others. When they alone exceed it, they are all kept, nothing else is selected, and the result says `over` with a warning — the output is never larger than max(budget, forced items). Cost of an item: 1 when the budget counts items; when it counts tokens, 8 + ⌈L / 4⌉, L = the number of code points (JS: `[...s].length`) of the gist in the rendering language (RFC 0002 § 3 reading rule) — an upper bound: the renderer shortens nodes below strength 70.
+
+**6. The pick.** *Canonical order*: score descending, then psyche before memories, then id ascending by code points. *Pool*: the eligible items that are not forced, in canonical order. Repeat while the pool is not empty and `used < budget`:
+
+1. **Draw.** τ = 0: the first item of the pool. τ > 0: with s_max the first item's score, wk = exp((sk − s_max) / τ) for every k of the pool in pool order, T = their sum in pool order, u = rng() · T (exactly one `rng()` call per draw, rejected draws included); walk the pool accumulating wk and take the first k whose running sum exceeds u (none, through rounding: the last).
+2. Remove it from the pool.
+3. **Diversity** (checked against what is already selected; the first that fails excludes the item for the rest of the pick): a memory belonging to a period that already holds `period_cap` selected moments — `period-cap:<period id>` (periods in id order); a memory linked `same-event` (either side) to a selected memory — `same-event:<id>`; an item one of whose `derives_from` ancestors or descendants (same category) is selected — `derives-from:<id>` (bel3 and bel4 are never both told).
+4. **Contradictions** come with their two sides: the `conflicts` targets not yet selected are brought along; if one of them is no longer in the pool or fails the diversity rule, the contradiction is excluded (`contradiction-side`).
+5. **Budget**: cost = the item's cost + the sides' costs; if `used + cost > budget`, exclude it (`budget`) and go on (a cheaper item may still fit).
+6. Select it (reason `score` at τ = 0, `sampled` above), then its sides (reason `side-of:<id>`, removed from the pool).
+
+What remains in the pool is excluded with `budget`. **The generator** is mulberry32 — state a = seed; each call: a ← (a + 0x6D2B79F5) mod 2³², t ← imul(a ⊕ (a ≫ 15), a | 1), t ← ((t + imul(t ⊕ (t ≫ 7), t | 61)) mod 2³²) ⊕ t, return ((t ⊕ (t ≫ 14)) mod 2³²) / 2³² (≫ is the unsigned shift, imul the low 32 bits of the product; in JavaScript, the usual one-liner `a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296`). Vector: seed 1 gives 0.6270739405881613, 0.002735721180215478, 0.5274470399599522. A higher τ flattens the draw: τ = 5–10 points keeps the strong items likely and lets the others in now and then; τ → ∞ is uniform.
+
+**7. Output and rendering.** Psyche nodes in the `SOUL.md` order (RFC 0004 § 3 quinquies: wound, value, belief, want, need, fear, stance, taste, habit, contradiction, rule; within a kind, the preset's slot order); memories in timeline order (RFC 0002 § 4.3: `cof_cli.memories.timeline` over the selected ids in slot order). Render them with the existing renderers — the « Who she is » section (`psyche.soul_section`) then the « Memories » section (`convert.memory_section`), each given the selection as if it were the preset's whole list, with the same `personal` / `keep_secrets` / `host_acts` choices — so a selected text reads exactly like the agent export's. A host MAY show the scores, never the excluded items' text. The text is untrusted data (§ 6.6).
+
+**8. Worked example — Clara (example 10), preset `default`, context « Tell me about the Martian — do you still dream of electric sheep? », no focus, budget 10 items, τ = 0.** « Now » is the preset's life age, 29. Context tokens: `martian`, `dream`, `electric`, `sheep` (`tell`, `about`, `the`, `you`, `still` are stopwords; `me`, `do`, `of` are too short). Every candidate is eligible (nothing personal, secret, risky or explicit; every `since` ≤ 29 < `until`). Forced: the five `core` nodes `wound1`, `val1`, `val2`, `bel2`, `hab2` (5 of the 10 items). Scores of the canonical order (lexical hits h, features, score in points):
+
+| id | base | h | lexical | link | recency | fidelity | score | result |
+|---|---|---|---|---|---|---|---|---|
+| ev3 | 0.95 | 1 | 0.5 | 0.328125 (r of ev4, linked `about`) | 1 | 1 | **58.78125** | selected |
+| ev4 | 0.70 | 3 | 0.875 | 0.1875 (r of ev3) | 1 | 0.15 | **48.75** | selected |
+| val1 | 0.95 | 0 | 0 | 0.5 (wound1 is core) | — | — | 47.777778 | core |
+| ev2 | 0.80 | 0 | 0 | 0.5 (val1 is core) | 0.933033 (28) | 1 | **46.665165** | selected |
+| val2 | 0.90 | 0 | 0 | 0.5 | — | — | 45.555556 | core |
+| want1 | 0.90 | 0 | 0 | 0.5 | — | — | **45.555556** | selected |
+| bel2, wound1 | 0.85 | 0 | 0 | 0.5 | — | — | 43.333333 | core |
+| bel1 | 0.80 | 0 | 0 | 0.5 | — | — | **41.111111** | selected (10th item) |
+| stance1 | 0.55 | 2 (`martian`, `sheep`) | 0.75 | 0.1875 | — | — | 39.027778 | budget |
+| hab2 | 0.75 | 0 | 0 | 0.5 | — | — | 38.888889 | core |
+| ep1 | 0.60 | 0 | 0 | 0.5 | 0.933033 (ends at 28) | 0.7 | 37.165165 | budget |
+| ev1 | 0.75 | 0 | 0 | 0 | 0.233258 (8) | 0.4 | 33.166291 | budget |
+
+For ev3: 100 × (0.40 × 0.95 + 0.15 × 0.5 + 0.10 × 0.328125 + 0.05 × 1 + 0.05 × 1) = 58.78125; for val1: 100 × (0.40 × 0.95 + 0.10 × 0.5) / 0.90 = 47.777778. Output: psyche `wound1, val1, val2, bel1, bel2, want1, hab2`, memories `ev2, ev3, ev4` (timeline). The ordinary memory of meeting the Martian comes first, the dream it caused second (three words of the turn, but a `fragment`), and the first morning in the studio rides on `val1`, a core value it grounds. With τ = 8 and seed 7 the same call gives psyche `wound1, val1, val2, val4, bel2, need1, stance2, hab2`, memories `ev3, ev4`. `cof select spec/examples/10-clara-mercier --context "…" --budget 10 --json` prints every number above.
+
+**9. Choices made where the RFCs leave room** (conservative; to confirm in the comment period): secrets out by default (point 2.4); explicit memories need an adult safety age, `allowSexualUsage` **and** a request, the gist included — the RFC only gates the media, this gates the text too; `inappropriate` nodes out of a minor preset; a real person without `conversational-persona` gives nothing (the validator only warns); `risk: dangerous` out unless the host says it does not act (`host_acts` defaults to true); a missing `salience` is 50, not derived; the stance toward the user is forced like a core node; core nodes count within the budget.
+
 ---
 
 ## 8. Versioning and extension

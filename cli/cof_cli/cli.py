@@ -666,6 +666,38 @@ def cmd_psyche_text(a):
     return _add_node(aa, "Psyche text", add)
 
 
+def cmd_select(a):
+    """What a host would inject for one moment (docs/IMPLEMENTING.md § 7 quater): the preset's memories and psyche nodes,
+    filtered, scored and picked under a budget; the rendered text, or every score with --json."""
+    from datetime import date
+    from .selection import render, select
+    src = Path(a.src)
+    if not src.exists():
+        print(f"ERROR  {src}: no such file or folder", file=sys.stderr); return 2
+    b = str(a.budget).strip().lower()
+    m_ = re.fullmatch(r"(\d+)\s*(t|tok|tokens)?", b)
+    if not m_:
+        print("ERROR  --budget: a number of items (12) or of tokens (600t)", file=sys.stderr); return 2
+    budget, unit = int(m_.group(1)), ("tokens" if m_.group(2) else "items")
+    with tempfile.TemporaryDirectory(prefix="cof-select-") as td:
+        d = src if src.is_dir() else unpack(src, td)
+        manifest = json.loads((d / "manifest.json").read_text("utf-8"))
+        res = select(d, manifest, a.preset, context=a.context or "", focus=a.focus or [], now=a.now, budget=budget, budget_unit=unit,
+                     temperature=a.temperature, seed=a.seed, personal=a.personal, keep_secrets=a.keep_secrets,
+                     host_acts=not a.keep_dangerous, allow_explicit=a.allow_explicit, period_cap=a.period_cap,
+                     today=date.today().isoformat())
+        text = render(d, manifest, res)
+    for w in res["warnings"]:
+        print(f"WARN   {w}", file=sys.stderr)
+    if a.json:
+        print(json.dumps({**res, "text": text}, ensure_ascii=False, indent=2))
+        return 0
+    if not text:
+        print("nothing to inject for this preset and context", file=sys.stderr); return 1
+    print(text, end="")
+    return 0
+
+
 def _refresh_auto_tags(dst: Path) -> None:
     """tags.auto recomputed on the written folder: an extraction and its purges may have removed what a tag said
     (`has-memories` after the personal memories left, `has-psyche`, an age bucket of a preset not kept…)."""
@@ -836,6 +868,19 @@ def main(argv=None) -> int:
     pt.add_argument("src"); pt.add_argument("--preset"); pt.add_argument("--keep-personal", action="store_true"); pt.add_argument("--keep-dangerous", action="store_true")
     pt.add_argument("--out", help="write the markdown here instead of printing it"); pt.add_argument("--into-card", action="store_true", help="append the text to the personality field of the preset's card (never replaces it)")
     pt.add_argument("--out-cof", help="output .cof with --into-card (default: in place)"); pt.set_defaults(fn=cmd_psyche_text)
+    s = sub.add_parser("select", help="what a host would inject for one moment (1.2.3, IMPLEMENTING § 7 quater): the preset's memories and psyche nodes, filtered (personal, secret, dangerous, explicit, time, consent), scored and picked under a budget — rendered text, or scores with --json")
+    s.add_argument("src", help=".cof file or character folder"); s.add_argument("--preset"); s.add_argument("--context", help="free text of the current turn")
+    s.add_argument("--focus", nargs="*", metavar="ID", help="in focus: tag:<slug>, label:<name>, user, a cast identity id, memories/<id>, psyche/<id>, appearance/<id>… (a bare word is a tag and a name)")
+    s.add_argument("--now", help="the moment: an age (29) or a date (YYYY, YYYY-MM, YYYY-MM-DD); default: the preset's life age")
+    s.add_argument("--budget", default="12", help="items (12, the default) or tokens (600t); core nodes count within it")
+    s.add_argument("--temperature", type=float, default=0.0, help="0: top-k by score (default); above: softmax sampling in score points (5–10 is lively)")
+    s.add_argument("--seed", type=int, help="seed of the sampler (printed with --json when drawn at random)")
+    s.add_argument("--period-cap", type=int, default=2, help="at most this many moments per period (default 2)")
+    s.add_argument("--personal", action="store_true", help="the current user is the person `visibility: personal` items belong to")
+    s.add_argument("--keep-secrets", action="store_true", help="give `disclosure: secret` items as context (rendered marked secret; psyche secrets as one line)")
+    s.add_argument("--keep-dangerous", action="store_true", help="the host does not act (fiction, no tools): psyche nodes of risk `dangerous` may be selected")
+    s.add_argument("--allow-explicit", action="store_true", help="the host explicitly asks for explicit memories (still only on an adult preset with allowSexualUsage)")
+    s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_select)
     s = sub.add_parser("unpack", help=".cof → folder"); s.add_argument("cof"); s.add_argument("-o", "--out"); s.set_defaults(fn=cmd_unpack)
     s = sub.add_parser("info", help="summary of a .cof"); s.add_argument("cof"); s.set_defaults(fn=cmd_info)
     s = sub.add_parser("diff", help="what differs between two .cof files or folders (members, bytes, JSON keys); exit 1 when different"); s.add_argument("a"); s.add_argument("b")
