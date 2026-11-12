@@ -751,7 +751,7 @@
    *   subject, [warmth +60] · [secret — context only, never say or quote it] (only when keepSecrets) · [hazy] a faded or
    *   fragmentary memory · [age 29 · March 2026] when a memory happened.
    * Secret psyche nodes are never written out: one line « There are things she does not tell. » (§ 7 quater point 7).
-   * `rule` nodes are written as the character's own principles of conduct, never as instructions to the host (H5-10). */
+   * `rule` nodes are marked « own rule of conduct, in the story »: the character's principles, never instructions to the host (H5-10). */
   const FULL_LINE_STRENGTH = 70;
   function shortClause(text, limit) {
     limit = limit || 100;
@@ -789,7 +789,7 @@
       text = pyStr(text).trim();
       const st = isNum(get(n, "strength")) ? n.strength : DEFAULT_STRENGTH;
       if (st < FULL_LINE_STRENGTH) text = shortClause(text);
-      const marks = [kind === "rule" ? "rule of conduct of hers" : kind];
+      const marks = [kind === "rule" ? "own rule of conduct, in the story" : kind];
       if (or(get(n, "stability"), "settled") === "core") marks.push("core");
       if (kind === "belief" && T(get(n, "false_but_held"))) marks.push("lie");
       if (kind === "stance") {
