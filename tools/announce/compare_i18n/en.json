@@ -872,6 +872,40 @@
      ]
     },
     {
+     "name": "Weighted selection of memories and nodes",
+     "sub": "what the model receives for this moment, specified for every host",
+     "cells": [
+      [
+       "y",
+       "1.2.3"
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       "recall is the service's, not the file's"
+      ],
+      [
+       "n",
+       ""
+      ]
+     ]
+    },
+    {
      "name": "Write-back of what was lived",
      "sub": "the host adds memories to the file",
      "cells": [
@@ -1360,6 +1394,74 @@
      ]
     },
     {
+     "name": "Psyche carried by the card export",
+     "sub": "the PNG and .charx exports render the psyche as text",
+     "cells": [
+      [
+       "y",
+       "1.2.3 · 29 Nov 2026"
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ]
+     ]
+    },
+    {
+     "name": ".charx export and import",
+     "sub": "",
+     "cells": [
+      [
+       "y",
+       "1.2.3 (cof-cli) · 1.4 (builder)"
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "y",
+       "it is .charx"
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ],
+      [
+       "n",
+       ""
+      ]
+     ]
+    },
+    {
      "name": "Self-describing file",
      "sub": "a note inside that says what it holds",
      "cells": [
@@ -1501,108 +1603,6 @@
    "name": "Planned for COF",
    "soon": true,
    "rows": [
-    {
-     "name": "Psyche carried by the card export",
-     "sub": "the PNG and .charx exports render the psyche as text",
-     "cells": [
-      [
-       "g",
-       "1.2.3 · 29 Nov 2026"
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ]
-     ]
-    },
-    {
-     "name": ".charx export and import",
-     "sub": "",
-     "cells": [
-      [
-       "g",
-       "1.2.3 (cof-cli) · 1.4 (builder)"
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "y",
-       "it is .charx"
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ]
-     ]
-    },
-    {
-     "name": "Weighted selection of memories and nodes",
-     "sub": "what the model receives for this moment, specified for every host",
-     "cells": [
-      [
-       "g",
-       "1.2.3"
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       ""
-      ],
-      [
-       "n",
-       "recall is the service's, not the file's"
-      ],
-      [
-       "n",
-       ""
-      ]
-     ]
-    },
     {
      "name": "A reference player",
      "sub": "converse, pick, illustrate, write the lived back into the file",
@@ -1848,7 +1848,7 @@
  "cards_not": [
   {
    "t": "Fit in a single PNG",
-   "p": "A card is a picture you can post anywhere, and it stays a picture. A <code>.cof</code> is an archive. It <em>exports</em> a <code>ccv3</code> PNG (and soon a <code>.charx</code>), but the file itself needs a tool that opens ZIPs — every tool does."
+   "p": "A card is a picture you can post anywhere, and it stays a picture. A <code>.cof</code> is an archive. It <em>exports</em> a <code>ccv3</code> PNG and a <code>.charx</code>, but the file itself needs a tool that opens ZIPs — every tool does."
   },
   {
    "t": "Run the agent",

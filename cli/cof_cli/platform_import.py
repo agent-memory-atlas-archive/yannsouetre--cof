@@ -308,6 +308,8 @@ def sniff(path: Path) -> str:
             return "unknown"
         if names and all(re.fullmatch(r"(?:.*/)?chat_\d+\.jsonl", n) for n in names):
             return "caitools-tavern-history"
+        if "card.json" in names:                    # Character Card V3 § CHARX: card.json at the root (charx.py)
+            return "charx"
         return "zip"
     if path.stat().st_size > MAX_FILE:
         return "unknown"
@@ -370,11 +372,26 @@ def _safe_key(k) -> str:
 
 def inspect(path: Path) -> str:
     """The structure of a file or of every JSON entry of a zip, with every value redacted (RFC 0006 § 6)."""
-    lines = [f"# cof import --inspect · {sniff(path)} · cof-cli {__version__} · values redacted"]
+    kind = sniff(path)
+    lines = [f"# cof import --inspect · {kind} · cof-cli {__version__} · values redacted"]
     if path.is_file() and path.read_bytes()[:2] == b"PK":
+        card = None
         for name, data in _zip_entries(path, Report(), skip_account=False):
             lines.append(f"\n## entry {_redact_name(name)} ({len(data)} bytes)")
             lines += _inspect_bytes(data)
+            if kind == "charx" and name == "card.json":
+                card = _json_or_none(data.decode("utf-8-sig", errors="replace"))
+        if kind == "charx":                         # the URI schemes of data.assets, counted (never a value)
+            assets = ((card or {}).get("data") or {}).get("assets") if isinstance(card, dict) and isinstance(card.get("data"), dict) else None
+            if isinstance(assets, list):
+                schemes: dict = {}
+                for a in assets:
+                    u = str((a or {}).get("uri") or "") if isinstance(a, dict) else ""
+                    k = next((s_ for s_ in ("embeded://", "embedded://", "ccdefault:", "__asset:", "data:", "https://", "http://") if u.lower().startswith(s_)), "other")
+                    t = _safe_key((a or {}).get("type") or "?") if isinstance(a, dict) else "?"
+                    schemes[(t, k)] = schemes.get((t, k), 0) + 1
+                lines.append("\n## data.assets (type, URI scheme: count)")
+                lines += [f"  {t}, {k} {n}" for (t, k), n in sorted(schemes.items())]
     elif path.is_file():
         lines += _inspect_bytes(path.read_bytes())
     return "\n".join(lines) + "\n"
@@ -382,7 +399,10 @@ def inspect(path: Path) -> str:
 
 _STRUCTURAL = {"user", "users", "account", "accounts", "character", "characters", "chat", "chats", "message", "messages",
                "history", "histories", "persona", "personas", "settings", "export", "data", "conversations", "conversation",
-               "index", "manifest", "turns", "rooms", "profile", "memories", "lorebooks", "lorebook", "voices", "images"}
+               "index", "manifest", "turns", "rooms", "profile", "memories", "lorebooks", "lorebook", "voices", "images",
+               # CHARX (Character Card V3): the spec's own folder and file names
+               "card", "x_cof", "assets", "icon", "emotion", "background", "user_icon", "other", "audio", "video", "fonts", "code", "l2d",
+               "ai", "x_meta", "main"}
 
 
 def _redact_name(name: str) -> str:
@@ -402,6 +422,13 @@ def _inspect_bytes(data: bytes) -> list:
             return key_tree(read_card_from_png(data))
         except ValueError:
             return ["PNG without a character card"]
+    for magic, what in ((b"\xff\xd8\xff", "JPEG image"), (b"GIF8", "GIF image"), (b"PK", "zip archive"), (b"ID3", "MP3 audio"), (b"OggS", "Ogg audio")):
+        if data.startswith(magic):
+            return [what]
+    if data[:4] == b"RIFF" and data[8:12] in (b"WEBP", b"WAVE"):
+        return ["WebP image" if data[8:12] == b"WEBP" else "WAV audio"]
+    if data[4:12] in (b"ftypavif", b"ftypisom", b"ftypmp42"):
+        return ["AVIF image" if data[8:12] == b"avif" else "MP4 video"]
     text = data.decode("utf-8-sig", errors="replace")
     obj = _json_or_none(text)
     if obj is not None:
@@ -818,6 +845,10 @@ def _read_file(path: Path, rep: Report, depth: int, b: Bundle) -> Bundle:
         rep.alerts.append(f"{where}: not a recognised export (try `cof import --inspect {where}` and send the key tree)")
         return b
     rep.lines.append(f"{where}: {fmt}")
+    if fmt == "charx":
+        from .charx import character_from_charx
+        b.characters.append(character_from_charx(path))
+        return b
     if fmt in ("caitools-card-png", "card-png"):
         ch = _card_from_png(path.read_bytes(), fmt, where)
         if fmt == "card-png":
