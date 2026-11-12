@@ -574,3 +574,112 @@ def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal:
         if SECRETS_LINE not in txt:
             am.write_text(txt.rstrip("\n") + "\n\n" + SECRETS_LINE + "\n", "utf-8")
     return done
+
+
+# ---------- COF preset → Character Card V3 (export --format card / png / charx) ----------
+
+PSYCHE_IN_CARD_FIELD = "personality"     # the « Who she is » text goes after the card's own personality, never in place of it (RFC 0004 § 3 octies; same field as `cof psyche text --into-card`)
+
+
+def _rights_line(manifest: dict, pid: str | None) -> str:
+    """One line of text for creator_notes when the rights matter beyond the permissions (a real person, a licensed or derived
+    character): the card's readers see creator_notes, never the prompt (SPEC § 5)."""
+    from .model import effective_permissions, preset_identity
+    ident = preset_identity(manifest, pid) or {}
+    ip = (manifest.get("tags") or {}).get("ip") or {}
+    real = ident.get("fictional") is False
+    licensed = ip.get("original") is False or bool(ip.get("franchise")) or bool(ip.get("based_on"))
+    if not (real or licensed):
+        return ""
+    p = effective_permissions(manifest, pid)
+    bits = [f"commercial use: {p.get('commercialUsage')}", f"redistribution: {'yes' if p.get('allowRedistribution') else 'no'}",
+            f"modification: {p.get('modification')}", f"credit: {p.get('creditNotation')}", f"AI training: {p.get('allowTraining')}"]
+    who = []
+    if real:
+        who.append("a real person: impersonation " + ("allowed by consent" if p.get("allowImpersonationOfRealPerson") else "not allowed") + ", voice cloning " + ("allowed" if p.get("allowVoiceCloning") else "not allowed"))
+    if licensed:
+        who.append("licensed or derived character" + (f" ({ip.get('franchise')})" if ip.get("franchise") else "") + (f", based on {ip.get('based_on')}" if ip.get("based_on") else "") + ": the rights holder's terms apply")
+    return "Rights (COF): " + "; ".join(who + bits) + "."
+
+
+def preset_card(src: Path, manifest: dict, pid: str | None, keep_personal: bool = False, keep_dangerous: bool = False) -> tuple[dict, dict]:
+    """The Character Card V3 of one preset, as `cof export --format card / png / charx` write it (H5-09, 1.2.3).
+    The personality variant's card.json when there is one (without its CARD_PAYLOADS); a free-text personality
+    (`kind: description`) or a preset with only a psyche gets a skeleton card: name, the text as `description`, the
+    preset's greeting as `first_mes`. With psyche nodes, the « Who she is » section of SOUL.md (psyche.soul_section, the
+    same renderer and the same purges as the agent export: personal and `dangerous` nodes left out unless asked, `secret`
+    nodes always, `inappropriate` ones too for a minor preset) is appended to `data.personality` after the author's text,
+    never in place of it, and never in system_prompt / post_history_instructions; `data.extensions.cof` records the node ids.
+    Returns (card, info); raises ValueError when the preset has nothing to make a card from."""
+    from .cast import identity_view, preset_prompts, text_in
+    from .memories import load_nodes as load_memories
+    from .model import ADULT, effective_permissions, first, preset_age, resolved
+    from .psyche import load_nodes as load_psyche, preset_nodes, select_nodes, soul_section
+    p = first(resolved(manifest, pid), "personality") or {}
+    info: dict = {"payloads_removed": [], "skeleton": False, "psyche_nodes": [], "psyche_left_out": {}}
+    nodes = load_psyche(src, manifest)
+    age = preset_age(manifest, pid)
+    minor = age is not None and age < ADULT
+    if minor:                                 # conservative (H5-20 open): a card for a minor preset never carries a node its author declared inappropriate
+        bad = [v for v in preset_nodes(manifest, pid) if (nodes.get(v) or {}).get("risk") == "inappropriate"]
+        if bad:
+            info["psyche_left_out"]["inappropriate"] = len(bad)
+            nodes = {k: n for k, n in nodes.items() if k not in bad}
+    memory_nodes = load_memories(src, manifest)
+    who, st = soul_section(manifest, nodes, pid, keep_personal, keep_dangerous, memory_nodes=memory_nodes)
+    ident = identity_view(manifest, pid) or {}
+    lang = p.get("language") or ident.get("language") or (manifest.get("languages") or ["en"])[0] or "en"
+    if p.get("card") and (src / p["card"]).is_file():
+        card = json.loads((src / safe_rel(p["card"])).read_text("utf-8"))
+        if not isinstance(card, dict) or not isinstance(card.get("data"), dict):
+            raise ValueError(f"{p['card']}: not a character card")
+        info["payloads_removed"] = strip_card_payloads(card)
+    elif (p.get("kind") == "description" and (p.get("text") or "").strip()) or who:
+        info["skeleton"] = True
+        greeting = text_in(preset_prompts(manifest, pid).get("greeting"), lang).strip()
+        creator = ((manifest.get("metadata") or {}).get("dc:creator") or [""])
+        card = {"spec": "chara_card_v3", "spec_version": "3.0", "data": {
+            "name": ident.get("name") or manifest.get("name") or "Unnamed",
+            "description": (p.get("text") or "").strip() if p.get("kind") == "description" else (ident.get("summary") or manifest.get("summary") or "").strip(),
+            "personality": "", "scenario": "", "first_mes": greeting, "mes_example": "",
+            "creator_notes": "", "system_prompt": "", "post_history_instructions": "", "alternate_greetings": [],
+            "tags": [t for t in ((manifest.get("tags") or {}).get("manual") or []) if isinstance(t, str)],
+            "creator": creator[0] if isinstance(creator, list) and creator and isinstance(creator[0], str) else "",
+            "character_version": "", "extensions": {}, "group_only_greetings": []}}
+        nick = ident.get("nickname") or next(iter(ident.get("nicknames") or []), "")
+        if nick:
+            card["data"]["nickname"] = nick
+    else:
+        raise ValueError("this preset has no personality variant (card.json or free text) and no psyche node to make a card from")
+    card["spec"], card["spec_version"] = "chara_card_v3", "3.0"
+    data = card["data"]
+    g = data.get("group_only_greetings")              # the one V3 field the spec says MUST be present
+    data["group_only_greetings"] = [x for x in g if isinstance(x, str)] if isinstance(g, list) else []
+    ext = data.get("extensions") if isinstance(data.get("extensions"), dict) else {}
+    data["extensions"] = ext
+    cof = ext.get("cof") if isinstance(ext.get("cof"), dict) else {}
+    if who:
+        vids, _ = select_nodes(manifest, nodes, pid, keep_personal, keep_dangerous)
+        ids = [v for v in vids if (nodes.get(v) or {}).get("disclosure") != "secret"]
+        author = str(data.get(PSYCHE_IN_CARD_FIELD) or "").strip()
+        if who.strip() not in author:                  # already appended by `cof psyche text --into-card`: not twice
+            data[PSYCHE_IN_CARD_FIELD] = (author + "\n\n" + who.strip()).strip() + "\n"
+        cof["psyche_rendered"] = True
+        cof["psyche_nodes"] = ids
+        info["psyche_nodes"] = ids
+    for k, n in (("personal", st.get("personal_dropped", 0)), ("dangerous", st.get("dangerous_dropped", 0)),
+                 ("secret", st.get("secret", 0)), ("contradictions", st.get("contradictions_dropped", 0))):
+        if n:
+            info["psyche_left_out"][k] = n
+    if who and info["psyche_left_out"]:
+        cof["psyche_left_out"] = dict(info["psyche_left_out"])
+    cof["preset"] = pid
+    cof["rights"] = {"permissions": effective_permissions(manifest, pid), "fictional": ident.get("fictional") is not False,
+                     **({"ip": (manifest.get("tags") or {}).get("ip")} if ((manifest.get("tags") or {}).get("ip") or {}).get("original") is False else {})}
+    ext["cof"] = cof
+    line = _rights_line(manifest, pid)
+    if line and line not in str(data.get("creator_notes") or ""):
+        data["creator_notes"] = (str(data.get("creator_notes") or "").rstrip() + "\n\n" + line).strip()
+    info["minor"] = minor
+    return card, info
+
