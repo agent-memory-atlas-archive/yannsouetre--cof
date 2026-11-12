@@ -57,7 +57,9 @@ def test_round_trip_of_example_10(tmp_path):
     r = cof("import", charx, "-o", tmp_path / "nope")
     assert r.returncode == 3 and "age" in r.stderr and "x_cof.json says the source preset's age was 29" in r.stderr and not (tmp_path / "nope").exists()
     imp = tmp_path / "imp"
-    r = cof("import", charx, "-o", imp, "--age", "29")
+    r = cof("import", charx, "-o", tmp_path / "unknown", "--age", "29")                      # without --original: unknown origin (CB-13)
+    assert r.returncode == 0 and load(tmp_path / "unknown")["tags"]["ip"]["original"] is False, r.stdout + r.stderr
+    r = cof("import", charx, "-o", imp, "--age", "29", "--original")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "restored: 5 lorebook entries back as canon memories" in r.stdout and "back as 22 psyche nodes" in r.stdout
     assert "NOT RESTORED  voice" in r.stdout and "NOT RESTORED  motion" in r.stdout

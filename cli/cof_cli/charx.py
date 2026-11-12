@@ -48,9 +48,29 @@ def is_charx_names(names: list[str]) -> bool:
 
 def read_members(path: Path) -> dict[str, bytes]:
     """Every regular member of the archive, within platform_import's limits; an unsafe path, a member too large or too
-    compressed, or an unreadable one refuses the whole file (a CHARX is one character: no partial reading)."""
+    compressed, or an unreadable one refuses the whole file (a CHARX is one character: no partial reading). Refused too
+    (review 13 Nov.): two members with the same name (CB-17: which one a reader takes is not defined), a symbolic link
+    stored as a member, a name that is not valid UTF-8 (CB-28)."""
+    import stat
+    import zipfile
     rep = PI.Report()
-    members = {n: b for n, b in PI._zip_entries(path, rep, skip_account=False)}
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = [i.filename for i in z.infolist()]
+            links = [i.filename for i in z.infolist() if i.create_system == 3 and stat.S_ISLNK(i.external_attr >> 16)]
+    except zipfile.BadZipFile:
+        names, links = [], []                   # _zip_entries says it
+    except UnicodeDecodeError:
+        raise PI.ImportStop(f"{path.name}: refused — a member name is not valid UTF-8. Nothing written.", 1) from None
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        raise PI.ImportStop(f"{path.name}: refused — {len(dup)} member name(s) appear twice in the archive (which copy counts is not defined). Nothing written.", 1)
+    if links:
+        raise PI.ImportStop(f"{path.name}: refused — {len(links)} member(s) stored as symbolic links. Nothing written.", 1)
+    try:
+        members = {n: b for n, b in PI._zip_entries(path, rep, skip_account=False)}
+    except UnicodeDecodeError:
+        raise PI.ImportStop(f"{path.name}: refused — a member name is not valid UTF-8. Nothing written.", 1) from None
     bad = [a for a in rep.alerts if "unsafe path" in a or "too large" in a or "larger than declared" in a or "unreadable" in a or "not a readable zip" in a]
     if bad:
         raise PI.ImportStop(f"{path.name}: refused — " + "; ".join(bad) + ". Nothing written.", 1)
@@ -58,13 +78,13 @@ def read_members(path: Path) -> dict[str, bytes]:
 
 
 def _json(b: bytes, what: str):
+    """The loader rule of safejson (BOM stripped, NaN / Infinity refused, nesting bounded: a clear error, never a
+    RecursionError — CB-18)."""
+    from .safejson import JSONRefused, loads
     try:
-        obj = json.loads(b.decode("utf-8-sig"))
-    except (UnicodeDecodeError, ValueError) as e:
-        raise CharxError(f"{what}: not JSON ({type(e).__name__})") from e
-    if PI._too_deep(obj):
-        raise CharxError(f"{what}: nested too deep, refused")
-    return obj
+        return loads(b, what)
+    except JSONRefused as e:
+        raise CharxError(str(e)) from None
 
 
 def read_card(members: dict[str, bytes]) -> dict:
@@ -159,14 +179,33 @@ def _x_list(x: dict, key: str) -> list[dict]:
     return [e for e in v if isinstance(e, dict) and isinstance(e.get("id"), str) and isinstance(e.get("node"), dict)] if isinstance(v, list) else []
 
 
+_MEMORY_HEAD = "Memory — "
+
+
 def _gist_from_entry(e: dict) -> tuple[str, str]:
-    """(label, text) of a lorebook entry written by `cof export --format charx`: « Memory — label (marks): text »."""
+    """(label, text) of a lorebook entry written by `cof export --format charx`: « Memory — label (marks): text ».
+    Read with plain string searches, in linear time whatever the entry holds (a regex here was quadratic: CB-03)."""
     content = str(e.get("content") or "")
-    label = str(e.get("name") or "").strip()
-    m = re.match(r"Memory — (.*?)(?: \((.*?)\))?: (.*)$", content, re.S)
-    if m:
-        return label or m.group(1).strip(), m.group(3).strip()
-    return label, content.strip()
+    name = e.get("name")
+    label = name.strip() if isinstance(name, str) else ""
+    if not content.startswith(_MEMORY_HEAD):
+        return label, content.strip()
+    rest = content[len(_MEMORY_HEAD):]
+    if label and rest.startswith(label):
+        after = rest[len(label):]
+        if after.startswith(": "):
+            return label, after[2:].strip()
+        if after.startswith(" ("):
+            i = after.find("): ")
+            if i >= 0:
+                return label, after[i + 3:].strip()
+    i = rest.find(": ")
+    if i < 0:
+        return label, content.strip()
+    head, text = rest[:i], rest[i + 2:]
+    if head.endswith(")") and " (" in head:
+        head = head[:head.rfind(" (")]
+    return label or head.strip(), text.strip()
 
 
 def _clean_node(node: dict, cat: str, mem_ids: set, psy_ids: set, env_ids: set) -> dict:
@@ -231,33 +270,128 @@ def _clean_node(node: dict, cat: str, mem_ids: set, psy_ids: set, env_ids: set) 
     return n
 
 
+_CONTENT = ("none", "nudity", "sexual", "violence", "gore", "drugs", "profanity", "horror", "political", "religious",
+            "psyche-inappropriate", "psyche-dangerous")
+_CTRL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+MAX_X_STRING = 4000                 # characters per string restored from x_cof.json
+MAX_X_LIST = 200                    # items per list restored from x_cof.json
+
+
+def _tidy(v):
+    """A value restored from x_cof.json (untrusted, CB-08 / CB-28): control characters removed from strings (tab and
+    new line kept), strings and lists bounded; numbers that are not finite dropped."""
+    import math as _m
+    if isinstance(v, str):
+        return _CTRL.sub("", v)[:MAX_X_STRING]
+    if isinstance(v, dict):
+        return {str(k)[:64]: _tidy(x) for k, x in list(v.items())[:MAX_X_LIST]
+                if not (isinstance(x, float) and not _m.isfinite(x))}
+    if isinstance(v, list):
+        return [_tidy(x) for x in v[:MAX_X_LIST] if not (isinstance(x, float) and not _m.isfinite(x))]
+    return v
+
+
+def _finite(v) -> float | None:
+    import math as _m
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    try:
+        f = float(v)
+    except OverflowError:
+        return None
+    return f if _m.isfinite(f) else None
+
+
+def _sniff(b: bytes) -> tuple[str, str] | None:
+    """(extension, media type) of a foreign asset from its first bytes — the allow-list of what an import ever writes
+    (CB-11): images png / jpeg / webp / gif, audio ogg / mp3 / wav / flac, plain JSON or plain text (UTF-8, no control
+    characters, not markup or a script: no leading `<`, no `#!`). Anything else: None, never written, whatever `ext` says."""
+    if b.startswith(PI.PNG_SIG):
+        return "png", "image/png"
+    if b[:3] == b"\xff\xd8\xff":
+        return "jpg", "image/jpeg"
+    if b[:4] == b"RIFF" and b[8:12] == b"WEBP":
+        return "webp", "image/webp"
+    if b[:6] in (b"GIF87a", b"GIF89a"):
+        return "gif", "image/gif"
+    if b[:4] == b"OggS":
+        return "ogg", "audio/ogg"
+    if b[:4] == b"fLaC":
+        return "flac", "audio/flac"
+    if b[:4] == b"RIFF" and b[8:12] == b"WAVE":
+        return "wav", "audio/wav"
+    if b[:3] == b"ID3" or (len(b) > 1 and b[0] == 0xFF and (b[1] & 0xE0) == 0xE0 and b[1] not in (0xFF,)):
+        return "mp3", "audio/mpeg"
+    try:
+        t = b.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    t = t.lstrip("\ufeff")
+    if not t.strip() or _CTRL.search(t) or t.lstrip().startswith(("<", "#!")):
+        return None
+    try:
+        from .safejson import loads
+        loads(t, "asset")
+        return "json", "application/json"
+    except ValueError:
+        return "txt", "text/plain"
+
+
+def _without_psyche(personality: str, psyche_text: str) -> str:
+    """data.personality without the « Who she is » text the export appended (`author + "\n\n" + text + "\n"`): the
+    author's text as it was, with no new line added (CB-27); "" when it was only the psyche."""
+    rest = personality.replace(psyche_text, "")
+    return rest.strip() if rest.strip() else ""
+
+
 # ---------------------------------------------------------------- import
 
 def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", no_avatar: bool = False, real: bool = False,
-                 lang: str | None = None) -> dict:
+                 lang: str | None = None, original: bool = False) -> dict:
     """One COF folder from one CHARX. Every check that can stop the import runs before anything is written; the folder is
-    built in a temporary place and moved at the end. Returns {lines, notes, alerts, restored, not_restored}."""
+    built in a temporary place and moved at the end. Returns {lines, notes, alerts, restored, not_restored, checks}.
+    x_cof.json is untrusted (review 13 Nov., CB-08): it can only make the result MORE restrictive than a plain card
+    import — rights at the conservative defaults (only a minUserAge ≥ 1 restored), `original` never set true by it,
+    content tags enum-checked, memories never explicit — and its lowest stated age binds the minor rule (CB-07)."""
     members = read_members(path)
     card = read_card(members)
     x = None
+    x_err = ""
     if "x_cof.json" in members:
         try:
             x = _json(members["x_cof.json"], "x_cof.json")
-        except CharxError:
-            x = None
+        except CharxError as e:
+            x, x_err = None, str(e)
         if not isinstance(x, dict):
-            x = None
-    lines, notes, alerts, restored, not_restored = [], [], [], [], []
+            x, x_err = None, x_err or "x_cof.json: not an object"
+    lines, notes, alerts, restored, not_restored, checks = [], [], [], [], [], []
+    if x_err:
+        notes.append(f"{x_err} — ignored: read as a plain CHARX")
     if card.get("spec") != "chara_card_v3":
         notes.append(f"card.json declares spec {str(card.get('spec'))[:30]!r}, not chara_card_v3 — read as a card anyway")
     card = copy.deepcopy(card)
     purged = PI._purge_msg_arrays(card)            # a conversation never stays in a card, whatever its key (RFC 0006 § 3.1.2)
     data = card["data"]
+    for k, dflt in (("name", ""), ("nickname", "")):                 # a card field of the wrong type never reaches the manifest (CB-28)
+        if k in data and not isinstance(data[k], str):
+            notes.append(f"card.json data.{k} is not text — read as empty")
+            data[k] = dflt
     assets, anotes = resolve_assets(card, members)
     notes += anotes
     data.pop("assets", None)                       # the images become COF assets; the list is kept in manifest.extensions.charx
     intimate_paths = set(x.get("intimate_images") or []) if x and isinstance(x.get("intimate_images"), list) else set()
 
+    # the age (CB-07): the lowest age a source states binds the minor rule; --age never raises an age stated under 18
+    stated = [(v, w) for v, w in ((_finite((x or {}).get("age")), "x_cof.json"),
+                                  (_finite(((data.get("extensions") or {}).get("cof") or {}).get("age") if isinstance(data.get("extensions"), dict) and isinstance((data.get("extensions") or {}).get("cof"), dict) else None), "card.json data.extensions.cof"))
+              if v is not None]
+    low = min(stated, key=lambda t: t[0]) if stated else None
+    if low is not None and age is not None and low[0] < 18 and age > low[0]:
+        raise PI.ImportStop(f"{data.get('name') or path.stem}: {low[1]} states an age of {low[0]:g} (under 18); --age {age:g} cannot raise it — "
+                            f"COF's minor rule takes the lowest age any source states. Give --age {low[0]:g} or lower, or check the file. Nothing written.", 2)
+    if low is not None and age is not None and age > low[0]:
+        notes.append(f"--age {age:g} is higher than the age {low[1]} states ({low[0]:g}): the lowest is kept")
+        age = low[0]
     icons = [a for a in assets if a["type"] == "icon" and a["data"] is not None]
     main_icon = next((a for a in icons if a["name"] == "main"), icons[0] if icons else None)
     faces = [a for a in assets if a["data"] is not None and a["type"] in ("icon", "emotion") and PI._image_ok(a["data"], a["mediaType"])]
@@ -268,6 +402,9 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
         hint = f" (x_cof.json says the source preset's age was {x['age']:g})" if x and isinstance(x.get("age"), (int, float)) and not isinstance(x.get("age"), bool) else ""
         raise PI.ImportStop(f"{data.get('name') or path.stem}: the icon and the expressions are faces — COF requires an age for every face{hint}. "
                             "Give it with --age N (declared; add --apparent for an apparent age), or import without them: --no-avatar. Nothing written.", 3)
+    if not faces and age is None and low is not None and low[0] < 18:
+        age = low[0]                                # no face, no --age: the stated minor age is still recorded (preset age_override)
+        notes.append(f"{low[1]} states an age of {low[0]:g}: recorded as the preset's age (minor rules apply)")
     nude_faces = [a for a in faces if a["member"] in intimate_paths]
     if nude_faces and (age is None or age < 18):
         raise PI.ImportStop(f"{len(nude_faces)} image(s) were exported as intimate or nude (x_cof.json) and the age given is under 18 — "
@@ -280,12 +417,32 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
     book = data.get("character_book")
     if x and isinstance(book, dict) and isinstance(book.get("entries"), list):
         keep = []
+        minor_or_unknown = age is None or age < 18
         for e in book["entries"]:
-            vid = (((e or {}).get("extensions") or {}).get("cof") or {}).get("memory") if isinstance(e, dict) else None
+            ext_ = (e or {}).get("extensions") if isinstance(e, dict) else None
+            cofe = ext_.get("cof") if isinstance(ext_, dict) else None
+            vid = cofe.get("memory") if isinstance(cofe, dict) else None
             if not isinstance(vid, str) or not _VID.fullmatch(vid) or any(v == vid for v, _ in mem_back):
                 keep.append(e); continue
+            if e.get("enabled") is False:           # switched off in the CHARX: it stays a disabled lorebook entry (CB-12)
+                notes.append(f"memory {vid}: disabled in the lorebook — kept as a disabled lorebook entry, not a memory")
+                keep.append(e); continue
             if vid in x_mem:
-                mem_back.append((vid, x_mem[vid]))
+                xe = x_mem[vid]
+                xn = xe.get("node") or {}
+                if xn.get("explicit") or xe.get("nudity") is True:      # never an explicit memory from x_cof.json alone (CB-08)
+                    if minor_or_unknown:
+                        notes.append(f"memory {vid}: marked explicit in x_cof.json and the age is under 18 or unknown — the lorebook entry is left out (hard rule 1)")
+                    else:
+                        notes.append(f"memory {vid}: marked explicit in x_cof.json — not restored as a memory; it stays a lorebook entry")
+                        keep.append(e)
+                    continue
+                label, text = _gist_from_entry(e)
+                gist = xn.get("gist") if isinstance(xn.get("gist"), dict) else {}
+                if text and text not in [g.strip() for g in gist.values() if isinstance(g, str)]:
+                    xe = {**xe, "node": {**xn, "gist": {"__lang__": text}}, "label": label or xe.get("label")}   # the CHARX wins (CB-12)
+                    notes.append(f"memory {vid}: the lorebook entry was edited in the CHARX — its text replaces the gist x_cof.json carried")
+                mem_back.append((vid, xe))
             else:
                 label, text = _gist_from_entry(e)
                 mem_back.append((vid, {"kind": "moment", "label": label or vid, "node": {"gist": {"__lang__": text}, "nature": ["experienced"],
@@ -299,9 +456,11 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
     psy_back = []
     if x_psy and psyche_text and psyche_text in personality:
         psy_back = [e for e in x_psy if _VID.fullmatch(e["id"]) and e.get("kind") in PSYCHE_KINDS]
-        data["personality"] = (personality.replace(psyche_text, "").rstrip() + "\n") if personality.replace(psyche_text, "").strip() else ""
+        data["personality"] = _without_psyche(personality, psyche_text)
     elif psyche_text and psyche_text in personality:
         not_restored.append("the psyche stays as text in data.personality (x_cof.json carries no node to rebuild it from)")
+    elif x_psy and psyche_text:
+        not_restored.append("the « Who she is » text was edited in the card: the psyche nodes of x_cof.json are not restored — the text stays in data.personality (CB-28)")
     ext = data.get("extensions") if isinstance(data.get("extensions"), dict) else {}
     cofx = ext.get("cof") if isinstance(ext.get("cof"), dict) else None
     rights = (x or {}).get("rights") if isinstance((x or {}).get("rights"), dict) else (cofx or {}).get("rights") if isinstance((cofx or {}).get("rights"), dict) else None
@@ -323,7 +482,8 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
     try:
         work = tmp / "x"
         removed: list[str] = list(purged)
-        card_to_cof_dir(card, work, png=None, age=age if faces else None, fictional=not real, language=language, removed=removed)
+        card_to_cof_dir(card, work, png=None, age=age if (faces or age is not None and age < 18) else None, fictional=not real, language=language,
+                        removed=removed, original=original)
         mpath = work / "manifest.json"
         m = json.loads(mpath.read_text("utf-8"))
         pre = m["presets"]["default"]
@@ -339,10 +499,15 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
         def keep_foreign(a: dict, why: str) -> None:
             entry = {"type": a["type"], "name": a["name"], "ext": a["ext"], "uri": a["uri"] if not a["uri"].lower().startswith("data:") else "data:…"}
             if a["data"] is not None:
-                ext_ = (a["ext"] or Path(a["member"] or "").suffix.lstrip(".") or "bin").lower()
-                if ext_ in _CODE_EXT:
-                    notes.append(f"{a['type']} {a['name']}: code or markup (.{ext_}) never imported — left out"); return
-                rel = "/".join(_safe_part(p) for p in PurePosixPath(a["member"] or f"assets/{a['type']}/{a['name'] or 'asset'}.{ext_}").parts)
+                said = {(a["ext"] or "").lower(), PurePosixPath(a["member"] or "").suffix.lstrip(".").lower()} - {""}
+                if said & _CODE_EXT:                     # declared code or markup: never, whatever the bytes look like
+                    notes.append(f"{a['type']} {a['name']}: code or markup (.{sorted(said & _CODE_EXT)[0]}) never imported — left out"); return
+                kind = _sniff(a["data"])                 # what the bytes are, never what `ext` or the name says (CB-11)
+                if kind is None:
+                    notes.append(f"{a['type']} {a['name'] or '?'}: not an image, audio, JSON or plain text file (by its content) — never imported, left out"); return
+                ext_ = kind[0]
+                stem = PurePosixPath(a["member"] or f"assets/{a['type']}/{a['name'] or 'asset'}")
+                rel = "/".join(_safe_part(p) for p in stem.with_suffix("").parts) + f".{ext_}"
                 (ext_dir / rel).parent.mkdir(parents=True, exist_ok=True)
                 (ext_dir / rel).write_bytes(a["data"])
                 entry["cof"] = f"extensions/charx/{rel}"
@@ -421,24 +586,24 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
             V = m["elements"].setdefault("memories", {}).setdefault("variants", {})
             sl = slots.setdefault("memories", [])
             for vid, e in mem_back:
-                node = _clean_node(e["node"], "memories", mem_ids, psy_ids, env_ids)
+                node = _clean_node(_tidy(e["node"]), "memories", mem_ids, psy_ids, env_ids)
+                node.pop("explicit", None)                       # x_cof.json never makes an explicit memory (CB-08)
                 if isinstance(node.get("gist"), dict) and "__lang__" in node["gist"]:
                     node["gist"] = {language: node["gist"]["__lang__"]}
                 d_ = work / "elements" / "memories" / vid; d_.mkdir(parents=True, exist_ok=True)
                 (d_ / "memory.json").write_text(json.dumps(node, ensure_ascii=False, indent=2) + "\n", "utf-8")
                 kind = e.get("kind") if e.get("kind") in ("moment", "period") else "moment"
                 V[vid] = {"kind": kind, "label": str(e.get("label") or vid)[:120], "memory": f"elements/memories/{vid}/memory.json"}
-                if isinstance(e.get("age"), dict):
-                    V[vid]["age"] = e["age"]
-                if node.get("explicit") or e.get("nudity") is True:
-                    V[vid]["nudity"] = True; explicit = explicit or bool(node.get("explicit"))
+                ag = e.get("age")
+                if isinstance(ag, dict) and _finite(ag.get("value")) is not None and ag.get("unit", "years") in ("years", "months"):
+                    V[vid]["age"] = {k: ag[k] for k in ("value", "unit", "basis") if k in ag and isinstance(ag[k], (str, int, float)) and not isinstance(ag[k], bool)}
                 sl.append(vid)
             restored.append(f"{len(mem_back)} lorebook entr{'y' if len(mem_back) == 1 else 'ies'} back as canon memories ({', '.join(mem_ids)})")
         if psy_back:
             V = m["elements"].setdefault("psyche", {}).setdefault("variants", {})
             sl = slots.setdefault("psyche", [])
             for e in psy_back:
-                node = _clean_node(e["node"], "psyche", mem_ids, psy_ids, env_ids)
+                node = _clean_node(_tidy(e["node"]), "psyche", mem_ids, psy_ids, env_ids)
                 d_ = work / "elements" / "psyche" / e["id"]; d_.mkdir(parents=True, exist_ok=True)
                 (d_ / "psyche-node.json").write_text(json.dumps(node, ensure_ascii=False, indent=2) + "\n", "utf-8")
                 V[e["id"]] = {"kind": e["kind"], "label": str(e.get("label") or e["id"])[:120], "node": f"elements/psyche/{e['id']}/psyche-node.json",
@@ -451,27 +616,49 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
             cov["elements"] = sorted(set(cov.get("elements") or []) | ({"memories"} if mem_back else set()) | ({"psyche"} if psy_back else set()))
 
         # rights, intellectual property, content: what the export recorded
-        if x and rights:
+        # x_cof.json (or the card's data.extensions.cof) is untrusted: it may only make the file MORE restrictive (CB-08)
+        if rights:
             perms = rights.get("permissions") if isinstance(rights.get("permissions"), dict) else {}
-            base = default_permissions()
-            got = {k: v for k, v in perms.items() if k in base and type(v) is type(base[k])}
-            got.update({k: v for k, v in perms.items() if k == "ageRating" and isinstance(v, str)})
-            got.update({k: v for k, v in perms.items() if k == "minUserAge" and isinstance(v, int) and not isinstance(v, bool)})
+            base = default_permissions()        # already the most restrictive value of every permission
+            got = {}
+            mua = perms.get("minUserAge")
+            if isinstance(mua, int) and not isinstance(mua, bool) and 1 <= mua <= 99:
+                got["minUserAge"] = mua                 # a minimum user age only ever restricts
+            looser = sorted(k for k, v in perms.items() if (k in base and v != base[k]) or k == "ageRating")   # a rating is a claim, not a restriction
             if got:
                 m["rights"]["permissions"] = {**base, **got}
-                restored.append("permissions (rights.permissions) from the export — check them: they are the source file's")
+                checks.append("restored from x_cof.json (unverified): " + ", ".join(f"{k} {v!r}" for k, v in got.items()))
+            if looser:
+                checks.append("NOT restored — x_cof.json says " + ", ".join(f"{k} {perms[k]!r}" for k in looser)
+                              + ": an import never grants rights; set them yourself if you hold them (rights left at the conservative defaults)")
             ip = rights.get("ip")
-            if isinstance(ip, dict) and isinstance(ip.get("original"), bool):
-                m["tags"]["ip"] = {"original": ip["original"], "franchise": ip.get("franchise") if isinstance(ip.get("franchise"), str) else None,
-                                   "based_on": ip.get("based_on") if isinstance(ip.get("based_on"), str) else None}
+            if isinstance(ip, dict):
+                named = {k: _tidy(ip[k]).strip()[:200] for k in ("franchise", "based_on") if isinstance(ip.get(k), str) and ip[k].strip()}
+                if named or ip.get("original") is False:
+                    m["tags"]["ip"] = {"original": bool(original) and not named and ip.get("original") is not False,
+                                       "franchise": named.get("franchise"), "based_on": named.get("based_on")}
+                    if named:
+                        checks.append("restored from x_cof.json: tags.ip names " + " / ".join(named.values()) + " (a licensed or derived character: hard rule 3 applies to exports)")
+                if ip.get("original") is True and not original:
+                    checks.append("NOT restored — x_cof.json says tags.ip.original true: an imported card stays of unknown origin (original false); --original says it is yours")
             if rights.get("fictional") is False and not real:
                 m["fictional"] = False
+                checks.append("restored from x_cof.json: a real person (fictional false)")
                 not_restored.append("a real person: the consent record never travels in a card — record it again (identities / rights.consent)")
         if x and x.get("gender") in ("female", "male", "non-binary", "none", "other"):
             pre.setdefault("identity_override", {})["gender"] = x["gender"]     # how « Who she is » speaks of the character (RFC 0003 § 4)
         content = (x or {}).get("content")
-        if isinstance(content, list) and content and all(isinstance(c, str) for c in content):
-            m["tags"]["content"] = content[:20]
+        if isinstance(content, list) and content:
+            good = [c for c in content if isinstance(c, str) and c in _CONTENT]
+            bad = [c for c in content if c not in good]
+            if good:                                   # only ever adds warnings to the file: tags.content can only grow
+                cur = set(m["tags"]["content"]) | set(good)
+                if len(cur) > 1:
+                    cur.discard("none")
+                m["tags"]["content"] = sorted(cur)
+                checks.append("restored from x_cof.json: tags.content " + ", ".join(m["tags"]["content"]))
+            if bad:
+                notes.append(f"x_cof.json content: {len(bad)} value(s) not in the vocabulary ignored")
         if explicit or nude_imgs:
             need = {"nudity"} | ({"sexual"} if explicit else set())
             m["tags"]["content"] = sorted((set(m["tags"]["content"]) - {"none"}) | need)
@@ -511,7 +698,7 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
         if dest.exists():
             dest.rmdir()
         shutil.move(str(work), str(dest))
-        return {"lines": lines, "notes": notes, "alerts": alerts, "restored": restored, "not_restored": not_restored}
+        return {"lines": lines, "notes": notes, "alerts": alerts, "restored": restored, "not_restored": not_restored, "checks": checks}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -520,6 +707,14 @@ def character_from_charx(path: Path) -> PI.Character:
     """A CHARX among several inputs of one import (platform_import.read_file): the card and its main icon only."""
     members = read_members(path)
     card = read_card(members)
+    if "x_cof.json" in members:                  # read alone, x_cof.json binds the minor rule (CB-07); here it is not read: say so, or stop
+        try:
+            xa = _finite((_json(members["x_cof.json"], "x_cof.json") or {}).get("age"))
+        except (CharxError, AttributeError):
+            xa = None
+        if xa is not None and xa < 18:
+            raise PI.ImportStop(f"{path.name}: x_cof.json states an age under 18 ({xa:g}) — import this CHARX on its own (`cof import {path.name}`) "
+                                "so that its age, memories and rights are read. Nothing written.", 2)
     assets, _ = resolve_assets(card, members)
     icons = [a for a in assets if a["type"] == "icon" and a["data"] is not None and PI._image_ok(a["data"], a["mediaType"])]
     main = next((a for a in icons if a["name"] == "main"), icons[0] if icons else None)

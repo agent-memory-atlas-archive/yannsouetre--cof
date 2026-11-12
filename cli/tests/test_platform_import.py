@@ -340,14 +340,15 @@ def test_inspect_shows_structure_never_values(tmp_path):
 
 
 def test_plain_card_import_is_unchanged(tmp_path):
-    """A V2 card that is not a platform export keeps the 1.0 behaviour (avatar only with --keep-png, ip.original true)."""
+    """A V2 card that is not a platform export keeps the 1.0 behaviour (avatar only with --keep-png); since the review of
+    13 Nov. (CB-13) its origin is unknown: ip.original false unless --original."""
     card = {"spec": "chara_card_v2", "spec_version": "2.0", "data": {"name": "Ada", "description": "An engineer.", "first_mes": "Hello.", "tags": ["Sci-Fi"]}}
     src = tmp_path / "ada.json"; src.write_text(json.dumps(card), "utf-8")
     out = tmp_path / "ada"
     r = cof("import", src, "-o", out, "--age", "30")
     assert r.returncode == 0, r.stderr
     m = manifest(out)
-    assert m["tags"]["ip"]["original"] is True and "content-unreviewed" not in m["tags"]["manual"] and m["tags"]["manual"] == ["sci-fi"]
+    assert m["tags"]["ip"]["original"] is False and "content-unreviewed" not in m["tags"]["manual"] and m["tags"]["manual"] == ["sci-fi"]
     assert "memories" not in m["elements"] and "import report" not in r.stdout
 
 
