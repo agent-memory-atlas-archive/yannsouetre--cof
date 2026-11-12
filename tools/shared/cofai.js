@@ -6,15 +6,18 @@
  *
  *   COFAI.providers                      list of {id, label, needsKey, supportsImages, defaultModel, defaultImageModel, docsUrl}
  *   COFAI.settings.load() / .save(s, {remember}) / .clear()
- *                                        {provider, model, imageModel, baseUrl, temperature, key, remember}
+ *                                        the view of the current provider: {provider, model, imageModel, baseUrl (local only),
+ *                                        temperature, key, remember}; stored per provider (see « settings » below)
  *   await COFAI.complete({system, messages:[{role, content}], temperature, maxTokens, json, signal})
  *                                        → {text, usage:{input, output}, model}  (json:true adds `json`, the parsed value)
  *   await COFAI.image({prompt, references:[{mime, base64}], size, signal}) → {mime, base64, model}
  *   COFAI.errors                         {CofAIError, NO_KEY, BAD_KEY, QUOTA, NETWORK, SAFETY, BAD_REQUEST, UNSUPPORTED, BAD_JSON, ABORTED, SERVER}
  *
- * The key: kept in memory for the page's life; written to localStorage (key `cof-ai-settings`, shared by every COF page of
- * the same origin) ONLY when the user ticks « remember on this device ». It never goes into a URL (Gemini gets it in the
- * x-goog-api-key header, not ?key=), a file, a log, an error message or a .cof.
+ * The keys (one per provider): kept in memory for the page's life; written to localStorage (key `cof-ai-settings`, shared by
+ * every COF page of the same origin) ONLY when the user ticks « remember on this device ». Unticked, they go to sessionStorage
+ * (key `cof-ai-session`): it survives a reload and the builder → player hop (a tab opened by window.open gets a
+ * copy of its opener's sessionStorage) and is forgotten when the tab closes (decided by Yann, 13 Nov. 2026). It never goes into
+ * a URL (Gemini gets it in the x-goog-api-key header, not ?key=), a file, a log, an error message or a .cof.
  */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
@@ -70,58 +73,116 @@
     return "The provider could not be reached from this page: check your connection, an ad blocker or a company proxy.";
   }
 
-  /* ---- settings ---------------------------------------------------------------------------------------------------- */
-  const STORE = "cof-ai-settings";
-  const DEFAULTS = { provider: "mock", model: "", imageModel: "", baseUrl: "", temperature: 0.8, key: "", remember: false };
-  let current = null;                            // this page's settings, key included (memory only)
+  /* ---- settings ----------------------------------------------------------------------------------------------------
+   * Kept PER PROVIDER (bug hunt PA-03): {provider, temperature, providers: {<id>: {model, imageModel, key, baseUrl}}} — a key
+   * typed for one provider is never sent to another after a switch. `baseUrl` belongs to the `local` provider only (PA-02):
+   * the hosted providers always use their own address. load() returns the VIEW of the current provider, flat:
+   * {provider, model, imageModel, baseUrl, temperature, key, remember}; save(view) writes the view back into that provider's
+   * slot. Switching provider in a save keeps every slot as it was: the view's key / model / base URL of the previous provider
+   * are not carried over (a value is taken for the new provider only when it differs from the previous provider's).
+   * Storage: localStorage `cof-ai-settings` = {v: 2, provider, temperature, remember, providers: {<id>: {model, imageModel,
+   * baseUrl, key only when « remember » is ticked}}}; sessionStorage `cof-ai-session` = {v: 2, keys: {<id>: key}} when it is
+   * not. The single-slot shape of the first 1.2.3 drafts is migrated once, when read. */
+  const STORE = "cof-ai-settings", SESSION = "cof-ai-session";
+  const SLOT = { model: "", imageModel: "", key: "", baseUrl: "" };
+  let current = null;                            // {provider, temperature, remember, providers} — keys included (memory only)
   const ls = () => { try { return G.localStorage || null; } catch (e) { return null; } };
-  function clean(s) {
-    const o = Object.assign({}, DEFAULTS, s || {});
-    if (!byId(o.provider)) o.provider = DEFAULTS.provider;
-    o.model = String(o.model || "").trim().slice(0, 200);
-    o.imageModel = String(o.imageModel || "").trim().slice(0, 200);
-    o.baseUrl = String(o.baseUrl || "").trim().slice(0, 500);
-    o.key = String(o.key || "").trim();
-    const t = Number(o.temperature);
-    o.temperature = isFinite(t) ? Math.min(2, Math.max(0, t)) : DEFAULTS.temperature;
-    o.remember = !!o.remember;
-    return o;
+  const ss = () => { try { return G.sessionStorage || null; } catch (e) { return null; } };
+  const read = (st, k) => { try { const r = st && st.getItem(k); const o = r ? JSON.parse(r) : null; return o && typeof o === "object" ? o : null; } catch (e) { return null; } };
+  const temp = x => { const t = Number(x); return isFinite(t) ? Math.min(2, Math.max(0, t)) : 0.8; };
+  function cleanSlot(id, o) {
+    o = o && typeof o === "object" ? o : {};
+    const r = { model: String(o.model || "").trim().slice(0, 200), imageModel: String(o.imageModel || "").trim().slice(0, 200), key: String(o.key || "").trim().slice(0, 500), baseUrl: "" };
+    if (id === "local") r.baseUrl = String(o.baseUrl || "").trim().slice(0, 500);   // PA-02: a base URL only for the local provider
+    return r;
+  }
+  function cleanAll(o) {
+    o = o && typeof o === "object" ? o : {};
+    const c = { provider: byId(o.provider) ? o.provider : "mock", temperature: temp(o.temperature), remember: !!o.remember, providers: {} };
+    for (const p of PROVIDERS) c.providers[p.id] = cleanSlot(p.id, (o.providers || {})[p.id]);
+    return c;
+  }
+  function view(c) {
+    const sl = c.providers[c.provider] || Object.assign({}, SLOT);
+    return { provider: c.provider, model: sl.model, imageModel: sl.imageModel, baseUrl: c.provider === "local" ? sl.baseUrl : "", temperature: c.temperature, key: sl.key, remember: c.remember };
+  }
+  function persist() {
+    const c = current;
+    try {
+      const st = ls();
+      if (st) {
+        const providers = {};
+        for (const [id, sl] of Object.entries(c.providers)) {
+          const o = {}; if (sl.model) o.model = sl.model; if (sl.imageModel) o.imageModel = sl.imageModel; if (sl.baseUrl) o.baseUrl = sl.baseUrl;
+          if (c.remember && sl.key) o.key = sl.key;           // localStorage holds a key only when « remember » is ticked
+          if (Object.keys(o).length) providers[id] = o;
+        }
+        st.setItem(STORE, JSON.stringify({ v: 2, provider: c.provider, temperature: c.temperature, remember: c.remember, providers }));
+      }
+    } catch (e) { /* private window, storage blocked: the settings live in memory */ }
+    try {
+      const st = ss();
+      if (st) {
+        const keys = {}; if (!c.remember) for (const [id, sl] of Object.entries(c.providers)) if (sl.key) keys[id] = sl.key;
+        if (Object.keys(keys).length) st.setItem(SESSION, JSON.stringify({ v: 2, keys })); else st.removeItem(SESSION);
+      }
+    } catch (e) { }
   }
   const settings = {
     load() {
-      if (current) return Object.assign({}, current);
-      let stored = null;
-      try { const st = ls(); const raw = st && st.getItem(STORE); stored = raw ? JSON.parse(raw) : null; } catch (e) { stored = null; }
-      current = clean(stored && typeof stored === "object" ? stored : {});
-      current.remember = !!(stored && stored.key);   // a stored key means the user ticked « remember »
-      return Object.assign({}, current);
+      if (current) return view(current);
+      let stored = read(ls(), STORE);
+      let sess = read(ss(), SESSION);
+      if (stored && stored.v !== 2) {               // migration of the single-slot shape: its values go to its provider only
+        const id = byId(stored.provider) ? stored.provider : "mock";
+        stored = { provider: id, temperature: stored.temperature, remember: !!stored.key,
+          providers: { [id]: { model: stored.model, imageModel: stored.imageModel, key: stored.key, baseUrl: id === "local" ? stored.baseUrl : "" } } };
+        current = cleanAll(stored); persist(); stored = read(ls(), STORE) || stored;
+      }
+      if (sess && sess.v !== 2) sess = sess.provider && typeof sess.key === "string" ? { v: 2, keys: { [sess.provider]: sess.key } } : null;
+      current = cleanAll(stored || {});
+      if (stored && stored.remember === undefined) current.remember = Object.values(stored.providers || {}).some(x => x && x.key);
+      if (sess && sess.keys) for (const [id, k] of Object.entries(sess.keys)) if (current.providers[id] && !current.providers[id].key && typeof k === "string") current.providers[id].key = k.trim().slice(0, 500);
+      return view(current);
     },
     save(s, opts) {
-      const remember = !!((opts && "remember" in opts) ? opts.remember : (s && s.remember));
-      current = clean(Object.assign({}, s, { remember }));
-      try {
-        const st = ls();
-        if (st) {
-          const out = Object.assign({}, current);
-          delete out.remember;
-          if (!remember) delete out.key;          // the key stays in memory only
-          st.setItem(STORE, JSON.stringify(out));
-        }
-      } catch (e) { /* private window, storage blocked: the settings live in memory */ }
-      return Object.assign({}, current);
+      if (!current) settings.load();
+      s = s && typeof s === "object" ? s : {};
+      const prev = current.provider, prevSlot = Object.assign({}, current.providers[prev]);
+      const id = byId(s.provider) ? s.provider : (s.provider === undefined ? prev : "mock");
+      current.provider = id;
+      if ("temperature" in s) current.temperature = temp(s.temperature);
+      current.remember = !!((opts && "remember" in opts) ? opts.remember : ("remember" in s ? s.remember : current.remember));
+      const slot = current.providers[id];
+      for (const k of ["model", "imageModel", "key", "baseUrl"]) {
+        if (!(k in s)) continue;
+        const v = String(s[k] == null ? "" : s[k]).trim();
+        if (id !== prev && (v === "" || v === String(prevSlot[k] || ""))) continue;   // a switch: the previous provider's values stay with it
+        slot[k] = v;
+      }
+      current.providers[id] = cleanSlot(id, slot);
+      persist();
+      return view(current);
     },
     clear() {
-      current = clean({});
+      current = cleanAll({});
       try { const st = ls(); if (st) st.removeItem(STORE); } catch (e) { }
-      return Object.assign({}, current);
+      try { const st = ss(); if (st) st.removeItem(SESSION); } catch (e) { }
+      return view(current);
     },
     _reset() { current = null; },                 // tests: forget the memory copy, read storage again
   };
   function effective(over) {
-    const s = clean(Object.assign(settings.load(), over || {}));
-    const p = byId(s.provider);
+    const v = settings.load();
+    const o = over && typeof over === "object" ? over : {};
+    const id = byId(o.provider) ? o.provider : v.provider;
+    const sl = id === v.provider ? v : Object.assign({}, SLOT, current.providers[id] || {});   // another provider: its own slot, never this one's key
+    const s = { provider: id, model: String(o.model || sl.model || "").trim(), imageModel: String(o.imageModel || sl.imageModel || "").trim(),
+      key: String(("key" in o ? o.key : sl.key) || "").trim(), baseUrl: id === "local" ? String(o.baseUrl || sl.baseUrl || "").trim() : "",
+      temperature: "temperature" in o ? temp(o.temperature) : v.temperature };
+    const p = byId(id);
     return Object.assign(s, { p, modelId: s.model || p.defaultModel, imageModelId: s.imageModel || p.defaultImageModel,
-      base: (s.baseUrl || p.baseUrl).replace(/\/+$/, "") });
+      base: (id === "local" && s.baseUrl ? s.baseUrl : p.baseUrl).replace(/\/+$/, "") });   // PA-02: hosted providers use their own address only
   }
 
   /* ---- transport --------------------------------------------------------------------------------------------------- */

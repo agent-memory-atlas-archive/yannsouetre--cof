@@ -49,7 +49,7 @@ const I18N = { en: {
   rule3: "Nothing is edited in place: a revision is a new node that derives from the old one.", rule4: "These memories are about you: they are marked « personal » and stay out of a « canon only » export.",
   rule5: "Hard rules: no intimate content with a minor; consent of real persons; rights of licensed characters.",
   errFile: "Cannot open this file", notCof: "not a COF file (mimetype)", tooBig: "too large or too compressed", badPath: "unsafe path in the archive", badVersion: "format {v}: run `cof migrate` (1.x expected)",
-  badIds: "non-conformant identifiers (the file may have been altered)", loading: "Opening…",
+  badIds: "non-conformant identifiers (the file may have been altered)", loading: "Opening…", fromBuilder: "Waiting for the file from the builder…",
   "err_no-key": "No API key: open the settings and paste your key.", "err_bad-key": "The key was refused by the provider.", err_quota: "Quota or rate limit reached.",
   err_network: "The provider could not be reached.", err_safety: "Refused by the provider's safety filter.", err_unsupported: "Not supported by this provider.",
   "err_bad-json": "The model did not answer valid JSON.", err_aborted: "Stopped.", err_server: "The provider returned an error.", "err_bad-request": "The request was refused.",
@@ -104,7 +104,7 @@ const I18N = { en: {
   rule3: "Rien n'est modifié sur place : une révision est un nouveau nœud qui dérive de l'ancien.", rule4: "Ces souvenirs parlent de vous : ils sont marqués « personal » et n'iront pas dans un export « canon seul ».",
   rule5: "Règles dures : aucun contenu intime avec un mineur ; consentement des personnes réelles ; droits des personnages sous licence.",
   errFile: "Ouverture impossible", notCof: "pas un fichier COF (mimetype)", tooBig: "trop gros ou trop compressé", badPath: "chemin dangereux dans l'archive", badVersion: "format {v} : lancez `cof migrate` (1.x attendu)",
-  badIds: "identifiants non conformes (le fichier est peut-être altéré)", loading: "Ouverture…",
+  badIds: "identifiants non conformes (le fichier est peut-être altéré)", loading: "Ouverture…", fromBuilder: "En attente du fichier envoyé par le builder…",
   "err_no-key": "Pas de clé d'API : ouvrez les réglages et collez votre clé.", "err_bad-key": "La clé a été refusée par le fournisseur.", err_quota: "Quota ou limite de débit atteint.",
   err_network: "Le fournisseur est injoignable.", err_safety: "Refusé par le filtre de sécurité du fournisseur.", err_unsupported: "Non pris en charge par ce fournisseur.",
   "err_bad-json": "Le modèle n'a pas répondu en JSON valide.", err_aborted: "Arrêté.", err_server: "Le fournisseur a renvoyé une erreur.", "err_bad-request": "La requête a été refusée.",
@@ -152,7 +152,7 @@ const I18N = { en: {
   download: "Erweiterte .cof herunterladen ({n})", dest: "{file} · die Originaldatei bleibt unverändert; die neue speichert Ihr Browser.", livedDone: "Gespeichert: {file} ({n} hinzugefügt).",
   rulesTitle: "Was der Player garantiert", rule1: "Die Datei wird in diesem Browser erstellt und heruntergeladen; nichts wird gesendet.", rule2: "Jedes Element der Originaldatei wird Byte für Byte kopiert; nur neue Knoten, das Manifest und COF.md ändern sich.",
   rule3: "Nichts wird überschrieben: eine Revision ist ein neuer Knoten, der vom alten abgeleitet ist.", rule4: "Diese Erinnerungen handeln von Ihnen: sie sind « personal » markiert und bleiben aus einem « nur Kanon »-Export heraus.", rule5: "Harte Regeln: keine intimen Inhalte mit Minderjährigen; Einwilligung realer Personen; Rechte lizenzierter Figuren.",
-  errFile: "Öffnen nicht möglich", notCof: "keine COF-Datei (mimetype)", tooBig: "zu groß oder zu stark komprimiert", badPath: "unsicherer Pfad im Archiv", badVersion: "Format {v}: `cof migrate` ausführen (1.x erwartet)", badIds: "nicht konforme Kennungen (Datei evtl. verändert)", loading: "Öffne…",
+  errFile: "Öffnen nicht möglich", notCof: "keine COF-Datei (mimetype)", tooBig: "zu groß oder zu stark komprimiert", badPath: "unsicherer Pfad im Archiv", badVersion: "Format {v}: `cof migrate` ausführen (1.x erwartet)", badIds: "nicht konforme Kennungen (Datei evtl. verändert)", loading: "Öffne…", fromBuilder: "Warte auf die Datei aus dem Builder…",
   "err_no-key": "Kein API-Schlüssel: öffnen Sie die Einstellungen.", "err_bad-key": "Der Schlüssel wurde abgelehnt.", err_quota: "Kontingent oder Ratenlimit erreicht.", err_network: "Der Anbieter ist nicht erreichbar.", err_safety: "Vom Sicherheitsfilter des Anbieters abgelehnt.",
   err_unsupported: "Von diesem Anbieter nicht unterstützt.", "err_bad-json": "Das Modell hat kein gültiges JSON geliefert.", err_aborted: "Gestoppt.", err_server: "Der Anbieter meldet einen Fehler.", "err_bad-request": "Die Anfrage wurde abgelehnt.",
   k_wound: "Wunde", k_value: "Wert", k_belief: "Überzeugung", k_want: "Wunsch", k_need: "Bedürfnis", k_fear: "Angst", k_stance: "Haltung", k_taste: "Vorliebe", k_habit: "Gewohnheit", k_contradiction: "Widerspruch", k_rule: "Regel", k_moment: "Moment", k_period: "Zeitraum",
@@ -198,7 +198,7 @@ const I18N = { en: {
   download: "Descargar el .cof ampliado ({n})", dest: "{file} · el archivo original queda intacto; el nuevo lo guarda tu navegador.", livedDone: "Guardado: {file} ({n} añadido(s)).",
   rulesTitle: "Lo que el player garantiza", rule1: "El archivo se construye y se descarga en este navegador; no se envía nada.", rule2: "Cada miembro del archivo original se copia byte a byte; solo cambian los nodos nuevos, el manifiesto y COF.md.",
   rule3: "Nada se edita en el sitio: una revisión es un nodo nuevo que deriva del antiguo.", rule4: "Estos recuerdos hablan de ti: van marcados « personal » y quedan fuera de una exportación « solo canon ».", rule5: "Reglas duras: ningún contenido íntimo con un menor; consentimiento de personas reales; derechos de personajes con licencia.",
-  errFile: "No se puede abrir", notCof: "no es un archivo COF (mimetype)", tooBig: "demasiado grande o comprimido", badPath: "ruta peligrosa en el archivo", badVersion: "formato {v}: ejecuta `cof migrate` (se espera 1.x)", badIds: "identificadores no conformes (el archivo puede estar alterado)", loading: "Abriendo…",
+  errFile: "No se puede abrir", notCof: "no es un archivo COF (mimetype)", tooBig: "demasiado grande o comprimido", badPath: "ruta peligrosa en el archivo", badVersion: "formato {v}: ejecuta `cof migrate` (se espera 1.x)", badIds: "identificadores no conformes (el archivo puede estar alterado)", loading: "Abriendo…", fromBuilder: "Esperando el archivo enviado por el builder…",
   "err_no-key": "Sin clave de API: abre los ajustes.", "err_bad-key": "El proveedor rechazó la clave.", err_quota: "Cuota o límite alcanzado.", err_network: "No se puede contactar con el proveedor.", err_safety: "Rechazado por el filtro de seguridad del proveedor.",
   err_unsupported: "No compatible con este proveedor.", "err_bad-json": "El modelo no respondió con JSON válido.", err_aborted: "Detenido.", err_server: "El proveedor devolvió un error.", "err_bad-request": "La solicitud fue rechazada.",
   k_wound: "herida", k_value: "valor", k_belief: "creencia", k_want: "deseo", k_need: "necesidad", k_fear: "miedo", k_stance: "postura", k_taste: "gusto", k_habit: "hábito", k_contradiction: "contradicción", k_rule: "regla", k_moment: "momento", k_period: "periodo",
@@ -244,7 +244,7 @@ const I18N = { en: {
   download: "下载扩充后的 .cof（{n}）", dest: "{file} · 原文件保持不变；新文件由浏览器保存。", livedDone: "已保存：{file}（新增 {n}）。",
   rulesTitle: "Player 的保证", rule1: "文件在此浏览器中生成并下载；不发送任何内容。", rule2: "原文件的每个成员都逐字节复制；只有新节点、清单和 COF.md 会改变。",
   rule3: "不就地修改：修订是从旧节点派生的新节点。", rule4: "这些记忆与你有关：标记为 « personal »，不会进入 « 仅正典 » 导出。", rule5: "硬性规则：未成年人绝无亲密内容；真实人物的同意；授权角色的权利。",
-  errFile: "无法打开", notCof: "不是 COF 文件（mimetype）", tooBig: "过大或压缩比过高", badPath: "归档中有危险路径", badVersion: "格式 {v}：请运行 `cof migrate`（需要 1.x）", badIds: "标识符不合规（文件可能被篡改）", loading: "正在打开…",
+  errFile: "无法打开", notCof: "不是 COF 文件（mimetype）", tooBig: "过大或压缩比过高", badPath: "归档中有危险路径", badVersion: "格式 {v}：请运行 `cof migrate`（需要 1.x）", badIds: "标识符不合规（文件可能被篡改）", loading: "正在打开…", fromBuilder: "正在等待 builder 发送的文件…",
   "err_no-key": "没有 API 密钥：请打开设置。", "err_bad-key": "服务商拒绝了密钥。", err_quota: "已达配额或速率限制。", err_network: "无法连接服务商。", err_safety: "被服务商的安全过滤器拒绝。",
   err_unsupported: "此服务商不支持。", "err_bad-json": "模型没有返回有效的 JSON。", err_aborted: "已停止。", err_server: "服务商返回错误。", "err_bad-request": "请求被拒绝。",
   k_wound: "创伤", k_value: "价值观", k_belief: "信念", k_want: "愿望", k_need: "需要", k_fear: "恐惧", k_stance: "态度", k_taste: "喜好", k_habit: "习惯", k_contradiction: "矛盾", k_rule: "准则", k_moment: "时刻", k_period: "时期",
@@ -290,7 +290,7 @@ const I18N = { en: {
   download: "拡張した .cof をダウンロード（{n}）", dest: "{file} · 元のファイルはそのまま、新しいファイルはブラウザが保存します。", livedDone: "保存しました：{file}（{n} 件追加）。",
   rulesTitle: "Player が保証すること", rule1: "ファイルはこのブラウザで作成・ダウンロードされ、どこにも送信されません。", rule2: "元のファイルの各メンバーはバイト単位でコピーされ、変わるのは新しいノード、マニフェスト、COF.md だけです。",
   rule3: "その場で編集しません。改訂は古いノードから派生した新しいノードです。", rule4: "これらの記憶はあなたに関するもので、« personal » と示され、« 正典のみ » の書き出しには入りません。", rule5: "厳格なルール：未成年との親密な内容なし、実在の人物の同意、ライセンスされたキャラクターの権利。",
-  errFile: "開けません", notCof: "COF ファイルではありません（mimetype）", tooBig: "大きすぎるか圧縮率が高すぎます", badPath: "アーカイブに危険なパスがあります", badVersion: "形式 {v}：`cof migrate` を実行してください（1.x が必要）", badIds: "識別子が不適合です（ファイルが改変された可能性）", loading: "開いています…",
+  errFile: "開けません", notCof: "COF ファイルではありません（mimetype）", tooBig: "大きすぎるか圧縮率が高すぎます", badPath: "アーカイブに危険なパスがあります", badVersion: "形式 {v}：`cof migrate` を実行してください（1.x が必要）", badIds: "識別子が不適合です（ファイルが改変された可能性）", loading: "開いています…", fromBuilder: "Builder から送られるファイルを待っています…",
   "err_no-key": "API キーがありません。設定を開いてください。", "err_bad-key": "プロバイダーがキーを拒否しました。", err_quota: "クォータまたはレート制限に達しました。", err_network: "プロバイダーに接続できません。", err_safety: "プロバイダーの安全フィルターで拒否されました。",
   err_unsupported: "このプロバイダーでは使えません。", "err_bad-json": "モデルが有効な JSON を返しませんでした。", err_aborted: "停止しました。", err_server: "プロバイダーがエラーを返しました。", "err_bad-request": "リクエストが拒否されました。",
   k_wound: "傷", k_value: "価値観", k_belief: "信念", k_want: "望み", k_need: "欲求", k_fear: "恐れ", k_stance: "態度", k_taste: "好み", k_habit: "習慣", k_contradiction: "矛盾", k_rule: "規範", k_moment: "瞬間", k_period: "時期",
@@ -1176,4 +1176,22 @@ document.addEventListener("drop", e => { e.preventDefault(); const f = e.dataTra
 bindSettings();
 if (window.matchMedia("(max-width:900px)").matches) setFold(true);          // the panel: open on a computer, folded on a phone
 applyLang();
+/* handed over by the builder (COF 1.2.3): the builder's « Open in the player » opens ../player/#from-builder and posts the built
+   file once this page says it is ready. Same origin only (both pages of one site, or one local server); never from file://. */
+(function fromBuilder() {
+  if (!/(^|[#&])from-builder\b/.test(location.hash.slice(1)) || !window.opener || location.origin === "null") return;
+  let got = false, n = 0;
+  const box = $("#msgs"); if (box) box.innerHTML = `<div class="m note"><div class="tx">${esc(t("fromBuilder"))}</div></div>`;
+  window.addEventListener("message", e => {
+    if (got || e.origin !== location.origin || e.source !== window.opener) return;
+    const d = e.data;
+    if (!d || typeof d !== "object" || d.type !== "cof-file" || !(d.bytes instanceof ArrayBuffer)) return;
+    got = true;
+    try { window.opener.postMessage({ type: "cof-player-got" }, location.origin); } catch (x) { }
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (x) { }
+    loadFile(new File([d.bytes], String(d.name || "character.cof").replace(/[\\/]/g, "_").slice(0, 120)));
+  });
+  const ping = () => { if (got || n++ > 120) return; try { window.opener.postMessage({ type: "cof-player-ready" }, location.origin); } catch (x) { } setTimeout(ping, 500); };
+  ping();
+})();
 window.__player = { P, openCof, writeLived, selectionFor, buildSystem, gateFor };   // tests
