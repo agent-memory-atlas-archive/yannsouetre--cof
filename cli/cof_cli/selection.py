@@ -42,7 +42,7 @@ MIN_TOKEN_LEN = 3                # code points
 STOPWORDS = frozenset("""
 the and for with you your yours about what that this these those tell from have has had are was were will would
 could should there their them they then than when where which who whom why how into onto over under again still
-just very much more most some any all can not but its it's our ours out off yes
+just very much more most some any all can not but its our ours out off yes
 les des une est que qui quoi pour avec dans sur pas mon ton son mes tes ses nos vos leur leurs nous vous elle elles
 ils lui moi toi ces cet cette aux par plus mais donc car comme quand tout tous toutes encore aussi bien tres
 """.split())
@@ -494,13 +494,13 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
     def conflicts_with_chosen(k) -> str | None:
         it = items[k]
         if it["category"] == "memories":
-            for p in members.get(it["id"], ()):
+            for p in sorted(members.get(it["id"], ())):
                 if period_count.get(p, 0) >= period_cap:
                     return f"period-cap:{p}"
-            for o in same_event.get(it["id"], ()):
+            for o in sorted(same_event.get(it["id"], ())):
                 if f"memories/{o}" in chosen:
                     return f"same-event:{o}"
-        for o in derived.get(k, ()):
+        for o in sorted(derived.get(k, ())):
             if o in chosen:
                 return f"derives-from:{o.partition('/')[2]}"
         return None
