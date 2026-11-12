@@ -1,0 +1,218 @@
+#!/usr/bin/env node
+/* Tests of tools/shared/cofai.js (COF 1.2.3 browser API layer), in Node, no network:
+ * the mock provider; fetch stubbed to check the request shape of each provider (URL, headers, body); JSON mode and its
+ * repair round; error mapping; settings storage (the key only when « remember » is ticked).
+ *   node tests/shared/cofai_test.js
+ */
+"use strict";
+const assert = require("assert");
+const path = require("path");
+const COFAI = require(path.join(__dirname, "..", "..", "tools", "shared", "cofai.js"));
+
+// a minimal localStorage
+const store = new Map();
+globalThis.localStorage = { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) };
+
+let calls = [];
+function stub(responder) {
+  calls = [];
+  COFAI._fetch = async (url, init) => {
+    calls.push({ url, init, body: typeof init.body === "string" ? JSON.parse(init.body) : init.body });
+    const r = responder(url, init, calls.length);
+    const status = r.status || 200;
+    return { ok: status >= 200 && status < 300, status, text: async () => (typeof r.body === "string" ? r.body : JSON.stringify(r.body)) };
+  };
+}
+const KEY = "sk-test-0123456789abcdef";
+const conv = { system: "You are playing Clara.", messages: [{ role: "assistant", content: "Hi! I'm Clara." }, { role: "user", content: "Hello" }], temperature: 0.5, maxTokens: 300 };
+let n = 0;
+async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
+
+(async () => {
+  await t("providers table", () => {
+    const ids = COFAI.providers.map(p => p.id);
+    assert.deepStrictEqual(ids, ["gemini", "openai", "anthropic", "openrouter", "local", "mock"]);
+    for (const p of COFAI.providers) for (const k of ["id", "label", "needsKey", "supportsImages", "defaultModel", "defaultImageModel", "docsUrl"]) assert.ok(k in p, p.id + " " + k);
+    assert.strictEqual(COFAI.provider("local").needsKey, false);
+    assert.strictEqual(COFAI.provider("gemini").supportsImages, true);
+  });
+
+  await t("settings: key in memory only unless remembered", () => {
+    store.clear(); COFAI.settings._reset();
+    let s = COFAI.settings.load();
+    assert.strictEqual(s.provider, "mock"); assert.strictEqual(s.key, ""); assert.strictEqual(s.remember, false);
+    COFAI.settings.save({ provider: "openai", key: KEY, temperature: 0.3 }, { remember: false });
+    assert.strictEqual(COFAI.settings.load().key, KEY, "key kept in memory");
+    const raw = JSON.parse(store.get("cof-ai-settings"));
+    assert.strictEqual(raw.provider, "openai"); assert.ok(!("key" in raw), "key not stored"); assert.ok(!store.get("cof-ai-settings").includes(KEY));
+    COFAI.settings._reset();                                    // a new page
+    s = COFAI.settings.load();
+    assert.strictEqual(s.provider, "openai"); assert.strictEqual(s.key, ""); assert.strictEqual(s.remember, false);
+    COFAI.settings.save({ provider: "openai", key: KEY }, { remember: true });
+    COFAI.settings._reset();
+    s = COFAI.settings.load();
+    assert.strictEqual(s.key, KEY); assert.strictEqual(s.remember, true);
+    COFAI.settings.save(Object.assign(s, { remember: false }), { remember: false });
+    assert.ok(!store.get("cof-ai-settings").includes(KEY), "unticking removes the stored key");
+    COFAI.settings.clear();
+    assert.ok(!store.has("cof-ai-settings")); assert.strictEqual(COFAI.settings.load().key, "");
+    // storage that throws
+    const saved = globalThis.localStorage;
+    globalThis.localStorage = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); }, removeItem() { throw new Error("blocked"); } };
+    COFAI.settings._reset();
+    assert.strictEqual(COFAI.settings.load().provider, "mock");
+    COFAI.settings.save({ provider: "gemini", key: KEY }, { remember: true });
+    assert.strictEqual(COFAI.settings.load().key, KEY);
+    globalThis.localStorage = saved;
+    // bad values are cleaned
+    COFAI.settings.save({ provider: "nope", temperature: 9 });
+    s = COFAI.settings.load(); assert.strictEqual(s.provider, "mock"); assert.strictEqual(s.temperature, 2);
+  });
+
+  await t("mock provider: deterministic, offline", async () => {
+    COFAI._fetch = async () => { throw new Error("no network in mock"); };
+    COFAI.settings.save({ provider: "mock" });
+    const a = await COFAI.complete(conv), b = await COFAI.complete(conv);
+    assert.strictEqual(a.text, b.text); assert.ok(a.text.includes("Hello")); assert.ok(a.text.includes("Clara"));
+    assert.strictEqual(a.model, "mock-1"); assert.ok(a.usage.input > 0);
+    const j = await COFAI.complete({ system: "TODAY: 2026-11-12\nLANGUAGE: fr\nREVISABLE: bel1", messages: [{ role: "user", content: "un" }, { role: "user", content: "deux secret" }, { role: "assistant", content: "ok" }, { role: "user", content: "trois" }], json: true });
+    assert.ok(Array.isArray(j.json.memories) && j.json.memories.length >= 1);
+    assert.strictEqual(j.json.memories[0].when, "2026-11-12");
+    assert.ok(j.json.revisions && j.json.revisions[0].of === "bel1");
+    const img = await COFAI.image({ prompt: "Clara at her desk", references: [{ mime: "image/jpeg", base64: "AAAA" }] });
+    assert.strictEqual(img.mime, "image/svg+xml"); assert.ok(Buffer.from(img.base64, "base64").toString().includes("1 reference"));
+    const ac = new AbortController(); ac.abort();
+    await assert.rejects(COFAI.complete(Object.assign({}, conv, { signal: ac.signal })), e => e.code === "aborted");
+  });
+
+  await t("gemini: URL, header key (never in the URL), body, JSON mode", async () => {
+    COFAI.settings.save({ provider: "gemini", key: KEY, model: "" });
+    stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "Bonjour" }] } }], usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 3 } } }));
+    const r = await COFAI.complete(conv);
+    const c = calls[0];
+    assert.strictEqual(c.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
+    assert.ok(!c.url.includes(KEY)); assert.strictEqual(c.init.headers["x-goog-api-key"], KEY);
+    assert.strictEqual(c.body.systemInstruction.parts[0].text, "You are playing Clara.");
+    assert.deepStrictEqual(c.body.contents.map(x => x.role), ["user", "model", "user"], "a neutral user turn before the greeting");
+    assert.strictEqual(c.body.generationConfig.temperature, 0.5); assert.strictEqual(c.body.generationConfig.maxOutputTokens, 300);
+    assert.deepStrictEqual(r, { text: "Bonjour", usage: { input: 12, output: 3 }, model: "gemini-2.5-flash" });
+    stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "{\"a\":1}" }] } }] } }));
+    const j = await COFAI.complete(Object.assign({}, conv, { json: true }));
+    assert.strictEqual(calls[0].body.generationConfig.responseMimeType, "application/json"); assert.deepStrictEqual(j.json, { a: 1 });
+    stub(() => ({ body: { promptFeedback: { blockReason: "SAFETY" } } }));
+    await assert.rejects(COFAI.complete(conv), e => e.code === "safety");
+    stub(() => ({ status: 400, body: { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } } }));
+    await assert.rejects(COFAI.complete(conv), e => e.code === "bad-key" && !e.message.includes(KEY));
+    stub(() => ({ status: 429, body: { error: { message: "Resource has been exhausted", status: "RESOURCE_EXHAUSTED" } } }));
+    await assert.rejects(COFAI.complete(conv), e => e.code === "quota");
+  });
+
+  await t("gemini image: references inline, image out", async () => {
+    stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "here" }, { inlineData: { mimeType: "image/png", data: "iVBOR" } }] } }] } }));
+    const r = await COFAI.image({ prompt: "a scene", references: [{ mime: "image/jpeg", base64: "QUJD" }] });
+    assert.strictEqual(calls[0].url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent");
+    assert.deepStrictEqual(calls[0].body.contents[0].parts[0], { inlineData: { mimeType: "image/jpeg", data: "QUJD" } });
+    assert.strictEqual(calls[0].body.contents[0].parts[1].text, "a scene");
+    assert.deepStrictEqual(r, { mime: "image/png", base64: "iVBOR", model: "gemini-2.5-flash-image" });
+    stub(() => ({ body: { candidates: [{ finishReason: "IMAGE_SAFETY", content: { parts: [] } }] } }));
+    await assert.rejects(COFAI.image({ prompt: "x" }), e => e.code === "safety");
+  });
+
+  await t("openai: chat completions shape, JSON mode, refusal", async () => {
+    COFAI.settings.save({ provider: "openai", key: KEY, model: "my-model" });
+    stub(() => ({ body: { model: "my-model-2026", choices: [{ message: { content: "Hi" } }], usage: { prompt_tokens: 5, completion_tokens: 1 } } }));
+    const r = await COFAI.complete(conv);
+    const c = calls[0];
+    assert.strictEqual(c.url, "https://api.openai.com/v1/chat/completions");
+    assert.strictEqual(c.init.headers.authorization, "Bearer " + KEY);
+    assert.deepStrictEqual(c.body.messages.map(m => m.role), ["system", "assistant", "user"]);
+    assert.strictEqual(c.body.model, "my-model"); assert.strictEqual(c.body.max_completion_tokens, 300); assert.ok(!("max_tokens" in c.body));
+    assert.deepStrictEqual(r, { text: "Hi", usage: { input: 5, output: 1 }, model: "my-model-2026" });
+    stub(() => ({ body: { choices: [{ message: { content: "{\"x\":[1]}" } }] } }));
+    const j = await COFAI.complete(Object.assign({}, conv, { json: true }));
+    assert.deepStrictEqual(calls[0].body.response_format, { type: "json_object" }); assert.ok(/JSON/.test(calls[0].body.messages[0].content));
+    assert.deepStrictEqual(j.json, { x: [1] });
+    stub(() => ({ body: { choices: [{ message: { content: null, refusal: "I can't help with that." } }] } }));
+    await assert.rejects(COFAI.complete(conv), e => e.code === "safety");
+    stub(() => ({ status: 401, body: { error: { message: "Incorrect API key provided: " + KEY, code: "invalid_api_key" } } }));
+    await assert.rejects(COFAI.complete(conv), e => e.code === "bad-key" && !e.message.includes(KEY) && e.status === 401);
+    stub(() => ({ status: 429, body: { error: { message: "You exceeded your current quota", code: "insufficient_quota" } } }));
+    await assert.rejects(COFAI.complete(conv), e => e.code === "quota");
+    stub(() => ({ status: 500, body: "oops" }));
+    await assert.rejects(COFAI.complete(conv), e => e.code === "server");
+  });
+
+  await t("openai images: generations without references", async () => {
+    COFAI.settings.save({ provider: "openai", key: KEY });
+    stub(() => ({ body: { data: [{ b64_json: "iVBOR" }] } }));
+    const r = await COFAI.image({ prompt: "p", size: "1024x1024" });
+    assert.strictEqual(calls[0].url, "https://api.openai.com/v1/images/generations");
+    assert.deepStrictEqual(calls[0].body, { model: "gpt-image-1", prompt: "p", size: "1024x1024", n: 1 });
+    assert.deepStrictEqual(r, { mime: "image/png", base64: "iVBOR", model: "gpt-image-1" });
+    stub(() => ({ body: { data: [{ b64_json: "iVBOR" }] } }));
+    await COFAI.image({ prompt: "p", references: [{ mime: "image/png", base64: "QUJD" }] });
+    assert.strictEqual(calls[0].url, "https://api.openai.com/v1/images/edits"); assert.ok(calls[0].body instanceof FormData);
+    assert.strictEqual(calls[0].init.headers.authorization, "Bearer " + KEY);
+  });
+
+  await t("anthropic: messages shape, browser header, user turn first, JSON by instruction", async () => {
+    COFAI.settings.save({ provider: "anthropic", key: KEY, model: "" });
+    stub(() => ({ body: { model: "claude-x", content: [{ type: "text", text: "Salut" }], usage: { input_tokens: 9, output_tokens: 2 } } }));
+    const r = await COFAI.complete(conv);
+    const c = calls[0];
+    assert.strictEqual(c.url, "https://api.anthropic.com/v1/messages");
+    assert.strictEqual(c.init.headers["x-api-key"], KEY); assert.strictEqual(c.init.headers["anthropic-version"], "2023-06-01");
+    assert.strictEqual(c.init.headers["anthropic-dangerous-direct-browser-access"], "true");
+    assert.strictEqual(c.body.system, "You are playing Clara."); assert.strictEqual(c.body.max_tokens, 300);
+    assert.deepStrictEqual(c.body.messages.map(m => m.role), ["user", "assistant", "user"]);
+    assert.deepStrictEqual(r, { text: "Salut", usage: { input: 9, output: 2 }, model: "claude-x" });
+    // JSON: first answer broken, one repair round
+    stub((u, i, k) => ({ body: { content: [{ type: "text", text: k === 1 ? "Sure! here it is: {oops" : "```json\n{\"memories\":[]}\n```" }] } }));
+    const j = await COFAI.complete(Object.assign({}, conv, { json: true }));
+    assert.strictEqual(calls.length, 2); assert.ok(/JSON object only/.test(calls[0].body.system));
+    assert.ok(/not valid JSON/.test(calls[1].body.messages[calls[1].body.messages.length - 1].content));
+    assert.deepStrictEqual(j.json, { memories: [] });
+    stub(() => ({ body: { content: [{ type: "text", text: "never json" }] } }));
+    await assert.rejects(COFAI.complete(Object.assign({}, conv, { json: true })), e => e.code === "bad-json");
+    stub(() => ({ body: { stop_reason: "refusal", content: [] } }));
+    await assert.rejects(COFAI.complete(conv), e => e.code === "safety");
+    stub(() => ({ status: 401, body: { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } } }));
+    await assert.rejects(COFAI.complete(conv), e => e.code === "bad-key");
+    await assert.rejects(COFAI.image({ prompt: "x" }), e => e.code === "unsupported");
+  });
+
+  await t("openrouter and local: OpenAI-compatible, base URL, key optional for local", async () => {
+    COFAI.settings.save({ provider: "openrouter", key: KEY });
+    stub(() => ({ body: { choices: [{ message: { content: "ok" } }] } }));
+    await COFAI.complete(conv);
+    assert.strictEqual(calls[0].url, "https://openrouter.ai/api/v1/chat/completions"); assert.strictEqual(calls[0].body.max_tokens, 300);
+    assert.strictEqual(calls[0].init.headers.authorization, "Bearer " + KEY);
+    stub(() => ({ status: 402, body: { error: { message: "Insufficient credits" } } }));
+    await assert.rejects(COFAI.complete(conv), e => e.code === "quota");
+    COFAI.settings.save({ provider: "local", key: "", baseUrl: "http://127.0.0.1:1234/v1/", model: "qwen" });
+    stub(() => ({ body: { choices: [{ message: { content: "ok" } }] } }));
+    await COFAI.complete(conv);
+    assert.strictEqual(calls[0].url, "http://127.0.0.1:1234/v1/chat/completions"); assert.ok(!("authorization" in calls[0].init.headers));
+    assert.strictEqual(calls[0].body.model, "qwen");
+    COFAI._fetch = async () => { throw new TypeError("Failed to fetch"); };
+    await assert.rejects(COFAI.complete(conv), e => e.code === "network" && /OLLAMA_ORIGINS/.test(e.hint));
+    COFAI.settings.save({ provider: "anthropic", key: KEY });
+    await assert.rejects(COFAI.complete(conv), e => e.code === "network" && /direct-browser-access/.test(e.hint));
+  });
+
+  await t("no key", async () => {
+    COFAI.settings.save({ provider: "gemini", key: "" });
+    stub(() => ({ body: {} }));
+    await assert.rejects(COFAI.complete(conv), e => e.code === "no-key" && e instanceof COFAI.errors.CofAIError);
+    assert.strictEqual(calls.length, 0, "nothing sent without a key");
+    await assert.rejects(COFAI.image({ prompt: "x" }), e => e.code === "no-key");
+  });
+
+  await t("JSON loose parse", () => {
+    assert.deepStrictEqual(COFAI.parseJsonLoose("noise {\"a\": 2} tail").value, { a: 2 });
+    assert.deepStrictEqual(COFAI.parseJsonLoose("```\n[1,2]\n```").value, [1, 2]);
+    assert.strictEqual(COFAI.parseJsonLoose("nothing").ok, false);
+  });
+
+  console.log(`\n${n} cofai tests passed`);
+})().catch(e => { console.error(e); process.exit(1); });
