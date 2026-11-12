@@ -270,7 +270,9 @@
     }
     if (o.json) {
       // the player's « save what was lived » request: proposals from what the user said (marked by the prompt)
-      const users = msgs.filter(m => m.role === "user" && !/^\(The conversation begins/.test(m.content)).map(m => m.content.replace(/\s+/g, " ").trim()).filter(Boolean);
+      const transcript = msgs.map(m => m.content).join("\n").match(/^USER: .+$/gm);    // a transcript (USER: / CHARACTER: lines) or the user turns themselves
+      const users = (transcript ? transcript.map(l => l.slice(6)) : msgs.filter(m => m.role === "user" && !/^\(The conversation begins/.test(m.content)).map(m => m.content))
+        .map(s => s.replace(/\s+/g, " ").trim()).filter(Boolean);
       const today = (o.system.match(/TODAY:\s*(\d{4}-\d{2}-\d{2})/) || [])[1] || "";
       const lang = (o.system.match(/LANGUAGE:\s*([A-Za-z-]+)/) || [])[1] || "en";
       const rev = (o.system.match(/REVISABLE:\s*([a-z0-9.-]+)/) || [])[1] || null;
