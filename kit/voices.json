@@ -1,0 +1,444 @@
+{
+  "kit": "cof-placeholder-kit",
+  "version": "1.0.0",
+  "license": "CC0-1.0",
+  "description": {
+    "en": "Generic voice profiles in COF's voice-profile shape (spec/schemas/voice-profile.schema.json). Descriptions to be rendered by the user's own TTS: no audio is shipped.",
+    "fr": "Profils de voix génériques, dans la forme du profil de voix COF (spec/schemas/voice-profile.schema.json). Descriptions à faire rendre par la synthèse vocale de l'utilisateur : aucun audio n'est fourni."
+  },
+  "rendered": false,
+  "voices": [
+    {
+      "id": "calm-low-masculine",
+      "label": {
+        "en": "Calm, low, masculine (40s)",
+        "fr": "Calme, grave, masculine (40 ans)"
+      },
+      "kit": {
+        "kind": "described",
+        "rendered": false,
+        "note": {
+          "en": "Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.",
+          "fr": "Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."
+        },
+        "sample_text": {
+          "en": "Hello, nice to meet you. Take your time: I'm listening.",
+          "fr": "Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."
+        },
+        "tags": [
+          "adult",
+          "masculine",
+          "calm"
+        ],
+        "license": "CC0-1.0"
+      },
+      "canonical": {
+        "gender_presentation": "masculine",
+        "age_perceived": "40s",
+        "accent": "",
+        "pitch": {
+          "range": "low",
+          "f0_median_hz": 110
+        },
+        "rate": "medium",
+        "loudness": "medium",
+        "timbre": [
+          "warm",
+          "round",
+          "steady"
+        ],
+        "expressivity": "moderate"
+      },
+      "speech_style": {
+        "register": "neutral",
+        "fillers": [],
+        "laugh": "",
+        "pauses": "short"
+      },
+      "emotion_range": [
+        "neutral",
+        "joy",
+        "tenderness"
+      ],
+      "samples": []
+    },
+    {
+      "id": "bright-mid-feminine",
+      "label": {
+        "en": "Bright, medium, feminine (30s)",
+        "fr": "Claire, médium, féminine (30 ans)"
+      },
+      "kit": {
+        "kind": "described",
+        "rendered": false,
+        "note": {
+          "en": "Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.",
+          "fr": "Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."
+        },
+        "sample_text": {
+          "en": "Hello, nice to meet you. Take your time: I'm listening.",
+          "fr": "Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."
+        },
+        "tags": [
+          "adult",
+          "feminine",
+          "bright"
+        ],
+        "license": "CC0-1.0"
+      },
+      "canonical": {
+        "gender_presentation": "feminine",
+        "age_perceived": "30s",
+        "accent": "",
+        "pitch": {
+          "range": "medium",
+          "f0_median_hz": 205
+        },
+        "rate": "medium-fast",
+        "loudness": "medium",
+        "timbre": [
+          "clear",
+          "bright",
+          "smooth"
+        ],
+        "expressivity": "expressive"
+      },
+      "speech_style": {
+        "register": "neutral",
+        "fillers": [],
+        "laugh": "",
+        "pauses": "short"
+      },
+      "emotion_range": [
+        "neutral",
+        "joy",
+        "surprise"
+      ],
+      "samples": []
+    },
+    {
+      "id": "soft-androgynous",
+      "label": {
+        "en": "Soft, androgynous (20s)",
+        "fr": "Douce, androgyne (20 ans)"
+      },
+      "kit": {
+        "kind": "described",
+        "rendered": false,
+        "note": {
+          "en": "Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.",
+          "fr": "Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."
+        },
+        "sample_text": {
+          "en": "Hello, nice to meet you. Take your time: I'm listening.",
+          "fr": "Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."
+        },
+        "tags": [
+          "adult",
+          "androgynous",
+          "soft"
+        ],
+        "license": "CC0-1.0"
+      },
+      "canonical": {
+        "gender_presentation": "androgynous",
+        "age_perceived": "20s",
+        "accent": "",
+        "pitch": {
+          "range": "medium",
+          "f0_median_hz": 160
+        },
+        "rate": "slow-medium",
+        "loudness": "soft",
+        "timbre": [
+          "breathy",
+          "soft",
+          "light"
+        ],
+        "expressivity": "moderate"
+      },
+      "speech_style": {
+        "register": "neutral",
+        "fillers": [],
+        "laugh": "",
+        "pauses": "short"
+      },
+      "emotion_range": [
+        "neutral",
+        "tenderness",
+        "sadness"
+      ],
+      "samples": []
+    },
+    {
+      "id": "warm-elder-feminine",
+      "label": {
+        "en": "Warm elder, feminine (70s)",
+        "fr": "Aînée chaleureuse, féminine (70 ans)"
+      },
+      "kit": {
+        "kind": "described",
+        "rendered": false,
+        "note": {
+          "en": "Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.",
+          "fr": "Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."
+        },
+        "sample_text": {
+          "en": "Hello, nice to meet you. Take your time: I'm listening.",
+          "fr": "Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."
+        },
+        "tags": [
+          "adult",
+          "elder",
+          "feminine",
+          "warm"
+        ],
+        "license": "CC0-1.0"
+      },
+      "canonical": {
+        "gender_presentation": "feminine",
+        "age_perceived": "elderly",
+        "accent": "",
+        "pitch": {
+          "range": "medium",
+          "f0_median_hz": 175
+        },
+        "rate": "slow",
+        "loudness": "soft",
+        "timbre": [
+          "warm",
+          "husky",
+          "gentle"
+        ],
+        "expressivity": "expressive"
+      },
+      "speech_style": {
+        "register": "neutral",
+        "fillers": [],
+        "laugh": "",
+        "pauses": "short"
+      },
+      "emotion_range": [
+        "neutral",
+        "tenderness",
+        "joy"
+      ],
+      "samples": []
+    },
+    {
+      "id": "gravel-elder-masculine",
+      "label": {
+        "en": "Gravelly elder, masculine (70s)",
+        "fr": "Aîné rocailleux, masculin (70 ans)"
+      },
+      "kit": {
+        "kind": "described",
+        "rendered": false,
+        "note": {
+          "en": "Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.",
+          "fr": "Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."
+        },
+        "sample_text": {
+          "en": "Hello, nice to meet you. Take your time: I'm listening.",
+          "fr": "Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."
+        },
+        "tags": [
+          "adult",
+          "elder",
+          "masculine",
+          "gravel"
+        ],
+        "license": "CC0-1.0"
+      },
+      "canonical": {
+        "gender_presentation": "masculine",
+        "age_perceived": "elderly",
+        "accent": "",
+        "pitch": {
+          "range": "very-low",
+          "f0_median_hz": 95
+        },
+        "rate": "slow",
+        "loudness": "medium",
+        "timbre": [
+          "gravelly",
+          "deep",
+          "dry"
+        ],
+        "expressivity": "moderate"
+      },
+      "speech_style": {
+        "register": "neutral",
+        "fillers": [],
+        "laugh": "",
+        "pauses": "short"
+      },
+      "emotion_range": [
+        "neutral",
+        "anger",
+        "joy"
+      ],
+      "samples": []
+    },
+    {
+      "id": "neutral-synthetic",
+      "label": {
+        "en": "Neutral synthetic (robot)",
+        "fr": "Synthétique neutre (robot)"
+      },
+      "kit": {
+        "kind": "described",
+        "rendered": false,
+        "note": {
+          "en": "Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.",
+          "fr": "Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."
+        },
+        "sample_text": {
+          "en": "Hello, nice to meet you. Take your time: I'm listening.",
+          "fr": "Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."
+        },
+        "tags": [
+          "mechanical",
+          "robot",
+          "nonhuman"
+        ],
+        "license": "CC0-1.0"
+      },
+      "canonical": {
+        "gender_presentation": "nonhuman",
+        "age_perceived": "ageless",
+        "accent": "",
+        "pitch": {
+          "range": "medium",
+          "f0_median_hz": 140
+        },
+        "rate": "medium",
+        "loudness": "medium",
+        "timbre": [
+          "metallic",
+          "even",
+          "clean"
+        ],
+        "expressivity": "flat"
+      },
+      "speech_style": {
+        "register": "neutral",
+        "fillers": [],
+        "laugh": "",
+        "pauses": "short"
+      },
+      "emotion_range": [
+        "neutral"
+      ],
+      "samples": []
+    },
+    {
+      "id": "airy-spirit",
+      "label": {
+        "en": "Airy, ethereal (spirit, agent)",
+        "fr": "Aérienne, éthérée (esprit, agent)"
+      },
+      "kit": {
+        "kind": "described",
+        "rendered": false,
+        "note": {
+          "en": "Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.",
+          "fr": "Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."
+        },
+        "sample_text": {
+          "en": "Hello, nice to meet you. Take your time: I'm listening.",
+          "fr": "Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."
+        },
+        "tags": [
+          "other",
+          "agent",
+          "nonhuman"
+        ],
+        "license": "CC0-1.0"
+      },
+      "canonical": {
+        "gender_presentation": "nonhuman",
+        "age_perceived": "ageless",
+        "accent": "",
+        "pitch": {
+          "range": "high",
+          "f0_median_hz": 330
+        },
+        "rate": "slow-medium",
+        "loudness": "soft",
+        "timbre": [
+          "airy",
+          "shimmering",
+          "layered"
+        ],
+        "expressivity": "theatrical"
+      },
+      "speech_style": {
+        "register": "neutral",
+        "fillers": [],
+        "laugh": "",
+        "pauses": "short"
+      },
+      "emotion_range": [
+        "neutral",
+        "tenderness",
+        "surprise"
+      ],
+      "samples": []
+    },
+    {
+      "id": "growl-creature",
+      "label": {
+        "en": "Low growl, creature",
+        "fr": "Grondement grave, créature"
+      },
+      "kit": {
+        "kind": "described",
+        "rendered": false,
+        "note": {
+          "en": "Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.",
+          "fr": "Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."
+        },
+        "sample_text": {
+          "en": "Hello, nice to meet you. Take your time: I'm listening.",
+          "fr": "Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."
+        },
+        "tags": [
+          "quadruped",
+          "creature",
+          "nonhuman"
+        ],
+        "license": "CC0-1.0"
+      },
+      "canonical": {
+        "gender_presentation": "nonhuman",
+        "age_perceived": "ageless",
+        "accent": "",
+        "pitch": {
+          "range": "very-low",
+          "f0_median_hz": 70
+        },
+        "rate": "slow",
+        "loudness": "loud",
+        "timbre": [
+          "growly",
+          "rumbling",
+          "rough"
+        ],
+        "expressivity": "theatrical"
+      },
+      "speech_style": {
+        "register": "neutral",
+        "fillers": [],
+        "laugh": "",
+        "pauses": "short"
+      },
+      "emotion_range": [
+        "neutral",
+        "anger",
+        "joy"
+      ],
+      "samples": []
+    }
+  ]
+}
