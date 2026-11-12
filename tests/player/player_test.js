@@ -207,6 +207,7 @@ const server = http.createServer((q, r) => {
   const v = py(["validate", OUT]);
   assert.strictEqual(v.status, 0, "cof validate failed:\n" + v.stdout + v.stderr);
   assert.ok(!/ERROR/.test(v.stdout + v.stderr), v.stdout + v.stderr);
+  assert.ok(!/primary language/.test(v.stdout + v.stderr), "gists in the character's primary language too:\n" + v.stdout);
   ok("cof validate passes on the augmented file");
   const CHECK = `
 import json, sys, zipfile
@@ -224,6 +225,7 @@ out = {"untouched": len(same), "new": new, "cof": m["cof"]}
 for n in new:
     node = json.loads(b.read(n))
     assert node["origin"] == "lived" and node["visibility"] == "personal" and "lived:player" in node["tags"], (n, node)
+    assert set(node["gist"]) == {"en", "fr"}, ("the preset's language and the character's primary one", n, node["gist"])
     if n.startswith("elements/memories/"):
         vid = n.split("/")[2]; var = m["elements"]["memories"]["variants"][vid]
         assert var["kind"] == "moment" and var["memory"] == n and node["nature"] == ["experienced"] and len(node["when"]["date"]) == 10

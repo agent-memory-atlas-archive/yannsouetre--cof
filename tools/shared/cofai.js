@@ -284,6 +284,8 @@
       }));
       const out = { memories };
       if (rev && users.length >= 2) out.revisions = [{ of: rev, gist: (lang.startsWith("fr") ? "Après cette conversation, je nuance : " : "After this conversation, I see it a little differently: ") + users[0].slice(0, 80), strength_delta: -5, reason: "conversation" }];
+      const prim = (o.system.match(/PRIMARY_LANGUAGE:\s*([A-Za-z-]+)/) || [])[1];      // a second language asked: a tagged copy stands in for the translation
+      if (prim) for (const x of memories.concat(out.revisions || [])) x.gist_primary = "[" + prim + "] " + x.gist;
       return JSON.stringify(out);
     }
     const name = ((o.system || "").match(/You are playing ([^\n.,(]+)/) || [])[1] || "The character";

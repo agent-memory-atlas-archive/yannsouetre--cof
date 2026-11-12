@@ -542,6 +542,8 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
       }));
       const out = { memories };
       if (rev && users.length >= 2) out.revisions = [{ of: rev, gist: (lang.startsWith("fr") ? "Après cette conversation, je nuance : " : "After this conversation, I see it a little differently: ") + users[0].slice(0, 80), strength_delta: -5, reason: "conversation" }];
+      const prim = (o.system.match(/PRIMARY_LANGUAGE:\s*([A-Za-z-]+)/) || [])[1];      // a second language asked: a tagged copy stands in for the translation
+      if (prim) for (const x of memories.concat(out.revisions || [])) x.gist_primary = "[" + prim + "] " + x.gist;
       return JSON.stringify(out);
     }
     const name = ((o.system || "").match(/You are playing ([^\n.,(]+)/) || [])[1] || "The character";
@@ -1982,6 +1984,10 @@ function identityView(pid) {
   return base;
 }
 function presetLang(pid) { const m = M(); return String(SI.presetLanguage(m, pid) || identityView(pid).language || (m.languages || [])[0] || "en"); }
+function primaryLang(pid) {                          // the character's primary language when the preset speaks another (the validator asks for both)
+  const pl = presetLang(pid), il = identityView(pid).language;
+  return il && String(il).split("-")[0].toLowerCase() !== pl.split("-")[0].toLowerCase() ? String(il) : null;
+}
 function pronounKey(pid) { const g = identityView(pid).gender; return g === "female" ? "F" : g === "male" ? "M" : "N"; }
 const ASSETS = () => Object.fromEntries((M().assets || []).filter(a => a && a.id).map(a => [a.id, a]));
 const SAFE_IMG = /^image\/(png|jpeg|webp|gif|avif)$/;
@@ -2455,13 +2461,14 @@ async function proposeLived() {
     .map(id => `${id}: ${String((SI.resolveVariant(m, "memories", id) || {}).label || id).slice(0, 80)}`);
   const sys = [
     `You read a conversation between the user and ${name}, a character from a COF file, and propose what ${name} lived in it, as COF lived memories (RFC 0002) and, rarely, revisions of the character's psyche nodes.`,
-    `TODAY: ${todayISO()}`, `LANGUAGE: ${lang}`, `CHARACTER: ${name}`,
+    `TODAY: ${todayISO()}`, `LANGUAGE: ${lang}`, ...(primaryLang(pid) ? [`PRIMARY_LANGUAGE: ${primaryLang(pid)}`] : []), `CHARACTER: ${name}`,
     `REVISABLE: ${nodes.filter(x => (x.n.stability || "settled") !== "core").map(x => `${x.id}: ${String(SI.gistText(m, x.id, x.n, pid, "psyche")[1] || "").slice(0, 140)}`).join(" | ") || "(none)"}`,
     `CORE (never revised; a comment is allowed): ${nodes.filter(x => x.n.stability === "core").map(x => x.id).join(", ") || "(none)"}`,
     `EXISTING MEMORIES (for "about" links): ${memList.join(" | ") || "(none)"}`,
     `Return {"memories": [...], "revisions": [...]}.`,
     `Each memory: {"gist": first-person text in LANGUAGE, as ${name} would remember it, at most 400 characters; "label": a short title; "when": "YYYY-MM-DD", TODAY unless the conversation says otherwise; "people": names of people involved, if obvious; "places": places, if obvious; "salience": 0-100; "felt_then": {"set": "everyday", "value": one of ${FELT.join(", ")}, "pleasure": -1..1, "arousal": -1..1}; "about": an EXISTING MEMORY id it is about, or null; "sensitive": true when it holds the user's private details (health, sexuality, money, family conflicts, identifying data)}.`,
     `Each revision (optional, only when the conversation truly changed ${name}'s view): {"of": an id from REVISABLE or CORE, "gist": the new view in LANGUAGE, first person or third person like the original, "strength_delta": -20..20, "reason": short}.`,
+    ...(primaryLang(pid) ? [`Every memory and revision also carries "gist_primary": the same text in PRIMARY_LANGUAGE (the character's primary language; the file keeps both).`] : []),
     `1 to 6 memories. Only what really happened or was said in this conversation; never invent; never copy the character file; nothing secret.`,
   ].join("\n");
   // the conversation as a transcript in one message: the model reads it, it does not continue playing it
@@ -2486,7 +2493,7 @@ function normaliseProposals(j, nodes) {
     const dup = existing.lived.has(when + "|" + nn) || existing.canon.includes(nn) || longC.some(c => nn.includes(c)) || shortC.some(c => nn.endsWith(c));
     const felt = isObj(x.felt_then) && FELT.includes(x.felt_then.value) ? x.felt_then.value : "interested";
     const num = (v, lo, hi, d) => { const k = Number(v); return isFinite(k) ? Math.min(hi, Math.max(lo, k)) : d; };
-    out.push({ type: "memory", gist, label: String(x.label || gist).slice(0, 60), when, lang,
+    out.push({ type: "memory", gist, gist0: gist, primary: primaryLang(pid), gistPrimary: typeof x.gist_primary === "string" ? x.gist_primary.trim().slice(0, 1000) : "", label: String(x.label || gist).slice(0, 60), when, lang,
       people: (Array.isArray(x.people) ? x.people : []).filter(s => typeof s === "string" && s.trim()).map(s => s.trim().slice(0, 80)).slice(0, 6),
       places: (Array.isArray(x.places) ? x.places : []).filter(s => typeof s === "string" && s.trim()).map(s => s.trim().slice(0, 120)).slice(0, 1),
       salience: Math.round(num(x.salience, 0, 100, 50)), felt, pleasure: num((x.felt_then || {}).pleasure, -1, 1, 0.2), arousal: num((x.felt_then || {}).arousal, -1, 1, 0.3),
@@ -2499,7 +2506,8 @@ function normaliseProposals(j, nodes) {
     const node = byId[x.of];
     const core = (node.n.stability || "settled") === "core";
     const delta = Math.round(Math.min(20, Math.max(-20, Number(x.strength_delta) || 0)));
-    out.push({ type: core ? "comment" : "revision", of: x.of, label: String(node.v.label || x.of), gist: x.gist.trim().slice(0, 1000), lang, delta, on: false, kind: node.v.kind });
+    const g = x.gist.trim().slice(0, 1000);
+    out.push({ type: core ? "comment" : "revision", of: x.of, label: String(node.v.label || x.of), gist: g, gist0: g, primary: primaryLang(pid), gistPrimary: typeof x.gist_primary === "string" ? x.gist_primary.trim().slice(0, 1000) : "", lang, delta, on: false, kind: node.v.kind });
   }
   return out;
 }
@@ -2562,6 +2570,11 @@ function listIn(m, pid, cat, vid, replace) {
   if (!sl[cat].includes(vid)) sl[cat].push(vid);
 }
 function bumpCof(m, min) { const [a, b] = String(m.cof || "1.0").split(".").map(x => parseInt(x, 10) || 0); const [c, d] = min.split(".").map(Number); if (a < c || (a === c && b < d)) m.cof = min; }
+function gistsOf(x) {                                // the edited text in the preset's language; the primary-language copy only while the text is the model's own
+  const g = { [x.lang]: x.gist.trim() };
+  if (x.primary && x.gistPrimary && x.gist.trim() === String(x.gist0 || "").trim() && !(x.primary in g)) g[x.primary] = x.gistPrimary;
+  return g;
+}
 async function writeLived(items) {
   const m = JSON.parse(JSON.stringify(M()));                                  // a copy: the open file stays as it was
   const enc_ = new TextEncoder(), now = nowUTC(), pid0 = P.pid;
@@ -2575,7 +2588,7 @@ async function writeLived(items) {
     if (x.type === "memory") {
       const V = (E.memories = E.memories || { variants: {} }).variants = (E.memories.variants || {});
       const vid = nextId(V, "ev");
-      const node = { gist: { [lang]: x.gist.trim() }, nature: ["experienced"], when: { date: x.when } };
+      const node = { gist: gistsOf(x), nature: ["experienced"], when: { date: x.when } };
       if (x.places.length) node.where = { label: { [lang]: x.places[0] } };
       if (x.people.length) node.who = x.people.map(p => ({ label: { [lang]: p } }));       // names only: never shown / real / age from a model's guess (= cof memory add --from-agent)
       node.felt_then = { category: { set: "everyday", value: x.felt }, pad: { pleasure: Math.round(x.pleasure * 100) / 100, arousal: Math.round(x.arousal * 100) / 100 } };
@@ -2597,7 +2610,7 @@ async function writeLived(items) {
       if (x.type === "revision") {
         // a new node that derives from the old one (RFC 0004 § 3 bis, § 3 nonies: a node that changes is a second node); the old one is never edited
         node = {}; for (const [k, val] of Object.entries(old)) if (!["gist", "revisions", "origin", "visibility", "since", "until", "strength"].includes(k)) node[k] = JSON.parse(JSON.stringify(val));
-        node.gist = { [lang]: x.gist.trim() };
+        node.gist = gistsOf(x);
         const st0 = Number.isInteger(old.strength) ? old.strength : (Number.isInteger(oldV.strength) ? oldV.strength : 50);
         node.strength = Math.min(100, Math.max(0, st0 + x.delta));
         node.origin = "lived"; node.visibility = "personal"; if (!node.disclosure) node.disclosure = "open";
@@ -2609,8 +2622,8 @@ async function writeLived(items) {
         for (const pid of Object.keys(m.presets || {})) { const sl = SI.resolvePresetSlots(m, pid).psyche || []; if (sl.includes(x.of)) listIn(m, pid, "psyche", vid, x.of); }
       } else {
         // a core node does not move at use time: a new lived node of the same kind, « about » it
-        node = { gist: { [lang]: x.gist.trim() }, strength: 50, links: [{ to: "psyche/" + x.of, type: "about" }], origin: "lived", visibility: "personal", disclosure: "open", tags: ["lived:player"],
-          revisions: [{ date: now, gist: { [lang]: x.gist.trim() }, strength: 50, by: "cof-player" }] };
+        node = { gist: gistsOf(x), strength: 50, links: [{ to: "psyche/" + x.of, type: "about" }], origin: "lived", visibility: "personal", disclosure: "open", tags: ["lived:player"],
+          revisions: [{ date: now, gist: gistsOf(x), strength: 50, by: "cof-player" }] };
         if (kind === "stance") node.about = { node: "psyche/" + x.of };
         v = { kind, label: `${String(oldV.label || x.of).slice(0, 44)} — comment`.slice(0, 60), node: `elements/psyche/${vid}/psyche-node.json`, strength: 50 };
         for (const pid of presetTargets(m, iid)) listIn(m, pid, "psyche", vid);
