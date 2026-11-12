@@ -57,7 +57,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const press = async label => { await page.evaluate(l => { const b = [...document.querySelectorAll("#dlg .dbtns button")].find(x => x.textContent === l); if (!b) throw new Error("no button " + l); b.click(); }, label); await page.waitForTimeout(250); };
   const nodes = () => page.evaluate(() => Object.keys(S.psyche).length);
 
-  await page.goto(URL, { waitUntil: "load" }); await page.evaluate(() => setMode("advanced"));
+  await page.goto(URL + "?nowelcome", { waitUntil: "load" }); await page.evaluate(() => setMode("advanced"));
   await open(clara); await page.click("#nav button[data-step=psyche]"); await page.waitForTimeout(300);
   check(await page.evaluate(() => !!document.querySelector("#psyList [data-ppropose]") && !!document.querySelector("#psyList [data-ppsoul]")), "the Psyché step shows « Proposer une psyché » and « Texte depuis la psyché »");
 

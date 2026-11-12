@@ -22,7 +22,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await new Promise(r => server.listen(0, r)); const browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   const errors = []; page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => d.accept().catch(() => {}));
   await page.addInitScript(() => { window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });
-  await page.goto(`http://localhost:${server.address().port}/builder/`); await page.waitForTimeout(800);
+  await page.goto(`http://localhost:${server.address().port}/builder/?nowelcome`); await page.waitForTimeout(800);
   await page.setInputFiles("#fileOpen", input); await page.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await page.waitForTimeout(1500);
   check(await page.evaluate(() => (S.psyche.hab1?.media || []).some(a => /^elements\/memories\/ev1\//.test(a.path || ""))), "hab1 is illustrated by ev1's image in the builder");
   await page.evaluate(() => { window.__dl.length = 0; go("build"); });

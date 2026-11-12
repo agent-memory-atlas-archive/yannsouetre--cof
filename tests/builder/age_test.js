@@ -85,7 +85,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const memList = pid => page.evaluate(p => ({ ...memPresetList(p), held: memHeld(p) }), pid);
   const psyList = pid => page.evaluate(p => psyPresetList(p), pid);
 
-  await page.goto(URL, { waitUntil: "load" }); await page.evaluate(() => setMode("advanced"));
+  await page.goto(URL + "?nowelcome", { waitUntil: "load" }); await page.evaluate(() => setMode("advanced"));
   await open(clara);
 
   /* ---- what is offered at 29, 12 and 65 (moment by moment) ---- */
