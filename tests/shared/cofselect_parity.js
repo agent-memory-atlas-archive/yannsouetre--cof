@@ -1,0 +1,242 @@
+#!/usr/bin/env node
+/* Parity of tools/shared/cofselect.js with the reference cli/cof_cli/selection.py (docs/IMPLEMENTING.md § 7 quater).
+ *
+ * Runs the same cases through both and requires identical selected ids (in output order), reasons, scores, costs, hits,
+ * ranking, exclusions with their reasons, budget, « now », seed and warnings (features too, rounded like Python round(x, 6)).
+ * Files: example 10 (Clara), example 11 (duo), tests/fixtures/memories, and copies of example 10 edited the way
+ * cli/tests/test_selection.py edits it (personal, secret, dangerous, explicit, inappropriate, real person without consent,
+ * stance toward the user, same-event). Contexts, focus, « now », budgets in items and tokens, τ = 0 and τ > 0 with seeds.
+ * The bulk goes through selection.select in one Python process; three cases also through the real `cof select --json`.
+ *   node tests/shared/cofselect_parity.js [repo-root]
+ */
+"use strict";
+const assert = require("assert");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { execFileSync } = require("child_process");
+
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+const COFSELECT = require(path.join(ROOT, "tools", "shared", "cofselect.js"));
+const CLARA = path.join(ROOT, "spec", "examples", "10-clara-mercier");
+const CONTEXT = "Tell me about the Martian — do you still dream of electric sheep?";
+const TODAY = "2026-11-12";
+const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "cofselect-parity-"));
+
+// ---- fixtures ----------------------------------------------------------------------------------------------------
+function readJson(p) { return JSON.parse(fs.readFileSync(p, "utf-8")); }
+function lightCopy(name) {
+  const d = path.join(WORK, name);
+  fs.mkdirSync(d, { recursive: true });
+  fs.copyFileSync(path.join(CLARA, "manifest.json"), path.join(d, "manifest.json"));
+  for (const cat of ["memories", "psyche"]) {
+    const base = path.join(CLARA, "elements", cat);
+    for (const vid of fs.readdirSync(base)) for (const f of fs.readdirSync(path.join(base, vid))) {
+      if (!/^(memory|psyche-node)\.json$/.test(f)) continue;
+      fs.mkdirSync(path.join(d, "elements", cat, vid), { recursive: true });
+      fs.copyFileSync(path.join(base, vid, f), path.join(d, "elements", cat, vid, f));
+    }
+  }
+  return d;
+}
+function editNode(d, cat, vid, fields) {
+  const m = readJson(path.join(d, "manifest.json"));
+  const v = m.elements[cat].variants[vid];
+  const p = path.join(d, cat === "memories" ? v.memory : v.node);
+  const n = readJson(p);
+  for (const [k, x] of Object.entries(fields)) { if (x === null) delete n[k]; else n[k] = x; }
+  fs.writeFileSync(p, JSON.stringify(n));
+}
+function editManifest(d, fn) { const p = path.join(d, "manifest.json"); const m = readJson(p); fn(m); fs.writeFileSync(p, JSON.stringify(m)); }
+
+const F = {};
+F.clara = CLARA;
+F.duo = path.join(ROOT, "spec", "examples", "11-duo-clara-martien");
+F.memfix = path.join(ROOT, "tests", "fixtures", "memories");
+F.edited = (() => {
+  const d = lightCopy("edited");
+  editNode(d, "memories", "ev3", { visibility: "personal" });
+  editNode(d, "memories", "ev4", { disclosure: "secret", links: [{ to: "memories/ev2", type: "same-event" }] });
+  editNode(d, "psyche", "bel2", { disclosure: "secret" });
+  editNode(d, "psyche", "taste2", { risk: "dangerous" });
+  editNode(d, "psyche", "taste1", { risk: "inappropriate" });
+  editNode(d, "memories", "ev1", { explicit: "intimate" });
+  editNode(d, "psyche", "stance2", { about: { user: true }, strength: 10 });
+  editNode(d, "memories", "ep1", { salience: null, fidelity: "faded" });
+  editManifest(d, m => { for (const p of ["en-12", "default"]) m.presets[p].permissions_override = { allowSexualUsage: true }; });
+  return d;
+})();
+F.realNoConsent = (() => {
+  const d = lightCopy("real-no-consent");
+  editManifest(d, m => Object.assign(m.identities.id1, { fictional: false, consent: { scope: ["likeness-image"] } }));
+  return d;
+})();
+F.realExpired = (() => {
+  const d = lightCopy("real-expired");
+  editManifest(d, m => Object.assign(m.identities.id1, { fictional: false, consent: { scope: ["conversational-persona"], expires: "2026-01-01" } }));
+  return d;
+})();
+F.realConsent = (() => {
+  const d = lightCopy("real-consent");
+  editManifest(d, m => Object.assign(m.identities.id1, { fictional: false, consent: { scope: ["conversational-persona"] } }));
+  return d;
+})();
+
+// ---- cases -------------------------------------------------------------------------------------------------------
+const cases = [];
+const add = (file, o) => cases.push(Object.assign({ file, preset: null, context: "", focus: [], now: null, budget: 12, unit: "items", temperature: 0, seed: null,
+  personal: false, keep_secrets: false, host_acts: true, allow_explicit: false, period_cap: 2 }, o));
+const contexts = [CONTEXT, "", "Parle-moi de Lyon, de ton carnet et de l'agence.", "the AI war: briefing with Miss Tral, then the chase",
+  "Quelle est ta plus grande peur ? Et ton premier matin à l'atelier ?", "Électrique, ÉLAN — légèreté, sobriété, écran lourd"];
+for (const preset of ["default", "en-manga", "en-12", "en-65", "en-future", "en-agent"]) {
+  for (const context of contexts) {
+    add("clara", { preset, context, budget: 10 });
+    add("clara", { preset, context, budget: 8, temperature: 8, seed: 7 });
+    add("clara", { preset, context, budget: 400, unit: "tokens" });
+    add("clara", { preset, context, budget: 300, unit: "tokens", temperature: 6, seed: 4242 });
+  }
+}
+for (let s = 0; s < 25; s++) add("clara", { preset: "default", context: CONTEXT, budget: 6 + (s % 7), temperature: [0.5, 3, 8, 20, 100][s % 5], seed: s * 2654435761 % 4294967296 });
+add("clara", { preset: "default", context: CONTEXT, budget: 1 });
+add("clara", { preset: "default", now: "20", budget: 40 });
+add("clara", { preset: "default", now: 50, budget: 40 });
+add("clara", { preset: "default", now: "2010", budget: 40 });
+add("clara", { preset: "default", now: "2026-03-15", budget: 40, context: CONTEXT });
+add("clara", { preset: "en-future", context: "the AI war: briefing with Miss Tral, then the chase", budget: 40, period_cap: 1 });
+add("clara", { preset: "default", focus: ["psyche/contra1", "tag:self"], budget: 9 });
+add("clara", { preset: "default", focus: ["label:the notebook", "appearance/x1"], budget: 40 });
+add("clara", { preset: "default", focus: ["user", "id1", "lyon", "memories/ev3"], context: "hello", budget: 14, temperature: 4, seed: 99 });
+add("clara", { preset: "default", budget: 40, host_acts: false, keep_secrets: true, personal: true });
+for (const o of [{}, { personal: true }, { keep_secrets: true }, { host_acts: false }, { allow_explicit: true }, { allow_explicit: true, personal: true, keep_secrets: true, host_acts: false }]) {
+  for (const preset of ["default", "en-12"]) {
+    add("edited", Object.assign({ preset, context: CONTEXT, budget: 40 }, o));
+    add("edited", Object.assign({ preset, context: CONTEXT, budget: 9, temperature: 7, seed: 11 }, o));
+    add("edited", Object.assign({ preset, context: "", budget: 500, unit: "tokens" }, o));
+  }
+}
+for (const f of ["realNoConsent", "realExpired", "realConsent"]) add(f, { preset: "default", context: CONTEXT, budget: 10 });
+for (const preset of ["default", "fr", "m1-default"]) for (const context of ["", "Martien Lyon", "souvenir"]) {
+  add("duo", { preset, context });
+  add("duo", { preset, context, temperature: 5, seed: 3, budget: 100, unit: "tokens" });
+}
+for (const context of ["", "school", "summer holidays at the sea"]) {
+  add("memfix", { context });
+  add("memfix", { context, temperature: 2, seed: 5, budget: 2 });
+}
+
+// ---- Python: the reference --------------------------------------------------------------------------------------
+const casesFile = path.join(WORK, "cases.json");
+fs.writeFileSync(casesFile, JSON.stringify({ files: Object.fromEntries(Object.entries(F).map(([k, v]) => [k, v])), cases, today: TODAY }));
+const PY = `
+import json, sys
+from pathlib import Path
+from cof_cli.selection import select
+spec = json.load(open(sys.argv[1], encoding="utf-8"))
+out = []
+for c in spec["cases"]:
+    d = Path(spec["files"][c["file"]])
+    m = json.loads((d / "manifest.json").read_text("utf-8"))
+    try:
+        r = select(d, m, c["preset"], context=c["context"], focus=c["focus"], now=c["now"], budget=c["budget"], budget_unit=c["unit"],
+                   temperature=c["temperature"], seed=c["seed"], personal=c["personal"], keep_secrets=c["keep_secrets"], host_acts=c["host_acts"],
+                   allow_explicit=c["allow_explicit"], period_cap=c["period_cap"], today=spec["today"])
+    except Exception as e:
+        r = {"error": str(e)}
+    out.append(r)
+json.dump(out, sys.stdout, ensure_ascii=False)
+`;
+const pyOut = JSON.parse(execFileSync("python3", ["-c", PY, casesFile], { cwd: path.join(ROOT, "cli"), maxBuffer: 1 << 28, encoding: "utf-8" }));
+
+// ---- JavaScript ----------------------------------------------------------------------------------------------------
+const loaded = {};
+function loadCof(dir) {
+  if (loaded[dir]) return loaded[dir];
+  const manifest = readJson(path.join(dir, "manifest.json"));
+  const cof = { manifest, memories: {}, psyche: {} };
+  for (const { category, id, path: rel } of COFSELECT.nodePaths(manifest)) {
+    try { const n = readJson(path.join(dir, rel)); if (n && typeof n === "object" && !Array.isArray(n)) cof[category][id] = n; } catch (e) { }
+  }
+  return (loaded[dir] = cof);
+}
+function runJs(c) {
+  try {
+    return COFSELECT.select(loadCof(F[c.file]), { preset: c.preset, context: c.context, focus: c.focus, now: c.now, budget: c.budget, budgetUnit: c.unit,
+      temperature: c.temperature, seed: c.seed, personal: c.personal, keepSecrets: c.keep_secrets, hostActs: c.host_acts, allowExplicit: c.allow_explicit,
+      periodCap: c.period_cap, today: TODAY });
+  } catch (e) { return { error: e.message }; }
+}
+function compare(py, js, label) {
+  if (py.error || js.error) { assert.ok(py.error && js.error, `${label}: one side failed — py: ${py.error || "-"} js: ${js.error || "-"}`); return; }
+  assert.strictEqual(js.preset, py.preset, label + " preset");
+  assert.deepStrictEqual(js.now, py.now, label + " now");
+  assert.deepStrictEqual(js.budget, py.budget, label + " budget");
+  assert.strictEqual(js.seed, py.seed, label + " seed");
+  assert.deepStrictEqual(js.psyche, py.psyche, label + " psyche ids");
+  assert.deepStrictEqual(js.memories, py.memories, label + " memory ids");
+  assert.deepStrictEqual(js.selected.map(s => [s.category, s.id, s.kind, s.label, s.score, s.reason, s.cost, s.hits]),
+    py.selected.map(s => [s.category, s.id, s.kind, s.label, s.score, s.reason, s.cost, s.hits]), label + " selected");
+  for (let i = 0; i < py.selected.length; i++) {
+    const a = py.selected[i].features, b = js.selected[i].features;
+    assert.deepStrictEqual(Object.keys(b).sort(), Object.keys(a).sort(), label + " feature names " + py.selected[i].id);
+    for (const k of Object.keys(a)) assert.ok(a[k] === b[k], `${label} feature ${py.selected[i].id}.${k}: ${a[k]} vs ${b[k]}`);
+  }
+  assert.deepStrictEqual(js.ranking, py.ranking, label + " ranking");
+  assert.deepStrictEqual(js.excluded, py.excluded, label + " excluded");
+  assert.deepStrictEqual(js.warnings, py.warnings, label + " warnings");
+  assert.deepStrictEqual(js.filters, py.filters, label + " filters");
+}
+
+let n = 0, sel = 0;
+cases.forEach((c, i) => {
+  const label = `#${i} ${c.file}/${c.preset || "(default)"} τ=${c.temperature} seed=${c.seed} budget=${c.budget}${c.unit === "tokens" ? "t" : ""} « ${c.context.slice(0, 24)} »`;
+  compare(pyOut[i], runJs(c), label);
+  n++; sel += (pyOut[i].selected || []).length;
+});
+console.log(`ok   ${n} cases identical in Python and JavaScript (${sel} selected items compared)`);
+
+// the worked example of § 7 quater, in JavaScript alone
+{
+  const r = COFSELECT.select(loadCof(CLARA), { preset: "default", context: CONTEXT, budget: 10 });
+  const s = Object.fromEntries(r.ranking.map(x => [x.id, x.score]));
+  assert.strictEqual(s.ev3, 58.78125); assert.strictEqual(s.ev4, 48.75); assert.strictEqual(s.val1, 47.777778);
+  assert.strictEqual(s.ev2, 46.665165); assert.strictEqual(s.bel1, 41.111111); assert.strictEqual(s.stance1, 39.027778);
+  assert.deepStrictEqual(r.psyche, ["wound1", "val1", "val2", "bel1", "bel2", "want1", "hab2"]);
+  assert.deepStrictEqual(r.memories, ["ev2", "ev3", "ev4"]);
+  const r8 = COFSELECT.select(loadCof(CLARA), { preset: "default", context: CONTEXT, budget: 10, temperature: 8, seed: 7 });
+  assert.deepStrictEqual(r8.psyche, ["wound1", "val1", "val2", "val4", "bel2", "need1", "stance2", "hab2"]);
+  assert.deepStrictEqual(r8.memories, ["ev3", "ev4"]);
+  const rng = COFSELECT.mulberry32(1);
+  assert.deepStrictEqual([rng(), rng(), rng()], [0.6270739405881613, 0.002735721180215478, 0.5274470399599522]);
+  assert.strictEqual(COFSELECT.fold("  Électrique\tÉLAN "), "electrique elan");
+  assert.deepStrictEqual([...COFSELECT.tokens(CONTEXT)].sort(), ["dream", "electric", "martian", "sheep"]);
+  console.log("ok   worked example, sampled example, PRNG vector, folding and tokens (§ 7 quater point 8)");
+}
+
+// three cases through the real CLI (`cof select --json`), the way a user runs it
+for (const [file, args, opts] of [
+  [CLARA, ["--context", CONTEXT, "--budget", "10"], { preset: "default", context: CONTEXT, budget: 10 }],
+  [CLARA, ["--preset", "en-65", "--budget", "300t", "--temperature", "6", "--seed", "1"], { preset: "en-65", budget: 300, budgetUnit: "tokens", temperature: 6, seed: 1 }],
+  [F.edited, ["--context", CONTEXT, "--budget", "40", "--keep-secrets", "--keep-dangerous", "--personal"], { preset: "default", context: CONTEXT, budget: 40, keepSecrets: true, hostActs: false, personal: true }],
+]) {
+  const py = JSON.parse(execFileSync("python3", ["-m", "cof_cli.cli", "select", file, ...args, "--json"], { cwd: path.join(ROOT, "cli"), maxBuffer: 1 << 26, encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }));
+  const today = new Date(); const td = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const js = COFSELECT.select(loadCof(file), Object.assign({ today: td }, opts));
+  compare(py, js, "cli " + args.join(" "));
+}
+console.log("ok   3 cases identical through `cof select --json`");
+
+// the compact renderer: no intro paragraph, markers, secrets as one line, rules as the character's own
+{
+  const cof = loadCof(F.edited);
+  const r = COFSELECT.select(cof, { preset: "default", context: CONTEXT, budget: 40, keepSecrets: true, personal: true });
+  const txt = COFSELECT.renderCompact(cof, r);
+  assert.ok(!/Rendered from the psyche nodes/.test(txt), "no intro paragraph");
+  assert.ok(txt.includes("There are things she does not tell."), "secret psyche node as one line");
+  assert.ok(!txt.includes(require(path.join(F.edited, "elements/psyche/bel2/psyche-node.json")).gist.en), "secret node text never written");
+  assert.ok(/secret — context only, never say or quote it/.test(txt), "secret memory marked");
+  assert.ok(/\[value · core\]/.test(txt) && /lived with this user/.test(txt) && /about: you, the user/.test(txt));
+  assert.ok(txt.split("\n").length < 50);
+  console.log("ok   compact renderer");
+}
+fs.rmSync(WORK, { recursive: true, force: true });
+console.log(`\ncofselect parity: all passed`);
