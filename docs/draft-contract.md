@@ -4,6 +4,7 @@ A **draft** is what a language model writes when it invents a character for COF:
 
 - Schema: [`tools/shared/cof-draft.schema.json`](../tools/shared/cof-draft.schema.json) (JSON Schema 2020-12). It lives with the tools, not under `schemas/`, because `schemas/` only holds the format's versions (`schemas/1.0`, `1.1`, `1.2`).
 - Code: [`tools/shared/cofdraft.js`](../tools/shared/cofdraft.js) — `validate`, `normalize`, `kitPick`, `toCof`, and the step prompts (`STEPS`, `prompt`, `merge`); inlined into the builder by `tools/shared/inline_builder.py`, loadable in Node.
+- Command line: `cof draft build draft.json -o out/` (cof-cli, `cli/cof_cli/draft.py`, standard library) writes the same manifest and members as `toCof` — without images — into a folder that passes `cof validate`; `cli/tests/test_draft.py` checks, through Node, that Python and JavaScript give the same normalised draft, notes, manifest and files.
 - Examples: [`tools/shared/drafts/`](../tools/shared/drafts/) — three original fictional characters (Inès Marchand, a human; Pell, an owl; Quill, a software agent), built by the builder into `tests/fixtures/drafts/*.cof`.
 
 ## 1. Shape

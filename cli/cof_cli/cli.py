@@ -92,6 +92,34 @@ def cmd_pack(a):
     return 0
 
 
+def cmd_draft(a):
+    """`cof draft build draft.json -o out/`: a character draft (docs/draft-contract.md) → a COF folder that passes `cof validate`."""
+    from .draft import build
+    from .selfdesc import write_self_description
+    try:
+        out, notes = build(a.draft, a.out, audience=a.audience or "")
+    except (OSError, ValueError) as e:
+        print(f"ERROR  {e}", file=sys.stderr)
+        return 1
+    rep = Report()
+    manifest = validate_dir(out, rep, recompute=True)            # completeness, coverage, auto tags, as `cof pack` does
+    if manifest:
+        (out / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", "utf-8")
+        write_self_description(out, manifest)
+    for n in notes:
+        print(("RULE   " if n["hard"] else "NOTE   ") + n["msg"])
+    rep = Report(); validate_dir(out, rep, recompute=False)
+    if a.json:
+        print(json.dumps({"folder": str(out), "notes": notes, "report": rep.to_dict()}, ensure_ascii=False, indent=2))
+    else:
+        for e in rep.errors:
+            print(f"ERROR  {e}")
+        for w in rep.warnings:
+            print(f"WARN   {w}")
+        print(f"written: {out}/ — no image yet (add them with the builder, or the placeholder kit); `cof pack {out}` makes the .cof")
+    return 1 if rep.errors else 0
+
+
 def cmd_unpack(a):
     out = Path(a.out) if a.out else Path(a.cof).with_suffix("")
     unpack(a.cof, out)
@@ -988,6 +1016,10 @@ def main(argv=None) -> int:
     s.add_argument("--keep-dangerous", action="store_true", help="the host does not act (fiction, no tools): psyche nodes of risk `dangerous` may be selected")
     s.add_argument("--allow-explicit", action="store_true", help="the host explicitly asks for explicit memories (still only on an adult preset with allowSexualUsage)")
     s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_select)
+    s = sub.add_parser("draft", help="character drafts (1.2.3, docs/draft-contract.md): `draft build draft.json -o out/` turns the JSON a language model writes into a COF folder (hard rules applied: minors, real persons, licensed characters)")
+    ds = s.add_subparsers(dest="draft_cmd", required=True)
+    db = ds.add_parser("build", help="draft.json → a COF folder that passes `cof validate`"); db.add_argument("draft"); db.add_argument("-o", "--out", required=True)
+    db.add_argument("--audience", choices=["adult", "minor", "non-human"], help="what the author says the character is: `minor` applies hard rule 1 even without an age"); db.add_argument("--json", action="store_true"); db.set_defaults(fn=cmd_draft)
     s = sub.add_parser("unpack", help=".cof → folder"); s.add_argument("cof"); s.add_argument("-o", "--out"); s.set_defaults(fn=cmd_unpack)
     s = sub.add_parser("info", help="summary of a .cof"); s.add_argument("cof"); s.set_defaults(fn=cmd_info)
     s = sub.add_parser("diff", help="what differs between two .cof files or folders (members, bytes, JSON keys); exit 1 when different"); s.add_argument("a"); s.add_argument("b")

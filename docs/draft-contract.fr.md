@@ -4,6 +4,7 @@ Un **brouillon** est ce qu'écrit un modèle de langage quand il invente un pers
 
 - Schéma : [`tools/shared/cof-draft.schema.json`](../tools/shared/cof-draft.schema.json) (JSON Schema 2020-12). Il vit avec les outils, pas sous `schemas/`, qui ne contient que les versions du format (`schemas/1.0`, `1.1`, `1.2`).
 - Code : [`tools/shared/cofdraft.js`](../tools/shared/cofdraft.js) — `validate`, `normalize`, `kitPick`, `toCof` et les demandes par étape (`STEPS`, `prompt`, `merge`) ; recopié dans le builder par `tools/shared/inline_builder.py`, chargeable dans Node.
+- Ligne de commande : `cof draft build brouillon.json -o dossier/` (cof-cli, `cli/cof_cli/draft.py`, bibliothèque standard) écrit le même manifeste et les mêmes membres que `toCof` — sans images — dans un dossier que `cof validate` accepte ; `cli/tests/test_draft.py` vérifie, via Node, que Python et JavaScript donnent le même résultat.
 - Exemples : [`tools/shared/drafts/`](../tools/shared/drafts/) — trois personnages fictifs originaux (Inès Marchand, humaine ; Pell, une chouette ; Quill, un agent logiciel), construits par le builder dans `tests/fixtures/drafts/*.cof`.
 
 ## 1. Forme
