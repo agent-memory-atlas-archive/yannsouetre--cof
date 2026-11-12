@@ -164,8 +164,9 @@ def test_charx_is_a_v3_container(tmp_path):
 def test_charx_of_a_cof_file_and_card_round_trip(tmp_path):
     """`cof import` has no CHARX reader (its tolerant zip path keeps the name and description only — out of scope for
     1.2.3); the card.json inside imports as a plain card, psyche text and lorebook included."""
+    work = tmp_path / "clara"; shutil.copytree(CLARA, work)                       # `cof pack` refreshes the folder's manifest in place: never the example
     packed = tmp_path / "clara.cof"
-    assert cof("pack", CLARA, "-o", packed).returncode == 0
+    assert cof("pack", work, "-o", packed).returncode == 0
     out = tmp_path / "c.charx"
     assert cof("export", packed, "--preset", "fr", "--format", "charx", "-o", out).returncode == 0
     z = zipfile.ZipFile(out)
