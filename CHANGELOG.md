@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3 — unreleased
+
+- **Weighted selection of memories and psyche nodes** (what a host gives the model for one moment; needed by the 1.2.3 player). New `docs/IMPLEMENTING.md` § 7 quater, normative for hosts that inject only part of a file and exact enough to port: eligibility filters never weighted away (personal unless the user is that person, secret unless asked as context, `dangerous` for a host that acts, explicit memories only on an adult preset with `allowSexualUsage` and an explicit request — never for a minor —, `inappropriate` out of a minor preset, `since` / `until` and memories after « now », real-person consent), a 0–100 score from documented features and default weights (salience or strength 0.40, focus on people / places / objects / tags 0.25, lexical overlap with the turn 0.15, links 0.10, recency 0.05, fidelity 0.05), `core` nodes and the stance toward the user always in and counted within the budget, top-k at τ = 0 or softmax sampling without replacement with a mulberry32 seed, at most two moments per period, never two `same-event` memories nor a node and its `derives_from` heir, a contradiction with its two sides, output in the `SOUL.md` order and the timeline through the existing renderers, a worked example on Clara. Reference implementation `cli/cof_cli/selection.py` and **`cof select <file> [--preset] [--context] [--focus …] [--now] [--budget N|Nt] [--temperature] [--seed] [--json]`**; tests `cli/tests/test_selection.py` (21). No change to the format or the schemas.
+
 ## 1.2.2 — 2026-11-15 (builder round-trip, tile view, agent hosts)
 
 **Open, edit, build: nothing else moves.** Tooling only, no change to the format: a 1.2.2 tool reads and writes exactly the files a 1.2.0 tool does.
