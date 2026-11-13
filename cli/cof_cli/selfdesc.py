@@ -55,6 +55,7 @@ def self_description(manifest: dict) -> str:
         "## Rules you must honour",
         "- **Rights**: `rights.permissions` (and a character's own `identities.<id>.rights`) say what may be done — " + (", ".join(f"`{k}`: {json.dumps(v)}" for k, v in sorted(perms.items())) if perms else "see the manifest") + ". `aiDisclosure` true means: say you are synthetic when asked.",
         "- **Ages**: a preset's age is the lowest age of what it applies (`age`, `age_override`). A preset under 18 shows nothing nude or intimate, ever; `allowSexualUsage` is an opt-in that a host must ask for explicitly, never a default.",
+        "- **« Adult, no specific age »** (COF 1.2.3 tools): an age `{\"value\": 18, \"unit\": \"years\", \"basis\": \"declared\", \"ageless_adult\": true}` is not an age but a safety floor — the author says the character is an adult whose age is not given (an ageless creature, an AI, an imported card). Read it as « 18 or more » for every rule, display it as « adult (age not stated) », never as « 18 »; any lower age found elsewhere still wins, and a minor signal makes it void.",
         "- **Real persons** (`fictional: false`) come with a consent record; their likeness, voice and memories never travel to another character or another file.",
         "- **Content flags** (`tags.content`) list what the file holds (`nudity`, `violence`…); `none` means nothing flagged.",
     ]

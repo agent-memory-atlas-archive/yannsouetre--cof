@@ -51,6 +51,7 @@
 - **Builder welcome, « Importer »**: the three greyed tiles « Export ChatGPT / Claude / Gemini » become one greyed tile « Un export d'une plateforme d'IA » with the sub-line « ChatGPT, Claude, Gemini… » and the « BIENTÔT » badge (six languages; `tests/builder/welcome_test.js`).
 - **Builder, PNG card and SOUL.md confirmations**: no command name in the sentences any more (« comme cof export --format png », « sans --keep-personal »…); the equivalence with `cof export` and its `--keep-*` options moved to a folded « Détails techniques » line of the popup (six languages; `tests/builder/exports_test.js`, `exports_parity_test.js`).
 - **Builder, Mode simple**: « Âge apparent sur les photos » gets the « Adulte, sans âge précis » box — same rules as the advanced mode (refused on a minor signal: a lower age elsewhere or the card's text) and same storage (the photos' variants: 18, declared, the ageless marker); the field then reads « adulte (âge non précisé) », never 18 (`tests/builder/ageless_test.js`).
+- **COF.md and the builder guide explain « adulte, sans âge précis »**: one paragraph each — a safety floor of 18, not an age, never displayed as 18; a lower age elsewhere wins, a minor signal voids it (`cli/cof_cli/selfdesc.py` and the builder's shared `selfdesc` block, copied into the player and the import page; guide in six languages).
 
 ## 1.2.2 — 2026-11-15 (builder round-trip, tile view, agent hosts)
 

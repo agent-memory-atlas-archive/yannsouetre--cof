@@ -30,7 +30,8 @@ G["fr"] = [
  ("ul", ["L'âge appartient à chaque <b>représentation</b> (visage, corps, planche, photos en vrac, LoRA, 3D), pas au personnage : Clara peut avoir un visage à 12 ans et un autre à 29 ans.",
          "Vêtements, accessoires, lieux et descriptions n'ont pas d'âge.",
          "Pour les règles de sécurité, un preset prend l'âge le plus bas de ses déclinaisons ; s'il déclare un âge, c'est cet âge qui borne sa vie (souvenirs, psyché : voir Presets).",
-         "Une même image ne peut pas servir à la fois à un âge de moins de 18 ans et à un âge adulte."]),
+         "Une même image ne peut pas servir à la fois à un âge de moins de 18 ans et à un âge adulte.",
+         "<b>Adulte, sans âge précis</b> : une case à côté de l'âge (d'une déclinaison, d'un preset, ou de « Âge apparent sur les photos » en Mode simple) pour un adulte dont l'âge n'est pas donné — une créature sans âge, une IA, une carte importée. Ce n'est pas un âge : c'est un plancher de sécurité de 18 ans, jamais affiché « 18 ans » (on lit « adulte (âge non précisé) »). Refusée s'il y a un indice de minorité ; un âge plus bas ailleurs l'emporte toujours."]),
 ]),
 ("Souvenirs", [
  ("p", "Le passé du personnage, nœud par nœud. Un <b>moment</b> (● vert, code <code>ev</code>) est un point dans le temps, une <b>période</b> (■ violet, code <code>ep</code>) un intervalle ; un moment peut faire partie d'une période (lien « fait partie de »). Une période sans fin s'étend jusqu'au bout de la frise de l'explorateur, une période sans début part de son début, le bord ouvert en fondu ; la carte le rappelle sous les champs De / À."),
@@ -116,7 +117,8 @@ G["en"] = [
  ("ul", ["Age belongs to each <b>representation</b> (face, body, sheet, loose photos, LoRA, 3D), not to the character: Clara can have a face at 12 and another at 29.",
          "Clothes, accessories, places and descriptions have no age.",
          "For the safety rules, a preset takes the lowest age of its variants; when it declares an age, that age bounds its life (memories, psyche: see Presets).",
-         "One image can never serve both an age under 18 and an adult age."]),
+         "One image can never serve both an age under 18 and an adult age.",
+         "<b>Adult, no specific age</b>: a box beside the age (of a variant, of a preset, or of « Apparent age in the photos » in Simple mode) for an adult whose age is not given — an ageless creature, an AI, an imported card. It is not an age: it is a safety floor of 18, never shown as « 18 » (it reads « adult (age not stated) »). Refused when there is a minor signal; a lower age elsewhere always wins."]),
 ]),
 ("Memories", [
  ("p", "The character's past, node by node. A <b>moment</b> (green ●, code <code>ev</code>) is a point in time, a <b>period</b> (purple ■, code <code>ep</code>) a span; a moment can belong to a period (“part-of” link). A period with no end runs to the end of the explorer's time bar, one with no start from its start, the open edge fading out; the card says so under the From / To fields."),
@@ -202,7 +204,8 @@ G["de"] = [
  ("ul", ["Das Alter gehört zu jeder <b>Darstellung</b> (Gesicht, Körper, Sheet, lose Fotos, LoRA, 3D), nicht zur Figur: Clara kann ein Gesicht mit 12 und ein anderes mit 29 haben.",
          "Kleidung, Accessoires, Orte und Beschreibungen haben kein Alter.",
          "Für die Schutzregeln übernimmt ein Preset das niedrigste Alter seiner Varianten; erklärt es ein Alter, begrenzt dieses Alter sein Leben (Erinnerungen, Psyche: siehe Presets).",
-         "Ein Bild darf nie zugleich einem Alter unter 18 und einem Erwachsenenalter dienen."]),
+         "Ein Bild darf nie zugleich einem Alter unter 18 und einem Erwachsenenalter dienen.",
+         "<b>Erwachsen, ohne genaues Alter</b>: ein Kästchen neben dem Alter (einer Variante, eines Presets oder von « Sichtbares Alter auf den Fotos » im Einfachen Modus) für eine erwachsene Figur ohne angegebenes Alter — ein altersloses Wesen, eine KI, eine importierte Karte. Es ist kein Alter, sondern eine Sicherheitsuntergrenze von 18, nie als « 18 » angezeigt (zu lesen ist « erwachsen (Alter nicht angegeben) »). Abgelehnt bei einem Hinweis auf Minderjährigkeit; ein niedrigeres Alter anderswo gilt immer."]),
 ]),
 ("Erinnerungen", [
  ("p", "Die Vergangenheit der Figur, Knoten für Knoten. Ein <b>Moment</b> (grünes ●, Code <code>ev</code>) ist ein Zeitpunkt, ein <b>Zeitraum</b> (violettes ■, Code <code>ep</code>) eine Spanne; ein Moment kann zu einem Zeitraum gehören (Verknüpfung „Teil von“). Ein Zeitraum ohne Ende reicht bis zum Ende der Zeitleiste des Explorers, einer ohne Anfang beginnt an ihrem Anfang, der offene Rand verblasst; die Karte sagt es unter den Feldern Von / Bis."),
@@ -288,7 +291,8 @@ G["es"] = [
  ("ul", ["La edad pertenece a cada <b>representación</b> (rostro, cuerpo, hoja, fotos sueltas, LoRA, 3D), no al personaje: Clara puede tener un rostro a los 12 años y otro a los 29.",
          "La ropa, los accesorios, los lugares y las descripciones no tienen edad.",
          "Para las reglas de seguridad, un preset toma la edad más baja de sus variantes; si declara una edad, esa edad delimita su vida (recuerdos, psique: ver Presets).",
-         "Una misma imagen nunca puede servir a la vez para una edad menor de 18 y una edad adulta."]),
+         "Una misma imagen nunca puede servir a la vez para una edad menor de 18 y una edad adulta.",
+         "<b>Adulto, sin edad precisa</b>: una casilla junto a la edad (de una variante, de un preset o de « Edad aparente en las fotos » en Modo simple) para un adulto cuya edad no se indica — una criatura sin edad, una IA, una tarjeta importada. No es una edad: es un mínimo de seguridad de 18, nunca mostrado como « 18 » (se lee « adulto (edad no indicada) »). Se rechaza si hay un indicio de minoría de edad; una edad más baja en otro lugar siempre prevalece."]),
 ]),
 ("Recuerdos", [
  ("p", "El pasado del personaje, nodo a nodo. Un <b>momento</b> (● verde, código <code>ev</code>) es un punto en el tiempo, un <b>periodo</b> (■ violeta, código <code>ep</code>) un intervalo; un momento puede formar parte de un periodo (enlace «parte de»). Un periodo sin fin llega hasta el final de la línea de tiempo del explorador, uno sin inicio parte de su principio, con el borde abierto difuminado; la tarjeta lo indica bajo los campos Desde / Hasta."),
@@ -374,7 +378,8 @@ G["zh"] = [
  ("ul", ["年龄属于每个<b>表现形式</b>（脸、身体、角色设定图、散装照片、LoRA、3D），而不属于角色：Clara 可以有 12 岁的脸和 29 岁的脸。",
          "服装、配饰、地点和描述没有年龄。",
          "就安全规则而言，预设取其变体中的最低年龄；若预设声明了年龄，则由该年龄界定其人生（记忆、心理：见“预设”）。",
-         "同一张图片绝不能同时用于未满 18 岁的年龄和成年年龄。"]),
+         "同一张图片绝不能同时用于未满 18 岁的年龄和成年年龄。",
+         "<b>成年，无具体年龄</b>：年龄旁的一个复选框（变体、预设，或简易模式中的「照片中的表观年龄」），用于未给出年龄的成年角色——无年龄的生物、AI、导入的角色卡。这不是年龄，而是 18 岁的安全下限，绝不显示为「18 岁」（显示为「成年（未注明年龄）」）。若有未成年迹象则拒绝；其他地方更低的年龄始终优先。"]),
 ]),
 ("记忆", [
  ("p", "角色的过去，逐节点记录。<b>瞬间</b>（绿色 ●，代码 <code>ev</code>）是时间上的一点，<b>时期</b>（紫色 ■，代码 <code>ep</code>）是一段区间；一个瞬间可以属于某个时期（“属于”链接）。没有结束的时期延伸到浏览器时间轴的末端，没有开始的时期从时间轴起点开始，开放的一端渐隐；卡片在“从 / 到”字段下方会提示。"),
@@ -460,7 +465,8 @@ G["ja"] = [
  ("ul", ["年齢はキャラクターではなく、それぞれの<b>表現</b>（顔、体、シート、未分類の写真、LoRA、3D）に属します：Clara は 12 歳の顔と 29 歳の顔を持てます。",
          "衣服、アクセサリー、場所、説明には年齢がありません。",
          "安全ルールについては、プリセットはバリアントの最も低い年齢を取ります。年齢を宣言している場合は、その年齢がプリセットの人生の範囲を決めます（記憶・心理：「プリセット」を参照）。",
-         "1 枚の画像を 18 歳未満の年齢と成人の年齢の両方に使うことはできません。"]),
+         "1 枚の画像を 18 歳未満の年齢と成人の年齢の両方に使うことはできません。",
+         "<b>成人・年齢指定なし</b>：年齢の横のチェックボックス（バリアント、プリセット、またはシンプルモードの「写真上の見かけの年齢」）。年齢が示されていない成人のためのものです — 年齢のない存在、AI、取り込んだカード。これは年齢ではなく 18 歳という安全上の下限で、「18 歳」とは表示されません（「成人（年齢未記載）」と表示）。未成年の兆候があれば拒否され、ほかの場所のより低い年齢が常に優先されます。"]),
 ]),
 ("記憶", [
  ("p", "キャラクターの過去を、ノード単位で記述します。<b>瞬間</b>（緑の ●、コード <code>ev</code>）は時間上の一点、<b>期間</b>（紫の ■、コード <code>ep</code>）は区間です。瞬間は期間に属せます（「一部である」リンク）。終わりのない期間はエクスプローラーのタイムラインの終わりまで、始まりのない期間はその始まりから描かれ、開いた端はフェードします。カードの「から / まで」欄の下にも表示されます。"),

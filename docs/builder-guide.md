@@ -42,6 +42,7 @@ Elements are sorted into 8 categories: Personality, Appearance, Identity weights
 - Clothes, accessories, places and descriptions have no age.
 - For the safety rules, a preset takes the lowest age of its variants; when it declares an age, that age bounds its life (memories, psyche: see Presets).
 - One image can never serve both an age under 18 and an adult age.
+- **Adult, no specific age**: a box beside the age (of a variant, of a preset, or of « Apparent age in the photos » in Simple mode) for an adult whose age is not given — an ageless creature, an AI, an imported card. It is not an age: it is a safety floor of 18, never shown as « 18 » (it reads « adult (age not stated) »). Refused when there is a minor signal; a lower age elsewhere always wins.
 
 ## 4. Memories
 
