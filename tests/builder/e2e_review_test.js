@@ -96,5 +96,18 @@ function explicitText(d, m) {
     await b.close(); await pl.close();
   }
 
+  // ---- ED-12: the Checks line on personal memories and nodes follows the « drop personal » box
+  {
+    const input = fixture("ed12", d => { for (const [cat, vid, f] of [["memories", "ev1", "memory.json"], ["psyche", "val3", "psyche-node.json"]]) { const p = path.join(d, "elements", cat, vid, f); const n = rj(p); n.visibility = "personal"; wj(p, n); } });
+    const page = await newPage("en"); await openCof(page, input);
+    const msgs = async () => page.evaluate(() => runChecks().map(i => i.msg).join("\n"));
+    const m1 = await msgs();
+    check(await page.evaluate(() => !document.querySelector("#b_mem_droppers").checked) && /personal memory\(ies\) \(a user's data\): included in the build/.test(m1) && /personal node \(a user's data\): included in the build/.test(m1), "ED-12: box unticked (the file holds personal data) → the Checks say they are included");
+    await page.evaluate(() => { const c = document.querySelector("#b_mem_droppers"); c.click(); });
+    const m2 = await msgs();
+    check(/dropped at build/i.test(m2) && !/included in the build/.test(m2), "ED-12: box ticked → the Checks say they are dropped");
+    await page.close();
+  }
+
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });
