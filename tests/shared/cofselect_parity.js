@@ -92,6 +92,15 @@ F.ghostRootFictional = realVariant("ghost-root-fictional", m => { m.fictional = 
 F.ghostUnresolved = realVariant("ghost-unresolved", m => { delete m.fictional; for (const p of Object.values(m.presets)) if (p.identity) p.identity = "ghost"; });
 F.namedRealNoGranted = realVariant("named-real", m => { m.identities.real2 = { name: "R", fictional: false, consent: { scope: ["conversational-persona"] } }; });
 editNode(F.namedRealNoGranted, "memories", "ev3", { who: [{ identity: "real2" }], visibility: "personal" });
+// real persons, three statuses (decision of 13 Nov.): a public figure declared by the author is selectable without consent (a
+// warning the host shows); under 18 it is non-public again; a public person named in a memory: the memory stays, with a warning
+F.realPublic = realVariant("real-public", m => Object.assign(m.identities.id1, { fictional: false, public_figure: true }));
+F.realPublicConsent = realVariant("real-public-consent", m => Object.assign(m.identities.id1, { fictional: false, public_figure: true, consent: { scope: ["conversational-persona"], granted: "2024-01-01" } }));
+F.realPublicFlagNotTrue = realVariant("real-public-str", m => Object.assign(m.identities.id1, { fictional: false, public_figure: "true" }));
+F.realPublicUnder18Consent = realVariant("real-public-u18", m => Object.assign(m.identities.id1, { fictional: false, public_figure: true, consent: { scope: ["conversational-persona"], granted: "2024-01-01", age_of_subject_at_consent: 16 } }));
+F.namedPublic = realVariant("named-public", m => { m.identities.pub2 = { name: "P", fictional: false, public_figure: true }; m.identities.priv3 = { name: "Q", fictional: false }; });
+editNode(F.namedPublic, "memories", "ev3", { who: [{ identity: "pub2" }] });
+editNode(F.namedPublic, "memories", "ev4", { who: [{ identity: "priv3" }] });
 // a cast member's memory: its gist language is the member's (PA-16), seen in a token budget
 F.cast = (() => {
   const d = path.join(WORK, "cast"); fs.mkdirSync(path.join(d, "elements/memories/ev1"), { recursive: true }); fs.mkdirSync(path.join(d, "elements/memories/ev2"), { recursive: true });
@@ -215,6 +224,8 @@ for (const o of [{}, { personal: true }, { keep_secrets: true }, { host_acts: fa
 }
 for (const f of ["realNoConsent", "realExpired", "realConsent", "realGranted", "realExpSpace", "realUnder18", "realGhost", "ghostRootFictional", "ghostUnresolved"]) add(f, { preset: "default", context: CONTEXT, budget: 10 });
 for (const personal of [false, true]) add("namedRealNoGranted", { preset: "default", context: CONTEXT, budget: 40, personal });
+for (const f of ["realPublic", "realPublicConsent", "realPublicFlagNotTrue", "realPublicUnder18Consent"]) for (const preset of ["default", "en-12"]) add(f, { preset, context: CONTEXT, budget: 10 });
+for (const budget of [40, 3]) add("namedPublic", { preset: "default", context: CONTEXT, budget, personal: true });
 for (const context of ["火星人在里昂吗？", "火星人", "火", "ノートとリヨン", "Lyon里昂 electric羊", "いつもノートを持っていますか", "してています"]) add("cjk", { preset: "default", context, budget: 10 });
 for (const now of ["2020-13-45", "2026-02-30", -3, "2024-02-29"]) add("clara", { preset: "default", now, budget: 12 });
 for (const now of [null, "2030", 12]) add("livedLate", { preset: "default", now, budget: 40 });
@@ -292,6 +303,7 @@ function compare(py, js, label) {
   assert.deepStrictEqual(js.excluded, py.excluded, label + " excluded");
   assert.deepStrictEqual(js.warnings, py.warnings, label + " warnings");
   assert.deepStrictEqual(js.filters, py.filters, label + " filters");
+  assert.strictEqual(js.person, py.person, label + " person status");
 }
 
 let n = 0, sel = 0;

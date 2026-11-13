@@ -505,15 +505,15 @@
     const ids = get(m, "identities");
     const rights = get(m, "rights");
     const rootConsent = isObj(rights) ? (get(rights, "consent") ?? null) : null;
-    if (!isObj(ids) || !T(ids)) return { fictional: get(m, "fictional"), consent: rootConsent };
+    if (!isObj(ids) || !T(ids)) return { fictional: get(m, "fictional"), consent: rootConsent, public_figure: get(m, "public_figure") };
     const ident = typeof iid === "string" ? get(ids, iid) : undefined;
     if (isObj(ident)) {
       let own = get(ident, "consent") ?? null;
       if (own === null && Object.keys(ids).length === 1) own = rootConsent;
-      return { fictional: get(ident, "fictional"), consent: own };
+      return { fictional: get(ident, "fictional"), consent: own, public_figure: get(ident, "public_figure") };
     }
     if (!fallbackRoot) return null;
-    if (typeof get(m, "fictional") === "boolean") return { fictional: m.fictional, consent: rootConsent };
+    if (typeof get(m, "fictional") === "boolean") return { fictional: m.fictional, consent: rootConsent, public_figure: get(m, "public_figure") };
     return UNRESOLVED;
   }
   function consentScope(m, iid) {                       // null: fictional; [] when unresolved (PA-06)
@@ -575,6 +575,51 @@
       if (a === null || a < ADULT) return "a real person whose consent was given under 18 (age_of_subject_at_consent) — not admissible";
     }
     return null;
+  }
+  /* Real persons: three statuses, one decision (decision of 13 Nov. 2026), mirroring selection.person_status / person_use.
+   * `public_figure: true` on the record that says `fictional: false` = a public figure declared by the author (1.2.3 tooling
+   * convention, docs/IMPLEMENTING.md « Real persons »); otherwise a real person is non-public. */
+  const USE_SCOPES = { persona: ["conversational-persona"], images: ["likeness-image"], "generated-image": ["likeness-image"],
+    intimate: ["intimate"], nudity: ["nudity"], voice: ["voice-synthesis"] };
+  const PERSON_LABEL = { private: "a real non-public person", public: "a real public person (declared by the author)", minor: "a real person under 18" };
+  function personStatus(m, iid, fallbackRoot, age) {
+    const rec = ownerRecord(m, iid, fallbackRoot === undefined ? true : fallbackRoot);
+    if (rec === null) return null;
+    if (rec === UNRESOLVED) return "unresolved";
+    if (rec.fictional !== false) return "fictional";
+    const a = age === undefined || age === null || typeof age === "boolean" ? null : finiteNum(age);
+    const c = rec.consent;
+    if (a === null && isObj(c) && has(c, "age_of_subject_at_consent") && c.age_of_subject_at_consent !== null) {
+      const ac = typeof c.age_of_subject_at_consent === "boolean" ? null : finiteNum(c.age_of_subject_at_consent);
+      if (ac !== null && ac < ADULT) return "minor";
+    }
+    if (a !== null && a < ADULT) return "minor";
+    return rec.public_figure === true ? "public" : "private";
+  }
+  /* [verdict, reason, status] — verdict "allowed" | "warn" | "refused"; see selection.person_use */
+  function personUse(m, iid, use, today, fallbackRoot, age) {
+    if (!USE_SCOPES[use]) throw new Error("unknown use: " + use);
+    const fb = fallbackRoot === undefined ? true : fallbackRoot;
+    const st = personStatus(m, iid, fb, age);
+    if (st === null || st === "fictional") return ["allowed", null, st];
+    if (st === "unresolved") return ["refused", consentProblem(m, iid, USE_SCOPES[use], today, fb), st];
+    const label = PERSON_LABEL[st];
+    if (st === "minor" && (use === "intimate" || use === "nudity")) return ["refused", `${label}: intimate content and nudity never (hard rules 1 and 2), whatever the consent`, st];
+    let p;
+    if (use === "nudity") {
+      p = consentProblem(m, iid, ["nudity"], today, fb);
+      if (p && consentProblem(m, iid, ["intimate"], today, fb) === null) p = null;
+    } else p = consentProblem(m, iid, USE_SCOPES[use], today, fb);
+    if (p === null) return ["allowed", null, st];
+    const why = p.startsWith("a real person") ? p.replace("a real person", label) : `${label}: ${p}`;
+    if (st === "public" && (use === "persona" || use === "images")) {
+      const what = use === "persona" ? "played" : "shown with their own images";
+      return ["warn", `${why} — ${what} as the author declared a public figure (not verifiable): an embodiment (caricature, satire), not the person's own words; the author is responsible (SPEC § 9.2)`, st];
+    }
+    return ["refused", why, st];
+  }
+  function personLine(status) {
+    return { private: "Real person (not public)", public: "Real public person (declared by the author, not verified)", minor: "Real person under 18" }[status || ""] || "";
   }
   function consentExpired(m, iid, today) {              // kept for callers of 1.2.3 before the review: expired, or `expires` unparseable
     const p = consentProblem(m, iid, [], today);
@@ -695,8 +740,10 @@
     const young = youngPreset(manifest, pid);
     const outOfReach = livedOutOfReach(manifest, mem, pid);
     const owner = presetOwner(manifest, pid);
-    const ownerProblem = consentProblem(manifest, owner, ["conversational-persona"], o.today);
+    const [ownerVerdict, ownerWhy, person] = personUse(manifest, owner, "persona", o.today, true, safetyAge);
+    const ownerProblem = ownerVerdict === "refused" ? ownerWhy : null;
     if (ownerProblem) warnings.push(`hard rule 2: ${ownerProblem} — nothing is selected`);
+    else if (ownerVerdict === "warn") warnings.push(`real person: ${ownerWhy}`);   // a public figure without consent: selectable, the host shows this
     // the player's choice, not the reference's (default off, so parity holds): an unknown age is a minor for `inappropriate` nodes
     const minorForRisk = (safetyAge !== null && safetyAge < ADULT) || (o.unknownAgeMinor === true && safetyAge === null);
 
@@ -723,7 +770,7 @@
       if (ownerProblem) { excluded.set(key, "consent"); continue; }                  // a real person played without (valid) consent: nothing
       if (cat === "memories") {                                                       // another real person named in the memory (filter 2, before personal / secret)
         const namedReal = or(get(node, "who"), []).filter(w => isObj(w) && ![undefined, null, "self", owner].includes(get(w, "identity"))).map(w => w.identity);
-        if (namedReal.some(i => typeof i === "string" && consentProblem(manifest, i, ["conversational-persona"], o.today, false))) { excluded.set(key, "consent"); continue; }
+        if (namedReal.some(i => typeof i === "string" && personUse(manifest, i, "persona", o.today, false)[0] === "refused")) { excluded.set(key, "consent"); continue; }
       }
       if (get(node, "visibility") === "personal" && !o.personal) { excluded.set(key, "personal"); continue; }
       if (get(node, "disclosure") === "secret" && !o.keepSecrets) { excluded.set(key, "secret"); continue; }
@@ -903,10 +950,16 @@
     const ranking = [...items.keys()].sort(canon).map(k => ({ category: items.get(k).category, id: items.get(k).id, score: items.get(k).score }));
     const exc = {};
     for (const k of sortStr(excluded.keys())) exc[k] = excluded.get(k);
+    const named = new Set();
+    for (const v of ms) for (const w of or(get(get(mem, v) || {}, "who"), [])) if (isObj(w) && typeof get(w, "identity") === "string" && !["self", owner].includes(w.identity)) named.add(w.identity);
+    for (const i of sortStr(named)) {                                                  // a public figure named in a selected memory, without consent
+      const [v, why] = personUse(manifest, i, "persona", o.today, false);
+      if (v === "warn") warnings.push(`real person named in the selected memories (${i}): ${why}`);
+    }
     return { preset: pid, now: nw, budget: { value: o.budget, unit: o.budgetUnit, used, over }, temperature: o.temperature,
       seed: o.temperature > 0 ? seed : null, weights: W, period_cap: o.periodCap,
       filters: { personal: !!o.personal, keep_secrets: !!o.keepSecrets, host_acts: !!o.hostActs, allow_explicit: !!o.allowExplicit, unknown_age_minor: o.unknownAgeMinor === true, safety_age: safetyAge },
-      selected, psyche: ps, memories: ms, ranking, excluded: exc, warnings };
+      selected, psyche: ps, memories: ms, ranking, excluded: exc, warnings, person };
   }
 
   // ---- reading helpers for pages -----------------------------------------------------------------------------------
@@ -1046,7 +1099,7 @@
     return lines.map(l => l.split(PY_WS).filter(Boolean).join(" ")).join("\n");   // one line per item: no text of the file starts a line of its own
   }
 
-  return { version: "1.2.3", WEIGHTS, select, renderCompact, nodePaths, parseJson, mulberry32, fold, tokens, shortClause,
+  return { version: "1.2.3", WEIGHTS, select, personUse, personStatus, personLine, renderCompact, nodePaths, parseJson, mulberry32, fold, tokens, shortClause,
     _internal: { resolveVariant, resolvePresetSlots, presetAge, presetLifeAge, youngPreset, livedOutOfReach, presetOwner, effectivePermissions, consentScope, consentExpired,
-      consentProblem, ownerRecord, consentDate, clamp100, gistText, presetLanguage, timeline, defaultPresetId, ageValue, labelIn } };
+      consentProblem, ownerRecord, consentDate, personStatus, personUse, personLine, clamp100, gistText, presetLanguage, timeline, defaultPresetId, ageValue, labelIn } };
 });
