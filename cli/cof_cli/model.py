@@ -224,7 +224,7 @@ def preset_identity(manifest: dict, pid: str | None) -> dict:
     ids = manifest.get("identities") or {}
     if iid and iid in ids:
         return ids[iid]
-    return {k: manifest.get(k) for k in ("name", "nickname", "summary", "fictional", "morphology")}
+    return {k: manifest.get(k) for k in ("name", "nickname", "summary", "fictional", "public_figure", "morphology")}
 
 
 # ---------- characters (identities) as logical containers (1.0) ----------

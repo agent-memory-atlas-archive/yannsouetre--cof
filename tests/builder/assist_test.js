@@ -251,12 +251,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   Object.assign(real.identity, { name: "Jeanne Exemple", given_name: "Jeanne", family_name: "Exemple", fictional: false, real_person_named: "Jeanne Exemple" });
   p = await open({ mode: "advanced" });
   await mock(p, real);
-  const ro = await automatic(p, "Ma voisine Jeanne Exemple, restauratrice à Nantes.", { images: true, answer: [/Oui, c'est une personne réelle/] });
+  const ro = await automatic(p, "Ma voisine Jeanne Exemple, restauratrice à Nantes.", { images: true, answer: [/Oui — personne réelle non publique/] });
   const rs = await p.evaluate(() => ({ fic: S.identities[S.defaultIdentity].fictional, gen: S.assets.filter(a => /trained/.test(a.digitalSourceType || "")).length, imp: S.perms.allowImpersonationOfRealPerson, creal: $("#c_real").value }));
   check(rs.fic === false && rs.imp === false && rs.gen === 0, "real person: asked, the identity marked real, no impersonation right, no generated likeness (even with « générer les images »)");
   check(/Personne réelle/.test(ro.consent || "") && rs.creal === "no", "real person: the builder's consent window, the consent fields of the Rights step left for the user");
   iss = await issues(p);
-  check(iss.some(i => /pas de consentement enregistré/.test(i)) && iss.some(i => /aucune image générée à sa ressemblance/.test(i)), "real person: the Checks say no consent is recorded");
+  check(iss.some(i => /personne réelle non publique.*ni joué ni exporté/.test(i)) && iss.some(i => /aucune image générée à sa ressemblance/.test(i)), "real person (non-public, the answer given): the Checks say it can be neither played nor exported without consent");
   await p.close(); await p.ctx.close();
   p = await open({ mode: "advanced" });
   await mock(p, real);

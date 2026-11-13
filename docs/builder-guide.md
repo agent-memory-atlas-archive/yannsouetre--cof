@@ -96,7 +96,8 @@ A file can group several characters: a duo, a team. Each variant and each preset
 ## 8. Rights and sensitive content
 
 - Rights are **closed by default**: you open what you allow (commercial use, redistribution, voice cloning, training…), per preset if needed.
-- **Real person**: consent is recommended, and required for nudity or intimate content.
+- **Real person** — « Fictional? » has three answers: **fictional**; **real non-public person** (consent required: without it the character is neither played nor exported — the .cof stays possible for personal use); **real public person**, declared by you (consent recommended: played and exported with a warning, as an embodiment — caricature, satire). It is your declaration; no tool verifies it. Always required: consent for nudity, intimate content, an image generated in their likeness or a voice; under 18, a real person is always non-public.
+- **« This is my original creation »**: after importing a card, a .charx or a Character.AI export, tick this box (at the top of the page) if the character is yours; otherwise its origin stays unknown.
 - **Under 18**: never nudity or intimate content in the preset.
 - Intimate content goes only in its "intimate" variant, kept apart and ignored by readers by default.
 

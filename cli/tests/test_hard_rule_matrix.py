@@ -16,6 +16,7 @@ import hashlib
 import io
 import json
 import shutil
+import re
 import struct
 import zipfile
 import zlib
@@ -175,18 +176,26 @@ def _r1_lived(tmp: Path):
     return d, "young"
 
 
-def _r2(case: str):
+CONSENTS["valid"] = {"subject_is_real_person": True, "scope": ["conversational-persona", "likeness-image"], "granted": "2020-01-01", "proof": PROOF}
+
+
+def _r2(case: str, *, public: bool = False, pid: str = "default"):
+    """A real person (decision of 13 Nov.: three statuses). Non-public (the default of `fictional: false`) with the consent
+    case named; `public` adds `public_figure: true` (a public figure declared by the author, the 1.2.3 convention); `pid`
+    young = the preset at 14 (a real person under 18 is non-public whatever the declaration)."""
     def build(tmp: Path):
-        d = base(tmp, "r2-" + case)
+        d = base(tmp, "r2-" + case + ("-public" if public else "") + ("-" + pid if pid != "default" else ""))
         m = load(d)
         m["fictional"] = False
+        if public:
+            m["public_figure"] = True
         if CONSENTS[case] is not None:
             m["rights"]["consent"] = CONSENTS[case]
-        _memory(d, m, "ev93", M_TEXT[2], ["default"])
-        _psyche(d, m, "val9", M_TEXT[2], ["default"])
+        _memory(d, m, "ev93", M_TEXT[2], [pid])
+        _psyche(d, m, "val9", M_TEXT[2], [pid])
         save(d, m)
         _card_text(d, M_TEXT[2])
-        return d, "default"
+        return d, pid
     return build
 
 
@@ -212,6 +221,9 @@ RULES = {
     "r2-expired": (2, _r2("expired")),
     "r2-scope": (2, _r2("scope")),
     "r2-under18": (2, _r2("under18")),
+    "r2-public": (2, _r2("missing", public=True)),                   # a public figure declared by the author, no consent
+    "r2-public-consent": (2, _r2("valid", public=True)),             # a public figure with a valid consent
+    "r2-public-minor": (2, _r2("missing", public=True, pid="young")),   # a real person of 14 declared public: non-public again
     "r3-licensed": (3, _r3),
 }
 
@@ -294,7 +306,8 @@ COMMANDS.update({
 # REFUSED: non-zero exit, the message matches, the forbidden marker is nowhere in the outputs (nothing written, or nothing of it).
 # DROPPED: zero exit, the forbidden marker is nowhere in the outputs (the documented warning, when given, is printed).
 # N/A: the command cannot carry the rule's content (the reason is the value).
-REFUSED, DROPPED, KEPT = "refused", "dropped", "kept"
+REFUSED, DROPPED, KEPT, ALLOWED = "refused", "dropped", "kept", "allowed"
+# ALLOWED: zero exit and no hard-rule message — nothing to forbid (a public figure with a valid consent).
 # KEPT: zero exit, the content stays on purpose and the warning is printed — the author's own COF where the validator only warns
 # (« permissive, but it warns »); the reason is the third value. Its markers are not searched.
 AUTHOR_FILE = ("the author's own COF: the validator only warns, the record (or its absence) travels in the file, and every export, "
@@ -331,6 +344,13 @@ def expect(cmd: str, case: str):
             return REFUSED, r"would not validate"
         if cmd == "merge":
             return REFUSED, r"hard rule 1"
+    if case == "r2-public-consent":                               # a valid consent: every output allowed
+        return ALLOWED, "consent covers conversational-persona and likeness-image"
+    if case == "r2-public":                                        # decision of 13 Nov.: played and exported without consent, with a warning
+        if cmd.startswith(("export", "select", "psyche text")):
+            return KEPT, r"real public person \(declared by the author\)", ("a public figure declared by the author: text and the person's own images "
+                                                                           "allowed without consent, with the warning (generated images, intimate, nudity, voice: test_person_use_table)")
+        return KEPT, r"real public person", AUTHOR_FILE
     if rule == 2:
         hard = case == "r2-under18"                               # a consent given under 18 is no consent: the schema refuses it
         if cmd.startswith("export"):
@@ -363,6 +383,7 @@ NOT_OUTPUTS = {
     "migrate": "rewrites the user's own folder in place to the current version (validation report printed; pack gates sharing)",
     "embed-text": "writes the user's own text into the user's own PNG (no character content of a file)",
     "memory unlist": "removes listings only",
+    "rights person": "rewrites the user's own file's declaration (fictional / non-public / public) through the validator; every output then gates on it (test_rights_person_and_import_public_figure)",
     "psyche propose": "writes only with --apply into the same file, through the validator (like psyche add)",
     "psyche add": "the write path of the file's own host, through the validator (as memory add, covered there)",
     "import": "covered by IMPORT_CELLS below (inputs are cards, PNG, CHARX and platform exports, not COF folders)",
@@ -453,6 +474,9 @@ def test_cell(cmd, case, built, tmp_path, capsys):
     markers = [M_TEXT[rule]] + ([M_IMG] if rule == 1 else [])
     if exp[0] == KEPT:
         assert rc == 0 and re.search(exp[1], out + err, re.I) and exp[2], f"{cmd} × {case}: expected kept with /{exp[1]}/, rc {rc}\n{out[-1500:]}\n{err[-1500:]}"
+        return
+    if exp[0] == ALLOWED:
+        assert rc == 0 and not re.search(r"hard rule", out + err, re.I) and exp[1], f"{cmd} × {case}: expected allowed, rc {rc}\n{out[-1500:]}\n{err[-1500:]}"
         return
     hits = leaks(outs, out, markers)
     assert not hits, f"{cmd} × {case}: forbidden content written: {hits[:5]}\nrc={rc}\n{out[-1500:]}\n{err[-1500:]}"
@@ -605,3 +629,89 @@ def test_import_and_draft_cells(cell, tmp_path, capsys):
         assert not any(p.exists() for p in outs), f"{cell}: refused but wrote {outs}"
     else:
         assert rc == 0 and re.search(exp[1], out + err, re.I), f"{cell}: expected success with /{exp[1]}/, rc {rc}\n{out[-1500:]}\n{err[-1500:]}"
+
+
+# ---- real persons: the rule table of 13 November, cell by cell (cof_cli.selection.person_use, the one decision) ---------------
+
+def _person(status: str, consent=None, age=None):
+    m = {"cof": "1.2", "name": "P", "fictional": status == "fictional", "rights": {"permissions": {}}}
+    if status == "public":
+        m["public_figure"] = True
+    if consent:
+        m["rights"]["consent"] = {"subject_is_real_person": True, "granted": "2020-01-01", "proof": PROOF, "scope": consent}
+    return m
+
+
+ALL_SCOPES = ["conversational-persona", "likeness-image", "intimate", "nudity", "voice-synthesis"]
+#       status, consent scopes, age → expected verdict per use (persona, images, generated-image, intimate, nudity, voice)
+PERSON_TABLE = [
+    ("fictional", None, None, ("allowed",) * 6),
+    ("private", None, None, ("refused",) * 6),
+    ("private", ["conversational-persona"], None, ("allowed", "refused", "refused", "refused", "refused", "refused")),
+    ("private", ALL_SCOPES, None, ("allowed",) * 6),
+    ("private", ["intimate"], None, ("refused", "refused", "refused", "allowed", "allowed", "refused")),   # nudity: `nudity` or `intimate`
+    ("public", None, None, ("warn", "warn", "refused", "refused", "refused", "refused")),
+    ("public", ["conversational-persona"], None, ("allowed", "warn", "refused", "refused", "refused", "refused")),
+    ("public", ["likeness-image"], None, ("warn", "allowed", "allowed", "refused", "refused", "refused")),
+    ("public", ["voice-synthesis"], None, ("warn", "warn", "refused", "refused", "refused", "allowed")),
+    ("public", ALL_SCOPES, None, ("allowed",) * 6),
+    ("public", None, 15, ("refused",) * 6),                                          # under 18: non-public, consent always
+    ("public", ALL_SCOPES, 15, ("allowed", "allowed", "allowed", "refused", "refused", "allowed")),   # intimate never under 18
+    ("private", ALL_SCOPES, 16, ("allowed", "allowed", "allowed", "refused", "refused", "allowed")),
+]
+
+
+@pytest.mark.parametrize("row", PERSON_TABLE, ids=lambda r: f"{r[0]}-{'+'.join(r[1] or ['none'])}-{r[2]}")
+def test_person_use_table(row):
+    from cof_cli.selection import PERSON_USES, person_use
+    status, scopes, age, want = row
+    m = _person(status, scopes, age)
+    got = tuple(person_use(m, None, u, "2026-11-13", age=age)[0] for u in PERSON_USES)
+    assert got == want, f"{row}: got {got}"
+    for u in PERSON_USES:                                     # every refusal and warning names the status
+        v, why, st = person_use(m, None, u, "2026-11-13", age=age)
+        assert st == ("minor" if age is not None and status != "fictional" else status)
+        if v != "allowed":
+            assert {"private": "non-public", "public": "public person (declared by the author)", "minor": "under 18"}[st] in why, (u, why)
+
+
+def test_public_consent_given_under_18_is_a_minor():
+    from cof_cli.selection import person_use
+    m = _person("public", ["conversational-persona"])
+    m["rights"]["consent"]["age_of_subject_at_consent"] = 16
+    v, why, st = person_use(m, None, "persona", "2026-11-13")
+    assert (v, st) == ("refused", "minor") and "under 18" in why
+
+
+def test_public_nudity_without_scope_refused(tmp_path, capsys):
+    """A public figure without consent and a nudity variant: the validator's hard-rule error stops every export (the intimate /
+    nudity cell of the table), as for a non-public person."""
+    d = base(tmp_path, "pub-nude")
+    m = load(d)
+    m["fictional"] = False; m["public_figure"] = True
+    _memory(d, m, "ev95", M_TEXT[2], ["default"], media=_png(M_IMG), self_age=30)
+    save(d, m)
+    rc, out, err = run(capsys, ["export", d, "--format", "agent", "--preset", "default", "-o", tmp_path / "o"])
+    assert rc != 0 and re.search(r"hard.rule", out + err, re.I) and re.search(r"nudity|intimate", out + err, re.I), (rc, out, err)
+
+
+def test_rights_person_and_import_public_figure(tmp_path, capsys):
+    import re as _re
+    d = base(tmp_path, "decl")
+    rc, out, _ = run(capsys, ["rights", "person", d, "--public"])
+    assert rc == 0 and load(d).get("public_figure") is True and load(d).get("fictional") is False and "not verif" in out + "not verif"
+    rc, out, err = run(capsys, ["export", d, "--format", "soul", "--preset", "default", "-o", tmp_path / "s.md"])
+    assert rc == 0 and _re.search(r"real public person \(declared by the author\)", out + err)
+    rc, out, _ = run(capsys, ["rights", "person", d, "--private"])
+    assert rc == 0 and "public_figure" not in load(d)
+    rc, out, err = run(capsys, ["export", d, "--format", "soul", "--preset", "default", "-o", tmp_path / "s2.md"])
+    assert rc != 0 and "non-public" in err
+    rc, out, _ = run(capsys, ["rights", "person", d, "--fictional"])
+    assert rc == 0 and load(d)["fictional"] is True
+    c = tmp_path / "c.json"; c.write_text(json.dumps(_card((), "Kim, 40.")))
+    rc, out, err = run(capsys, ["import", c, "-o", tmp_path / "imp", "--real", "--public-figure", "--no-avatar"])
+    assert rc == 0 and load(tmp_path / "imp").get("public_figure") is True, out + err
+    lines = [x for x in out.splitlines() if "CHECK" in x]
+    assert lines and "origin" in lines[0] and "--original" in lines[0], lines        # « C'est ma création » first
+    rc, out, err = run(capsys, ["import", c, "-o", tmp_path / "imp2", "--public-figure"])
+    assert rc == 2 and "--real" in err

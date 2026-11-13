@@ -96,7 +96,8 @@ Un fichier peut regrouper plusieurs personnages : un duo, une équipe. Chaque d�
 ## 8. Droits et contenus sensibles
 
 - Les droits sont **fermés par défaut** : vous ouvrez ce que vous autorisez (usage commercial, redistribution, clonage de voix, entraînement…), au besoin preset par preset.
-- **Personne réelle** : le consentement est recommandé, et obligatoire pour la nudité ou le contenu intime.
+- **Personne réelle** — « Fictif ? » a trois réponses : **fictif** ; **personne réelle non publique** (consentement requis : sans lui, elle n'est ni jouée ni exportée — le .cof reste possible pour un usage personnel) ; **personne réelle publique**, déclarée par vous (consentement recommandé : jouée et exportée avec un avertissement, comme une incarnation — caricature, satire). C'est votre déclaration, aucun outil ne la vérifie. Toujours obligatoire : le consentement pour la nudité, le contenu intime, une image générée à sa ressemblance ou une voix ; en dessous de 18 ans, une personne réelle est toujours non publique.
+- **« C'est ma création originale »** : après l'import d'une carte, d'un .charx ou d'un export Character.AI, cochez cette case (en haut de la page) si le personnage est le vôtre ; sinon son origine reste inconnue.
 - **Moins de 18 ans** : jamais de nudité ni de contenu intime dans le preset.
 - Le contenu intime va uniquement dans sa déclinaison « intime », isolée et ignorée par défaut par les lecteurs.
 

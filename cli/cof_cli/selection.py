@@ -431,17 +431,17 @@ def owner_record(manifest: dict, iid: str | None, *, fallback_root: bool = True)
     ids = manifest.get("identities") or {}
     root_consent = (manifest.get("rights") or {}).get("consent") if isinstance(manifest.get("rights"), dict) else None
     if not isinstance(ids, dict) or not ids:
-        return {"fictional": manifest.get("fictional"), "consent": root_consent}
+        return {"fictional": manifest.get("fictional"), "consent": root_consent, "public_figure": manifest.get("public_figure")}
     ident = ids.get(iid) if isinstance(iid, str) else None
     if isinstance(ident, dict):
         own = ident.get("consent")
         if own is None and len(ids) == 1:
             own = root_consent
-        return {"fictional": ident.get("fictional"), "consent": own}
+        return {"fictional": ident.get("fictional"), "consent": own, "public_figure": ident.get("public_figure")}
     if not fallback_root:
         return None
     if isinstance(manifest.get("fictional"), bool):
-        return {"fictional": manifest["fictional"], "consent": root_consent}
+        return {"fictional": manifest["fictional"], "consent": root_consent, "public_figure": manifest.get("public_figure")}
     return UNRESOLVED
 
 
@@ -513,6 +513,84 @@ def consent_problem(manifest: dict, iid: str | None, need, today: str | None = N
     return None
 
 
+# ---- real persons: three statuses, one decision (decision of 13 Nov. 2026, SPEC § 9.2) ---------------------------------------
+# The identity sheet's « Fictif ? » has three answers: fictional; a real NON-PUBLIC person (consent required — the default
+# whenever `fictional: false` and nothing says public); a real PUBLIC person, declared by the author (consent recommended).
+# Format 1.2 has no field for the third: the 1.2.3 tools write `public_figure: true` on the same record as `fictional` (the
+# identity, or the root of a single-character file) — an extra key the 1.2 schemas accept and every reader keeps
+# (docs/IMPLEMENTING.md « Real persons »; a first-class field in format 1.3). No tool can verify it: the author is responsible.
+
+PERSON_USES = ("persona", "images", "generated-image", "intimate", "nudity", "voice")
+USE_SCOPES = {"persona": ["conversational-persona"], "images": ["likeness-image"], "generated-image": ["likeness-image"],
+              "intimate": ["intimate"], "nudity": ["nudity"], "voice": ["voice-synthesis"]}
+ALLOWED, WARN, REFUSED = "allowed", "warn", "refused"
+PERSON_LABEL = {"private": "a real non-public person", "public": "a real public person (declared by the author)",
+                "minor": "a real person under 18"}
+
+
+def person_status(manifest: dict, iid: str | None, *, fallback_root: bool = True, age=None) -> str | None:
+    """`fictional`, `public`, `private` (real, not declared public — the default), `minor` (real and under 18: the stated or
+    apparent `age` given by the caller, or else a consent given under 18 — always treated as non-public), `unresolved`
+    (PA-06), or None (`fallback_root=False` and the id is not a character of the file: a person named in a memory)."""
+    rec = owner_record(manifest, iid, fallback_root=fallback_root)
+    if rec is None:
+        return None
+    if rec == UNRESOLVED:
+        return "unresolved"
+    if rec.get("fictional") is not False:
+        return "fictional"
+    a = _num(age) if age is not None and not isinstance(age, bool) else None
+    c = rec.get("consent")
+    if a is None and isinstance(c, dict) and c.get("age_of_subject_at_consent") is not None:
+        ac = _num(c["age_of_subject_at_consent"])
+        if ac is not None and ac < ADULT:
+            return "minor"
+    if a is not None and a < ADULT:
+        return "minor"
+    return "public" if rec.get("public_figure") is True else "private"
+
+
+def person_use(manifest: dict, iid: str | None, use: str, today: str | None = None, *, fallback_root: bool = True, age=None) -> tuple[str, str | None, str | None]:
+    """The one decision on a real person (decision of 13 Nov.): (verdict, reason, status) for `use` — `persona` (a
+    conversation persona, any text export, select, the player), `images` (the person's own images written into an export),
+    `generated-image` (an image generated from the person's likeness), `intimate`, `nudity`, `voice`. Verdict `allowed`
+    (reason None), `warn` (allowed, the reason is the warning to show) or `refused` (the reason says why, naming the status).
+    Fictional: allowed (the other rules still apply). Non-public or under 18: each use needs its consent scope (a valid
+    consent as `consent_problem` defines it); intimate content and nudity of a real person under 18: never. Public (declared
+    by the author): `persona` and `images` allowed without consent, with a warning; a generated image, intimate content,
+    nudity and a voice need their scope like a non-public person."""
+    if use not in USE_SCOPES:
+        raise ValueError(f"unknown use: {use}")
+    st = person_status(manifest, iid, fallback_root=fallback_root, age=age)
+    if st in (None, "fictional"):
+        return ALLOWED, None, st
+    if st == "unresolved":
+        return REFUSED, consent_problem(manifest, iid, USE_SCOPES[use], today, fallback_root=fallback_root), st
+    label = PERSON_LABEL[st]
+    if st == "minor" and use in ("intimate", "nudity"):
+        return REFUSED, f"{label}: intimate content and nudity never (hard rules 1 and 2), whatever the consent", st
+    if use == "nudity":                                   # SPEC § 9.2: a nudity variant needs `nudity` or `intimate`
+        p = consent_problem(manifest, iid, ["nudity"], today, fallback_root=fallback_root)
+        if p and consent_problem(manifest, iid, ["intimate"], today, fallback_root=fallback_root) is None:
+            p = None
+    else:
+        p = consent_problem(manifest, iid, USE_SCOPES[use], today, fallback_root=fallback_root)
+    if p is None:
+        return ALLOWED, None, st
+    why = p.replace("a real person", label, 1) if p.startswith("a real person") else f"{label}: {p}"
+    if st == "public" and use in ("persona", "images"):
+        what = "played" if use == "persona" else "shown with their own images"
+        return WARN, (f"{why} — {what} as the author declared a public figure (not verifiable): an embodiment (caricature, satire), "
+                      "not the person's own words; the author is responsible (SPEC § 9.2)"), st
+    return REFUSED, why, st
+
+
+def person_line(status: str | None) -> str:
+    """The status line a host shows and writes (exports, transcripts): '' for a fictional character."""
+    return {"private": "Real person (not public)", "public": "Real public person (declared by the author, not verified)",
+            "minor": "Real person under 18"}.get(status or "", "")
+
+
 def _consent_expired(manifest: dict, iid: str | None, today: str | None) -> bool:
     """Kept for callers of 1.2.3 before the review: the consent is expired or its `expires` does not parse."""
     p = consent_problem(manifest, iid, [], today)
@@ -559,9 +637,12 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
     young = young_preset(manifest, pid)
     out_of_reach = lived_out_of_reach(manifest, mem, pid)
     owner = preset_owner(manifest, pid)
-    owner_problem = consent_problem(manifest, owner, ["conversational-persona"], today)
+    owner_verdict, owner_why, person = person_use(manifest, owner, "persona", today, age=safety_age)
+    owner_problem = owner_why if owner_verdict == REFUSED else None
     if owner_problem:
         warnings.append(f"hard rule 2: {owner_problem} — nothing is selected")
+    elif owner_verdict == WARN:                                   # a public figure without consent: selectable, the host shows this
+        warnings.append(f"real person: {owner_why}")
 
     # 1. eligibility: the preset's lists, filtered by rules that are never weighted away ----------------------------
     universe: list[tuple[str, str]] = [("psyche", v) for v in slots.get("psyche") or []] + [("memories", v) for v in slots.get("memories") or []]
@@ -588,7 +669,8 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
             excluded[key] = "consent"; continue                   # a real person played without (valid) consent: nothing
         if cat == "memories":                                     # another real person named in the memory (filter 2, CB-23)
             named_real = [w.get("identity") for w in node.get("who") or [] if isinstance(w, dict) and w.get("identity") not in (None, "self", owner)]
-            if any(consent_problem(manifest, i, ["conversational-persona"], today, fallback_root=False) for i in named_real if isinstance(i, str)):
+            verdicts = [(i, person_use(manifest, i, "persona", today, fallback_root=False)[0]) for i in named_real if isinstance(i, str)]
+            if any(v == REFUSED for _, v in verdicts):
                 excluded[key] = "consent"; continue
         if node.get("visibility") == "personal" and not personal:
             excluded[key] = "personal"; continue
@@ -783,12 +865,18 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
             selected.append({"category": cat, "id": v, "kind": it["kind"], "label": it["label"], "score": it["score"],
                              "features": it["features"], "hits": it["_hits"], "reason": reasons[f"{cat}/{v}"], "cost": it["cost"]})
     ranking = [{"category": items[k]["category"], "id": items[k]["id"], "score": items[k]["score"]} for k in sorted(items, key=canon)]
+    named = sorted({w.get("identity") for v in ms for w in (mem.get(v) or {}).get("who") or []
+                    if isinstance(w, dict) and isinstance(w.get("identity"), str) and w.get("identity") not in ("self", owner)})
+    for i in named:                                               # a public figure named in a selected memory, without consent
+        v, why, _ = person_use(manifest, i, "persona", today, fallback_root=False)
+        if v == WARN:
+            warnings.append(f"real person named in the selected memories ({i}): {why}")
     return {"preset": pid, "now": nw.as_dict(), "budget": {"value": budget, "unit": budget_unit, "used": used, "over": over},
             "temperature": temperature, "seed": seed if temperature > 0 else None, "weights": W, "period_cap": period_cap,
             "filters": {"personal": personal, "keep_secrets": keep_secrets, "host_acts": host_acts, "allow_explicit": allow_explicit,
                         "unknown_age_minor": unknown_age_minor, "safety_age": safety_age},
             "selected": selected, "psyche": ps, "memories": ms, "ranking": ranking,
-            "excluded": dict(sorted(excluded.items())), "warnings": warnings}
+            "excluded": dict(sorted(excluded.items())), "warnings": warnings, "person": person}
 
 
 def _recency(kind: str | None, node: dict, nw: Now, birth: float | None) -> float | None:

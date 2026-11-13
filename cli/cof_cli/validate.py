@@ -268,6 +268,29 @@ def strict_json(text: str):
     return json.loads(text, parse_constant=_no_constant)
 
 
+
+def _person_warnings(rep, who: str, rec: dict, consent) -> None:
+    """Real persons, three statuses (decision of 13 Nov. 2026; `public_figure: true` = a public figure declared by the
+    author, the 1.2.3 tooling convention of docs/IMPLEMENTING.md « Real persons »): what validation says — never an error,
+    a real person stays possible (SPEC § 9.2)."""
+    pf = rec.get("public_figure")
+    if pf is not None and not isinstance(pf, bool):
+        rep.warnings.append(f"{who}: public_figure is {json.dumps(pf)[:30]} — only true declares a public figure; read as a non-public person")
+    if rec.get("fictional") is not False:
+        if pf is True:
+            rep.warnings.append(f"{who}: public_figure is true on a fictional character — ignored (it only qualifies a real person)")
+        return
+    if consent:
+        return
+    if pf is True:
+        rep.warnings.append(f"{who}: real public person (declared by the author, not verifiable) without a consent record — playable and "
+                            "exportable with a warning (an embodiment: caricature, satire); images generated from their likeness, intimate "
+                            "content, nudity and a synthetic voice still need their consent scopes; the author is responsible (SPEC § 9.2)")
+    else:
+        rep.warnings.append(f"{who}: real non-public person without a consent record — fine for personal use (the author is responsible); "
+                            "without a valid consent covering 'conversational-persona' it can be neither played nor exported (hard rule 2) — "
+                            "a public figure is declared with `cof rights person --public`")
+
 def validate_dir(src: Path, rep: Report, *, recompute: bool = True) -> dict:
     _SRC_ROOT[:] = [src]
     mpath = src / "manifest.json"
@@ -331,8 +354,7 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True) -> dict:
                 if json.dumps(ids[di].get(k), sort_keys=True) != json.dumps(manifest.get(k), sort_keys=True):
                     rep.errors.append(f"the root must mirror the default identity ({k} differs)")
             for iid, ident in ids.items():
-                if ident.get("fictional") is False and not ident.get("consent"):
-                    rep.warnings.append(f"identities.{iid}: real person without a consent record — fine for personal use; required in principle for a private person, and strongly recommended before sharing or selling the file (the author is responsible)")
+                _person_warnings(rep, f"identities.{iid}", ident, ident.get("consent") or (manifest.get("rights") or {}).get("consent") if len(ids) == 1 else ident.get("consent"))
                 dpi = ident.get("default_preset")
                 if dpi and dpi not in (manifest.get("presets") or {}):
                     rep.errors.append(f"identities.{iid}.default_preset: unknown preset {dpi}")
@@ -343,15 +365,16 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True) -> dict:
         did = manifest.get("default_identity") or next(iter(ids), None)
         if (ids.get(did) or {}).get("consent") != manifest["rights"]["consent"] and len(ids) > 1:
             rep.errors.append(f"rights.consent must be a copy of identities.{did}.consent (the default character's record) — in a cast each character's consent lives in identities.<id>.consent")
-    for iid, ident in ({**ids} if ids else {None: {k: manifest.get(k) for k in ("fictional",)} | {"consent": (manifest.get("rights") or {}).get("consent")}}).items():
+    for iid, ident in ({**ids} if ids else {None: {k: manifest.get(k) for k in ("fictional", "public_figure")} | {"consent": (manifest.get("rights") or {}).get("consent")}}).items():
         if (ident or {}).get("fictional") is False:
+            rp = "real public person (declared by the author)" if (ident or {}).get("public_figure") is True else "real non-public person"
             perms = identity_rights(manifest, iid).get("permissions") or {}
             own = (ident or {}).get("consent")
             if own is None and (not ids or (len(ids) == 1 and iid == (manifest.get("default_identity") or next(iter(ids), None)))):
                 own = (manifest.get("rights") or {}).get("consent")      # single character: the root record is its record
             scope = (own or {}).get("scope") or []
             if perms.get("allowVoiceCloning") and "voice-synthesis" not in scope:
-                rep.warnings.append(f"{'identities.' + iid if iid else 'rights'}: allowVoiceCloning is true for a real person but the consent scope does not include 'voice-synthesis' — record that consent before letting others clone the voice")
+                rep.warnings.append(f"{'identities.' + iid if iid else 'rights'}: allowVoiceCloning is true for a real person but the consent scope does not include 'voice-synthesis' (a voice of a real person, public or not, needs it) — record that consent before letting others clone the voice")
             who = 'identities.' + iid if iid else 'rights'
             need: dict[str, list[str]] = {}
             for cat, e in (manifest.get("elements") or {}).items():
@@ -371,20 +394,20 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True) -> dict:
                     if rv.get("nudity") is True and k != "intimate" and not ({"nudity", "intimate"} & set(scope)):
                         need.setdefault("nudity", []).append(f"{cat}.{vid}")
             for sc, where in need.items():
-                msg = f"{who}: real person — {', '.join(where[:3])}{'…' if len(where) > 3 else ''} need(s) consent scope '{sc}'"
+                msg = f"{who}: {rp} — {', '.join(where[:3])}{'…' if len(where) > 3 else ''} need(s) consent scope '{sc}'"
                 (rep.errors if sc in ("intimate", "nudity") else rep.warnings).append(msg + (" — nudity or intimate content of a real person (public or private) is never allowed without their explicit consent" if sc in ("intimate", "nudity") else ""))
             if (perms.get("allowTraining") or "none") != "none" and "training" not in scope:
-                rep.warnings.append(f"{who}: real person — allowTraining is {perms.get('allowTraining')} but the consent scope does not include 'training'")
+                rep.warnings.append(f"{who}: {rp} — allowTraining is {perms.get('allowTraining')} but the consent scope does not include 'training'")
             asc = (own or {}).get("age_of_subject_at_consent") if isinstance(own, dict) else None
             if isinstance(asc, (int, float)) and not isinstance(asc, bool) and asc < 18:     # hard rule 2: never overridable (1.2.3)
-                rep.errors.append(f"{who}: real person — a consent given under 18 (age_of_subject_at_consent {asc:g}) is not admissible")
+                rep.errors.append(f"{who}: {rp} — a consent given under 18 (age_of_subject_at_consent {asc:g}) is not admissible")
             exp_ = (own or {}).get("expires") if isinstance(own, dict) else None
             if exp_ is not None:                                  # an expired consent is no consent: exports, select, player refuse (1.2.3)
                 from datetime import date as _d
                 from .selection import consent_date
                 cd = consent_date(exp_)
                 if cd is None or cd < _d.today().isoformat()[:len(cd)]:
-                    rep.warnings.append(f"{who}: real person — the consent expired ({exp_}) — every export, `cof select` and the player refuse it until a new consent is recorded")
+                    rep.warnings.append(f"{who}: {rp} — the consent expired ({exp_}) — every export, `cof select` and the player refuse it until a new consent is recorded")
 
     # asset ids unique, files present
     seen = set()
@@ -586,8 +609,8 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True) -> dict:
     for cwhere, cobj in [("rights.consent", (manifest.get("rights", {}) or {}).get("consent")), *[(f"identities.{i}.consent", (x or {}).get("consent")) for i, x in ids.items()]]:
         if isinstance(cobj, dict):
             validate_subfile(cobj, "consent", rep, cwhere)
-    if manifest.get("fictional") is False and not (manifest.get("rights", {}) or {}).get("consent"):
-        rep.warnings.append("non-fictional character without rights.consent — the author is responsible for the use of a real person's likeness; consent is required in principle for a private person and strongly recommended before any public or commercial sharing")
+    if not ids:
+        _person_warnings(rep, "rights", manifest, (manifest.get("rights", {}) or {}).get("consent"))
 
     for vid, v in ((elements.get("personality") or {}).get("variants") or {}).items():
         if v.get("kind") == "description" and not (v.get("text") or "").strip():

@@ -78,7 +78,7 @@ def identity_view(manifest: dict, pid: str | None, iid: str | None = None) -> di
         iid = presets[pid].get("identity") or manifest.get("default_identity")
     base = dict((manifest.get("identities") or {}).get(iid or "", {}) or {})
     if not base:                                   # a root-only 1.0 file: the character's record is the root copy (SPEC § 2.1)
-        base = {k: manifest[k] for k in ("name", "nickname", "summary", "fictional", "morphology", "language", "rights") if k in manifest}
+        base = {k: manifest[k] for k in ("name", "nickname", "summary", "fictional", "public_figure", "morphology", "language", "rights") if k in manifest}
     base.update(identity_override(manifest, pid))
     return base
 
