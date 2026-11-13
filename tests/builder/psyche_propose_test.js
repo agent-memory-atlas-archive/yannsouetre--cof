@@ -73,15 +73,22 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* ---- no gateway: it says so, offers the paste ---- */
   await page.click("#psyList [data-ppropose]"); await page.waitForTimeout(200);
   let d = await dlg();
-  check(d.on && /cof psyche propose/.test(d.body) && !d.buttons.includes("Envoyer à l'IA") && d.buttons.includes("Relire le JSON collé"), "without a gateway: the dialog says so, offers the paste, no « send » button");
+  check(d.on && /cof psyche propose/.test(d.body) && /Aucune IA n'est configurée/.test(d.body) && !d.buttons.includes("Envoyer à l'IA") && d.buttons.includes("Relire le JSON collé"), "without an AI setting: the dialog says so (⚙ Paramétrage), offers the paste, no « send » button");
   await press("Annuler"); check(await nodes() === 23, "cancel: still 23 nodes");
 
   /* ---- the stubbed gateway ---- */
   const BASE = "https://gateway.stub.test/v1"; let sent = null;
   await page.route(BASE + "/chat/completions", async route => { sent = JSON.parse(route.request().postData()); sent.auth = route.request().headers()["authorization"]; await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ choices: [{ message: { role: "assistant", content: "Voici la proposition :\n```json\n" + JSON.stringify(FIXTURE) + "\n```" } }] }) }); });
-  await page.evaluate(() => go("checks")); await setE("#ai_url", BASE + "/"); await setE("#ai_key", "sk-test"); await setE("#ai_model", "stub-model"); await page.evaluate(() => go("psyche")); await page.waitForTimeout(200);
+  /* the gateway is set where every AI call of the builder is set: ⚙ Paramétrage (COFAI.settings) — « Modèle local » = any OpenAI-compatible endpoint */
+  await page.evaluate(() => go("checks")); check(await page.evaluate(() => /Aucune IA n'est configurée/.test(document.getElementById("cohAi").textContent) && !!document.querySelector("#cohAi [data-aiopen]") && !document.getElementById("ai_url") && !document.getElementById("ai_key")), "Checks step: no endpoint / key fields of its own; one line and the button that opens ⚙ Paramétrage");
+  await page.evaluate(() => { document.getElementById("cohAi").closest("details").open = true; }); await page.click("#cohAi [data-aiopen]"); await page.waitForSelector("#dlg.on .aipanel");
+  await page.selectOption("#dlg [data-ai=provider]", "local"); await page.fill("#dlg [data-ai=baseUrl]", BASE + "/"); await page.fill("#dlg [data-ai=model]", "stub-model"); await page.fill("#dlg [data-ai=key]", "sk-test");
+  check(await page.evaluate(() => /pas un service à part/.test(document.querySelector("#dlg .aiadv").textContent)), "the panel says under « Avancé » that the coherence gateway is an OpenAI-compatible endpoint, not a separate service");
+  await page.click("#dlg .dbtns .primary"); await page.waitForTimeout(100);
+  check(await page.evaluate(() => /stub-model/.test(document.getElementById("cohAi").textContent)), "the Checks step now names the AI in use");
+  await page.evaluate(() => go("psyche")); await page.waitForTimeout(200);
   await page.click("#psyList [data-ppropose]"); await page.waitForTimeout(200);
-  d = await dlg(); check(d.buttons.includes("Envoyer à l'IA") && /stub-model/.test(d.body), "with a gateway: model and URL shown, « send » offered");
+  d = await dlg(); check(d.buttons.includes("Envoyer à l'IA") && /stub-model/.test(d.body), "with the AI set in ⚙ Paramétrage: provider and model shown, « send » offered");
   await page.selectOption("#dlg [data-pppreset]", "fr-agent"); await press("Envoyer à l'IA");
   await page.waitForFunction(() => document.querySelectorAll("#dlg [data-ppick]").length > 0, null, { timeout: 10000 });
   const b = JSON.parse(sent.messages[1].content.slice(sent.messages[1].content.lastIndexOf("\n") + 1));   /* the prompt, then the bundle as one JSON line */
@@ -257,6 +264,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await page.click("#psyList [data-ppsoul]"); await page.waitForTimeout(200); d = await dlg();
   check(/心理からテキスト/.test(d.title) && d.buttons.includes("カードの「性格」欄に追記"), "ja: the inverse dialog is translated"); await press("閉じる").catch(async () => { await page.keyboard.press("Escape"); });
   await page.evaluate(() => setLang("fr"));
+  /* the coherence check of the Checks step goes to the same AI (text and the preset's images, one request) */
+  await page.unroute(BASE + "/chat/completions"); let coh = null;
+  await page.route(BASE + "/chat/completions", async route => { coh = JSON.parse(route.request().postData()); coh.auth = route.request().headers()["authorization"]; await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ model: "stub-model", choices: [{ message: { role: "assistant", content: '{"score":77,"issues":[{"severity":"minor","check":"style","elements":[],"message":"stub remark"}]}' } }] }) }); });
+  await page.evaluate(() => { go("checks"); document.getElementById("cohAi").closest("details").open = true; }); await page.click("#btnAI");
+  await page.waitForFunction(() => /77\/100/.test(document.getElementById("aiStatus").textContent), null, { timeout: 15000 }).catch(() => { });
+  check(!!coh && coh.model === "stub-model" && coh.auth === "Bearer sk-test" && Array.isArray(coh.messages[1].content) && coh.messages[1].content.some(c => c.type === "image_url") && /77\/100/.test(await page.textContent("#aiStatus")), "the coherence check: the provider, model and key of ⚙ Paramétrage, text and images in one request, the score shown");
   check(!errors.length, "no page errors" + (errors.length ? ": " + errors.join(" | ") : ""));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "FAILURES"); process.exit(ok ? 0 : 1);

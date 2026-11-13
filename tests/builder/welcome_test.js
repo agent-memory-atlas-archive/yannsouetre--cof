@@ -1,13 +1,16 @@
 #!/usr/bin/env node
-/* Builder (COF 1.2.3) — the welcome window (maquette accueil-builder, decided by Yann on 12 November) and the renamed modes.
-   Shown at every opening; focus on « Vide », Tab kept inside, Escape and × close it as « Vide » in the current mode, Enter on
-   « Vide » too; the mode switch (simple / advanced) and the header's refusal window for a file the simple mode cannot show; the
-   assisted and automatic doors call openAssistedCreation (phase 2) and say « bientôt »; « Ne plus afficher au démarrage » is
-   remembered; ?nowelcome and #nowelcome skip it; the 🏠 header button reopens it; any file opened or imported closes it (the
-   open input, a drop on the window, a Character.AI export through the existing import, a PNG card in simple mode); « Vide »
-   on a started character asks before starting again; six languages, light and dark, no horizontal scroll at 390 px; the header
-   stays on one line at 1440 px; the header button reads « Mode simple / Mode avancé » in the six languages; the old stored mode
-   (localStorage cof-mode = easy) still opens the simple mode. Screenshots in <work-dir>/shots.
+/* Builder (COF 1.2.3) — the welcome SCREEN (decided by Yann on 13 November: a full screen, not a popup) and the renamed modes.
+   Shown at every opening, the builder's form NOT behind it (header, form, footer inert; opaque background); its own top bar: language,
+   light / dark, ⚙ Paramétrage. Step 1: Créer (« Un personnage », « Un agent » greyed « bientôt · version 1.3 »), Ouvrir un .cof (the drop
+   zone as tall as the two create choices), Importer. Step 2 after « Un personnage » (« ← Retour » goes back): Personnel (preselected) or
+   Pro (greyed, 1.3); Manuel → Mode simple / Mode avancé (the stored mode, else simple) and « Commencer »; Assisté / Automatique → without a
+   usable AI setting, the line that says to configure the API with ⚙ Paramétrage and the button that opens the single settings panel.
+   Keyboard: focus on « Un personnage », Tab kept inside, Escape = back (step 2) or continue with the form (step 1). « Ne plus afficher au
+   démarrage »; ?nowelcome / #nowelcome skip it, ?welcome forces it; any file opened or imported goes straight in. Inside the builder: no
+   « Ouvrir un .cof » in the header, 🏠 asks first when work is in progress (« Construire d'abord » / « Revenir à l'accueil »), the same
+   confirmation for a .cof dropped on a builder that holds work; the mode button left of the right-hand group, the group does not move
+   when the mode changes; ⚙ Paramétrage = the only AI form of the page (no other key field). Six languages, light and dark, no horizontal
+   scroll at 390 px, the header on one line at 1440 px. Screenshots in <work-dir>/shots.
    Usage: node tests/builder/welcome_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
 const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -42,56 +45,101 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   const on = p => p.evaluate(() => !!document.getElementById("welcome")?.classList.contains("on"));
   const focusIn = p => p.evaluate(() => !!document.activeElement?.closest("#welcome"));
 
-  /* 1. at opening, keyboard */
+  const step = p => p.evaluate(() => document.querySelector("#welcome.on .wstep")?.dataset.wstep || "");
+  const toCreate = async p => { await p.click("#welcome [data-wtype=character]"); await p.waitForSelector("#welcome .wstep[data-wstep=create]"); };
+
+  /* 1. at opening: a screen, keyboard */
   let p = await open();
-  check(await on(p), "shown at the opening of the builder");
-  check(await p.evaluate(() => document.activeElement?.dataset?.wcreate === "empty"), "focus on « Vide » (Enter = the empty form)");
+  check(await on(p) && await step(p) === "start", "shown at the opening of the builder, step 1");
+  check(await p.evaluate(() => { const w = document.getElementById("welcome"), cs = getComputedStyle(w); const r = w.getBoundingClientRect(); return r.width === innerWidth && r.height === innerHeight && !/rgba\(.*, 0\.\d+\)|transparent/.test(cs.backgroundColor) && cs.backdropFilter === "none" && document.querySelector("header").inert && document.querySelector("main").inert && document.getElementById("easy").inert; }), "a full screen: opaque background, no blur, the builder's header, form and footer inert behind it");
+  check(await p.evaluate(() => { const t = document.querySelector("#welcome .wtop"); return !!t && !!t.querySelector("[data-wlang]") && !!t.querySelector("[data-wtheme]") && !!t.querySelector("[data-aiopen]") && !t.querySelector("[data-wmode]") && !document.querySelector("#welcome [data-wmode]") && !/Guide|complétude|📦/.test(t.textContent); }), "its own top bar: language, light / dark, ⚙ Paramétrage only (no mode toggle, no guide, score or size)");
+  check(await p.evaluate(() => document.activeElement?.dataset?.wtype === "character"), "focus on « Un personnage »");
   check(await p.evaluate(() => { const w = document.getElementById("welcome"); return w.getAttribute("role") === "dialog" && w.getAttribute("aria-modal") === "true" && !!document.getElementById(w.getAttribute("aria-labelledby")); }), "role=dialog, aria-modal, labelled by its title");
+  const geo = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const c = r("[data-wtype=character]"), a = r("[data-wtype=agent]"), d = r("#welcome .wdrop"); return { c: Math.round(c.height), a: Math.round(a.height), span: Math.round(a.bottom - c.top), drop: Math.round(d.height), top: Math.round(d.top - c.top) }; });
+  check(Math.abs(geo.c - geo.a) <= 2 && Math.abs(geo.drop - geo.span) <= 3 && Math.abs(geo.top) <= 3, "« Un personnage » and « Un agent » the same size; the drop zone as tall as the two together (" + JSON.stringify(geo) + ")");
+  check(await p.evaluate(() => { const a = document.querySelector("[data-wtype=agent]"); return a.classList.contains("later") && a.getAttribute("aria-disabled") === "true" && /bientôt/i.test(a.textContent) && /version 1\.3/.test(a.textContent); }), "« Un agent » greyed, « bientôt », says « version 1.3 »");
+  await p.click("[data-wtype=agent]", { force: true }); check(await step(p) === "start" && /1\.3/.test(await p.textContent("#welcome .door.create .wsoon")), "« Un agent » does not go further: a note says 1.3");
   let inside = true; for (let i = 0; i < 30; i++) { await p.keyboard.press("Tab"); inside = inside && await focusIn(p); }
   for (let i = 0; i < 8; i++) { await p.keyboard.press("Shift+Tab"); inside = inside && await focusIn(p); }
-  check(inside, "Tab and Shift+Tab stay inside the window (focus trap)");
+  check(inside, "Tab and Shift+Tab stay inside the screen");
+  await p.focus("[data-wtype=character]"); await p.keyboard.press("Enter"); await p.waitForTimeout(100);
+  check(await step(p) === "create" && await p.evaluate(() => document.activeElement?.id === "wcTitle"), "Enter on « Un personnage »: step 2, focus on its title");
+  const s2 = await p.evaluate(() => ({ back: !!document.querySelector("#welcome [data-wback]"), pers: document.querySelector("[data-wuse=personal]").getAttribute("aria-pressed"), pro: [document.querySelector("[data-wuse=pro]").classList.contains("later"), document.querySelector("[data-wuse=pro]").getAttribute("aria-disabled"), /bientôt · 1\.3/i.test(document.querySelector("[data-wuse=pro]").textContent)], hows: [...document.querySelectorAll("[data-whow]")].map(b => b.dataset.whow + ":" + b.getAttribute("aria-pressed")).join(","), modes: [...document.querySelectorAll("#welcome [data-wmode]")].map(b => b.dataset.wmode + ":" + b.getAttribute("aria-pressed")).join(","), start: document.querySelector("[data-wstart]")?.textContent }));
+  check(s2.back && s2.pers === "true" && s2.pro.join() === "true,true,true", "step 2: « ← Retour », « Personnel » preselected, « Pro » greyed « bientôt · 1.3 »");
+  check(s2.hows === "manual:true,assisted:false,automatic:false" && s2.modes === "easy:true,advanced:false" && s2.start === "Commencer", "Manuel preselected, then Mode simple (none stored) / Mode avancé and « Commencer » (" + s2.modes + ")");
+  await p.click("[data-wuse=pro]", { force: true }); check(await p.evaluate(() => document.querySelector("[data-wuse=personal]").getAttribute("aria-pressed") === "true" && /1\.3/.test(document.querySelector("#welcome .wq .wsoon").textContent)), "« Pro » cannot be chosen: a note says 1.3");
+  await p.click("[data-whow=assisted]");
+  const noai = await p.evaluate(() => ({ modes: document.querySelectorAll("#welcome [data-wmode]").length, line: document.querySelector("#welcome .wnoai")?.textContent || "", btn: !!document.querySelector("#welcome .wnoai [data-aiopen]"), dis: document.querySelector("[data-wstart]").disabled }));
+  check(noai.modes === 0 && /Aucune IA n'est configurée/.test(noai.line) && /⚙ Paramétrage/.test(noai.line) && /en haut à droite/.test(noai.line) && noai.btn && noai.dis, "Assisté without an AI setting: no simple / advanced choice, the line says to configure the API with ⚙ Paramétrage at the top right, a button, « Continuer » disabled");
+  await p.click("#welcome .wnoai [data-aiopen]"); await p.waitForSelector("#dlg.on .aipanel");
+  check(await p.evaluate(() => /Paramétrage/.test(document.querySelector("#dlg.on h3").textContent) && !!document.querySelector("#dlg [data-ai=provider]") && !!document.querySelector("#dlg [data-aitest]") && /jamais dans le fichier/.test(document.querySelector("#dlg .alock").textContent)), "the button opens the single settings panel (provider, « Tester la connexion », the key never goes into the file)");
+  await p.selectOption("#dlg [data-ai=provider]", "openai"); check(await p.evaluate(() => !!document.querySelector("#dlg [data-ai=key]") && /Se souvenir sur cet appareil/.test(document.querySelector("#dlg .arem").textContent)), "per provider: a key field and « Se souvenir sur cet appareil »");
+  await p.click("#dlg .dbtns .primary"); await p.waitForTimeout(100);
+  check(/Pas de clé d'API pour OpenAI/.test(await p.textContent("#welcome .wnoai")) && await p.evaluate(() => document.querySelector("[data-wstart]").disabled), "back on step 2: OpenAI without a key is said, still disabled");
+  await p.click("#welcome .wtop [data-aiopen]"); await p.selectOption("#dlg [data-ai=provider]", "mock"); await p.click("#dlg .dbtns .primary"); await p.waitForTimeout(100);
+  check(await p.evaluate(() => !document.querySelector("#welcome .wnoai") && /Démo/.test(document.querySelector("#welcome .waiok").textContent) && !document.querySelector("[data-wstart]").disabled), "the demo chosen in the panel (top bar ⚙): the AI line, « Continuer » enabled");
+  await p.click("[data-wstart]"); await p.waitForTimeout(150);
+  check(await step(p) === "assist" && await p.evaluate(() => !!document.querySelector("#welcome #aDesc") && /Création assistée/.test(document.getElementById("wcTitle").textContent) && !document.querySelector("#welcome .aiset")), "« Continuer »: the assisted screen (its own form; no settings form in it)");
+  await p.keyboard.press("Escape"); check(await step(p) === "create", "Escape on the assisted form: back to step 2");
+  await p.click("[data-whow=manual]"); await p.keyboard.press("Escape"); check(await step(p) === "start", "Escape on step 2: back to step 1");
+  await toCreate(p); await p.click("[data-wback]"); check(await step(p) === "start", "« ← Retour »: step 1");
   await p.keyboard.press("Escape");
-  check(!(await on(p)) && await p.evaluate(() => MODE === "easy" && document.activeElement?.id === "e_name" && localStorage.getItem("cof-mode") === null), "Escape closes it as « Vide » in the preselected mode (Mode simple when none is stored, 1.2.3), focus on the character's name");
-  await p.click("#btnWelcome"); check(await on(p), "the 🏠 header button reopens it");
-  await p.keyboard.press("Enter"); check(!(await on(p)), "Enter on « Vide » closes it");
-  await p.click("#btnWelcome"); await p.click("#welcome [data-wmode=easy]");
-  check(await p.evaluate(() => MODE === "easy" && document.querySelector("#welcome [data-wmode=easy]").getAttribute("aria-pressed") === "true"), "« Mode simple » in the window switches the mode");
-  await p.click("#welcome [data-wclose]");
-  check(!(await on(p)) && await p.evaluate(() => getComputedStyle(document.getElementById("easy")).display !== "none" && document.activeElement?.id === "btnWelcome"), "× closes it: the simple-mode form, focus back on the 🏠 button that reopened it");
-  check(await p.evaluate(() => document.getElementById("btnMode").textContent) === "Mode avancé", "header button reads « Mode avancé » in simple mode");
-  await p.click("#btnWelcome"); await p.click("#welcome [data-wcreate=assisted]");
-  check(await on(p) && await p.evaluate(() => !!document.querySelector("#welcome .wstep[data-wstep=assist] #aDesc") && typeof openAssistedCreation === "function"), "« Assisté » calls openAssistedCreation: the assisted panel in the window (tests/builder/assist_test.js covers it)");
-  await p.click("#welcome [data-aback]");
-  check(await p.evaluate(() => document.querySelectorAll("#welcome .soonb").length) >= 4 && await p.evaluate(() => !document.querySelector("#welcome [data-wcreate=assisted] .soonb")), "« bientôt » marks on ChatGPT, Claude, Gemini; « pas dans cette version » on the 1.3 line; none on Assisté / Automatique any more");
+  check(!(await on(p)) && await p.evaluate(() => MODE === "easy" && document.activeElement?.id === "e_name" && localStorage.getItem("cof-mode") === null && !document.querySelector("header").inert), "Escape on step 1: the form, Manuel in the preselected mode (Mode simple when none is stored), focus on the name");
+  check(await p.evaluate(() => !document.getElementById("btnOpen") && !!document.getElementById("fileOpen")), "no « Ouvrir un .cof » button in the builder's header any more");
+  await p.click("#btnWelcome"); check(await on(p) && await step(p) === "start", "🏠 on an empty builder: the welcome screen at once");
+  await toCreate(p); await p.click("#welcome [data-wmode=advanced]"); await p.click("[data-wstart]"); await p.waitForTimeout(200);
+  check(!(await on(p)) && await p.evaluate(() => MODE === "advanced" && localStorage.getItem("cof-mode") === "advanced"), "Manuel + Mode avancé + « Commencer »: the builder in Mode avancé, remembered");
+  check(await p.evaluate(() => document.getElementById("btnMode").textContent) === "Mode simple", "header button reads « Mode simple » in advanced mode");
+  /* header: order and stability */
+  const order = await p.evaluate(() => [...document.querySelector("header").querySelectorAll("button,select")].filter(e => e.offsetParent !== null).map(e => e.id));
+  check(order.join(",") === "btnGuide,btnMode,btnWelcome,langSel,btnTheme,btnAiSet", "header: Guide, mode, 🏠, language, light / dark, ⚙ Paramétrage (" + order.join(",") + ")");
+  const pos = () => p.evaluate(() => Object.fromEntries(["btnMode", "btnWelcome", "langSel", "btnTheme", "btnAiSet"].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [id, [Math.round(r.left), Math.round(r.right), Math.round(r.top)]]; })));
+  const pA = await pos(); await p.click("#btnMode"); await p.waitForTimeout(150); const pE = await pos(); await p.click("#btnMode"); await p.waitForTimeout(150);
+  check(JSON.stringify(pA) === JSON.stringify(pE), "the mode button and everything right of it stay in place when the mode changes (" + JSON.stringify(pA.btnMode) + " / " + JSON.stringify(pE.btnMode) + ")");
+  /* 🏠 with work in progress */
+  await p.fill("#identityList input[type=text]", "Lou"); await p.dispatchEvent("#identityList input[type=text]", "input");
+  await p.click("#btnWelcome"); await p.waitForSelector("#dlg.on");
+  const hd = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, b: document.querySelector("#dlg .dbody").textContent, btns: [...document.querySelectorAll("#dlg .dbtns button")].map(x => x.textContent) }));
+  check(hd.h === "Revenir à l'accueil ?" && /Toutes les modifications en cours seront perdues/.test(hd.b) && hd.btns.join("|") === "Annuler|Revenir à l'accueil|Construire d'abord", "🏠 with work in progress: « all changes in progress will be lost », « Construire d'abord » offered (" + hd.btns.join("|") + ")");
+  await p.click("#dlg .dbtns button:first-child"); check(!(await on(p)) && await p.evaluate(() => S.identities[S.defaultIdentity].name === "Lou"), "Annuler: nothing lost");
+  await p.click("#btnWelcome"); await p.click("#dlg .dbtns .primary"); await p.waitForTimeout(400);
+  check(await p.evaluate(() => S._step === "build" && /Construire le \.cof/.test(document.querySelector("#dlg.on h3")?.textContent || "")), "« Construire d'abord »: the Fichier final step and the build confirmation");
+  await p.click("#dlg .dx");
+  await p.click("#btnWelcome"); await Promise.all([p.waitForNavigation(), p.click("#dlg .dbtns button:nth-child(2)")]); await p.waitForTimeout(500);
+  check(await on(p) && !/welcome/.test(new (require("url").URL)(p.url()).search) && await p.evaluate(() => !S.identities[S.defaultIdentity].name), "« Revenir à l'accueil »: the welcome screen, the work gone, the URL clean");
+  /* « Ne plus afficher » */
   await p.check("#welcome [data-wnever]");
   check(await p.evaluate(() => localStorage.getItem("cof-welcome")) === "off", "« Ne plus afficher au démarrage » stored");
   await p.reload(); await p.waitForTimeout(400);
-  check(!(await on(p)) && await p.evaluate(() => MODE) === "easy", "not shown at the next opening; the mode is remembered");
-  await p.click("#btnWelcome"); check(await p.isChecked("#welcome [data-wnever]"), "reopened from the header, the box is ticked");
+  check(!(await on(p)) && await p.evaluate(() => MODE) === "advanced", "not shown at the next opening: Manuel in the stored mode");
+  await p.click("#btnWelcome"); check(await p.isChecked("#welcome [data-wnever]"), "opened from the header, the box is ticked");
   await p.uncheck("#welcome [data-wnever]"); await p.reload(); await p.waitForTimeout(400);
   check(await on(p), "unticked: shown again at the opening");
   await p.context().close();
   for (const suf of ["?nowelcome", "#nowelcome"]) { p = await open({ suffix: suf }); check(!(await on(p)), `${suf} skips it`); await p.context().close(); }
-  p = await open({ mode: "easy" }); await p.keyboard.press("Escape");
+  p = await open({ mode: "easy" }); await toCreate(p);
+  check(await p.evaluate(() => document.querySelector("#welcome [data-wmode=easy]").getAttribute("aria-pressed") === "true"), "a stored mode is preselected on step 2");
+  await p.keyboard.press("Escape"); await p.keyboard.press("Escape");
   check(await p.evaluate(() => MODE === "easy" && document.getElementById("btnMode").textContent === "Mode avancé"), "a mode stored before 1.2.3 (cof-mode = easy) still opens the simple mode");
   await p.context().close();
 
   /* 2. the doors */
   p = await open();
   await p.setInputFiles("#fileOpen", clara); await p.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await p.waitForTimeout(500);
-  check(!(await on(p)) && await p.evaluate(() => S.loadedManifest.name || S.identities[S.defaultIdentity].name) === "Clara Mercier", "« Ouvrir un .cof »: the existing open path, the window closes");
-  p.dialogs.length = 0; await p.click("#btnWelcome"); await p.click("#welcome [data-wmode=easy]"); await p.waitForTimeout(200);
-  check(p.dialogs.some(m => /^Ce personnage dépasse ce que le mode simple sait gérer :/.test(m) && /Restez en mode avancé/.test(m)) && await p.evaluate(() => MODE === "advanced" && document.querySelector("#welcome [data-wmode=advanced]").getAttribute("aria-pressed") === "true"), "a file the simple mode cannot show: the existing refusal window, the mode stays advanced");
-  p.dialogs.length = 0; p.answer = false; await p.click("#welcome [data-wcreate=empty]"); await p.waitForTimeout(200);
-  check(p.dialogs.some(m => /^Commencer un personnage vide \?/.test(m)) && await on(p) && await p.evaluate(() => !!S.loadedManifest), "« Vide » on a started character asks first (declined: nothing lost)");
-  p.answer = true; await Promise.all([p.waitForNavigation(), p.click("#welcome [data-wcreate=empty]")]); await p.waitForTimeout(400);
-  check(!(await on(p)) && /nowelcome/.test(p.url()) && await p.evaluate(() => !S.loadedManifest && !S.identities[S.defaultIdentity].name), "accepted: an empty character, without the window");
+  check(!(await on(p)) && await p.evaluate(() => (S.loadedManifest.name || S.identities[S.defaultIdentity].name) === "Clara Mercier" && MODE === "advanced"), "« Ouvrir un .cof »: straight in; a file the simple mode cannot show opens in Mode avancé");
+  /* a .cof dropped on a builder that holds work: the same confirmation */
+  const b64 = fs.readFileSync(clara).toString("base64");
+  const dropOn = (sel, b) => p.evaluate(([b, sel]) => { const bin = atob(b); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const dt = new DataTransfer(); dt.items.add(new File([u], "clara2.cof")); document.querySelector(sel).dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); }, [b, sel]);
+  await dropOn("#nav", b64); await p.waitForSelector("#dlg.on");
+  const dd = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, b: document.querySelector("#dlg .dbody").textContent, btns: [...document.querySelectorAll("#dlg .dbtns button")].map(x => x.textContent) }));
+  check(dd.h === "Ouvrir ce .cof ?" && /clara2\.cof/.test(dd.b) && /toutes les modifications en cours seront perdues/.test(dd.b) && dd.btns.includes("Construire d'abord"), "a .cof dropped on a builder that holds work: the same confirmation (" + dd.btns.join("|") + ")");
+  await p.click("#dlg .dbtns button:first-child"); check(await p.evaluate(() => !document.querySelector("#dlg.on")), "Annuler: the file is not opened");
   await p.context().close();
   p = await open();
-  const b64 = fs.readFileSync(clara).toString("base64");
   await p.evaluate(b => { const bin = atob(b); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const dt = new DataTransfer(); dt.items.add(new File([u], "clara.cof")); document.querySelector("#welcome .wdrop").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); }, b64);
   await p.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 });
-  check(!(await on(p)), "a .cof dropped on the window opens through the same path");
+  check(!(await on(p)), "a .cof dropped on the welcome screen opens through the same path");
+  check(await p.evaluate(() => [...document.querySelectorAll("input[type=password]")].filter(i => !i.closest("#dlg")).length === 0 && !document.getElementById("ai_key") && !document.getElementById("ai_url")), "the single settings panel: no other key field anywhere in the page");
   await p.context().close();
   p = await open({ lang: "en" });
   const clickDlgs = async (until, n = 8) => { for (let i = 0; i < n; i++) { if (await until()) return; const has = await p.waitForSelector("#dlg.on .dbtns .primary", { timeout: 8000 }).catch(() => null); if (!has) return; await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(300); } };
@@ -109,23 +157,28 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   for (const l of Object.keys(TITLE)) {
     p = await open({ lang: l });
     const t = await p.evaluate(() => document.getElementById("wcTitle").textContent);
-    const hdr = await p.evaluate(() => document.querySelector("header").offsetHeight);
+    await toCreate(p);
     const mb = await p.evaluate(() => [document.getElementById("btnMode").textContent, [...document.querySelectorAll("#welcome [data-wmode]")].map(b => b.textContent)]);
-    check(t === TITLE[l] && mb[0] === MODES[l][1] && mb[1].join("|") === MODES[l].join("|") && hdr < 70, `${l}: title, « ${MODES[l][0]} / ${MODES[l][1]} » (Mode simple preselected: the header offers « ${MODES[l][1]} »), header on one line at 1440 px (${hdr}px)`);
+    await p.keyboard.press("Escape"); await p.keyboard.press("Escape");
+    const hdr = await p.evaluate(() => document.querySelector("header").offsetHeight);
+    check(t === TITLE[l] && mb[0] === MODES[l][1] && mb[1].join("|") === MODES[l].join("|") && hdr < 70, `${l}: title, « ${MODES[l][0]} / ${MODES[l][1]} » on step 2 (the header offers « ${MODES[l][1]} »), header on one line at 1440 px (${hdr}px)`);
     await p.context().close();
     p = await open({ lang: l, vp: { width: 390, height: 844 } });
-    const sc = await p.evaluate(() => { const b = document.querySelector("#welcome .wbox"); return { page: document.documentElement.scrollWidth, win: document.getElementById("welcome").scrollWidth, box: b.scrollWidth - b.clientWidth, w: innerWidth }; });
-    check(sc.page <= sc.w && sc.win <= sc.w && sc.box <= 0, `${l}: no horizontal scroll at 390 px (${JSON.stringify(sc)})`);
+    const scr = async () => p.evaluate(() => { const b = document.querySelector("#welcome .wbox"); return { page: document.documentElement.scrollWidth, win: document.getElementById("welcome").scrollWidth, box: b.scrollWidth - b.clientWidth, w: innerWidth }; });
+    const sc1 = await scr(); await toCreate(p); await p.click("[data-whow=assisted]"); const sc2 = await scr();
+    check([sc1, sc2].every(sc => sc.page <= sc.w && sc.win <= sc.w && sc.box <= 0), `${l}: no horizontal scroll at 390 px, step 1 and step 2 (${JSON.stringify([sc1, sc2])})`);
     await p.context().close();
   }
-  p = await open({ lang: "fr" }); await p.evaluate(() => setLang("de")); check(await p.evaluate(() => document.getElementById("wcTitle").textContent) === TITLE.de, "language changed while open: the window follows"); await p.context().close();
+  p = await open({ lang: "fr" }); await p.selectOption("#welcome [data-wlang]", "de"); check(await p.evaluate(() => document.getElementById("wcTitle").textContent === "Willkommen im COF-Builder" && LANG === "de" && document.getElementById("langSel").value === "de"), "language changed from the screen's own selector: the screen and the builder follow"); 
+  const th0 = await p.evaluate(() => document.documentElement.dataset.theme || ""); await p.click("#welcome [data-wtheme]"); check(await p.evaluate(t0 => (document.documentElement.dataset.theme || "") !== t0, th0), "light / dark from the screen's own button"); await p.context().close();
   for (const [w, h, tag] of [[1440, 900, "desktop"], [390, 844, "mobile"]]) for (const scheme of ["light", "dark"]) for (const l of ["fr", "en"]) {
     p = await open({ lang: l, vp: { width: w, height: h }, scheme }); await p.evaluate(() => document.fonts.ready);
     await p.screenshot({ path: path.join(SHOTS, `welcome-${tag}-${scheme}-${l}.png`) });
-    if (tag === "mobile") { await p.evaluate(() => { const w = document.getElementById("welcome"); w.scrollTop = w.scrollHeight; }); await p.waitForTimeout(100); await p.screenshot({ path: path.join(SHOTS, `welcome-${tag}-${scheme}-${l}-end.png`) }); }   /* the window scrolls on a phone: its end too */
+    await toCreate(p); await p.screenshot({ path: path.join(SHOTS, `welcome-step2-${tag}-${scheme}-${l}.png`) });
+    await p.click("[data-whow=assisted]"); await p.screenshot({ path: path.join(SHOTS, `welcome-step2-noapi-${tag}-${scheme}-${l}.png`) });
     await p.context().close();
   }
-  check(fs.readdirSync(SHOTS).filter(f => /^welcome-.*\.png$/.test(f)).length === 12, "12 screenshots (desktop 1440×900 and 390×844 — top and end —, light and dark, fr and en) in " + SHOTS);
+  check(fs.readdirSync(SHOTS).filter(f => /^welcome-.*\.png$/.test(f)).length === 24, "24 screenshots (step 1, step 2 Manuel, step 2 Assisté without API; 1440×900 and 390×844, light and dark, fr and en) in " + SHOTS);
   check(errors.length === 0, "no page errors " + errors.join(" | "));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);

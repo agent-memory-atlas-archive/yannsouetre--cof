@@ -3,8 +3,10 @@
    No network, no key: the offline `mock` provider of tools/shared/cofai.js answers with the drafts of tools/shared/drafts/ (or
    crafted ones), through COFAI.mock.respond — so every request goes through the real code path (prompts, JSON reading, merge,
    normalisation, COFDRAFT.toCof, the builder's own loader, the checks, the build).
-   - the welcome window preselects Mode simple when no mode is stored; « Assisté » / « Automatique » are ready (no « bientôt »);
-   - the AI settings panel: provider, model, key, « remember », base URL for local only, « Tester la connexion », the key note;
+   - the welcome screen (step 2) preselects Mode simple when no mode is stored; « Assisté » / « Automatique » are ready (no « bientôt »);
+     they open their own screens; the summary screen « prêt à relire » offers simple / advanced only when the file fits the simple mode;
+   - the single AI settings panel (⚙ Paramétrage): provider, model, key, « remember », base URL (and optional key) for local only,
+     « Tester la connexion », the key note; nothing is sent before a click;
      nothing is sent before a click; the key unremembered goes to sessionStorage, never to localStorage;
    - Assisté: step by step, Accepter / Régénérer (the user's remark reaches the prompt) / Modifier (the edit lands in the forms),
      Passer, Quitter; each accepted part is in the builder's forms at once;
@@ -72,12 +74,17 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     if (h > vp.height) await p.setViewportSize({ width: vp.width, height: h }); await p.screenshot({ path: path.join(SHOTS, file) }); await p.setViewportSize(vp); };
   const validate = f => py(["-m", "cof_cli.cli", "validate", f]);
   const manifestOf = f => { const d = path.join(WORK, "unz-" + path.basename(f)); fs.rmSync(d, { recursive: true, force: true }); py(["-m", "cof_cli.cli", "unpack", f, "-o", d]); return JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8")); };
+  /* from anywhere: the welcome screen, step 2, the mode of creation, « Continuer » (an AI setting made first when none: the demo) */
+  const toAssist = async (p, how) => { await p.evaluate(() => { if (!aiConfigured()) COFAI.settings.save(COFAI.settings.load()); if (!welcomeIsOn()) welcomeOpen(0); if (WSTEPS[_wcStep].id !== "create") welcomeGo("create"); });
+    await p.click(`#welcome [data-whow=${how}]`); await p.click("#welcome [data-wstart]"); await p.waitForTimeout(100); };
+  const panel = async p => { if (!(await p.$("#dlg.on .aipanel"))) { await p.click("#welcome .wtop [data-aiopen]"); await p.waitForSelector("#dlg.on .aipanel"); } };
+  const panelClose = async p => { if (await p.$("#dlg.on .aipanel")) { await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(100); } };
   async function automatic(p, desc, o) {
     o = o || {};
-    await p.click("#welcome [data-wcreate=automatic]");
+    await toAssist(p, "automatic");
     await p.fill("#aDesc", desc);
     if (o.images) await p.check("#welcome [data-aimg]");
-    if (o.audience) { await p.click("#welcome .aopts summary").catch(() => { }); await p.click(`#welcome [data-ach=audience][data-v=${o.audience}]`); }
+    if (o.audience) { await p.click(`#welcome [data-ach=audience][data-v=${o.audience}]`); }
     await p.click("#welcome [data-astart]");
     if (o.answer) for (const re of o.answer) { await p.waitForSelector("#dlg.on", { timeout: 20000 }); await dlgPick(p, re); }
     await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
@@ -89,40 +96,49 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
 
   /* ---------- 1. the welcome window: Mode simple preselected, doors ready, the settings panel ---------- */
   let p = await open({});
+  await p.click("#welcome [data-wtype=character]");
   check(await p.evaluate(() => MODE === "easy" && document.querySelector("#welcome [data-wmode=easy]").getAttribute("aria-pressed") === "true" && localStorage.getItem("cof-mode") === null),
-    "no stored mode: the window preselects Mode simple (not remembered until the user picks one)");
-  check(await p.evaluate(() => ASSISTED_READY && !document.querySelector("#welcome .wmode.later") && !document.querySelector("#welcome [data-wcreate=assisted] .soonb")), "« Assisté » and « Automatique » are ready (no « bientôt »)");
+    "no stored mode: step 2 preselects Mode simple (not remembered until the user starts)");
+  check(await p.evaluate(() => ASSISTED_READY && !!document.querySelector("#welcome [data-whow=assisted]") && !!document.querySelector("#welcome [data-whow=automatic]") && !document.querySelector("#welcome [data-whow] .soonb")), "« Assisté » and « Automatique » are ready (no « bientôt »)");
   await p.close(); await p.ctx.close();
   p = await open({ query: "?nowelcome" });
   check(await p.evaluate(() => MODE === "advanced"), "?nowelcome: the builder's own default (advanced) is unchanged");
   await p.close(); await p.ctx.close();
   p = await open({ mode: "advanced" });
+  await p.click("#welcome [data-wtype=character]");
   check(await p.evaluate(() => MODE === "advanced" && document.querySelector("#welcome [data-wmode=advanced]").getAttribute("aria-pressed") === "true"), "a stored mode is preselected");
-  await p.click("#welcome [data-wcreate=assisted]");
-  check(await p.evaluate(() => !!document.querySelector("#welcome .wstep[data-wstep=assist] #aDesc") && /Votre clé reste dans votre navigateur, jamais dans le fichier/.test(document.querySelector("#welcome .alock").textContent)), "Assisté: the panel opens in the Create door, with the key note");
-  await p.selectOption("#welcome [data-ai=provider]", "openai");
-  check(await p.evaluate(() => !!document.querySelector("#welcome [data-ai=key]") && !document.querySelector("#welcome [data-ai=baseUrl]")), "OpenAI: a key field, no base URL field");
-  await p.fill("#welcome [data-ai=key]", "sk-test-assist-0123456789");
+  await p.click("#welcome [data-whow=assisted]");
+  check(await p.evaluate(() => document.querySelector("#welcome [data-wstart]").disabled && /Aucune IA n'est configurée/.test(document.querySelector("#welcome .wnoai").textContent)), "Assisté without any AI setting: said, « Continuer » disabled");
+  await panel(p);
+  check(await p.evaluate(() => /Votre clé reste dans votre navigateur, jamais dans le fichier/.test(document.querySelector("#dlg .alock").textContent) && !document.querySelector("#welcome .aiset")), "⚙ Paramétrage: the single panel (a dialog, not inside the screen), with the key note");
+  await p.selectOption("#dlg [data-ai=provider]", "openai");
+  check(await p.evaluate(() => !!document.querySelector("#dlg [data-ai=key]") && !document.querySelector("#dlg [data-ai=baseUrl]")), "OpenAI: a key field, no base URL field");
+  await p.fill("#dlg [data-ai=key]", "sk-test-assist-0123456789");
   check(await p.evaluate(() => !(localStorage.getItem("cof-ai-settings") || "").includes("sk-test-assist") && (sessionStorage.getItem("cof-ai-session") || "").includes("sk-test-assist")), "the key unremembered: sessionStorage only, never localStorage");
-  await p.check("#welcome [data-ai=remember]");
-  check(await p.evaluate(() => (localStorage.getItem("cof-ai-settings") || "").includes("sk-test-assist") && !sessionStorage.getItem("cof-ai-session")), "« La garder sur cet appareil » ticked: localStorage");
-  await p.uncheck("#welcome [data-ai=remember]");
-  await p.selectOption("#welcome [data-ai=provider]", "local");
-  check(await p.evaluate(() => !!document.querySelector("#welcome [data-ai=baseUrl]") && !document.querySelector("#welcome [data-ai=key]") && COFAI.settings.load().key === ""), "local model: the base URL field, no key, and the OpenAI key does not follow (PA-03)");
-  await p.selectOption("#welcome [data-ai=provider]", "openai");
+  await p.check("#dlg [data-ai=remember]");
+  check(await p.evaluate(() => (localStorage.getItem("cof-ai-settings") || "").includes("sk-test-assist") && !sessionStorage.getItem("cof-ai-session")), "« Se souvenir sur cet appareil » ticked: localStorage");
+  await p.uncheck("#dlg [data-ai=remember]");
+  await p.selectOption("#dlg [data-ai=provider]", "local");
+  check(await p.evaluate(() => !!document.querySelector("#dlg [data-ai=baseUrl]") && /facultative/.test(document.querySelector("#dlg .akey").textContent) && COFAI.settings.load().key === ""), "local model: the base URL field, an optional key, and the OpenAI key does not follow (PA-03)");
+  await p.selectOption("#dlg [data-ai=provider]", "openai");
   check(await p.evaluate(() => COFAI.settings.load().key === "sk-test-assist-0123456789"), "back to OpenAI: its own key again");
+  await panelClose(p);
+  check(await p.evaluate(() => !document.querySelector("#welcome [data-wstart]").disabled && /OpenAI/.test(document.querySelector("#welcome .waiok").textContent)), "the panel closed: step 2 shows the AI in use, « Continuer » enabled");
+  await p.click("#welcome [data-wstart]"); await p.waitForTimeout(100);
+  check(await p.evaluate(() => !!document.querySelector("#welcome .wstep[data-wstep=assist] #aDesc") && !document.querySelector("#welcome .aiset") && !!document.querySelector("#welcome .aimg [data-aimg]")), "the assisted screen: its own form, no second AI form; « générer les images » since OpenAI makes images");
   check(p.remote.length === 0, "nothing sent before a click (no request left the page)");
   /* errors: no key / quota / network, said plainly */
   await p.evaluate(() => { COFAI.settings.save({ provider: "openai", key: "" }); asRender(); });
   await p.fill("#aDesc", "A lighthouse keeper.");
-  await p.click("#welcome [data-astart]"); await p.waitForTimeout(150);
-  check(/Pas de clé d'API/.test(await p.textContent("#welcome .aerr")) && p.remote.length === 0, "no key: said before anything is sent, with what to do");
+  check(/Pas de clé d'API pour OpenAI/.test(await p.textContent("#welcome .wnoai")) && await p.evaluate(() => document.querySelector("#welcome [data-astart]").disabled) && p.remote.length === 0, "no key: said before anything is sent, with what to do (the panel's button); the start disabled");
+  await p.evaluate(() => { COFAI.settings.save({ provider: "anthropic" }); asRender(); });
+  check(await p.evaluate(() => !document.querySelector("#welcome [data-aimg]")), "a provider that makes no images: no « générer les images » box, the kit is said instead");
   await p.close(); await p.ctx.close();
   for (const [label, route, re] of [["quota (HTTP 429)", rt => rt.fulfill({ status: 429, contentType: "application/json", body: '{"error":{"message":"Rate limit reached"}}' }), /Quota ou limite de débit/],
     ["network / CORS refusal", rt => rt.abort(), /n'a pas pu être joint depuis cette page/]]) {
     p = await open({ mode: "advanced", route });
     await p.evaluate(() => { COFAI.settings.save({ provider: "openai" }); COFAI.settings.save({ provider: "openai", key: "sk-test-route-0123456789" }); });
-    await p.click("#welcome [data-wcreate=assisted]"); await p.fill("#aDesc", "A lighthouse keeper."); await p.click("#welcome [data-astart]");
+    await toAssist(p, "assisted"); await p.fill("#aDesc", "A lighthouse keeper."); await p.click("#welcome [data-astart]");
     await p.waitForSelector("#welcome .aerr", { timeout: 15000 });
     const txt = await p.textContent("#welcome .aerr");
     check(re.test(txt) && !/sk-test-route/.test(txt), label + ": said plainly, with what to do (the key never in the message)");
@@ -131,14 +147,14 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   }
   p = await open({ mode: "advanced" });
   await mock(p, DRAFTS["ines-marchand"], (st) => st === "identity" ? "Sure! Here is the character: name Inès, 34." : undefined);
-  await p.click("#welcome [data-wcreate=assisted]"); await p.fill("#aDesc", "Une restauratrice."); await p.click("#welcome [data-astart]");
+  await toAssist(p, "assisted"); await p.fill("#aDesc", "Une restauratrice."); await p.click("#welcome [data-astart]");
   await p.waitForSelector("#welcome .aerr"); check(/JSON valide/.test(await p.textContent("#welcome .aerr")), "invalid JSON (even after the repair round): said, with « Réessayer »");
   await p.close(); await p.ctx.close();
 
   /* ---------- 2. Assisté: accept, regenerate with a remark, edit, skip, the forms filled at each step ---------- */
   p = await open({ mode: "advanced" });
   await mock(p, DRAFTS["ines-marchand"], (st, o, n, d) => { if (st === "identity" && n === 2) { const x = COFDRAFT.part(d, "identity"); x.identity = Object.assign({}, x.identity, { name: "Inès Marchal" }); return x; } });
-  await p.click("#welcome [data-wcreate=assisted]"); await p.fill("#aDesc", "Une restauratrice de meubles de 34 ans à Nantes, patiente et bougonne.");
+  await toAssist(p, "assisted"); await p.fill("#aDesc", "Une restauratrice de meubles de 34 ans à Nantes, patiente et bougonne.");
   await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aaccept]");
   check(await p.evaluate(() => document.querySelector("#welcome .aprop").disabled && document.querySelector('#welcome [data-af="identity.name"]').value === "Inès Marchand"), "identity proposed, as a read-only card");
   await shot(p, "assisted-identity-fr-1400.png");
@@ -263,7 +279,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* ---------- 6. Cancel ---------- */
   p = await open({ mode: "advanced" });
   await p.evaluate(() => { window.__hold = true; const orig = COFAI.complete; COFAI.complete = o => new Promise((res, rej) => { o.signal.addEventListener("abort", () => rej(new COFAI.errors.CofAIError(COFAI.errors.ABORTED, "cancelled"))); }); });
-  await p.click("#welcome [data-wcreate=automatic]"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]");
+  await toAssist(p, "automatic"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]");
   await p.waitForSelector("#welcome [data-acancel]"); await p.click("#welcome [data-acancel]"); await p.waitForTimeout(200);
   check(/Arrêté/.test(await p.textContent("#welcome .aerr")) && await p.evaluate(() => !AS.busy && !Object.keys(S.identities).some(k => S.identities[k].name)), "Arrêter: the request is cancelled, nothing added, said plainly");
   await p.close(); await p.ctx.close();
@@ -348,7 +364,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.close(); await p.ctx.close();
     p = await open({ mode: "advanced" });
     await mock(p, DRAFTS["ines-marchand"]);
-    await p.click("#welcome [data-wcreate=assisted]"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aaccept]");
+    await toAssist(p, "assisted"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aaccept]");
     check(!(await p.$("#welcome [data-askip]")), "BC-13: no « Passer » on the identity step");
     await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome .asteps li.cur:nth-child(2)"); await p.waitForSelector("#welcome [data-aaccept]");
     check(await p.$("#welcome [data-askip]") !== null && await p.evaluate(() => { const a = document.activeElement; return !!a && a !== document.body && a.matches("#welcome [data-afocus]"); }), "BC-14: after « Accepter », the focus is on the next card's heading (not on the page); « Passer » is back from the card step");
@@ -363,7 +379,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     p = await open({ mode: "advanced" });
     await mock(p, DRAFTS["ines-marchand"]);
     await p.evaluate(() => { const tc = COFDRAFT.toCof; let n = 0; COFDRAFT.toCof = (d, o) => { if (d.psyche && d.psyche.length && !n++) throw new Error("boom"); return tc(d, o); }; });
-    await p.click("#welcome [data-wcreate=automatic]"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aretry]", { timeout: 20000 });
+    await toAssist(p, "automatic"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aretry]", { timeout: 20000 });
     check(await p.evaluate(() => AS.prog.psyche.st === "err" && /n'a pas pu être appliqué/.test(document.querySelector("#welcome .aerr").textContent)), "BC-05: automatic — the failing step is the one marked, said plainly");
     await p.click("#welcome [data-aretry]"); await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
     check(await p.evaluate(() => window.__calls.filter(c => c.step === "psyche").length === 2 && window.__calls.filter(c => c.step === "identity").length === 1), "BC-05: automatic « Réessayer » asks again for that step only");
@@ -373,18 +389,18 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     p = await open({ mode: "advanced" });
     await p.evaluate(() => { welcomeClose(true); S.identities[S.defaultIdentity].name = "Someone in progress"; welcomeOpen(); });
     p.removeAllListeners("dialog"); const seen6 = []; p.on("dialog", d => { seen6.push(d.message()); d.dismiss().catch(() => { }); });
-    await p.click("#welcome [data-wcreate=assisted]"); await p.waitForTimeout(200);
+    await toAssist(p, "assisted"); await p.waitForTimeout(200);
     check(seen6.length === 1 && /personnage en cours n'est pas gardé/.test(seen6[0]) && !(await p.$("#aDesc")) && await p.evaluate(() => S.identities[S.defaultIdentity].name === "Someone in progress"), "BC-06: a character in progress → « Assisté » asks first; cancelled, nothing changes");
     p.removeAllListeners("dialog"); p.on("dialog", d => { seen6.push(d.message()); d.accept().catch(() => { }); });
-    await p.click("#welcome [data-wcreate=automatic]"); await p.waitForSelector("#aDesc");
+    await toAssist(p, "automatic"); await p.waitForSelector("#aDesc");
     check(seen6.length === 2, "BC-06: confirmed → the panel opens");
     await p.close(); await p.ctx.close();
   }
   { /* BC-07: a late event of the key field drawn for the previous provider never writes into the new one */
     p = await open({ mode: "advanced" });
-    await p.click("#welcome [data-wcreate=assisted]");
-    await p.selectOption("#welcome [data-ai=provider]", "openai"); await p.fill("#welcome [data-ai=key]", "KEY-OPENAI-ONLY");
-    await p.selectOption("#welcome [data-ai=provider]", "anthropic");
+    await panel(p);
+    await p.selectOption("#dlg [data-ai=provider]", "openai"); await p.fill("#dlg [data-ai=key]", "KEY-OPENAI-ONLY");
+    await p.selectOption("#dlg [data-ai=provider]", "anthropic");
     await p.evaluate(() => { const s = document.querySelector("[data-ai=provider]"); s.value = "gemini"; s.dispatchEvent(new Event("change", { bubbles: true })); });
     const keys7 = await p.evaluate(() => JSON.parse(sessionStorage.getItem("cof-ai-session") || "{}").keys || {});
     check(keys7.openai === "KEY-OPENAI-ONLY" && !keys7.anthropic && !keys7.gemini && await p.evaluate(() => COFAI.settings.load().provider === "gemini" && COFAI.settings.load().key === ""), "BC-07: switching provider keeps the key with its provider (" + JSON.stringify(Object.keys(keys7)) + ")");
@@ -392,22 +408,21 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   }
 
   /* ---------- 8. six languages, screenshots (desktop / mobile, light / dark, fr / en), 390 px ---------- */
-  const TITLE = { fr: "Automatique", en: "Automatic", de: "Automatisch", es: "Automático", zh: "自动", ja: "自動" };
+  const TITLE = { fr: "Création automatique", en: "Automatic creation", de: "Automatische Erstellung", es: "Creación automática", zh: "自动创建", ja: "自動作成" };
   const NOTE = { fr: "Votre clé reste", en: "Your key stays", de: "Ihr Schlüssel bleibt", es: "Su clave se queda", zh: "您的密钥只留在", ja: "キーはブラウザ内" };
   for (const l of Object.keys(TITLE)) {
     p = await open({ lang: l });
-    await p.click("#welcome [data-wcreate=automatic]");
-    const tx = await p.evaluate(() => document.querySelector("#welcome .ah").textContent + " | " + document.querySelector("#welcome .alock").textContent + " | " + document.querySelector("#welcome [data-astart]").textContent);
-    check(tx.startsWith(TITLE[l]) && tx.includes(NOTE[l]) && (l === "fr" || !/Générer le brouillon/.test(tx)), `${l}: the automatic panel in its language`);
+    await toAssist(p, "automatic"); await panel(p);
+    const tx = await p.evaluate(() => document.querySelector("#welcome .ah").textContent + " | " + document.querySelector("#dlg .alock").textContent + " | " + document.querySelector("#welcome [data-astart]").textContent);
+    check(tx.includes(TITLE[l]) && tx.includes(NOTE[l]) && (l === "fr" || !/Générer le brouillon/.test(tx)), `${l}: the automatic screen and the settings panel in its language`);
     await p.close(); await p.ctx.close();
   }
   for (const [lang, dark, w] of [["fr", false, 1400], ["fr", true, 1400], ["en", false, 1400], ["en", true, 1400], ["fr", false, 390], ["fr", true, 390], ["en", false, 390], ["en", true, 390]]) {
     p = await open({ lang, dark, mode: "advanced", vp: { width: w, height: w > 600 ? 950 : 844 } });
     await mock(p, DRAFTS["ines-marchand"]);
     const tag = `${lang}-${dark ? "dark" : "light"}-${w}`;
-    await p.click("#welcome [data-wcreate=assisted]");
+    await toAssist(p, "assisted");
     await p.fill("#aDesc", lang === "fr" ? "Une restauratrice de meubles de 34 ans, installée à Nantes." : "A 34-year-old furniture restorer in Nantes.");
-    await p.click("#welcome .aopts summary");
     await shot(p, `assisted-setup-${tag}.png`);
     const hs1 = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aaccept]"); await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome [data-aaccept]");
