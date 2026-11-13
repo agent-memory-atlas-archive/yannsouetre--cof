@@ -370,7 +370,9 @@
       return JSON.stringify(out);
     }
     const sys0 = o.system || "";                 // the player's block line « Name: … » (prefixed), else the older « You are playing … »
-    const name = (sys0.match(/^\S{0,2}\s?Name: ([^\n]{1,80})$/m) || sys0.match(/You are playing ([^\n.,(]+)/) || [])[1] || "The character";
+    // RG-04: a long name is cut, never replaced by a sentence of the rules; nothing readable → « The character »
+    const nm = sys0.match(/^\S{0,2}\s?Name: ([^\n]+)$/m), old = sys0.match(/You are playing (\p{Lu}[^\n.,(]{0,59})(?:[\n.,(]|$)/u);   // a name starts with a capital: never « the character… »
+    const name = nm ? Array.from(nm[1].trim()).slice(0, 80).join("") : old ? old[1] : "The character";
     const line = MOCK_LINES[hash(said) % MOCK_LINES.length];
     return said ? `*${name.trim()} nods.* You said: “${said.slice(0, 140)}”. ${line}` : `*${name.trim()} smiles.* ${line}`;
   }
