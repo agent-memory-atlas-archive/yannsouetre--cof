@@ -395,7 +395,8 @@
   function mockComplete(o) {
     const msgs = normalise(o.messages, false);
     const lastUser = [...msgs].reverse().find(m => m.role === "user");
-    const said = lastUser ? lastUser.content.replace(/\s+/g, " ").trim() : "";
+    // the last thing said (a group turn: the last paragraph, without the player's turn line nor the speaker's [name])
+    const said = lastUser ? (lastUser.content.replace(/\(It is now your turn[^)]*\)/g, "").trim().split(/\n\s*\n/).pop() || "").replace(/^\[[^\]\n]{1,80}\]\s*/, "").replace(/\s+/g, " ").trim() : "";
     if (typeof COFAI.mock.respond === "function") {
       const r = COFAI.mock.respond(o);
       if (r != null) return typeof r === "string" ? r : JSON.stringify(r);

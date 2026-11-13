@@ -159,6 +159,11 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 .testrow .okk{color:var(--ok)}.testrow .bad{color:var(--err)}
 .demobox{margin-top:14px;padding:10px 12px;border:1px dashed color-mix(in srgb,var(--warn) 60%,var(--line));border-radius:10px}.demobox .hint{margin:6px 0 0}
 .m.err .acts2,.m.note .acts2{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;justify-content:center}.m.err .acts2{justify-content:flex-start}
+.spkbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.spkl{font-size:13px;font-weight:600}.spks{color:var(--muted)}
+.grow{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;background:var(--bg)}.grow .tog{margin:0 0 6px}.grow select{width:100%}.grow .grefuse{color:var(--err);margin:6px 0 0}
+.ptabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.ptab{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptab[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.tag.who{font-weight:600}
 .mmrow{margin:10px 0 4px}.mmrow select{width:auto;max-width:100%}.mmrow .hint{margin-top:4px}
 .mm{display:flex;flex-direction:column;gap:8px;margin-top:8px}.mmf{margin:0;display:flex;flex-direction:column;gap:6px}
 .mmi{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end}.mmf img,.mmf video{max-width:min(380px,100%);border-radius:10px;border:1px solid var(--line);display:block}
@@ -206,6 +211,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="input" id="inputBar">
       <div id="notices"></div>
+      <div class="spkbar" id="spkBar" role="group" hidden></div>
       <div class="row"><textarea id="inp" rows="1" aria-label="Message" data-ta="message" disabled></textarea><button class="btn primary" type="button" id="btnSend" disabled data-t="send">Send</button></div>
       <div class="acts">
         <button class="btn small" type="button" id="btnIllustrate" disabled data-t="illustrate">Illustrate</button>
@@ -271,6 +277,15 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <div class="testrow"><button class="btn" type="button" id="btnSuTest" data-t="setupTest">Test the connection</button><span class="hint" id="suState" role="status"></span></div>
   <div class="demobox"><button class="btn" type="button" id="btnSuDemo" data-t="setupDemo">Try the demonstration</button><p class="hint" data-t="setupDemoNote">…</p></div>
   <div class="btns"><button class="btn" type="button" id="btnSuMore" data-t="setupMore">All settings</button><button class="btn primary" type="button" id="btnSuGo" disabled data-t="setupGo">Talk</button></div>
+</div></div>
+
+<!-- group conversation (owner's review of 13 Nov.) -->
+<div class="dlg" id="dlgGroup" role="dialog" aria-modal="true" aria-labelledby="grT"><div class="dbox narrow">
+  <button class="x" type="button" data-close aria-label="Close" data-ta="close">×</button>
+  <h3 id="grT" data-t="grpTitle">Group conversation</h3><p class="hint" style="margin:4px 0 10px" data-t="grpSub"></p>
+  <div id="grpList"></div>
+  <p class="hint" data-t="grpMinorRule"></p><p class="hint" id="grpCount" role="status"></p>
+  <div class="btns"><button class="btn" type="button" data-close data-t="cancel">Cancel</button><button class="btn primary" type="button" id="btnGrpStart" data-t="grpStart">Start</button></div>
 </div></div>
 
 <!-- confirmation -->
