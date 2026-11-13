@@ -97,6 +97,8 @@ const server = http.createServer((q, r) => {
   const errors = [];
   const newPage = async (vp, scheme) => {
     const ctx = await browser.newContext({ viewport: vp, acceptDownloads: true, colorScheme: scheme || "light", locale: "en-US" });
+    // the demonstration chosen in this tab (the setup dialog of a first opening without a model is tested on its own)
+    await ctx.addInitScript(() => { try { sessionStorage.setItem("cof-player-demo", "1"); } catch (e) { } });
     const page = await ctx.newPage();
     page.on("pageerror", e => errors.push(e.message));
     page.on("console", m => { if (m.type() === "error" && !/favicon|cof-icon/.test(m.text())) errors.push(m.text()); });

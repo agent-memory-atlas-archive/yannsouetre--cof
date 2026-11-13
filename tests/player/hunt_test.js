@@ -122,6 +122,8 @@ const server = http.createServer((q, r) => {
   const errors = [], dialogs = [];
   const newPage = async (vp, scheme) => {
     const ctx = await browser.newContext({ viewport: vp || { width: 1440, height: 900 }, acceptDownloads: true, colorScheme: scheme || "light", locale: "en-US" });
+    // the demonstration chosen in this tab (the setup dialog of a first opening without a model is tested on its own)
+    await ctx.addInitScript(() => { try { sessionStorage.setItem("cof-player-demo", "1"); } catch (e) { } });
     const page = await ctx.newPage();
     page.on("pageerror", e => errors.push(e.message));
     page.on("dialog", d => { dialogs.push(d.message()); d.dismiss(); });

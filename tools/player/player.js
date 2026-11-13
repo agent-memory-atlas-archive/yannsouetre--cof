@@ -551,6 +551,73 @@ const I18N = { en: {
   "message": "メッセージ",
   "rule6": "新しい記憶と特徴は、会話したプリセット（{preset}）にだけ追加されます。",
 } };
+/* owner's review of 13 Nov. (1): a model is needed — setup at the first opening, the state in the header, errors with what to do */
+Object.assign(I18N.en, {
+  setupTitle: "To talk, you need a model", setupText: "The player makes the character speak through an AI model, at the provider you choose and with your own key. Choose a provider, paste the key, then test the connection.",
+  setupTest: "Test the connection", setupTesting: "Testing…", setupOk: "Connection works: {model}.", setupFail: "The connection failed: {msg}", setupGo: "Talk", setupMore: "All settings",
+  setupDemo: "Try the demonstration", setupDemoNote: "The demonstration does not converse: its replies are mechanical, made to show the interface (selection, panel, saving). Nothing leaves this browser.",
+  setupNeedKey: "Paste the key first.", stDemo: "⚠ Demonstration", stDemoTip: "No model: mechanical replies. Click to choose a model.", stTip: "Model in use — click for the settings", stUntested: "not tested",
+  demoFirst: "Demonstration: these are not real replies, only the interface.", demoLink: "Choose a model",
+  err_timeout: "No answer from the provider after {n} s.", retry: "Try again", toSettings: "Open the settings", timeoutLbl: "Wait for an answer (seconds)",
+  "do_bad-key": "Check the key in the settings (and that it allows this model).", do_quota: "Wait a moment, or check your account with the provider.", do_server: "Try again in a moment.",
+  do_timeout: "Try again, or allow more time in the settings.", do_unsupported: "Choose another model in the settings.",
+  fromExplorer: "Waiting for the file from the explorer…", fromExplorerLost: "The file came from the explorer: open it again from the explorer, or open a .cof.",
+});
+Object.assign(I18N.fr, {
+  setupTitle: "Pour converser, il faut un modèle", setupText: "Le player fait parler le personnage grâce à un modèle d'IA, chez le fournisseur de votre choix et avec votre propre clé. Choisissez un fournisseur, collez la clé, puis testez la connexion.",
+  setupTest: "Tester la connexion", setupTesting: "Test en cours…", setupOk: "La connexion fonctionne : {model}.", setupFail: "La connexion a échoué : {msg}", setupGo: "Converser", setupMore: "Tous les réglages",
+  setupDemo: "Essayer en démonstration", setupDemoNote: "La démonstration ne converse pas : ses réponses sont mécaniques, faites pour montrer l'interface (sélection, panneau, enregistrement). Rien ne quitte ce navigateur.",
+  setupNeedKey: "Collez d'abord la clé.", stDemo: "⚠ Démonstration", stDemoTip: "Pas de modèle : réponses mécaniques. Cliquez pour choisir un modèle.", stTip: "Modèle utilisé — cliquez pour les réglages", stUntested: "non testé",
+  demoFirst: "Démonstration : ce ne sont pas de vraies réponses, seulement l'interface.", demoLink: "Choisir un modèle",
+  err_timeout: "Pas de réponse du fournisseur après {n} s.", retry: "Réessayer", toSettings: "Ouvrir les réglages", timeoutLbl: "Attente d'une réponse (secondes)",
+  "do_bad-key": "Vérifiez la clé dans les réglages (et qu'elle donne accès à ce modèle).", do_quota: "Attendez un peu, ou vérifiez votre compte chez le fournisseur.", do_server: "Réessayez dans un moment.",
+  do_timeout: "Réessayez, ou laissez plus de temps dans les réglages.", do_unsupported: "Choisissez un autre modèle dans les réglages.",
+  fromExplorer: "En attente du fichier envoyé par l'explorateur…", fromExplorerLost: "Le fichier venait de l'explorateur : rouvrez-le depuis l'explorateur ou ouvrez un .cof.",
+});
+Object.assign(I18N.de, {
+  setupTitle: "Zum Sprechen braucht es ein Modell", setupText: "Der Player lässt die Figur über ein KI-Modell sprechen — beim Anbieter Ihrer Wahl und mit Ihrem eigenen Schlüssel. Wählen Sie einen Anbieter, fügen Sie den Schlüssel ein und testen Sie die Verbindung.",
+  setupTest: "Verbindung testen", setupTesting: "Test läuft…", setupOk: "Die Verbindung funktioniert: {model}.", setupFail: "Die Verbindung ist fehlgeschlagen: {msg}", setupGo: "Sprechen", setupMore: "Alle Einstellungen",
+  setupDemo: "Demonstration ausprobieren", setupDemoNote: "Die Demonstration führt kein Gespräch: Ihre Antworten sind mechanisch und zeigen nur die Oberfläche (Auswahl, Leiste, Speichern). Nichts verlässt diesen Browser.",
+  setupNeedKey: "Fügen Sie zuerst den Schlüssel ein.", stDemo: "⚠ Demonstration", stDemoTip: "Kein Modell: mechanische Antworten. Klicken, um ein Modell zu wählen.", stTip: "Verwendetes Modell — klicken für die Einstellungen", stUntested: "nicht getestet",
+  demoFirst: "Demonstration: Das sind keine echten Antworten, nur die Oberfläche.", demoLink: "Ein Modell wählen",
+  err_timeout: "Keine Antwort des Anbieters nach {n} s.", retry: "Erneut versuchen", toSettings: "Einstellungen öffnen", timeoutLbl: "Auf eine Antwort warten (Sekunden)",
+  "do_bad-key": "Prüfen Sie den Schlüssel in den Einstellungen (und ob er dieses Modell erlaubt).", do_quota: "Warten Sie kurz oder prüfen Sie Ihr Konto beim Anbieter.", do_server: "Versuchen Sie es gleich noch einmal.",
+  do_timeout: "Versuchen Sie es erneut oder geben Sie in den Einstellungen mehr Zeit.", do_unsupported: "Wählen Sie in den Einstellungen ein anderes Modell.",
+  fromExplorer: "Warte auf die Datei aus dem Explorer…", fromExplorerLost: "Die Datei kam aus dem Explorer: Öffnen Sie sie dort erneut oder öffnen Sie eine .cof.",
+});
+Object.assign(I18N.es, {
+  setupTitle: "Para conversar hace falta un modelo", setupText: "El player hace hablar al personaje con un modelo de IA, en el proveedor que elijas y con tu propia clave. Elige un proveedor, pega la clave y prueba la conexión.",
+  setupTest: "Probar la conexión", setupTesting: "Probando…", setupOk: "La conexión funciona: {model}.", setupFail: "La conexión ha fallado: {msg}", setupGo: "Conversar", setupMore: "Todos los ajustes",
+  setupDemo: "Probar la demostración", setupDemoNote: "La demostración no conversa: sus respuestas son mecánicas, hechas para mostrar la interfaz (selección, panel, guardado). Nada sale de este navegador.",
+  setupNeedKey: "Pega primero la clave.", stDemo: "⚠ Demostración", stDemoTip: "Sin modelo: respuestas mecánicas. Haz clic para elegir un modelo.", stTip: "Modelo en uso — haz clic para los ajustes", stUntested: "sin probar",
+  demoFirst: "Demostración: no son respuestas reales, solo la interfaz.", demoLink: "Elegir un modelo",
+  err_timeout: "Sin respuesta del proveedor tras {n} s.", retry: "Reintentar", toSettings: "Abrir los ajustes", timeoutLbl: "Espera de una respuesta (segundos)",
+  "do_bad-key": "Revisa la clave en los ajustes (y que dé acceso a este modelo).", do_quota: "Espera un poco o revisa tu cuenta en el proveedor.", do_server: "Vuelve a intentarlo en un momento.",
+  do_timeout: "Vuelve a intentarlo o da más tiempo en los ajustes.", do_unsupported: "Elige otro modelo en los ajustes.",
+  fromExplorer: "Esperando el archivo enviado por el explorador…", fromExplorerLost: "El archivo venía del explorador: vuelve a abrirlo desde el explorador o abre un .cof.",
+});
+Object.assign(I18N.zh, {
+  setupTitle: "要对话，需要一个模型", setupText: "播放器通过 AI 模型让角色说话——使用你选择的提供商和你自己的密钥。请选择提供商，粘贴密钥，然后测试连接。",
+  setupTest: "测试连接", setupTesting: "正在测试…", setupOk: "连接正常：{model}。", setupFail: "连接失败：{msg}", setupGo: "开始对话", setupMore: "全部设置",
+  setupDemo: "试用演示模式", setupDemoNote: "演示模式不会真正对话：回复是机械生成的，只用来展示界面（选择、面板、保存）。任何内容都不会离开此浏览器。",
+  setupNeedKey: "请先粘贴密钥。", stDemo: "⚠ 演示", stDemoTip: "没有模型：机械回复。点击选择模型。", stTip: "正在使用的模型——点击打开设置", stUntested: "未测试",
+  demoFirst: "演示模式：这些不是真正的回复，只是界面。", demoLink: "选择模型",
+  err_timeout: "{n} 秒后提供商仍无回应。", retry: "重试", toSettings: "打开设置", timeoutLbl: "等待回复（秒）",
+  "do_bad-key": "请在设置中检查密钥（以及它是否可以使用此模型）。", do_quota: "请稍等，或在提供商处检查你的账户。", do_server: "请稍后重试。",
+  do_timeout: "请重试，或在设置中延长等待时间。", do_unsupported: "请在设置中选择其他模型。",
+  fromExplorer: "正在等待浏览器发送的文件…", fromExplorerLost: "该文件来自浏览器：请从浏览器重新打开，或打开一个 .cof。",
+});
+Object.assign(I18N.ja, {
+  setupTitle: "会話にはモデルが必要です", setupText: "プレイヤーは AI モデルでキャラクターを話させます。お好きなプロバイダーとご自身のキーを使います。プロバイダーを選び、キーを貼り付けて、接続をテストしてください。",
+  setupTest: "接続をテスト", setupTesting: "テスト中…", setupOk: "接続できました：{model}。", setupFail: "接続に失敗しました：{msg}", setupGo: "会話する", setupMore: "すべての設定",
+  setupDemo: "デモを試す", setupDemoNote: "デモは会話をしません。返答は機械的で、画面（選択、パネル、保存）を見せるためのものです。何もこのブラウザーの外に出ません。",
+  setupNeedKey: "先にキーを貼り付けてください。", stDemo: "⚠ デモ", stDemoTip: "モデルなし：機械的な返答です。クリックしてモデルを選んでください。", stTip: "使用中のモデル — クリックで設定", stUntested: "未テスト",
+  demoFirst: "デモ：これは本当の返答ではなく、画面の見本です。", demoLink: "モデルを選ぶ",
+  err_timeout: "{n} 秒たってもプロバイダーから返答がありません。", retry: "再試行", toSettings: "設定を開く", timeoutLbl: "返答の待ち時間（秒）",
+  "do_bad-key": "設定でキーを確認してください（このモデルを使えるかも）。", do_quota: "少し待つか、プロバイダーのアカウントを確認してください。", do_server: "少し後でもう一度お試しください。",
+  do_timeout: "もう一度試すか、設定で待ち時間を延ばしてください。", do_unsupported: "設定で別のモデルを選んでください。",
+  fromExplorer: "エクスプローラーからのファイルを待っています…", fromExplorerLost: "このファイルはエクスプローラーから来ました。エクスプローラーから開き直すか、.cof を開いてください。",
+});
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
@@ -592,10 +659,12 @@ const P = {
   explicitOn: false,  // the « explicit » choice was on during this conversation (a lived memory is then marked explicit, PA-11)
   urls: new Map(),
   flags: { personal: false, keepSecrets: false, dangerous: false, explicit: false },
-  ps: { selTemp: 3, budget: 12 },   // player settings (not sensitive)
+  ps: { selTemp: 3, budget: 12, timeout: 60, memMedia: "off" },   // player settings (not sensitive)
+  inherited: false,   // the AI settings came with the file from the builder or the explorer (no setup dialog then)
 };
 try { Object.assign(P.ps, JSON.parse(localStorage.getItem("cof-player-settings") || "{}")); } catch (e) { }
 P.ps.selTemp = Math.min(15, Math.max(0, Number(P.ps.selTemp) || 0)); P.ps.budget = Math.min(60, Math.max(3, Math.floor(Number(P.ps.budget) || 12)));
+P.ps.timeout = Math.min(600, Math.max(10, Math.floor(Number(P.ps.timeout) || 60))); if (!["off", "shown", "inner"].includes(P.ps.memMedia)) P.ps.memMedia = "off";
 const savePs = () => { try { localStorage.setItem("cof-player-settings", JSON.stringify(P.ps)); } catch (e) { } };
 
 /* ================================================================ archive reading (bounded, like the explorer's and the builder's readers) */
@@ -950,7 +1019,17 @@ function renderNotices() {
   n.innerHTML = P.gate.notes.map(x => `<div class="notice${x.ok ? " ok" : ""}">${esc(x.text)}</div>`).join("");
 }
 function providerLabel() { const s = COFAI.settings.load(); if (s.provider === "mock") return t("demo"); if (s.provider === "local") return t("localLbl"); return (COFAI.provider(s.provider) || {}).label || s.provider; }   // UX-04: Demo and local in the interface language
+function renderModelState() {                       // always visible next to ⚙: the provider and model in use, or « Demonstration »
+  const b = $("#modelState"); if (!b) return;
+  const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};
+  const demo = s.provider === "mock", untested = !demo && !COFAI.settings.tested() && !P.inherited;
+  b.classList.toggle("demo", demo); b.classList.toggle("untested", untested);
+  const short = s.provider === "local" ? t("localLbl").split(" (")[0] : (p.label || s.provider);
+  b.textContent = demo ? t("stDemo") : `${short} · ${s.model || p.defaultModel || ""}${untested ? " · " + t("stUntested") : ""}`;
+  b.title = demo ? t("stDemoTip") : t("stTip");
+}
 function renderInputHint() {
+  renderModelState();
   const s = COFAI.settings.load();
   const name = P.cof ? (identityView(P.pid).name || M().name) : "";
   $("#inputHint").textContent = !P.cof ? "" : s.provider === "mock" ? t("hintMock") : t("hint", { provider: providerLabel(), name });
@@ -995,9 +1074,16 @@ function renderMsgs() {
     if (x.role === "user") return `<div class="m us"><span class="nm">${esc(t("you"))}</span><div class="tx">${fmt(x.content)}</div></div>`;
     if (x.role === "assistant") return `<div class="m cl${i === lastA && P.msgs.length > 1 ? " cur" : ""}"><span class="nm">${esc(name)}</span><div class="tx">${fmt(x.content)}</div></div>`;
     if (x.role === "image") return `<div class="m cl img"><span class="nm">${esc(name)}</span><figure><img src="${esc(x.src)}" alt="${esc(x.alt || "")}"><figcaption>${esc(x.caption || "")}</figcaption></figure></div>`;
-    if (x.role === "error") return `<div class="m cl err"><div class="tx">${esc(x.content)}${x.detail ? `<details class="det"><summary>${esc(t("details"))}</summary><code>${esc(x.detail)}</code></details>` : ""}</div></div>`;
-    return `<div class="m note"><div class="tx">${esc(x.content)}</div></div>`;
+    if (x.role === "error") {
+      const acts = [x.retry && RETRY_CODES.includes(x.code) && i === P.msgs.length - 1 && !P.busy ? `<button class="btn small primary" type="button" data-retry>${esc(t("retry"))}</button>` : "",
+        SETTINGS_CODES.includes(x.code) ? `<button class="btn small" type="button" data-open-settings>${esc(t("toSettings"))}</button>` : ""].join("");
+      return `<div class="m cl err" data-code="${esc(x.code || "")}"><div class="tx">${esc(x.content)}${x.detail ? `<details class="det"><summary>${esc(t("details"))}</summary><code>${esc(x.detail)}</code></details>` : ""}${acts ? `<div class="acts2">${acts}</div>` : ""}</div></div>`;
+    }
+    if (x.role === "demo") return `<div class="m note demo" id="demoNote"><div class="tx">${esc(t("demoFirst"))} <button type="button" class="linkbtn" data-open-settings>${esc(t("demoLink"))}</button></div></div>`;
+    return `<div class="m note"><div class="tx">${esc(x.content)}${x.settingsLink ? ` <button type="button" class="linkbtn" data-open-settings>${esc(t("why_settings"))}</button>` : ""}</div></div>`;
   }).join("") + (P.busy ? `<div class="m cl typing"><span class="nm">${esc(name)}</span><div class="tx">${esc(P.busyText || t("thinking", { name }))}</div></div>` : "");
+  box.querySelectorAll("[data-open-settings]").forEach(b => b.onclick = () => $("#btnSettings").click());
+  box.querySelectorAll("[data-retry]").forEach(b => b.onclick = retryReply);
   box.scrollTop = box.scrollHeight;
   if (window.matchMedia("(max-width:900px)").matches && P.msgs.length > 1) { const last = box.lastElementChild; if (last && last.scrollIntoView && P.scrollOnRender) last.scrollIntoView({ block: "nearest" }); }
 }
@@ -1013,11 +1099,13 @@ function bindLanding() {
 function errParts(e) {                               // the translated message; the provider's own (English) text as a detail (PA-23)
   if (e && e.code && I18N.en["err_" + e.code]) {
     const hint = e.hintCode ? " " + t("hint_" + e.hintCode, { url: e.baseUrl || "—" }) : "";
-    return { content: t("err_" + e.code) + hint, detail: e.code !== "no-key" && e.message ? String(e.message).slice(0, 400) : "" };
+    const todo = I18N.en["do_" + e.code] ? " " + t("do_" + e.code) : "";       // what to do, said at once (owner's review of 13 Nov.)
+    return { content: t("err_" + e.code, { n: Math.round((e.timeoutMs || P.ps.timeout * 1000) / 1000) }) + hint + todo, detail: !["no-key", "timeout"].includes(e.code) && e.message ? String(e.message).slice(0, 400) : "", code: e.code };
   }
-  return { content: t("err_server"), detail: String(e && e.message || e).slice(0, 400) };
+  return { content: t("err_server"), detail: String(e && e.message || e).slice(0, 400), code: "server" };
 }
-function errMsg(e) { return Object.assign({ role: "error" }, errParts(e)); }
+const RETRY_CODES = ["timeout", "network", "server", "quota", "empty", "bad-json", "aborted"], SETTINGS_CODES = ["no-key", "bad-key", "quota", "unsupported", "network", "timeout"];
+function errMsg(e, retry) { return Object.assign({ role: "error", retry: !!retry }, errParts(e)); }
 function errHtml(e) { const x = errParts(e); return `${esc(x.content)}${x.detail ? `<details class="det"><summary>${esc(t("details"))}</summary><code>${esc(x.detail)}</code></details>` : ""}`; }
 
 /* ================================================================ the side panel */
@@ -1124,6 +1212,18 @@ async function send() {
   if (!text || !P.cof || P.gate.block) return;
   $("#inp").value = "";
   P.msgs.push({ role: "user", content: text });
+  if (P.group) { P.group.auto = 0; renderMsgs(); updateButtons(); saveSession(); return groupAfterUser(); }   // group: who speaks is chosen next
+  return replyTurn(text);
+}
+function retryReply() {                              // « Try again »: the failed reply is dropped and asked again for the same turn
+  if (locked() || !P.cof) return;
+  const last = P.msgs[P.msgs.length - 1]; if (!last || last.role !== "error") return;
+  P.msgs.pop();
+  if (P.group && last.speaker) return groupSpeak(last.speaker);
+  const u = [...P.msgs].reverse().find(x => x.role === "user"); if (!u) { renderMsgs(); return; }
+  return replyTurn(u.content);
+}
+async function replyTurn(text) {
   let sel;
   try { sel = attachWords(selectionFor(text), text); } catch (e) { sel = null; P.msgs.push({ role: "error", content: String(e.message || e) }); }
   P.lastSel = sel; renderPanel();
@@ -1132,13 +1232,14 @@ async function send() {
   P.busy = true; P.abort = new AbortController(); P.scrollOnRender = true; renderMsgs(); updateButtons();
   try {
     const system = await buildSystem(sel || { preset: P.pid, psyche: [], memories: [], selected: [], warnings: [] });
-    const r = await COFAI.complete({ system, messages: chatHistory(), maxTokens: 700, signal: P.abort.signal });
+    const r = await COFAI.complete({ system, messages: chatHistory(), maxTokens: 700, signal: P.abort.signal, timeoutMs: P.ps.timeout * 1000 });
     if (ep !== P.epoch) return;                        // the preset, the file or the conversation changed meanwhile: dropped (PA-09)
     const txt = (r.text || "").trim();
-    P.msgs.push(txt ? { role: "assistant", content: txt } : { role: "error", content: t("emptyReply") });
+    demoNoteOnce();
+    P.msgs.push(txt ? { role: "assistant", content: txt } : { role: "error", content: t("emptyReply"), code: "empty", retry: true });
   } catch (e) {
     if (ep !== P.epoch) return;
-    P.msgs.push(errMsg(e));
+    P.msgs.push(errMsg(e, true));
   } finally {
     if (ep === P.epoch) {
       P.busy = false; P.abort = null; P.busyText = null;
@@ -1146,6 +1247,9 @@ async function send() {
       $("#inp").focus();
     }
   }
+}
+function demoNoteOnce() {                           // in the demonstration, the first reply of each conversation says it is not a real one
+  if (COFAI.settings.load().provider === "mock" && !P.msgs.some(x => x.role === "demo")) P.msgs.push({ role: "demo" });
 }
 function currentSecretCount() {
   const sel = P.lastSel; if (!sel) return 0;
@@ -1235,8 +1339,8 @@ function restoreSession() {
     const o = JSON.parse(sessionStorage.getItem(k) || "null");
     if (o && o.v === 2 && o.gate === gateSig() && Array.isArray(o.msgs) && o.msgs.some(x => x && x.role === "user")) {
       P.explicitOn = o.explicitOn === true && !!P.gate.allowSexual;
-      return o.msgs.filter(x => x && ["user", "assistant", "image", "note"].includes(x.role) && typeof (x.content ?? x.src) === "string")
-        .map(x => x.role === "image" ? { role: "image", src: /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(x.src || "") ? x.src : "", alt: String(x.alt || ""), caption: String(x.caption || "") }
+      return o.msgs.filter(x => x && (x.role === "demo" || (["user", "assistant", "image", "note"].includes(x.role) && typeof (x.content ?? x.src) === "string")))
+        .map(x => x.role === "demo" ? { role: "demo" } : x.role === "image" ? { role: "image", src: /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(x.src || "") ? x.src : "", alt: String(x.alt || ""), caption: String(x.caption || "") }
           : { role: x.role, content: String(x.content), greeting: x.greeting === true });
     }
   } catch (e) { }
@@ -1289,6 +1393,8 @@ function openDlg(id) {
     const dlg = $("#" + id), f = dlg.querySelector("input:not([disabled]),textarea,button:not(.x):not([disabled])");
     if (f) setTimeout(() => { if (!dlg.contains(document.activeElement) && !$("#dlgConfirm").classList.contains("on")) f.focus(); }, 30);
   } else {
+    // the setup dialog closed without a working model: back to the demonstration it replaced (never a provider half set up)
+    if (wasOpen && wasOpen.id === "dlgSetup" && P.setupPrev === "mock" && !COFAI.settings.usable()) COFAI.settings.save({ provider: "mock" });
     setInert();
     if (wasOpen && dlgOpener && document.contains(dlgOpener) && !dlgOpener.disabled) dlgOpener.focus();
     dlgOpener = null;
@@ -1318,7 +1424,8 @@ function paintSettings() {
   $("#setBase").value = s.baseUrl || "";
   $("#setTemp").value = s.temperature; $("#tempV").textContent = String(s.temperature);
   $("#setSelTemp").value = P.ps.selTemp; $("#selTempV").textContent = String(P.ps.selTemp);
-  $("#setBudget").value = P.ps.budget;
+  $("#setBudget").value = P.ps.budget; $("#setTimeout").value = P.ps.timeout;
+  $("#setTestRow").hidden = s.provider === "mock"; paintTestState($("#setTestState"));
   $("#togPersonal").checked = P.flags.personal; $("#togSecrets").checked = P.flags.keepSecrets; $("#togDangerous").checked = P.flags.dangerous; $("#togExplicit").checked = P.flags.explicit;
   refreshExplicitToggle();
 }
@@ -1343,6 +1450,8 @@ function bindSettings() {
   $("#setBase").oninput = e => saveAi({ baseUrl: e.target.value });
   $("#setTemp").oninput = e => { saveAi({ temperature: Number(e.target.value) }); $("#tempV").textContent = e.target.value; };
   $("#setSelTemp").oninput = e => { P.ps.selTemp = Number(e.target.value); $("#selTempV").textContent = e.target.value; savePs(); renderSideHead(); };
+  $("#setTimeout").onchange = e => { P.ps.timeout = Math.min(600, Math.max(10, Math.floor(Number(e.target.value) || 60))); e.target.value = P.ps.timeout; savePs(); };
+  $("#btnSetTest").onclick = () => runTest($("#setTestState"), $("#btnSetTest"));
   $("#setBudget").onchange = e => { P.ps.budget = Math.min(60, Math.max(3, Math.floor(Number(e.target.value) || 12))); e.target.value = P.ps.budget; savePs(); };
   const toggles = { togPersonal: "personal", togSecrets: "keepSecrets", togDangerous: "dangerous", togExplicit: "explicit" };
   for (const [id, flag] of Object.entries(toggles)) {
@@ -1353,6 +1462,50 @@ function bindSettings() {
       if (ok) { P.flags[flag] = true; e.target.checked = true; renderPanel(); }
     };
   }
+}
+/* ---- the connection test and the setup dialog (owner's review of 13 Nov.: nobody said a model was needed) ---- */
+function paintTestState(el, extra) {
+  if (!el) return;
+  const s = COFAI.settings.load();
+  if (extra) { el.innerHTML = extra; return; }
+  el.innerHTML = s.provider !== "mock" && COFAI.settings.tested() ? `<span class="okk">✓ ${esc(t("setupOk", { model: s.model || (COFAI.provider(s.provider) || {}).defaultModel || "" }))}</span>` : "";
+}
+async function runTest(el, btn) {
+  const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};
+  if (p.needsKey && !s.key) { paintTestState(el, `<span class="bad">${esc(t("setupNeedKey"))}</span>`); return false; }
+  btn.disabled = true; paintTestState(el, esc(t("setupTesting")));
+  try { const r = await COFAI.test({ timeoutMs: Math.min(P.ps.timeout, 30) * 1000 }); paintTestState(el, `<span class="okk">✓ ${esc(t("setupOk", { model: r.model || s.model || p.defaultModel }))}</span>`); return true; }
+  catch (e) { paintTestState(el, `<span class="bad">${esc(t("setupFail", { msg: errParts(e).content }))}</span>`); return false; }
+  finally { btn.disabled = false; renderInputHint(); }
+}
+const demoChosen = () => { try { return sessionStorage.getItem("cof-player-demo") === "1"; } catch (e) { return false; } };
+/* shown first when no usable model is set (not the demo, a key when needed, a connection test that worked), unless the settings came
+   with the file from the builder or the explorer, or the demonstration was chosen in this tab */
+function needSetup() { return !COFAI.settings.usable() && !P.inherited && !(demoChosen() && COFAI.settings.load().provider === "mock"); }
+function paintSetup() {
+  const s = COFAI.settings.load();
+  if (s.provider === "mock") { saveAi({ provider: "gemini", model: "", imageModel: "" }); return paintSetup(); }   // the dialog offers real providers; the demo is its own button
+  const p = COFAI.provider(s.provider);
+  $("#suChips").innerHTML = COFAI.providers.filter(x => x.id !== "mock").map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${x.id === s.provider}">${esc(x.id === "local" ? t("localLbl") : x.label)}</button>`).join("");
+  $("#suKeyBox").style.display = p.needsKey ? "" : "none"; $("#suRememberRow").style.display = p.needsKey ? "" : "none";
+  $("#suKey").value = s.key || ""; $("#suRemember").checked = !!s.remember;
+  $("#suKeyHelp").innerHTML = p.needsKey && p.docsUrl ? `<a href="${esc(p.docsUrl)}" target="_blank" rel="noopener noreferrer">${esc(t("getKey"))}</a>` : "";
+  $("#suModel").value = s.model || ""; $("#suModel").placeholder = p.defaultModel;
+  $("#suBaseBox").style.display = s.provider === "local" ? "" : "none"; $("#suBase").value = s.baseUrl || "";
+  $("#btnSuGo").disabled = !COFAI.settings.usable();
+  paintTestState($("#suState"));
+}
+function openSetup() { P.setupPrev = COFAI.settings.load().provider; paintSetup(); openDlg("dlgSetup"); }
+function bindSetup() {
+  $("#suChips").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; if (b.dataset.p !== COFAI.settings.load().provider) { saveAi({ provider: b.dataset.p, model: "", imageModel: "" }); paintSetup(); } };
+  $("#suKey").oninput = e => { saveAi({ key: e.target.value.trim() }); $("#btnSuGo").disabled = !COFAI.settings.usable(); paintTestState($("#suState")); };
+  $("#suModel").oninput = e => { saveAi({ model: e.target.value }); $("#btnSuGo").disabled = !COFAI.settings.usable(); paintTestState($("#suState")); };
+  $("#suBase").oninput = e => { saveAi({ baseUrl: e.target.value }); $("#btnSuGo").disabled = !COFAI.settings.usable(); };
+  $("#suRemember").onchange = e => saveAi({ remember: e.target.checked });
+  $("#btnSuTest").onclick = async () => { const ok = await runTest($("#suState"), $("#btnSuTest")); $("#btnSuGo").disabled = !ok; if (ok) $("#btnSuGo").focus(); };
+  $("#btnSuGo").onclick = () => { openDlg(); renderInputHint(); };
+  $("#btnSuDemo").onclick = () => { try { sessionStorage.setItem("cof-player-demo", "1"); } catch (e) { } saveAi({ provider: "mock" }); openDlg(); renderInputHint(); };
+  $("#btnSuMore").onclick = () => { paintSettings(); openDlg("dlgSettings"); };
 }
 const CF_KEY = { personal: "cf_personal", keepSecrets: "cf_secrets", dangerous: "cf_dangerous", explicit: "cf_explicit" };
 let confirmDone = null;
@@ -1718,26 +1871,32 @@ document.addEventListener("keydown", e => {
 ["dragenter", "dragover"].forEach(ev => document.addEventListener(ev, e => { e.preventDefault(); const l = $("#land"); if (l) l.classList.add("drag"); }));
 document.addEventListener("dragleave", e => { const l = $("#land"); if (l && !e.relatedTarget) l.classList.remove("drag"); });
 document.addEventListener("drop", e => { e.preventDefault(); if (locked() || document.querySelector(".dlg.on")) return; const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadFile(f); });
-bindSettings();
+bindSettings(); bindSetup();
 if (window.matchMedia("(max-width:900px)").matches) setFold(true);          // the panel: open on a computer, folded on a phone
 applyLang();
 /* handed over by the builder (COF 1.2.3): the builder's « Open in the player » opens ../player/#from-builder and posts the built
    file once this page says it is ready. Same origin only (both pages of one site, or one local server); never from file://. */
 (function fromBuilder() {
-  if (!/(^|[#&])from-builder\b/.test(location.hash.slice(1))) return;
-  try { COFAI.settings.keepOnly(COFAI.settings.load().provider); } catch (x) { }   // BC-07: of the keys copied from the builder's tab, only the one in use stays
+  const src = (/(^|[#&])from-(builder|explorer)\b/.exec(location.hash.slice(1)) || [])[2];
+  if (!src) { if (needSetup()) openSetup(); return; }   // opened directly: without a usable model, the setup dialog comes first
+  const lostKey = src === "explorer" ? "fromExplorerLost" : "fromBuilderLost", waitKey = src === "explorer" ? "fromExplorer" : "fromBuilder";
+  try { COFAI.settings.keepOnly(COFAI.settings.load().provider); } catch (x) { }   // BC-07: of the keys copied from the opener's tab, only the one in use stays
+  { const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};        // the AI settings come with the file (decision B, 13 Nov.)
+    P.inherited = s.provider !== "mock" && (!p.needsKey || !!s.key); renderInputHint(); }
   const clearHash = () => { try { window.history.replaceState(null, "", location.pathname + location.search); } catch (x) { } };
   const box = $("#msgs");
   let nav = ""; try { nav = (performance.getEntriesByType("navigation")[0] || {}).type || ""; } catch (x) { }
   if (!window.opener || window.opener.closed || location.origin === "null" || nav === "reload" || nav === "back_forward") {
     // the file came from the builder once (a reload, a restored tab): it will not come again — say so at once (BC-10)
     clearHash();
-    if (box) box.innerHTML = `<div class="m note" id="fromBuilderLost"><div class="tx">${esc(t("fromBuilderLost"))}</div></div>` + landingHtml();
+    P.inherited = false; renderInputHint();
+    if (box) box.innerHTML = `<div class="m note" id="fromBuilderLost"><div class="tx">${esc(t(lostKey))}</div></div>` + landingHtml();
     bindLanding();
+    if (needSetup()) openSetup();
     return;
   }
   let got = false, n = 0;
-  if (box) box.innerHTML = `<div class="m note"><div class="tx">${esc(t("fromBuilder"))}</div></div>`;
+  if (box) box.innerHTML = `<div class="m note"><div class="tx">${esc(t(waitKey))}</div></div>`;
   window.addEventListener("message", e => {
     if (got || e.origin !== location.origin || e.source !== window.opener) return;
     const d = e.data;
@@ -1745,9 +1904,9 @@ applyLang();
     got = true;
     try { window.opener.postMessage({ type: "cof-player-got" }, location.origin); } catch (x) { }
     clearHash();
-    loadFile(new File([d.bytes], String(d.name || "character.cof").replace(/[\\/]/g, "_").slice(0, 120)));
+    loadFile(new File([d.bytes], String(d.name || "character.cof").replace(/[\\/]/g, "_").slice(0, 120))).then(() => { if (needSetup()) openSetup(); });
   });
-  const ping = () => { if (got) return; if (n++ > 120) { clearHash(); if (!P.cof && box) { box.innerHTML = `<div class="m note" id="fromBuilderLost"><div class="tx">${esc(t("fromBuilderLost"))}</div></div>` + landingHtml(); bindLanding(); } return; } try { window.opener.postMessage({ type: "cof-player-ready" }, location.origin); } catch (x) { } setTimeout(ping, 500); };
+  const ping = () => { if (got) return; if (n++ > 120) { clearHash(); if (!P.cof && box) { box.innerHTML = `<div class="m note" id="fromBuilderLost"><div class="tx">${esc(t(lostKey))}</div></div>` + landingHtml(); bindLanding(); } if (needSetup()) openSetup(); return; } try { window.opener.postMessage({ type: "cof-player-ready" }, location.origin); } catch (x) { } setTimeout(ping, 500); };
   ping();
 })();
 window.__player = { P, openCof, writeLived, selectionFor, buildSystem, gateFor, labelOne, intimateHint, mdEsc, boundary: () => BOUNDARY };   // tests
