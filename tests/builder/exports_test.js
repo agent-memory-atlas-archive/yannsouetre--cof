@@ -109,7 +109,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* 5. hard rules 2 and 3 refuse the card and SOUL.md */
   await p.evaluate(() => { S.identities[S.defaultIdentity].fictional = false; $("#c_real").value = "no"; window.__dl.length = 0; });
   await p.click("#btnExportSoul"); await p.waitForSelector("#dlg.on .wblocks"); d = await dlg(p);
-  check(d.blocks.join() === "2" && /Personne réelle sans consentement valable/.test(d.body) && d.btns.join() === "Fermer" && !d.items.length, "a real person without consent: SOUL.md refused (rule 2), only « Fermer », no box can lift it");
+  check(d.blocks.join() === "2" && /Personne réelle non publique sans consentement valable/.test(d.body) && d.btns.join() === "Fermer" && !d.items.length, "a real person without consent: SOUL.md refused (rule 2), only « Fermer », no box can lift it");
   await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(200); check(await p.evaluate(() => window.__dl.length === 0), "nothing written");
   await p.evaluate(() => { $("#c_real").value = "yes"; const sc = $("#c_scope"); for (const o of sc.options) o.selected = o.value === "conversational-persona"; $("#c_granted").value = "2026-01-01"; $("#c_identity").value = S.defaultIdentity; });
   await p.click("#btnExportPng"); await p.waitForSelector("#dlg.on .wblocks"); d = await dlg(p);
