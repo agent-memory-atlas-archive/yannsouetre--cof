@@ -21,6 +21,23 @@ function fixture(name, fn) {
 }
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
 const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
+/* text whose contrast with its background is under 4.5:1 (3:1 for large text), opacity of the ancestors included */
+const lowContrast = (p, sel) => p.evaluate(sel => {
+ const root = document.querySelector(sel || "body");
+ const parse=s=>{const m=s.match(/rgba?\(([^)]+)\)/);if(!m)return null;const a=m[1].split(/[ ,\/]+/).map(Number);return {r:a[0],g:a[1],b:a[2],a:a.length>3?a[3]:1}};
+ const lum=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(c.r)+.7152*f(c.g)+.0722*f(c.b)};
+ const blend=(f,b)=>({r:f.r*f.a+b.r*(1-f.a),g:f.g*f.a+b.g*(1-f.a),b:f.b*f.a+b.b*(1-f.a),a:1});
+ const bgOf=e=>{const stack=[];let x=e;while(x){const c=parse(getComputedStyle(x).backgroundColor);if(c&&c.a>0)stack.push(c);if(c&&c.a>=1)break;x=x.parentElement}let base={r:255,g:255,b:255,a:1};if(!stack.length||stack[stack.length-1].a<1){const bc=parse(getComputedStyle(document.body).backgroundColor);if(bc&&bc.a>0)base=bc}for(let i=stack.length-1;i>=0;i--)base=blend(stack[i],base);return base};
+ const out=[];const seen=new Set();
+ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
+ while(n=w.nextNode()){const s=n.nodeValue.trim();if(s.length<2)continue;const e=n.parentElement;if(!e||['SCRIPT','STYLE','OPTION'].includes(e.tagName)||e.closest('.ico'))continue;const r=e.getBoundingClientRect();if(!r.width||!r.height||r.bottom<0||r.top>innerHeight*3)continue;const cs=getComputedStyle(e);if(cs.visibility==='hidden'||cs.display==='none')continue;
+  // skip things behind overlay? ignore
+  let fg=parse(cs.color);if(!fg)continue;let op=1,x=e;while(x){op*=+getComputedStyle(x).opacity;x=x.parentElement}
+  const bg=bgOf(e);fg=blend({...fg,a:fg.a*op},bg);
+  const L1=lum(fg),L2=lum(bg);const ratio=(Math.max(L1,L2)+.05)/(Math.min(L1,L2)+.05);
+  const size=parseFloat(cs.fontSize);const need=size>=24||(size>=18.66&&+cs.fontWeight>=700)?3:4.5;
+  if(ratio<need){const k=s.slice(0,30)+'|'+ratio.toFixed(1);if(!seen.has(k)){seen.add(k);out.push(ratio.toFixed(2)+' '+size+'px '+(e.id||e.className||e.tagName)+' "'+s.slice(0,36)+'"')}}}
+ return out.slice(0,25)}, sel);
 const LANGS = ["fr", "en", "de", "es", "zh", "ja"];
 let browser, BASE;
 const errors = [];
@@ -122,6 +139,32 @@ async function say(p, text) {
       if (lang === "ja") check(texts.some(x => x.includes("キャラクターと共にそれを体験した一人のユーザーのもの")), "UX-12: the Japanese sentence says the memories belong to the user who lived them with the character");
       await p.context().close();
     }
+  }
+
+  // ---- UX-14 / UX-13: the player's disabled buttons and settings stay readable (4.5:1), both themes
+  for (const theme of ["light", "dark"]) {
+    const p = await page("/player/", "fr", null, theme); await openPlayer(p, path.join(ROOT, "viewer/samples/wren-calloway.cof"));
+    const head = await lowContrast(p, "body");
+    await p.click("#btnSettings"); await p.waitForTimeout(200);
+    const set = await lowContrast(p, "#dlgSettings");
+    const na = await p.textContent("#explicitNA");
+    check(!head.length && !set.length, `UX-14 (${theme}): « Enregistrer le vécu », « Recommencer » and the settings at 4.5:1 or more ${head.concat(set).join(" | ")}`);
+    check(/réservé aux presets adultes dont l'auteur l'autorise/.test(na), `UX-13 (${theme}): the disabled explicit switch says who it is for: ${na}`);
+    await p.context().close();
+  }
+
+  // ---- UX-26 / UX-10: greyed Mode-simple tiles readable; a click says « disponible en Mode avancé » and switches
+  for (const [lang, theme, vp] of [["fr", "light", null], ["ja", "dark", { width: 390, height: 844 }]]) {
+    const p = await page("/builder/?nowelcome", lang, vp, theme);
+    await p.evaluate(() => setMode("easy")); await p.waitForTimeout(300);
+    const low = (await lowContrast(p, "#easy")).concat(await lowContrast(p, "#nav"));
+    check(!low.length, `UX-26 (${lang}, ${theme}): tile names, « mode avancé » and the sidebar at 4.5:1 or more ${low.join(" | ")}`);
+    await p.click('.easy-icon.off[data-ecat="posture"]'); await p.waitForSelector("#dlg.on");
+    const txt = await p.textContent("#dlg.on .dbody");
+    check(/Mode avancé|詳細モード/.test(txt), `UX-10 (${lang}): a greyed tile explains where it is available: ${txt.slice(0, 80)}`);
+    await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(300);
+    check(await p.evaluate(() => MODE === "advanced" && document.querySelector(".step.active").id === "step-elements" && curCat === "posture"), `UX-10 (${lang}): « Passer en Mode avancé » opens the Postures tab`);
+    await p.context().close();
   }
 
   //@@more@@
