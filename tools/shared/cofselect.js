@@ -1112,6 +1112,6 @@
   }
 
   return { version: "1.2.3", WEIGHTS, select, personUse, personStatus, personLine, renderCompact, nodePaths, parseJson, mulberry32, fold, tokens, shortClause,
-    _internal: { resolveVariant, resolvePresetSlots, presetAge, presetLifeAge, youngPreset, livedOutOfReach, presetOwner, effectivePermissions, consentScope, consentExpired,
+    _internal: { resolveVariant, resolvePresetSlots, presetAge, presetLifeAge, presetAgeless, isAgelessAge, youngPreset, livedOutOfReach, presetOwner, effectivePermissions, consentScope, consentExpired,
       consentProblem, ownerRecord, consentDate, personStatus, personUse, personLine, clamp100, gistText, presetLanguage, timeline, defaultPresetId, ageValue, labelIn } };
 });

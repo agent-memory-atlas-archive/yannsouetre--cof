@@ -20,7 +20,7 @@ const I18N = { en: {
   "dupMember": "duplicate member in the archive",
   "colonSep": ": ",
   // </ux-13nov>
-  demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", ageYears: "{n}", fictional: "fictional", minorTag: "minor", kitTag: "stand-in image", kitTitle: "Stand-in image from the COF kit (CC0): this character has no picture of its own.", 
+  demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", agelessAdult: "adult (age not stated)", ageYears: "{n}", fictional: "fictional", minorTag: "minor", kitTag: "stand-in image", kitTitle: "Stand-in image from the COF kit (CC0): this character has no picture of its own.", 
   tagline: "Talk with a character file", character: "Character", presetLbl: "Preset", open: "Open a .cof", settings: "⚙ Settings", saveLived: "Save what was lived",
   dark: "🌙 Dark", light: "☀️ Light", send: "Send", stop: "Stop", illustrate: "Illustrate", exportMd: "Export (.md)", restart: "Start over", fold: "Fold", unfold: "Unfold",
   footer: "COF Player — part of the Character Open File project. Your conversation stays in this browser tab; messages go only to the provider you choose.",
@@ -53,7 +53,7 @@ const I18N = { en: {
   realExpired: "{name} is a real person whose consent expired on {date}.",
   licensed: "{name} is a character under third-party rights ({who}), and the rights in the file do not let anyone embody it (avatarPermission: {perm}).",
   minorNote: "{name} is a minor in this preset ({age}): no romantic or intimate content, ever; intimate media are never loaded.",
-  ageUnknown: "The age of this preset is not known: intimate content is treated as for a minor.", realOk: "Real person, with consent for a conversational persona: the character is a synthetic persona, never the person.",
+  ageUnknown: "The age of this preset is not known: intimate content is treated as for a minor. Declare it in the builder (an age, or « Adult, no specific age »).", realOk: "Real person, with consent for a conversational persona: the character is a synthetic persona, never the person.",
   onlyAuthor: "The author reserves embodying this character: a private conversation is fine; do not publish it as the character.", minUserAge: "The author sets a minimum user age of {n}.",
   livedTitle: "Save what was lived", livedSub: "Proposals drawn from this conversation. Untick, correct: only what is ticked goes into the file.", livedBusy: "Reading the conversation…",
   livedNone: "Nothing to propose yet: talk a little first.", sensitive: "unticked: sensitive, your call", dup: "already in the file — unticked", felt: "felt", salience: "salience",
@@ -117,7 +117,7 @@ const I18N = { en: {
   "dupMember": "membre en double dans l'archive",
   "colonSep": " : ",
   // </ux-13nov>
-  demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
+  demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", agelessAdult: "adulte (âge non précisé)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
   tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Réglages", saveLived: "Enregistrer le vécu",
   dark: "🌙 Sombre", light: "☀️ Clair", send: "Envoyer", stop: "Arrêter", illustrate: "Illustrer", exportMd: "Exporter (.md)", restart: "Recommencer", fold: "Replier", unfold: "Déplier",
   footer: "COF Player — un outil du projet Character Open File. La conversation reste dans cet onglet ; les messages ne partent que chez le fournisseur que vous choisissez.",
@@ -150,7 +150,7 @@ const I18N = { en: {
   realExpired: "{name} est une personne réelle dont le consentement a expiré le {date}.",
   licensed: "{name} est un personnage sous droits de tiers ({who}), et les droits du fichier ne permettent à personne de l'incarner (avatarPermission : {perm}).",
   minorNote: "{name} est mineur·e dans ce preset ({age}) : aucun contenu romantique ou intime, jamais ; les médias intimes ne sont jamais chargés.",
-  ageUnknown: "L'âge de ce preset n'est pas connu : le contenu intime est traité comme pour un mineur.", realOk: "Personne réelle, avec consentement pour un persona conversationnel : le personnage est un persona synthétique, jamais la personne.",
+  ageUnknown: "L'âge de ce preset n'est pas connu : le contenu intime est traité comme pour un mineur. Déclarez-le dans le builder (un âge, ou « Adulte, sans âge précis »).", realOk: "Personne réelle, avec consentement pour un persona conversationnel : le personnage est un persona synthétique, jamais la personne.",
   onlyAuthor: "L'auteur se réserve l'incarnation de ce personnage : une conversation privée va, ne la publiez pas comme étant le personnage.", minUserAge: "L'auteur fixe un âge minimum d'utilisateur de {n} ans.",
   livedTitle: "Enregistrer le vécu", livedSub: "Propositions tirées de cette conversation. Décochez, corrigez : seul ce qui est coché entre dans le fichier.", livedBusy: "Lecture de la conversation…",
   livedNone: "Rien à proposer pour l'instant : parlez un peu d'abord.", sensitive: "décoché : sensible, à vous de décider", dup: "déjà dans le fichier — décoché", felt: "ressenti", salience: "importance",
@@ -214,7 +214,7 @@ const I18N = { en: {
   "dupMember": "doppeltes Mitglied im Archiv",
   "colonSep": ": ",
   // </ux-13nov>
-  demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", ageYears: "{n} Jahre", fictional: "fiktive Figur", minorTag: "minderjährig", kitTag: "Platzhalterbild", kitTitle: "Platzhalterbild aus dem COF-Kit (CC0): diese Figur hat kein eigenes Bild.", 
+  demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", agelessAdult: "erwachsen (Alter nicht angegeben)", ageYears: "{n} Jahre", fictional: "fiktive Figur", minorTag: "minderjährig", kitTag: "Platzhalterbild", kitTitle: "Platzhalterbild aus dem COF-Kit (CC0): diese Figur hat kein eigenes Bild.", 
   tagline: "Mit einer Figurendatei sprechen", character: "Figur", presetLbl: "Preset", open: ".cof öffnen", settings: "⚙ Einstellungen", saveLived: "Erlebtes speichern",
   dark: "🌙 Dunkel", light: "☀️ Hell", send: "Senden", stop: "Stopp", illustrate: "Illustrieren", exportMd: "Exportieren (.md)", restart: "Neu beginnen", fold: "Einklappen", unfold: "Ausklappen",
   footer: "COF Player — Teil des Projekts Character Open File. Das Gespräch bleibt in diesem Tab; Nachrichten gehen nur an den Anbieter Ihrer Wahl.", builderLink: "Builder", explorerLink: "Explorer",
@@ -243,7 +243,7 @@ const I18N = { en: {
   refusedTitle: "Der Player spielt diese Figur nicht", refusedNote: "Das ist eine der drei harten Regeln von COF (Minderjährige, Einwilligung realer Personen, Rechte lizenzierter Figuren): keine Einstellung hebt sie auf.",
   realNoConsent: "{name} ist eine reale Person, und die Datei enthält keine Einwilligung für eine Gesprächspersona (Umfang „conversational-persona“).", realExpired: "{name} ist eine reale Person, deren Einwilligung am {date} abgelaufen ist.",
   licensed: "{name} ist eine Figur mit Rechten Dritter ({who}), und die Rechte der Datei erlauben niemandem, sie zu verkörpern (avatarPermission: {perm}).",
-  minorNote: "{name} ist in diesem Preset minderjährig ({age}): nie romantische oder intime Inhalte; intime Medien werden nie geladen.", ageUnknown: "Das Alter dieses Presets ist unbekannt: intime Inhalte werden wie bei Minderjährigen behandelt.",
+  minorNote: "{name} ist in diesem Preset minderjährig ({age}): nie romantische oder intime Inhalte; intime Medien werden nie geladen.", ageUnknown: "Das Alter dieses Presets ist unbekannt: intime Inhalte werden wie bei Minderjährigen behandelt. Geben Sie es im Builder an (ein Alter oder « Erwachsen, ohne genaues Alter »).",
   realOk: "Reale Person, mit Einwilligung für eine Gesprächspersona: die Figur ist eine synthetische Persona, nie die Person.", onlyAuthor: "Der Autor behält sich die Verkörperung vor: ein privates Gespräch ist in Ordnung; veröffentlichen Sie es nicht als die Figur.", minUserAge: "Der Autor setzt ein Mindestalter von {n} Jahren.",
   livedTitle: "Erlebtes speichern", livedSub: "Vorschläge aus diesem Gespräch. Abwählen, korrigieren: nur Angehaktes kommt in die Datei.", livedBusy: "Gespräch wird gelesen…", livedNone: "Noch nichts vorzuschlagen: sprechen Sie erst ein wenig.",
   sensitive: "abgewählt: sensibel, Ihre Entscheidung", dup: "schon in der Datei — abgewählt", felt: "Gefühl", salience: "Bedeutung",
@@ -302,7 +302,7 @@ const I18N = { en: {
   "dupMember": "miembro duplicado en el archivo",
   "colonSep": ": ",
   // </ux-13nov>
-  demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", ageYears: "{n} años", fictional: "personaje ficticio", minorTag: "menor", kitTag: "imagen provisional", kitTitle: "Imagen provisional del kit COF (CC0): este personaje no tiene imagen propia.", 
+  demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", agelessAdult: "adulto (edad no indicada)", ageYears: "{n} años", fictional: "personaje ficticio", minorTag: "menor", kitTag: "imagen provisional", kitTitle: "Imagen provisional del kit COF (CC0): este personaje no tiene imagen propia.", 
   tagline: "Conversar con un archivo de personaje", character: "Personaje", presetLbl: "Preset", open: "Abrir un .cof", settings: "⚙ Ajustes", saveLived: "Guardar lo vivido",
   dark: "🌙 Oscuro", light: "☀️ Claro", send: "Enviar", stop: "Detener", illustrate: "Ilustrar", exportMd: "Exportar (.md)", restart: "Empezar de nuevo", fold: "Plegar", unfold: "Desplegar",
   footer: "COF Player — parte del proyecto Character Open File. La conversación se queda en esta pestaña; los mensajes solo van al proveedor que elijas.", builderLink: "Builder", explorerLink: "Explorador",
@@ -331,7 +331,7 @@ const I18N = { en: {
   refusedTitle: "El player no interpretará a este personaje", refusedNote: "Es una de las tres reglas duras de COF (menores, consentimiento de personas reales, derechos de personajes con licencia): ningún ajuste la anula.",
   realNoConsent: "{name} es una persona real, y el archivo no incluye un consentimiento que permita un persona conversacional (ámbito «conversational-persona»).", realExpired: "{name} es una persona real cuyo consentimiento expiró el {date}.",
   licensed: "{name} es un personaje con derechos de terceros ({who}), y los derechos del archivo no permiten que nadie lo encarne (avatarPermission: {perm}).",
-  minorNote: "{name} es menor en este preset ({age}): nunca contenido romántico o íntimo; los medios íntimos nunca se cargan.", ageUnknown: "La edad de este preset no se conoce: el contenido íntimo se trata como para un menor.",
+  minorNote: "{name} es menor en este preset ({age}): nunca contenido romántico o íntimo; los medios íntimos nunca se cargan.", ageUnknown: "La edad de este preset no se conoce: el contenido íntimo se trata como para un menor. Indíquela en el builder (una edad, o « Adulto, sin edad precisa »).",
   realOk: "Persona real, con consentimiento para un persona conversacional: el personaje es un persona sintético, nunca la persona.", onlyAuthor: "El autor se reserva encarnar a este personaje: una conversación privada está bien; no la publiques como el personaje.", minUserAge: "El autor fija una edad mínima de usuario de {n} años.",
   livedTitle: "Guardar lo vivido", livedSub: "Propuestas sacadas de esta conversación. Desmarca, corrige: solo lo marcado entra en el archivo.", livedBusy: "Leyendo la conversación…", livedNone: "Aún no hay nada que proponer: habla un poco primero.",
   sensitive: "desmarcado: sensible, tú decides", dup: "ya está en el archivo — desmarcado", felt: "sentido", salience: "importancia",
@@ -390,7 +390,7 @@ const I18N = { en: {
   "dupMember": "归档中有重复成员",
   "colonSep": "：",
   // </ux-13nov>
-  demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", ageYears: "{n} 岁", fictional: "虚构角色", minorTag: "未成年", kitTag: "占位图", kitTitle: "来自 COF 素材包的占位图（CC0）：此角色没有自己的图片。", 
+  demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", agelessAdult: "成年（未注明年龄）", ageYears: "{n} 岁", fictional: "虚构角色", minorTag: "未成年", kitTag: "占位图", kitTitle: "来自 COF 素材包的占位图（CC0）：此角色没有自己的图片。", 
   tagline: "与角色文件对话", character: "角色", presetLbl: "预设", open: "打开 .cof", settings: "⚙ 设置", saveLived: "保存经历",
   dark: "🌙 深色", light: "☀️ 浅色", send: "发送", stop: "停止", illustrate: "生成插图", exportMd: "导出 (.md)", restart: "重新开始", fold: "收起", unfold: "展开",
   footer: "COF Player — Character Open File 项目的一部分。对话只保存在此标签页中；消息只发送给你选择的服务商。", builderLink: "Builder", explorerLink: "浏览器",
@@ -419,7 +419,7 @@ const I18N = { en: {
   refusedTitle: "Player 不会扮演这个角色", refusedNote: "这是 COF 的三条硬性规则之一（未成年人、真实人物的同意、授权角色的权利）：任何设置都无法取消。",
   realNoConsent: "{name} 是真实人物，文件中没有允许对话人格的同意（范围“conversational-persona”）。", realExpired: "{name} 是真实人物，其同意已于 {date} 过期。",
   licensed: "{name} 是第三方权利下的角色（{who}），文件中的权利不允许任何人扮演（avatarPermission：{perm}）。",
-  minorNote: "{name} 在此预设中是未成年人（{age}）：绝无浪漫或亲密内容；亲密媒体从不加载。", ageUnknown: "此预设年龄未知：亲密内容按未成年人处理。",
+  minorNote: "{name} 在此预设中是未成年人（{age}）：绝无浪漫或亲密内容；亲密媒体从不加载。", ageUnknown: "此预设年龄未知：亲密内容按未成年人处理。请在 Builder 中填写（年龄，或「成年，无具体年龄」）。",
   realOk: "真实人物，已同意对话人格：角色是合成人格，绝不是本人。", onlyAuthor: "作者保留扮演此角色的权利：私人对话没问题，但不要以角色名义发布。", minUserAge: "作者规定用户最低年龄为 {n} 岁。",
   livedTitle: "保存经历", livedSub: "从本次对话中提取的建议。取消勾选、修改：只有勾选的内容会写入文件。", livedBusy: "正在阅读对话…", livedNone: "暂无可建议的内容：先聊一会儿吧。",
   sensitive: "未勾选：敏感，由你决定", dup: "文件中已有 — 未勾选", felt: "感受", salience: "重要性",
@@ -478,7 +478,7 @@ const I18N = { en: {
   "dupMember": "アーカイブに重複したメンバーがあります",
   "colonSep": "：",
   // </ux-13nov>
-  demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", ageYears: "{n} 歳", fictional: "架空のキャラクター", minorTag: "未成年", kitTag: "仮の画像", kitTitle: "COF キットの仮の画像（CC0）：このキャラクターには自分の画像がありません。", 
+  demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", agelessAdult: "成人（年齢未記載）", ageYears: "{n} 歳", fictional: "架空のキャラクター", minorTag: "未成年", kitTag: "仮の画像", kitTitle: "COF キットの仮の画像（CC0）：このキャラクターには自分の画像がありません。", 
   tagline: "キャラクターファイルと話す", character: "キャラクター", presetLbl: "プリセット", open: ".cof を開く", settings: "⚙ 設定", saveLived: "体験を保存",
   dark: "🌙 ダーク", light: "☀️ ライト", send: "送信", stop: "停止", illustrate: "挿絵を作る", exportMd: "書き出し (.md)", restart: "最初から", fold: "たたむ", unfold: "ひらく",
   footer: "COF Player — Character Open File プロジェクトの一部。会話はこのタブの中にだけ残り、メッセージはあなたが選んだプロバイダーにだけ送られます。", builderLink: "Builder", explorerLink: "エクスプローラー",
@@ -507,7 +507,7 @@ const I18N = { en: {
   refusedTitle: "Player はこのキャラクターを演じません", refusedNote: "これは COF の三つの厳格なルール（未成年、実在の人物の同意、ライセンスされたキャラクターの権利）の一つで、どの設定でも解除できません。",
   realNoConsent: "{name} は実在の人物で、会話ペルソナを許可する同意（範囲「conversational-persona」）がファイルにありません。", realExpired: "{name} は実在の人物で、その同意は {date} に失効しています。",
   licensed: "{name} は第三者の権利下にあるキャラクター（{who}）で、ファイルの権利は誰にも演じることを許していません（avatarPermission：{perm}）。",
-  minorNote: "{name} はこのプリセットでは未成年（{age}）です。恋愛的・親密な内容は一切なく、親密なメディアは読み込みません。", ageUnknown: "このプリセットの年齢は不明です。親密な内容は未成年と同様に扱います。",
+  minorNote: "{name} はこのプリセットでは未成年（{age}）です。恋愛的・親密な内容は一切なく、親密なメディアは読み込みません。", ageUnknown: "このプリセットの年齢は不明です。親密な内容は未成年と同様に扱います。Builder で入力してください（年齢、または「成人・年齢指定なし」）。",
   realOk: "実在の人物で、会話ペルソナへの同意があります。キャラクターは合成ペルソナであり、本人ではありません。", onlyAuthor: "作者はこのキャラクターを演じる権利を留保しています。私的な会話は構いませんが、キャラクターとして公開しないでください。", minUserAge: "作者は利用者の最低年齢を {n} 歳に設定しています。",
   livedTitle: "体験を保存", livedSub: "この会話からの提案です。チェックを外したり修正したりできます。チェックしたものだけがファイルに入ります。", livedBusy: "会話を読んでいます…", livedNone: "まだ提案はありません。まず少し話してください。",
   sensitive: "未チェック：センシティブ、判断はあなたに", dup: "すでにファイルにあります — 未チェック", felt: "感情", salience: "重要度",
@@ -1390,7 +1390,8 @@ async function renderHeader() {
   const m = M(), iv = identityView(P.pid), name = iv.name || m.name || "?";
   $("#charName").textContent = P.group ? t("grpActive", { names: P.group.members.map(speakerName).join(", ") }) : name;
   const age = P.gate.age !== null ? Math.floor(P.gate.age) : null;
-  const bits = [iv.summary ? String(iv.summary).split(" / ")[0].slice(0, 90) : "", age !== null ? t("ageYears", { n: age }) : "", iv.fictional === false || P.gate.real ? "" : t("fictional")].filter(Boolean);
+  const ageless = age === 18 && SI.presetAgeless(m, P.pid);       // « adult, no specific age » (1.2.3): never « 18 »
+  const bits = [iv.summary ? String(iv.summary).split(" / ")[0].slice(0, 90) : "", ageless ? t("agelessAdult") : age !== null ? t("ageYears", { n: age }) : "", iv.fictional === false || P.gate.real ? "" : t("fictional")].filter(Boolean);
   $("#charSub").textContent = P.group ? P.group.members.map(p => (m.presets[p] || {}).label || p).join(" · ") : bits.join(" · ");
   $("#charSub").removeAttribute("data-t");
   const ph = $("#portrait"), pi = primaryImage(P.pid), tag = $("#portraitTag");
