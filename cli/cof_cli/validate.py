@@ -532,6 +532,12 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True) -> dict:
     nude = [f"{c}.{vid}" for c, e in elements.items() for vid in ((e or {}).get("variants") or {}) if (resolve_variant(manifest, c, vid) or {}).get("nudity") is True]
     if nude and "nudity" not in content:
         rep.errors.append(f"variant(s) marked nudity ({', '.join(nude[:3])}): tags.content must include 'nudity'")
+    sx = sorted(content & {"nudity", "sexual"})
+    if sx:                                         # ED-03: content a minor character never carries (a warning: the tag may be stale, the ages wrong)
+        pa_all = [preset_age(manifest, p) for p in (preset_ids(manifest) or [None])]
+        if pa_all and all(a is not None and a < ADULT for a in pa_all):
+            rep.warnings.append(f"tags.content declares {' and '.join(sx)} but every preset is a minor (ages {', '.join(sorted({f'{a:g}' for a in pa_all}))}) — "
+                                "a minor character never carries intimate content (hard rule 1): remove the tag, or check the ages")
     if manifest.get("preset_groups") is not None:
         rep.warnings.append("preset_groups is deprecated (builder 0.8.0): use preset_tags — `cof migrate` converts it")
     seen_t = set()

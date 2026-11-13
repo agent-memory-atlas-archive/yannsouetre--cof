@@ -104,3 +104,45 @@ def test_ed02_all_audiences_removes_an_explicit_text_memory_whole(tmp_path, caps
     assert not (tmp_path / "x" / "elements" / "memories" / "ev99").exists()
     assert x["presets"]["default"]["permissions_override"]["allowSexualUsage"] is False   # ED-13
     assert not {"nudity", "sexual"} & set(x["tags"]["content"])
+
+
+# ---- ED-03: x_cof.json `content` is what the export carries; never nudity / sexual on a minor ---------------------------
+
+def _text_card(name="Nell") -> dict:
+    return {"spec": "chara_card_v3", "spec_version": "3.0", "data": {"name": name, "description": "A keeper of an invented archive.", "personality": "Calm.",
+            "scenario": "", "first_mes": "Hello.", "mes_example": "", "tags": [], "creator": "", "character_version": "1", "extensions": {}}}
+
+
+def test_ed03_x_cof_content_follows_the_export(tmp_path, capsys):
+    import zipfile
+    d = light_clara(tmp_path)
+    m = load(d); m["tags"]["content"] = ["nudity", "sexual", "violence"]; save(d, m)
+    for pid, want in (("en-12", ["violence"]), ("default", ["sexual", "violence"])):
+        out = tmp_path / f"{pid}.charx"
+        rc, o, e = cof(capsys, "export", d, "--format", "charx", "--preset", pid, "-o", out)
+        assert rc == 0, o + e
+        assert json.loads(zipfile.ZipFile(out).read("x_cof.json"))["content"] == want, pid   # no nude image travels: no `nudity`
+
+
+def test_ed03_import_never_restores_nudity_on_a_minor(tmp_path, capsys):
+    import zipfile
+    p = tmp_path / "n.charx"
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr("card.json", json.dumps(_text_card()))
+        z.writestr("x_cof.json", json.dumps({"cof": "1.2", "content": ["nudity", "sexual", "horror"], "age": 12}))
+    rc, o, e = cof(capsys, "import", p, "-o", tmp_path / "n")
+    assert rc == 0, o + e
+    m = load(tmp_path / "n")
+    assert m["tags"]["content"] == ["horror"] and "not restored" in o + e
+
+
+def test_ed03_validate_warns_on_intimate_content_when_every_preset_is_a_minor(tmp_path, capsys):
+    from cof_cli.validate import Report, validate_dir
+    d = light_clara(tmp_path)
+    m = load(d)
+    m["tags"]["content"] = ["sexual"]
+    for p in m["presets"].values():
+        p["age_override"] = {"value": 12, "unit": "years"}
+    save(d, m)
+    rep = Report(); validate_dir(d, rep)
+    assert any("every preset is a minor" in w for w in rep.warnings), rep.warnings

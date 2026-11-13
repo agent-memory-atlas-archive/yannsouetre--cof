@@ -1105,6 +1105,28 @@ def _x_withhold(x: dict, mem_out: set, psy_out: set) -> dict:
     return x
 
 
+def _x_content(manifest: dict, age, nude_carried: bool, explicit_carried: bool, x_psyche: list) -> list[str]:
+    """x_cof.json `content`: the file's tags.content as THIS export carries it (ED-03), not the whole file's: never `nudity` or
+    `sexual` for a preset under 18 or of unknown age; `nudity` only when nude images or explicit memories travel (on request);
+    the psyche risk tags only for the risks of the nodes written."""
+    from .psyche import RISK_TAGS
+    minor = age is None or age < 18
+    out = []
+    for c in (manifest.get("tags") or {}).get("content") or []:
+        if not isinstance(c, str) or c in out or c == "none" or c in RISK_TAGS.values():
+            continue
+        if c in ("nudity", "sexual") and minor:
+            continue
+        if c == "nudity" and not (nude_carried or explicit_carried):
+            continue
+        out.append(c)
+    for x in x_psyche:
+        t = RISK_TAGS.get(((x or {}).get("node") or {}).get("risk"))
+        if t and t not in out:
+            out.append(t)
+    return out or ["none"]
+
+
 def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal: bool = False, keep_dangerous: bool = False, source_name: str = "",
                  keep_secrets: bool = False, keep_intimate: bool = False) -> dict:
     """A CHARX file (Character Card V3 container) from one preset: card.json (the preset's card with the psyche, as
@@ -1209,7 +1231,7 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
                           "psyche_nodes": dict(info["psyche_left_out"]), "images_withheld": withheld},
              **({"kept_on_request": on_request} if on_request else {}),
              "not_carried": not_carried, "psyche_nodes": info["psyche_nodes"], "memory_entries": len(entries),
-             "rights": data["extensions"]["cof"]["rights"], "content": list((manifest.get("tags") or {}).get("content") or []),
+             "rights": data["extensions"]["cof"]["rights"], "content": _x_content(manifest, age, bool(intimate_kept), bool(explicit_kept), x_psyche),
              **({"intimate_images": intimate_rels} if intimate_rels else {}),
              # for the way back (`cof import` of this file): the nodes behind the lorebook entries and the « Who she is » text
              "memories": x_memories, "psyche": x_psyche, **({"psyche_text": info["psyche_text"]} if info.get("psyche_text") else {})}

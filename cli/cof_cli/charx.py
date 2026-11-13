@@ -663,7 +663,11 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
         if isinstance(content, list) and content:
             good = [c for c in content if isinstance(c, str) and c in _CONTENT]
             bad = [c for c in content if c not in good]
-            if good:                                   # only ever adds warnings to the file: tags.content can only grow
+            sx = [c for c in good if c in ("nudity", "sexual")]
+            if sx and (age is None or age < 18):         # ED-03: never restored on a minor or an age-unknown character (hard rule 1)
+                good = [c for c in good if c not in sx]
+                notes.append(f"x_cof.json content {', '.join(sx)}: not restored — the age is under 18 or unknown (hard rule 1)")
+            if [c for c in good if c != "none"]:       # only ever adds warnings to the file: tags.content can only grow
                 cur = set(m["tags"]["content"]) | set(good)
                 if len(cur) > 1:
                     cur.discard("none")

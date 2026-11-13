@@ -73,5 +73,16 @@ function explicitText(d, m) {
     await page.close();
   }
 
+  // ---- ED-03: the Checks warn, like cof validate, when nudity / sexual content is declared and every preset is a minor
+  {
+    const input = fixture("ed03", (d, m) => { m.tags.content = ["sexual"]; for (const p of Object.values(m.presets)) p.age_override = { value: 12, unit: "years" }; });
+    const v = validate(input).stdout;
+    check(/every preset is a minor/.test(v), "ED-03: cof validate warns");
+    const page = await newPage("en"); await openCof(page, input);
+    const msgs = await page.evaluate(() => runChecks().map(i => i.sev + " " + i.msg));
+    check(msgs.some(x => /^major The declared content says sexual, but every preset is a minor \(ages 12\)/.test(x)), "ED-03: the builder's Checks give the same warning");
+    await page.close();
+  }
+
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });
