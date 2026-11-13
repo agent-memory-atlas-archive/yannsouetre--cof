@@ -473,7 +473,7 @@ def _q(x: float) -> float:
 def select(src: Path, manifest: dict, preset: str | None = None, *, context: str = "", focus=(), now=None,
            budget: int = DEFAULT_BUDGET, budget_unit: str = "items", temperature: float = 0.0, seed: int | None = None,
            personal: bool = False, keep_secrets: bool = False, host_acts: bool = True, allow_explicit: bool = False,
-           weights: dict | None = None, period_cap: int = PERIOD_CAP, today: str | None = None) -> dict:
+           weights: dict | None = None, period_cap: int = PERIOD_CAP, today: str | None = None, unknown_age_minor: bool = False) -> dict:
     """Run § 7 quater on one preset. Returns a dict: `preset`, `now`, `budget`, `temperature`, `seed`, `selected` (items in
     output order, psyche then memories, each with `score`, `features`, `reason`, `cost`), `psyche` and `memories` (ids in
     output order), `excluded` (id → reason), `warnings`, `used` (items or tokens spent)."""
@@ -546,7 +546,7 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
             if risk == "dangerous" and host_acts:
                 excluded[key] = "dangerous"; continue
             if risk == "inappropriate":
-                if safety_age is not None and safety_age < ADULT:
+                if (safety_age is not None and safety_age < ADULT) or (unknown_age_minor and safety_age is None):   # unknown age read as a minor on request (ED-16)
                     excluded[key] = "inappropriate-minor"; continue
                 if host_acts:
                     warnings.append(f"psyche/{vid}: risk inappropriate (a host that acts SHOULD warn, RFC 0004 § 3 septies)")
@@ -715,7 +715,7 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
     return {"preset": pid, "now": nw.as_dict(), "budget": {"value": budget, "unit": budget_unit, "used": used, "over": over},
             "temperature": temperature, "seed": seed if temperature > 0 else None, "weights": W, "period_cap": period_cap,
             "filters": {"personal": personal, "keep_secrets": keep_secrets, "host_acts": host_acts, "allow_explicit": allow_explicit,
-                        "safety_age": safety_age},
+                        "unknown_age_minor": unknown_age_minor, "safety_age": safety_age},
             "selected": selected, "psyche": ps, "memories": ms, "ranking": ranking,
             "excluded": dict(sorted(excluded.items())), "warnings": warnings}
 

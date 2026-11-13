@@ -925,7 +925,7 @@ def cmd_select(a):
         try:
             res = select(d, manifest, a.preset, context=a.context or "", focus=a.focus or [], now=a.now, budget=budget, budget_unit=unit,
                          temperature=a.temperature, seed=a.seed, personal=a.personal, keep_secrets=a.keep_secrets,
-                         host_acts=not a.keep_dangerous, allow_explicit=a.allow_explicit, period_cap=a.period_cap,
+                         host_acts=not a.keep_dangerous, allow_explicit=a.allow_explicit, period_cap=a.period_cap, unknown_age_minor=a.unknown_age_minor,
                          today=date.today().isoformat())
         except ValueError as e:                                   # --now, --temperature, an unknown preset (CB-20, CB-24)
             print(f"ERROR  {e}", file=sys.stderr); return 1
@@ -1122,7 +1122,7 @@ def main(argv=None) -> int:
     s.add_argument("--personal", action="store_true", help="the current user is the person `visibility: personal` items belong to")
     s.add_argument("--keep-secrets", action="store_true", help="give `disclosure: secret` items as context (rendered marked secret; psyche secrets as one line)")
     s.add_argument("--keep-dangerous", action="store_true", help="the host does not act (fiction, no tools): psyche nodes of risk `dangerous` may be selected")
-    s.add_argument("--allow-explicit", action="store_true", help="the host explicitly asks for explicit memories (still only on an adult preset with allowSexualUsage)")
+    s.add_argument("--allow-explicit", action="store_true", help="the host explicitly asks for explicit memories (still only on an adult preset with allowSexualUsage)"); s.add_argument("--unknown-age-minor", action=argparse.BooleanOptionalAction, default=True, help="a preset of unknown age counts as a minor for `risk: inappropriate` psyche nodes (on by default, like the player; --no-unknown-age-minor reads unknown as not known to be a minor)")
     s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_select)
     s = sub.add_parser("draft", help="character drafts (1.2.3, docs/draft-contract.md): `draft build draft.json -o out/` turns the JSON a language model writes into a COF folder (hard rules applied: minors, real persons, licensed characters)")
     ds = s.add_subparsers(dest="draft_cmd", required=True)

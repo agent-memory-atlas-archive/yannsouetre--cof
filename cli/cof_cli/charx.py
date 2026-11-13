@@ -662,6 +662,9 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
                 m["fictional"] = False
                 checks.append("restored from x_cof.json: a real person (fictional false)")
                 not_restored.append("a real person: the consent record never travels in a card — record it again (identities / rights.consent)")
+        if x and isinstance(x.get("summary"), str) and x["summary"].strip():
+            m["summary"] = _tidy(x["summary"]).strip()[:300]           # the identity summary a card has no field for (ED-16)
+            restored.append("the character's summary (x_cof.json)")
         if x and x.get("gender") in ("female", "male", "non-binary", "none", "other"):
             pre.setdefault("identity_override", {})["gender"] = x["gender"]     # how « Who she is » speaks of the character (RFC 0003 § 4)
         content = (x or {}).get("content")

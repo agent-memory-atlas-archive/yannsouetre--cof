@@ -150,6 +150,14 @@ F.livedHeir = (() => {
   return d;
 })();
 
+// a preset of unknown age with an `inappropriate` node (ED-16): out only when unknown_age_minor
+F.unknownAge = (() => {
+  const d = lightCopy("unknown-age");
+  editNode(d, "psyche", "taste1", { risk: "inappropriate" });
+  editManifest(d, m => { for (const p of Object.values(m.presets)) delete p.age_override; for (const e of Object.values(m.elements)) for (const v of Object.values(e.variants || {})) delete v.age; });
+  return d;
+})();
+
 // ---- cases -------------------------------------------------------------------------------------------------------
 const cases = [];
 const add = (file, o) => cases.push(Object.assign({ file, preset: null, context: "", focus: [], now: null, budget: 12, unit: "items", temperature: 0, seed: null,
@@ -188,6 +196,7 @@ for (const context of ["火星人在里昂吗？", "火星人", "火", "ノー�
 for (const now of ["2020-13-45", "2026-02-30", -3, "2024-02-29"]) add("clara", { preset: "default", now, budget: 12 });
 for (const now of [null, "2030", 12]) add("livedLate", { preset: "default", now, budget: 40 });
 for (const personal of [false, true]) { add("livedHeir", { preset: "default", budget: 40, personal }); add("livedHeir", { preset: "default", context: CONTEXT, budget: 8, temperature: 5, seed: 21, personal }); }
+for (const unknown_age_minor of [false, true]) add("unknownAge", { preset: "default", budget: 40, unknown_age_minor });
 add("cast", { budget: 1000, unit: "tokens" }); add("cast", { budget: 20, unit: "tokens" });
 for (const preset of ["default", "en-65"]) { add("loader", { preset, context: "grandmother house electric sheep wedding", budget: 40 }); add("loader", { preset, budget: 300, unit: "tokens" }); }
 for (const preset of ["default", "fr", "m1-default"]) for (const context of ["", "Martien Lyon", "souvenir"]) {
@@ -214,7 +223,7 @@ for c in spec["cases"]:
     try:
         r = select(d, m, c["preset"], context=c["context"], focus=c["focus"], now=c["now"], budget=c["budget"], budget_unit=c["unit"],
                    temperature=c["temperature"], seed=c["seed"], personal=c["personal"], keep_secrets=c["keep_secrets"], host_acts=c["host_acts"],
-                   allow_explicit=c["allow_explicit"], period_cap=c["period_cap"], today=spec["today"])
+                   allow_explicit=c["allow_explicit"], period_cap=c["period_cap"], today=spec["today"], unknown_age_minor=c.get("unknown_age_minor", False))
     except Exception as e:
         r = {"error": str(e)}
     out.append(r)
@@ -237,7 +246,7 @@ function runJs(c) {
   try {
     return COFSELECT.select(loadCof(F[c.file]), { preset: c.preset, context: c.context, focus: c.focus, now: c.now, budget: c.budget, budgetUnit: c.unit,
       temperature: c.temperature, seed: c.seed, personal: c.personal, keepSecrets: c.keep_secrets, hostActs: c.host_acts, allowExplicit: c.allow_explicit,
-      periodCap: c.period_cap, today: TODAY });
+      periodCap: c.period_cap, today: TODAY, unknownAgeMinor: !!c.unknown_age_minor });
   } catch (e) { return { error: e.message }; }
 }
 function compare(py, js, label) {
@@ -295,7 +304,7 @@ for (const [file, args, opts] of [
 ]) {
   const py = JSON.parse(execFileSync("python3", ["-m", "cof_cli.cli", "select", file, ...args, "--json"], { cwd: path.join(ROOT, "cli"), maxBuffer: 1 << 26, encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }));
   const today = new Date(); const td = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  const js = COFSELECT.select(loadCof(file), Object.assign({ today: td }, opts));
+  const js = COFSELECT.select(loadCof(file), Object.assign({ today: td, unknownAgeMinor: true }, opts));   // the CLI reads an unknown age as a minor by default (ED-16)
   compare(py, js, "cli " + args.join(" "));
 }
 console.log("ok   3 cases identical through `cof select --json`");

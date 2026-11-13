@@ -223,3 +223,50 @@ def test_ed10_hiragana_bigrams_are_not_tokens():
     from cof_cli.selection import tokens
     t = tokens("火星人に会っています")
     assert {"火星", "星人"} <= t and not {"てい", "いま", "ます"} & t
+
+
+# ---- ED-16: import summary without macros, the identity summary back; localised scaffolding; --unknown-age-minor --------
+
+def test_ed16_import_summary_resolves_macros_and_restores_the_identity_summary(tmp_path, capsys):
+    import zipfile
+    card = _text_card("Nell"); card["data"]["description"] = "{{char}} keeps an archive and greets {{user}} warmly. {{random:a,b}}"
+    p = tmp_path / "n.json"; p.write_text(json.dumps(card), "utf-8")
+    rc, o, e = cof(capsys, "import", p, "-o", tmp_path / "n")
+    assert rc == 0 and load(tmp_path / "n")["summary"] == "Nell keeps an archive and greets the user warmly."
+    d = light_clara(tmp_path)
+    out = tmp_path / "c.charx"
+    assert cof(capsys, "export", d, "--format", "charx", "-o", out)[0] == 0
+    x = json.loads(zipfile.ZipFile(out).read("x_cof.json"))
+    assert x["summary"]
+    rc, o, e = cof(capsys, "import", out, "-o", tmp_path / "back", "--age", "29")
+    assert rc == 0, o + e
+    assert load(tmp_path / "back")["summary"] == x["summary"]
+
+
+def test_ed16_psyche_scaffolding_in_japanese(tmp_path):
+    from cof_cli.psyche import load_nodes, soul_section
+    d = light_clara(tmp_path)
+    m = load(d)
+    m["presets"]["default"].setdefault("identity_override", {})["language"] = "ja"
+    for v in m["elements"]["personality"]["variants"].values():
+        v["language"] = "ja"
+    text, _ = soul_section(m, load_nodes(d, m), "default")
+    assert text.startswith("## 彼女という人") and "心理ノード（RFC 0004）" in text and "Rendered from" not in text and "### 価値観" in text
+
+
+def test_ed16_select_reads_unknown_age_as_minor_by_default(tmp_path, capsys):
+    d = light_clara(tmp_path)
+    m = load(d)
+    for p in m["presets"].values():
+        p.pop("age_override", None)
+    for e in m["elements"].values():
+        for v in (e.get("variants") or {}).values():
+            v.pop("age", None)
+    save(d, m)
+    n = d / m["elements"]["psyche"]["variants"]["taste1"]["node"]
+    node = json.loads(n.read_text("utf-8")); node["risk"] = "inappropriate"; n.write_text(json.dumps(node), "utf-8")
+    rc, o, e = cof(capsys, "select", d, "--budget", "40", "--json")
+    j = json.loads(o)
+    assert j["filters"]["safety_age"] is None and j["filters"]["unknown_age_minor"] is True and j["excluded"]["psyche/taste1"] == "inappropriate-minor"
+    rc, o, e = cof(capsys, "select", d, "--budget", "40", "--json", "--no-unknown-age-minor")
+    assert json.loads(o)["excluded"].get("psyche/taste1") != "inappropriate-minor"
