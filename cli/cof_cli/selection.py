@@ -551,6 +551,8 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
                 if node.get("until") and _before(node["until"], nw, birth, strict=False) is True:
                     excluded[key] = "ended"; continue
         eligible.append((cat, vid))
+    # a lived node supersedes the nodes it derives from (ED-04): when both are eligible, the ancestor goes, unless it is forced
+    eligible = _supersede(manifest, eligible, psy, mem, excluded)
     # contradictions whose two sides are not both eligible go too (RFC 0004 § 3 sexies), to a fixed point
     while True:
         keys = {f"{c}/{v}" for c, v in eligible}
@@ -767,6 +769,37 @@ def _same_event(mem: dict, vids: list[str]) -> dict[str, set[str]]:
             if (ln or {}).get("type") == "same-event" and c == "memories" and t in out and t != v:
                 out[v].add(t); out[t].add(v)
     return out
+
+
+def _supersede(manifest: dict, eligible: list, psy: dict, mem: dict, excluded: dict) -> list:
+    """§ 7 quater point 2, last filter (ED-04): an eligible node with `origin: lived` that derives (`derives_from`, transitively,
+    same category) from another eligible node excludes that ancestor with `derives-from:<heir>` — the revision the player
+    wrote when the user lived it with the character is what that user meets (the heir is personal: without the personal
+    flag it is not eligible and the canon node stays). A forced ancestor (core, stance toward the user) is never superseded.
+    Heirs are taken in candidate order; an ancestor already superseded keeps its first heir."""
+    V = {c: ((manifest.get("elements") or {}).get(c) or {}).get("variants") or {} for c in ("memories", "psyche")}
+    keys = {f"{c}/{v}" for c, v in eligible}
+    gone: dict[str, str] = {}
+    for cat, vid in eligible:
+        if ((psy if cat == "psyche" else mem).get(vid) or {}).get("origin") != "lived":
+            continue
+        cur, hops = vid, set()
+        while cur and cur not in hops:
+            hops.add(cur)
+            cur = (V[cat].get(cur) or {}).get("derives_from")
+            if not isinstance(cur, str):
+                break
+            k = f"{cat}/{cur}"
+            if k in keys and k not in gone:
+                n = (psy if cat == "psyche" else mem).get(cur) or {}
+                rv = resolve_variant(manifest, cat, cur) or {}
+                ab = n.get("about") if isinstance(n.get("about"), dict) else {}
+                if cat == "psyche" and ((n.get("stability") or "settled") == "core" or (rv.get("kind") == "stance" and ab.get("user"))):
+                    continue
+                gone[k] = vid
+    for k, heir in gone.items():
+        excluded[k] = f"derives-from:{heir}"
+    return [(c, v) for c, v in eligible if f"{c}/{v}" not in gone]
 
 
 def _derivation_pairs(manifest: dict, items: dict) -> dict[str, set[str]]:

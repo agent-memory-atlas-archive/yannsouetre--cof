@@ -135,6 +135,21 @@ F.livedLate = (() => {
   return d;
 })();
 
+// a lived revision (the player's): val9 derives from val3, personal, origin lived (ED-04) — with the personal flag it supersedes val3 (hab2, core, is never superseded)
+F.livedHeir = (() => {
+  const d = lightCopy("lived-heir");
+  editManifest(d, m => {
+    m.elements.psyche.variants.val9 = { kind: "value", label: "val3 (lived)", node: "elements/psyche/val9/psyche-node.json", derives_from: "val3", strength: 40 };
+    m.elements.psyche.variants.hab9 = { kind: "habit", label: "hab2 (lived)", node: "elements/psyche/hab9/psyche-node.json", derives_from: "hab2", strength: 90 };
+    const sl = m.presets.default.slots.psyche; sl.splice(sl.indexOf("val3") + 1, 0, "val9"); sl.push("hab9");
+  });
+  for (const [vid, of] of [["val9", "val3"], ["hab9", "hab2"]]) {
+    fs.mkdirSync(path.join(d, "elements/psyche", vid), { recursive: true });
+    fs.writeFileSync(path.join(d, "elements/psyche", vid, "psyche-node.json"), JSON.stringify({ gist: { en: "lived revision of " + of }, origin: "lived", visibility: "personal", disclosure: "open", strength: 40 }));
+  }
+  return d;
+})();
+
 // ---- cases -------------------------------------------------------------------------------------------------------
 const cases = [];
 const add = (file, o) => cases.push(Object.assign({ file, preset: null, context: "", focus: [], now: null, budget: 12, unit: "items", temperature: 0, seed: null,
@@ -172,6 +187,7 @@ for (const personal of [false, true]) add("namedRealNoGranted", { preset: "defau
 for (const context of ["火星人在里昂吗？", "火星人", "火", "ノートとリヨン", "Lyon里昂 electric羊"]) add("cjk", { preset: "default", context, budget: 10 });
 for (const now of ["2020-13-45", "2026-02-30", -3, "2024-02-29"]) add("clara", { preset: "default", now, budget: 12 });
 for (const now of [null, "2030", 12]) add("livedLate", { preset: "default", now, budget: 40 });
+for (const personal of [false, true]) { add("livedHeir", { preset: "default", budget: 40, personal }); add("livedHeir", { preset: "default", context: CONTEXT, budget: 8, temperature: 5, seed: 21, personal }); }
 add("cast", { budget: 1000, unit: "tokens" }); add("cast", { budget: 20, unit: "tokens" });
 for (const preset of ["default", "en-65"]) { add("loader", { preset, context: "grandmother house electric sheep wedding", budget: 40 }); add("loader", { preset, budget: 300, unit: "tokens" }); }
 for (const preset of ["default", "fr", "m1-default"]) for (const context of ["", "Martien Lyon", "souvenir"]) {

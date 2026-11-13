@@ -585,6 +585,28 @@
     }
     return out;
   }
+  function supersede(m, eligible, psy, mem, excluded) {            // selection._supersede (§ 7 quater point 2, last filter)
+    const V = { memories: variantsOf(m, "memories"), psyche: variantsOf(m, "psyche") };
+    const keys = new Set(eligible.map(([c, v]) => `${c}/${v}`)), gone = new Map();
+    for (const [cat, vid] of eligible) {
+      if (get(or(get(cat === "psyche" ? psy : mem, vid), {}), "origin") !== "lived") continue;
+      let cur = vid; const hops = new Set();
+      while (T(cur) && !hops.has(cur)) {
+        hops.add(cur);
+        cur = get(or(get(V[cat], cur), {}), "derives_from");
+        if (typeof cur !== "string") break;
+        const k = `${cat}/${cur}`;
+        if (keys.has(k) && !gone.has(k)) {
+          const n = or(get(cat === "psyche" ? psy : mem, cur), {}), rv = resolveVariant(m, cat, cur) || {};
+          const ab = isObj(get(n, "about")) ? n.about : {};
+          if (cat === "psyche" && (or(get(n, "stability"), "settled") === "core" || (get(rv, "kind") === "stance" && T(get(ab, "user"))))) continue;
+          gone.set(k, vid);
+        }
+      }
+    }
+    for (const [k, heir] of gone) excluded.set(k, "derives-from:" + heir);
+    return eligible.filter(([c, v]) => !gone.has(`${c}/${v}`));
+  }
   function derivationPairs(m, items) {
     const out = new Map();
     for (const k of items.keys()) out.set(k, new Set());
@@ -679,6 +701,7 @@
       }
       eligible.push([cat, vid]);
     }
+    eligible = supersede(manifest, eligible, psy, mem, excluded);      // a lived node supersedes the nodes it derives from (ED-04)
     for (;;) {
       const keys = new Set(eligible.map(([c, v]) => `${c}/${v}`));
       const gone = eligible.filter(([c, v]) => c === "psyche" && get(resolveVariant(manifest, c, v) || {}, "kind") === "contradiction" &&

@@ -244,7 +244,8 @@ for n in new:
         vid = n.split("/")[2]; var = m["elements"]["psyche"]["variants"][vid]
         old = var["derives_from"]; out["revision"] = [old, vid]
         assert old in m0["elements"]["psyche"]["variants"] and m["elements"]["psyche"]["variants"][old] == m0["elements"]["psyche"]["variants"][old], "old variant untouched"
-        assert vid in m["presets"]["default"]["slots"]["psyche"] and old not in m["presets"]["default"]["slots"]["psyche"]
+        sl = m["presets"]["default"]["slots"]["psyche"]
+        assert vid in sl and old in sl and sl.index(vid) == sl.index(old) + 1      # ED-04: the canon node keeps its slot, the heir follows it
         assert node["revisions"][0]["by"] == "cof-player" and len(node["revisions"]) == 2
 for k in ("elements", "presets", "provenance", "coverage", "tags", "cof"):
     m.pop(k, None); m0.pop(k, None)

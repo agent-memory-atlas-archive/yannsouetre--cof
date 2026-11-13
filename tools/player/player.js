@@ -1395,11 +1395,12 @@ function nextId(variants, prefix, cat) {             // a free id: not a variant
   return id;
 }
 const tagSlug = s => String(s).normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9:-]+/g, "-").replace(/^-+|-+$/g, "");
-function listIn(m, pid, cat, vid, replace) {
+function listIn(m, pid, cat, vid, after) {
   const sl = m.presets[pid].slots = m.presets[pid].slots || {};
   if (!Array.isArray(sl[cat])) sl[cat] = [...(SI.resolvePresetSlots(m, pid)[cat] || [])];     // inherited through extends: copy the effective list first
-  if (replace) { const i = sl[cat].indexOf(replace); if (i >= 0) { if (!sl[cat].includes(vid)) sl[cat][i] = vid; else sl[cat].splice(i, 1); return; } }
-  if (!sl[cat].includes(vid)) sl[cat].push(vid);
+  if (sl[cat].includes(vid)) return;
+  const i = after ? sl[cat].indexOf(after) : -1;
+  if (i >= 0) sl[cat].splice(i + 1, 0, vid); else sl[cat].push(vid);
 }
 function bumpCof(m, min) { const [a, b] = String(m.cof || "1.0").split(".").map(x => parseInt(x, 10) || 0); const [c, d] = min.split(".").map(Number); if (a < c || (a === c && b < d)) m.cof = min; }
 function gistsOf(x) {                                // the edited text in the preset's language; the primary-language copy only while the text is the model's own
@@ -1462,7 +1463,9 @@ async function writeLived(items) {
         if (old.stability) prev.stability = old.stability;
         node.revisions = [{ date: now, gist: node.gist, strength: node.strength, by: "cof-player" }, prev];
         v = { kind, label: `${String(oldV.label || x.of).slice(0, 48)} (lived)`.slice(0, 60), node: `elements/psyche/${vid}/psyche-node.json`, derives_from: x.of, strength: node.strength };
-        if ((SI.resolvePresetSlots(m, pid0).psyche || []).includes(x.of)) listIn(m, pid0, "psyche", vid, x.of); else listIn(m, pid0, "psyche", vid);
+        // the canon node keeps its slot and the heir comes right after it (ED-04): the heir is personal, so without the personal choice the
+        // canon value is still told; with it, the derives-from rule of § 7 quater tells one of the two, never both
+        listIn(m, pid0, "psyche", vid, x.of);
       } else {
         // a core node does not move at use time: a new lived node of the same kind, « about » it
         node = { gist: gistsOf(x), strength: 50, links: [{ to: "psyche/" + x.of, type: "about" }], origin: "lived", visibility: "personal", disclosure: "open", tags: ["lived:player"],

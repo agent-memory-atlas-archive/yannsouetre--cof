@@ -221,6 +221,8 @@ A host that injects **only part** of a file into a model — a conversation play
 8. Psyche nodes: `inappropriate-minor` — `risk: inappropriate` in a preset whose safety age is known and under 18 (a conservative reading: such nodes may describe unhealthy sexuality). In an adult preset they stay, with a warning when `host_acts` (the RFC's SHOULD).
 9. Psyche nodes: `not-yet` — `since` after « now »; `ended` — `until` at or before « now » (a node is held when `since` ≤ now < `until`, RFC 0004 § 3 nonies). Without a common axis the node stays.
 
+10. `derives-from:<heir>` — a lived revision supersedes what it revises (review of 13 Nov., ED-04): an eligible item with `origin: lived` that derives (`derives_from`, transitively, same category) from another eligible item excludes that ancestor, unless the ancestor is forced (point 3: a `core` node, a stance toward the user). Heirs are taken in candidate order; an ancestor keeps its first heir. The player writes a revision as a new `personal`, `lived` node next to the canon one in the preset's list (the canon node is never edited nor unlisted): without the `personal` flag the heir is out (3) and the canon node is told; with it, the heir is.
+
 Then, to a fixed point: `contradiction-side` — a `contradiction` whose two `conflicts` targets are not both eligible (RFC 0004 § 3 sexies).
 
 **3. Features** — every value in [0, 1]:

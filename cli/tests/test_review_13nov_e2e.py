@@ -146,3 +146,28 @@ def test_ed03_validate_warns_on_intimate_content_when_every_preset_is_a_minor(tm
     save(d, m)
     rep = Report(); validate_dir(d, rep)
     assert any("every preset is a minor" in w for w in rep.warnings), rep.warnings
+
+
+# ---- ED-04: a lived revision keeps the canon node in the slot; it supersedes it only with the personal flag ------------
+
+def _lived_heir(d: Path, vid: str, of: str, kind: str) -> None:
+    m = load(d)
+    m["elements"]["psyche"]["variants"][vid] = {"kind": kind, "label": f"{of} (lived)", "node": f"elements/psyche/{vid}/psyche-node.json", "derives_from": of, "strength": 40}
+    sl = m["presets"]["default"]["slots"]["psyche"]; sl.insert(sl.index(of) + 1, vid)
+    save(d, m)
+    (d / "elements" / "psyche" / vid).mkdir(parents=True)
+    (d / "elements" / "psyche" / vid / "psyche-node.json").write_text(json.dumps({"gist": {"en": f"lived revision of {of}"}, "origin": "lived",
+                                                                                  "visibility": "personal", "disclosure": "open", "strength": 40}), "utf-8")
+
+
+def test_ed04_lived_heir_supersedes_only_with_personal(tmp_path):
+    d = light_clara(tmp_path)
+    _lived_heir(d, "val9", "val3", "value")
+    _lived_heir(d, "hab9", "hab2", "habit")                       # hab2 is core: never superseded
+    r = select(d, load(d), budget=40)
+    ids = [x["id"] for x in r["selected"]]
+    assert "val3" in ids and r["excluded"]["psyche/val9"] == "personal"
+    r = select(d, load(d), budget=40, personal=True)
+    ids = [x["id"] for x in r["selected"]]
+    assert "val9" in ids and r["excluded"]["psyche/val3"] == "derives-from:val9"
+    assert "hab2" in ids and r["excluded"]["psyche/hab9"] == "derives-from:hab2"
