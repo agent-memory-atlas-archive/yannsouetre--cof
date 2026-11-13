@@ -157,6 +157,10 @@ const py = args => spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cl
     check(manifest.assets.every(a => (a.labels || []).includes("placeholder") && a.license === "CC0-1.0"), `${f}: every image is a kit placeholder, CC0, labelled`);
     check(manifest.tags.manual.includes("ai-generated") && manifest.elements.voice.variants.v1.kind === "described", `${f}: tagged ai-generated, voice described only`);
   }
+  { /* ED-09: Chinese / Japanese tags have no slug: dropped, with a note (the tag pattern is ^[a-z0-9][a-z0-9-]*$) */
+    const n = D.normalize({ language: "ja", identity: { name: "葵", fictional: true, morphology: { class: "human" }, age: 30, tags: ["魔法", "alps", "工房"] }, card: { description: "x", first_mes: "y", tags: ["魔法"] } }, { lang: "ja" });
+    const nt = n.notes.find(x => x.code === "tagsDropped");
+    check(JSON.stringify(n.draft.identity.tags) === '["alps"]' && nt && /^2 件のタグを保持しませんでした（« 魔法 », « 工房 »）/.test(nt.msg), "ED-09: CJK tags dropped with a note, never silently (" + (nt && nt.msg.slice(0, 40)) + ")"); }
   console.log(ok ? "\nALL OK" : "\nSOME CHECKS FAILED");
   process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

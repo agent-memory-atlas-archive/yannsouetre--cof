@@ -205,3 +205,13 @@ def test_ed07_import_says_the_player_refuses_and_keeps_the_age_hint(tmp_path, ca
     assert m["presets"]["default"]["age_override"]["value"] == 34 and m["tags"]["ip"]["original"] is False
     rc, o, e = cof(capsys, "import", p, "-o", tmp_path / "n2", "--original")
     assert rc == 0 and "will REFUSE" not in o and load(tmp_path / "n2")["tags"]["ip"]["original"] is True
+
+
+# ---- ED-09: tags that have no slug are dropped with a note --------------------------------------------------------------
+
+def test_ed09_cjk_tags_dropped_with_a_note():
+    from cof_cli.draft import normalize
+    d, notes = normalize({"language": "ja", "identity": {"name": "葵", "fictional": True, "morphology": {"class": "human"}, "age": 30, "tags": ["魔法", "alps"]},
+                          "card": {"description": "x", "first_mes": "y", "tags": ["工房"]}})
+    assert d["identity"]["tags"] == ["alps"]
+    assert any(n["code"] == "tagsDropped" and "« 魔法 », « 工房 »" in n["msg"] for n in notes), notes

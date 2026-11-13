@@ -129,6 +129,7 @@ NOTES = {
     "adultContent": "Adult content flagged ({v}): allowed for an adult character; keep it or not, your call.",
     "risk": "{n} psyche node(s) with a declared risk (inappropriate or dangerous): kept and flagged; `cof extract --no-risk` removes them.",
     "secret": "{n} secret item(s): kept (a host never reveals them); your call.",
+    "tagsDropped": "{n} tag(s) not kept ({ex}): a COF tag is written in lowercase Latin letters, digits and hyphens (a-z, 0-9, -) — add a transliteration if you want it.",
     "ageUnreadable": "Unreadable age “{v}”: it counts as unknown (a number is expected, e.g. 34).",
     "cap": "{path}: {n} item(s) beyond {max} left out.",
     "badLink": "{path}: link to “{v}”, which is not in the draft — removed.",
@@ -270,6 +271,16 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
             o["block"] = True
         notes.append(o)
 
+    dropped: list[str] = []                          # ED-09: tags without a slug (Chinese, Japanese…) are dropped — never silently
+
+    def _tags_n(a, n=20) -> list:
+        for x in (a if isinstance(a, list) else a.split(",") if isinstance(a, str) else []):
+            v = _s(x, 60)
+            t = slug(v)
+            if v and not (t and re.match(r"^[a-z0-9][a-z0-9:-]*$", t)) and v not in dropped:
+                dropped.append(v)
+        return _tags(a, n)
+
     s = json.loads(json.dumps(d0)) if isinstance(d0, dict) else {}
     d = {"cof_draft": VERSION, "language": _s(s.get("language"), 20) if LANG_RE.match(_s(s.get("language"), 20)) else "en"}
     I0 = s.get("identity") if isinstance(s.get("identity"), dict) else {}
@@ -308,7 +319,7 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
     v = _s(I0.get("summary"), 400)
     if v:
         I["summary"] = v
-    tg = _tags(I0.get("tags"), 20)
+    tg = _tags_n(I0.get("tags"), 20)
     if tg:
         I["tags"] = tg
     r = _s(I0.get("real_person_named"), 120)
@@ -326,7 +337,7 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
         ag2 = [x for x in ag2 if x][:5]
         if ag2:
             c["alternate_greetings"] = ag2
-        tg = _tags(c0.get("tags"), 20)
+        tg = _tags_n(c0.get("tags"), 20)
         if tg:
             c["tags"] = tg
         if c:
@@ -420,7 +431,7 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
         ln = links(n.get("links"), MEM_LINKS, "memories/" + n["_nid"])
         if ln:
             o["links"] = ln
-        tg = _tags(n.get("tags"), 10)
+        tg = _tags_n(n.get("tags"), 10)
         if tg:
             o["tags"] = tg
         d["memories"].append(o)
@@ -451,7 +462,7 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
         ln = links(n.get("links"), PSY_LINKS, "psyche/" + n["_nid"])
         if ln:
             o["links"] = ln
-        tg = _tags(n.get("tags"), 10)
+        tg = _tags_n(n.get("tags"), 10)
         if tg:
             o["tags"] = tg
         d["psyche"].append(o)
@@ -674,6 +685,8 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
         N("secret", n=n_s)
     if "card" in d and not d["card"]:
         del d["card"]
+    if dropped:
+        N("tagsDropped", n=len(dropped), ex=", ".join(f"« {x} »" for x in dropped[:5]) + ("…" if len(dropped) > 5 else ""))
     return d, notes
 
 

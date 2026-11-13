@@ -899,6 +899,7 @@ header #btnWelcome{padding:4px 7px}
     secret: { fr: "{n} élément(s) secret(s) : gardés (un hôte ne les révèle pas) ; à vous de voir.", en: "{n} secret item(s): kept (a host never reveals them); your call.", de: "{n} geheime(s) Element(e): behalten (ein Host verrät sie nie); Ihre Entscheidung.", es: "{n} elemento(s) secreto(s): conservados (un host nunca los revela); usted decide.", zh: "{n} 个秘密条目：已保留（宿主不会透露）；由您决定。", ja: "秘密の項目 {n} 件：保持します（ホストは明かしません）。判断はお任せします。" },
     contraSides: { fr: "Contradiction « {v} » laissée de côté : elle doit relier exactement deux nœuds par « conflicts ».", en: "Contradiction “{v}” left out: it must link exactly two nodes with “conflicts”.", de: "Widerspruch „{v}“ ausgelassen: er muss genau zwei Knoten mit „conflicts“ verbinden.", es: "Contradicción «{v}» omitida: debe enlazar exactamente dos nodos con «conflicts».", zh: "已略去矛盾“{v}”：它必须用“conflicts”恰好连接两个节点。", ja: "矛盾「{v}」を除外しました：「conflicts」でちょうど2つのノードをつなぐ必要があります。" },
     adultContent: { fr: "Contenu adulte signalé ({v}) : permis pour un personnage adulte, à vous de le garder ou non.", en: "Adult content flagged ({v}): allowed for an adult character; keep it or not, your call.", de: "Erwachseneninhalt markiert ({v}): für eine erwachsene Figur erlaubt; Ihre Entscheidung.", es: "Contenido adulto señalado ({v}): permitido para un personaje adulto; usted decide.", zh: "已标记成人内容（{v}）：成年角色允许；是否保留由您决定。", ja: "成人向けの内容を記録（{v}）：成人キャラクターには許可されます。残すかはお任せします。" },
+    tagsDropped: { fr: "{n} étiquette(s) non gardée(s) ({ex}) : une étiquette COF s'écrit en lettres latines minuscules, chiffres et tirets (a-z, 0-9, -) — ajoutez-en une transcription si vous y tenez.", en: "{n} tag(s) not kept ({ex}): a COF tag is written in lowercase Latin letters, digits and hyphens (a-z, 0-9, -) — add a transliteration if you want it.", de: "{n} Tag(s) nicht übernommen ({ex}): ein COF-Tag besteht aus lateinischen Kleinbuchstaben, Ziffern und Bindestrichen (a-z, 0-9, -) — fügen Sie bei Bedarf eine Umschrift hinzu.", es: "{n} etiqueta(s) no conservada(s) ({ex}): una etiqueta COF se escribe con letras latinas minúsculas, cifras y guiones (a-z, 0-9, -) — añade una transliteración si la quieres.", zh: "{n} 个标签未保留（{ex}）：COF 标签只能使用小写拉丁字母、数字和连字符（a-z、0-9、-）——如需保留，请添加拉丁转写。", ja: "{n} 件のタグを保持しませんでした（{ex}）：COF のタグは小文字のラテン文字・数字・ハイフン（a-z、0-9、-）で書きます — 残したい場合はローマ字表記を追加してください。" },
     ageUnreadable: { fr: "Âge illisible « {v} » : il compte comme inconnu (un nombre est attendu, p. ex. 34).", en: "Unreadable age “{v}”: it counts as unknown (a number is expected, e.g. 34).", de: "Unlesbares Alter „{v}“: es gilt als unbekannt (erwartet wird eine Zahl, z. B. 34).", es: "Edad ilegible «{v}»: cuenta como desconocida (se espera un número, p. ej. 34).", zh: "无法识别的年龄“{v}”：按未知处理（应为数字，例如 34）。", ja: "読めない年齢「{v}」：不明として扱います（数字が必要です。例：34）。" },
     cap: { fr: "{path} : {n} élément(s) au-delà de {max} laissé(s) de côté.", en: "{path}: {n} item(s) beyond {max} left out.", de: "{path}: {n} Element(e) über {max} hinaus ausgelassen.", es: "{path}: {n} elemento(s) más allá de {max} omitido(s).", zh: "{path}：超出 {max} 的 {n} 个条目已略去。", ja: "{path}：{max} を超える {n} 件を除外しました。" },
     rightsIgnored: { fr: "Droits proposés par le brouillon ignorés : ils partent des valeurs les plus restrictives ; c'est à l'auteur de les régler (étape Droits).", en: "Rights proposed by the draft ignored: they start from the most restrictive values; the author sets them (Rights step).", de: "Vom Entwurf vorgeschlagene Rechte ignoriert: sie beginnen mit den restriktivsten Werten; der Autor legt sie fest (Schritt Rechte).", es: "Derechos propuestos por el borrador ignorados: parten de los valores más restrictivos; los fija el autor (paso Derechos).", zh: "已忽略草稿提出的权利：从最严格的默认值开始，由作者设置（“权利”步骤）。", ja: "下書きが提案した権利は無視しました。最も制限的な値から始まり、作者が設定します（「権利」ステップ）。" },
@@ -922,7 +923,7 @@ header #btnWelcome{padding:4px 7px}
   function slug(s) {
     return String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9:]+/g, "-").replace(/^-+|-+$/g, "").replace(/^[^a-z0-9]+/, "").slice(0, 40);
   }
-  const tagList = (a, n) => [...new Set((Array.isArray(a) ? a : typeof a === "string" ? a.split(",") : []).map(x => slug(str(x, 60))).filter(x => x && /^[a-z0-9][a-z0-9:-]*$/.test(x)))].slice(0, n || 20);
+  const tagList0 = (a, n) => [...new Set((Array.isArray(a) ? a : typeof a === "string" ? a.split(",") : []).map(x => slug(str(x, 60))).filter(x => x && /^[a-z0-9][a-z0-9:-]*$/.test(x)))].slice(0, n || 20);
   const clone = x => JSON.parse(JSON.stringify(x));
   const shown = (x, max) => (x === undefined ? "—" : typeof x === "string" ? str(x, max) : typeof x === "number" ? String(x) : str(JSON.stringify(x), max)) || "—";   /* a value as a note quotes it */
   const enc = s => (typeof TextEncoder !== "undefined" ? new TextEncoder().encode(s) : Buffer.from(s, "utf-8"));
@@ -1058,6 +1059,9 @@ header #btnWelcome{padding:4px 7px}
     const notes = [], seen = new Set();
     /* a note: hard = one of the three hard rules; block = the draft cannot become a file until the author fixes it (never overridable) */
     const N = (code, p, hard, block) => { const m = msg(code, lang, p); if (seen.has(m) || notes.length >= CAP.notes) return; seen.add(m); const o = { code, msg: m, hard: !!hard }; if (block) o.block = true; notes.push(o); };
+    const dropped = [];                                /* ED-09: tags that have no slug (Chinese, Japanese…) are dropped — never silently */
+    const tagList = (a, n) => { const raw = (Array.isArray(a) ? a : typeof a === "string" ? a.split(",") : []).map(x => str(x, 60)).filter(Boolean);
+      for (const x of raw) { const sl = slug(x); if (!(sl && /^[a-z0-9][a-z0-9:-]*$/.test(sl))) dropped.push(x); } return tagList0(a, n); };
     const s = isObj(d0) ? clone(d0) : {};
     const d = { cof_draft: VERSION, language: LANG_RE.test(str(s.language, 20)) ? str(s.language, 20) : "en" };
     /* identity */
@@ -1231,6 +1235,7 @@ header #btnWelcome{padding:4px 7px}
     { const n = d.psyche.filter(x => x.risk !== "none").length; if (n) N("risk", { n }); }
     { const n = d.psyche.concat(d.memories).filter(x => x.disclosure === "secret").length; if (n) N("secret", { n }); }
     if (d.card && !Object.keys(d.card).length) delete d.card;
+    if (dropped.length) { const u = [...new Set(dropped)]; N("tagsDropped", { n: u.length, ex: u.slice(0, 5).map(x => "« " + x + " »").join(", ") + (u.length > 5 ? "…" : "") }); }
     return { draft: d, notes };
   }
 
