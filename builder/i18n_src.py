@@ -891,6 +891,9 @@ LANGS = ["en","de","es","zh","ja"]
 # Object.assign block between the markers /* <i18n:welcome2> */ … /* </i18n:welcome2> */ by `python3 builder/i18n_src.py` (--check: fails when stale)
 W2 = {
 "⚙ Paramétrage": ("⚙ Settings","⚙ Einstellungen","⚙ Ajustes","⚙ 设置","⚙ 設定"),
+# ---- welcome, « Importer »: one greyed tile for the AI platform exports (Yann, 13 Nov. 18:11)
+"Un export d'une plateforme d'IA": ("An AI platform export","Ein Export einer KI-Plattform","Una exportación de una plataforma de IA","AI 平台的导出文件","AI プラットフォームのエクスポート"),
+"ChatGPT, Claude, Gemini…": ("ChatGPT, Claude, Gemini…","ChatGPT, Claude, Gemini…","ChatGPT, Claude, Gemini…","ChatGPT、Claude、Gemini……","ChatGPT、Claude、Gemini など"),
 # ---- ⚙ Paramétrage: « Autre service en ligne (compatible OpenAI) », OpenRouter hint (COF 1.2.3, Yann 13 Nov. 18:04)
 "Autre service en ligne (compatible OpenAI)": ("Other online service (OpenAI-compatible)","Anderer Onlinedienst (OpenAI-kompatibel)","Otro servicio en línea (compatible con OpenAI)","其他在线服务（兼容 OpenAI）","その他のオンラインサービス（OpenAI 互換）"),
 "Modèle (obligatoire)": ("Model (required)","Modell (erforderlich)","Modelo (obligatorio)","模型（必填）","モデル（必須）"),

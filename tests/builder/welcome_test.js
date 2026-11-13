@@ -59,6 +59,8 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   check(Math.abs(geo.c - geo.a) <= 2 && Math.abs(geo.drop - geo.span) <= 3 && Math.abs(geo.top) <= 3, "« Un personnage » and « Un agent » the same size; the drop zone as tall as the two together (" + JSON.stringify(geo) + ")");
   check(await p.evaluate(() => { const a = document.querySelector("[data-wtype=agent]"); return a.classList.contains("later") && a.getAttribute("aria-disabled") === "true" && /bientôt/i.test(a.textContent) && /version 1\.3/.test(a.textContent); }), "« Un agent » greyed, « bientôt », says « version 1.3 »");
   await p.click("[data-wtype=agent]", { force: true }); check(await step(p) === "start" && /1\.3/.test(await p.textContent("#welcome .door.create .wsoon")), "« Un agent » does not go further: a note says 1.3");
+  check(await p.evaluate(() => { const soon = [...document.querySelectorAll("#welcome .door .wrows li.soon")]; const x = soon[0]; return soon.length === 1 && !!x && x.hasAttribute("data-wsoonimport") && /^Un export d'une plateforme d'IA/.test(x.querySelector(".t").textContent) && x.querySelector(".t small").textContent === "ChatGPT, Claude, Gemini…" && getComputedStyle(x.querySelector(".soonb")).textTransform === "uppercase" && /bientôt/i.test(x.querySelector(".soonb").textContent) && !x.querySelector("button") && !/Export ChatGPT|Export Claude|Export Gemini/.test(document.querySelector("#welcome").textContent); }),
+    "« Importer »: one greyed tile « Un export d'une plateforme d'IA » (sub-line « ChatGPT, Claude, Gemini… », « BIENTÔT »), no button, no three export tiles");
   let inside = true; for (let i = 0; i < 30; i++) { await p.keyboard.press("Tab"); inside = inside && await focusIn(p); }
   for (let i = 0; i < 8; i++) { await p.keyboard.press("Shift+Tab"); inside = inside && await focusIn(p); }
   check(inside, "Tab and Shift+Tab stay inside the screen");
@@ -160,6 +162,9 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   for (const l of Object.keys(TITLE)) {
     p = await open({ lang: l });
     const t = await p.evaluate(() => document.getElementById("wcTitle").textContent);
+    const tile = await p.evaluate(() => { const x = document.querySelector("#welcome [data-wsoonimport]"); return x ? [x.querySelector(".t").firstChild.textContent, x.querySelector(".t small").textContent, x.querySelector(".soonb").textContent] : null; });
+    const TILE = { fr: "Un export d'une plateforme d'IA", en: "An AI platform export", de: "Ein Export einer KI-Plattform", es: "Una exportación de una plataforma de IA", zh: "AI 平台的导出文件", ja: "AI プラットフォームのエクスポート" };
+    check(!!tile && tile[0] === TILE[l] && /ChatGPT/.test(tile[1]) && tile[2].trim() && (l === "fr" || tile[2] !== "bientôt"), `${l}: the import tile « ${tile && tile.join(" / ")} »`);
     await toCreate(p);
     const mb = await p.evaluate(() => [document.getElementById("btnMode").textContent, [...document.querySelectorAll("#welcome [data-wmode]")].map(b => b.textContent)]);
     await p.keyboard.press("Escape"); await p.keyboard.press("Escape");
