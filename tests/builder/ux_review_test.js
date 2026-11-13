@@ -222,6 +222,16 @@ async function say(p, text) {
     check(/builder import · builder export: 1\.4/.test(row) && !/1\.2\.3 \(cof-cli\) · 1\.4 \(builder\)/.test(row), "UX-23: the .charx row says builder import 1.2.3, builder export 1.4");
   }
 
+  // ---- ED-08 (regression check): credit required and no author → a Check says so
+  {
+    const p = await page("/builder/?nowelcome", "fr");
+    await p.evaluate(() => { localStorage.removeItem("cof-creator"); $("#r_creator").value = ""; go("checks"); }); await p.click("#btnRunChecks"); await p.waitForTimeout(200);
+    check(/crédit requis.*aucun auteur/.test(await p.textContent("#issueList")), "ED-08: « crédit requis, auteur manquant » in the Checks");
+    await p.evaluate(() => { $("#r_creator").value = "Yann Souetre"; }); await p.click("#btnRunChecks"); await p.waitForTimeout(200);
+    check(!/crédit requis/.test(await p.textContent("#issueList")), "ED-08: gone once an author is given");
+    await p.context().close();
+  }
+
   //@@more@@
 
   check(errors.length === 0, "no page error " + errors.slice(0, 5).join(" | "));
