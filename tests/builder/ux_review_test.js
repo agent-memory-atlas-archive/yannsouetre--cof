@@ -91,7 +91,7 @@ async function say(p, text) {
     await openPlayer(p, clara); await say(p, "Bonjour, parle-moi de ton atelier.");
     await p.click("#btnRestart"); await p.waitForSelector("#dlgConfirm.on");
     const txt = await p.textContent("#cfText");
-    check(/Recommencer efface/.test(txt) && /Enregistrer le vécu/.test(txt), "UX-15: the confirmation names what is lost and the unsaved lived turns");
+    check(/Recommencer efface/.test(txt) && /Intégrer en souvenir/.test(txt), "UX-15: the confirmation names what is lost and the unsaved lived turns");
     await p.click("#cfNo"); await p.waitForTimeout(200);
     check((await p.textContent("#msgs")).includes("parle-moi de ton atelier"), "UX-15: Cancel keeps the conversation");
     await p.click("#btnRestart"); await p.click("#cfYes"); await p.waitForTimeout(400);
@@ -99,7 +99,7 @@ async function say(p, text) {
     check(!msgs.includes("parle-moi de ton atelier") && msgs.trim().length > 0, "UX-15: confirmed, the conversation is cleared and the page is not blank");
     await say(p, "Encore un mot."); await p.evaluate(() => { window.__player.P.savedTurns = window.__player.P.msgs.filter(x => x.role === "user").length; });
     await p.click("#btnRestart"); await p.waitForSelector("#dlgConfirm.on");
-    check(!/Enregistrer le vécu/.test(await p.textContent("#cfText")), "UX-15: no lived warning once what was lived is saved");
+    check(!/Intégrer en souvenir/.test(await p.textContent("#cfText")), "UX-15: no lived warning once what was lived is saved");
     await p.click("#cfNo"); await p.context().close();
   }
 
@@ -267,8 +267,9 @@ c.close()`, clara, dupCof, dupCharx]);
     const f = await page("/player/", "fr"); await openPlayer(f, clara);
     await say(f, "Bonjour"); await say(f, "J'ai visité la vieille papeterie aujourd'hui.");
     const md = await f.evaluate(() => { let out = ""; const o = URL.createObjectURL; URL.createObjectURL = b => { b.text().then(x => window.__md = x); return o(b); }; document.querySelector("#btnExport").click(); return true; });
+    await f.waitForTimeout(200); await f.click("#btnExpMd");   // since 13 Nov the export is the COF transcript (RFC 0006 § 3.3), chosen in a dialog
     await f.waitForTimeout(400); const mdText = await f.evaluate(() => window.__md || "");
-    check(/fournisseur Démo/.test(mdText) && !/offline, no key/.test(mdText), "UX-04: the Markdown export names the Demo provider in French");
+    check(/^---\ncof_transcript: 1\n/.test(mdText) && /source: cof-player/.test(mdText) && !/offline, no key/.test(mdText), "UX-04: the export is a COF transcript, with no English provider label in it");
     await f.click("#btnLived"); await f.waitForSelector("#livedList .mem", { timeout: 15000 });
     const lived = await f.innerText("#dlgLived");
     const r6 = await f.innerText("#rule6");
