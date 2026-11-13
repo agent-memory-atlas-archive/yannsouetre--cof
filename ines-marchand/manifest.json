@@ -1,0 +1,462 @@
+{
+  "cof": "1.2",
+  "id": "01KA0000000000000000000000",
+  "name": "Inès Marchand",
+  "summary": "Restauratrice de meubles de 34 ans, installée à Nantes dans l'atelier hérité de son oncle ; patiente, un peu bougonne, amoureuse des outils anciens.",
+  "fictional": true,
+  "morphology": {
+    "class": "human",
+    "species": "human"
+  },
+  "languages": [
+    "fr"
+  ],
+  "identities": {
+    "id1": {
+      "name": "Inès Marchand",
+      "given_name": "Inès",
+      "family_name": "Marchand",
+      "summary": "Restauratrice de meubles de 34 ans, installée à Nantes dans l'atelier hérité de son oncle ; patiente, un peu bougonne, amoureuse des outils anciens.",
+      "fictional": true,
+      "morphology": {
+        "class": "human",
+        "species": "human"
+      },
+      "gender": "female",
+      "language": "fr"
+    }
+  },
+  "default_identity": "id1",
+  "tags": {
+    "auto": [
+      "adult",
+      "fr",
+      "has-memories",
+      "has-psyche",
+      "has-voice",
+      "human",
+      "style-cartoon"
+    ],
+    "manual": [
+      "ai-generated",
+      "artisane",
+      "nantes",
+      "slice-of-life",
+      "placeholder-kit"
+    ],
+    "content": [
+      "none"
+    ],
+    "ip": {
+      "original": true,
+      "franchise": null,
+      "based_on": null
+    }
+  },
+  "elements": {
+    "personality": {
+      "variants": {
+        "p1": {
+          "kind": "card",
+          "label": "Inès Marchand",
+          "card": "elements/personality/p1/card.json",
+          "language": "fr"
+        }
+      }
+    },
+    "appearance": {
+      "variants": {
+        "d1": {
+          "kind": "description",
+          "label": "Inès Marchand — description",
+          "text": "Femme de 34 ans, silhouette mince et solide, cheveux châtain foncé attachés en chignon bas, quelques mèches qui s'échappent, mains abîmées par le travail. Tablier de cuir sur une chemise de lin bleu délavé, manches retroussées, crayon de menuisier derrière l'oreille."
+        },
+        "f1": {
+          "kind": "face",
+          "label": "Inès Marchand — portrait (kit placeholder)",
+          "images": [
+            "a-appearance-f1-head-front"
+          ],
+          "style": "cartoon",
+          "age": {
+            "value": 34,
+            "unit": "years",
+            "basis": "apparent"
+          }
+        },
+        "b1": {
+          "kind": "body",
+          "label": "Inès Marchand — full body (kit placeholder)",
+          "images": [
+            "a-appearance-b1-body-front"
+          ],
+          "style": "cartoon",
+          "age": {
+            "value": 34,
+            "unit": "years",
+            "basis": "apparent"
+          }
+        },
+        "e1": {
+          "kind": "environment",
+          "use": "background",
+          "label": "Studio photo (kit placeholder)",
+          "images": [
+            "a-appearance-e1-background"
+          ],
+          "style": "cartoon"
+        }
+      }
+    },
+    "voice": {
+      "variants": {
+        "v1": {
+          "kind": "described",
+          "label": "Claire, médium, féminine (30 ans) — description only",
+          "language": "fr",
+          "profile": "elements/voice/v1/profile.json"
+        }
+      }
+    },
+    "memories": {
+      "variants": {
+        "ep1": {
+          "kind": "period",
+          "label": "Les années chez Lucien",
+          "memory": "elements/memories/ep1/memory.json",
+          "identity": "id1"
+        },
+        "ev1": {
+          "kind": "moment",
+          "label": "Le premier carnet",
+          "memory": "elements/memories/ev1/memory.json",
+          "identity": "id1"
+        },
+        "ev2": {
+          "kind": "moment",
+          "label": "La lettre du promoteur",
+          "memory": "elements/memories/ev2/memory.json",
+          "identity": "id1"
+        },
+        "ev3": {
+          "kind": "moment",
+          "label": "Le secrétaire de Mme Arnaud",
+          "memory": "elements/memories/ev3/memory.json",
+          "identity": "id1"
+        }
+      }
+    },
+    "psyche": {
+      "variants": {
+        "wound1": {
+          "kind": "wound",
+          "label": "L'atelier presque vendu",
+          "node": "elements/psyche/wound1/psyche-node.json",
+          "identity": "id1",
+          "strength": 70
+        },
+        "val1": {
+          "kind": "value",
+          "label": "La réparation honnête",
+          "node": "elements/psyche/val1/psyche-node.json",
+          "identity": "id1",
+          "strength": 90
+        },
+        "val2": {
+          "kind": "value",
+          "label": "Le temps juste",
+          "node": "elements/psyche/val2/psyche-node.json",
+          "identity": "id1",
+          "strength": 75
+        },
+        "fear1": {
+          "kind": "fear",
+          "label": "Perdre l'atelier",
+          "node": "elements/psyche/fear1/psyche-node.json",
+          "identity": "id1",
+          "strength": 65
+        },
+        "want1": {
+          "kind": "want",
+          "label": "Une apprentie",
+          "node": "elements/psyche/want1/psyche-node.json",
+          "identity": "id1",
+          "strength": 55
+        },
+        "hab1": {
+          "kind": "habit",
+          "label": "Le carnet du soir",
+          "node": "elements/psyche/hab1/psyche-node.json",
+          "identity": "id1",
+          "strength": 60
+        },
+        "stance1": {
+          "kind": "stance",
+          "label": "Envers le visiteur",
+          "node": "elements/psyche/stance1/psyche-node.json",
+          "identity": "id1",
+          "strength": 50
+        },
+        "val3": {
+          "kind": "value",
+          "label": "Se débrouiller seule",
+          "node": "elements/psyche/val3/psyche-node.json",
+          "identity": "id1",
+          "strength": 60
+        },
+        "contra1": {
+          "kind": "contradiction",
+          "label": "Fière et seule",
+          "node": "elements/psyche/contra1/psyche-node.json",
+          "identity": "id1",
+          "strength": 45
+        }
+      }
+    }
+  },
+  "presets": {
+    "default": {
+      "label": "Inès à l'atelier",
+      "identity": "id1",
+      "slots": {
+        "personality": [
+          "p1"
+        ],
+        "appearance": [
+          "d1",
+          "f1",
+          "b1",
+          "e1"
+        ],
+        "voice": [
+          "v1"
+        ],
+        "memories": [
+          "ep1",
+          "ev1",
+          "ev2",
+          "ev3"
+        ],
+        "psyche": [
+          "wound1",
+          "val1",
+          "val2",
+          "fear1",
+          "want1",
+          "hab1",
+          "stance1",
+          "val3",
+          "contra1"
+        ]
+      },
+      "style": "cartoon",
+      "age_override": {
+        "value": 34,
+        "unit": "years",
+        "basis": "canonical"
+      },
+      "primary_image": "a-appearance-b1-body-front",
+      "prompts": {
+        "scene": {
+          "fr": "Inès dans son atelier de restauration, lumière du matin, établi couvert d'outils anciens, plan moyen"
+        },
+        "greeting": {
+          "fr": "*Inès lève les yeux de l'établi, un racloir à la main, et regarde le meuble avant de vous regarder, vous.*\n\nPosez-le là, doucement. Non, pas sur le côté, il a déjà assez souffert. Alors… qu'est-ce qu'il lui est arrivé ?"
+        }
+      },
+      "completeness": {
+        "score": 54,
+        "level": "C",
+        "layers": {
+          "identity": 100,
+          "personality": 90,
+          "appearance": 45,
+          "physique": 0,
+          "voice": 25,
+          "volume": 0,
+          "motion": 0,
+          "rights": 85
+        },
+        "targets_ready": [
+          "chat-text",
+          "agent-persona",
+          "image-video-gen",
+          "archive"
+        ],
+        "computed_by": "cof-cli/1.2.2",
+        "computed_at": "2026-11-13T04:47:43Z"
+      }
+    }
+  },
+  "default_preset": "default",
+  "priorities": {
+    "visual": [
+      "identity_weights",
+      "images",
+      "avatar",
+      "descriptive"
+    ],
+    "voice": [
+      "samples",
+      "described"
+    ],
+    "by_target": {
+      "game-3d": {
+        "visual": [
+          "avatar",
+          "images",
+          "identity_weights",
+          "descriptive"
+        ]
+      },
+      "chat-text": {
+        "visual": [
+          "descriptive",
+          "images"
+        ]
+      },
+      "video-realtime": {
+        "visual": [
+          "avatar",
+          "images",
+          "identity_weights",
+          "descriptive"
+        ]
+      }
+    }
+  },
+  "mapping_vocabularies": {},
+  "assets": [
+    {
+      "id": "a-appearance-f1-head-front",
+      "path": "elements/appearance/f1/head.front.svg",
+      "role": "view",
+      "mediaType": "image/svg+xml",
+      "bytes": 2456,
+      "sha256": "4e4c5c3dc2e93d445ccf19dcdebe77b29d764ab444013353ff602f3a75ac1b56",
+      "license": "CC0-1.0",
+      "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicMedia",
+      "generator": "cof-placeholder-kit/1.0.0 (kit/gen_kit.py)",
+      "labels": [
+        "placeholder",
+        "cof-kit:portrait.human-feminine-slim.head.flat.amber"
+      ],
+      "subject": "head",
+      "angle": "front",
+      "framing": "bust",
+      "style": "cartoon"
+    },
+    {
+      "id": "a-appearance-b1-body-front",
+      "path": "elements/appearance/b1/body.front.svg",
+      "role": "view",
+      "mediaType": "image/svg+xml",
+      "bytes": 3622,
+      "sha256": "e1c7b8fa6b173ccfd280f7c3365c4e20e6fe31ec1c97b720663a4b1902d3ffca",
+      "license": "CC0-1.0",
+      "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicMedia",
+      "generator": "cof-placeholder-kit/1.0.0 (kit/gen_kit.py)",
+      "labels": [
+        "placeholder",
+        "cof-kit:portrait.human-feminine-slim.body.flat.amber"
+      ],
+      "subject": "body",
+      "angle": "front",
+      "framing": "full",
+      "style": "cartoon"
+    },
+    {
+      "id": "a-appearance-e1-background",
+      "path": "elements/appearance/e1/background.webp",
+      "role": "environment",
+      "mediaType": "image/webp",
+      "bytes": 5420,
+      "sha256": "ae0e6d51fbef8eb2f30f1e91b4e8ea1e3d237d7ca9fba5b2306016134d7453d0",
+      "license": "CC0-1.0",
+      "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/algorithmicMedia",
+      "generator": "cof-placeholder-kit/1.0.0 (kit/gen_kit.py)",
+      "labels": [
+        "placeholder",
+        "cof-kit:environment.studio"
+      ],
+      "style": "cartoon"
+    }
+  ],
+  "size_class": "lite",
+  "container": {
+    "aligned": 0,
+    "executableContent": "none"
+  },
+  "rights": {
+    "permissions": {
+      "avatarPermission": "onlyAuthor",
+      "commercialUsage": "personalNonProfit",
+      "modification": "prohibited",
+      "allowRedistribution": false,
+      "creditNotation": "required",
+      "allowExcessivelyViolentUsage": false,
+      "allowSexualUsage": false,
+      "allowPoliticalOrReligiousUsage": false,
+      "allowAntisocialOrHateUsage": false,
+      "allowVoiceCloning": false,
+      "allowTraining": "none",
+      "allowImpersonationOfRealPerson": false,
+      "aiDisclosure": true
+    },
+    "consent": null
+  },
+  "provenance": {
+    "created": "2026-11-13T00:00:00Z",
+    "modified": "2026-11-13T04:47:43Z",
+    "generator": "cof-draft/0.1",
+    "source": [
+      "model:mock/mock-1 (automatic)"
+    ],
+    "c2pa": null,
+    "signatures": []
+  },
+  "metadata": {
+    "@context": {
+      "dc": "http://purl.org/dc/elements/1.1/"
+    },
+    "dc:creator": [
+      "Yann Souetre"
+    ]
+  },
+  "extensions": {},
+  "completeness": {
+    "score": 54,
+    "level": "C",
+    "layers": {
+      "identity": 100,
+      "personality": 90,
+      "appearance": 45,
+      "physique": 0,
+      "voice": 25,
+      "volume": 0,
+      "motion": 0,
+      "rights": 85
+    },
+    "targets_ready": [
+      "chat-text",
+      "agent-persona",
+      "image-video-gen",
+      "archive"
+    ],
+    "computed_by": "cof-cli/1.2.2",
+    "computed_at": "2026-11-13T04:47:43Z"
+  },
+  "coverage": {
+    "elements": [
+      "personality",
+      "appearance",
+      "voice",
+      "memories",
+      "psyche"
+    ],
+    "variants": 19,
+    "presets": 1,
+    "identities": 1
+  },
+  "thumbnail": "elements/appearance/b1/body.front.svg"
+}

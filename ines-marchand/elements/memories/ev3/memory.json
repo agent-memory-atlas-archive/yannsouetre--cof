@@ -1,0 +1,41 @@
+{
+  "gist": {
+    "fr": "J'ai rendu à Mme Arnaud le secrétaire de sa mère avec la brûlure de cigarette toujours visible, juste stabilisée. Elle a pleuré, puis elle m'a remerciée de ne pas l'avoir effacée."
+  },
+  "nature": [
+    "experienced"
+  ],
+  "when": {
+    "age": {
+      "value": 32,
+      "unit": "years"
+    }
+  },
+  "where": {
+    "label": {
+      "fr": "l'atelier"
+    }
+  },
+  "who": [
+    {
+      "label": {
+        "fr": "Mme Arnaud, une cliente"
+      }
+    }
+  ],
+  "felt_then": {
+    "category": {
+      "set": "everyday",
+      "value": "proud"
+    },
+    "pad": {
+      "pleasure": 0.7,
+      "arousal": 0.3
+    }
+  },
+  "salience": 60,
+  "fidelity": "clear",
+  "origin": "authored",
+  "visibility": "canon",
+  "disclosure": "open"
+}
