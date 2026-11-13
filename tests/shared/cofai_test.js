@@ -302,5 +302,86 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.ok(r.text.startsWith("*The character nods.*"), r.text);
   });
 
+  /* ---- 1.2.3, owner's review of 13 Nov.: images in messages (memories in images, « Intérieurs »), timeout, connection test ---- */
+  const IMG = (k) => ({ mime: "image/jpeg", base64: "QUJD" + "A".repeat(k) });
+  const visionConv = { system: "S", messages: [{ role: "assistant", content: "Hi" }, { role: "user", content: "old", images: [IMG(1)] },
+    { role: "assistant", content: "ok" }, { role: "user", content: "Look", images: [IMG(2), IMG(3), IMG(4), { mime: "image/svg+xml", base64: "PHN2Zz4=" }, { mime: "image/png", base64: "not base64!" }] }], maxTokens: 50 };
+  await t("images: request shapes (Gemini inlineData, OpenAI / OpenRouter / local image_url, Anthropic base64 source), at most 3, the latest kept, unsafe types dropped", async () => {
+    stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "x" }] } }] } }));
+    use("gemini", { key: KEY });
+    let r = await COFAI.complete(visionConv);
+    assert.strictEqual(r.imagesSent, 3);
+    let parts = calls[0].body.contents.flatMap(c => c.parts);
+    assert.strictEqual(parts.filter(p => p.inlineData).length, 3, "three images in all");
+    assert.deepStrictEqual(calls[0].body.contents[calls[0].body.contents.length - 1].parts.map(p => p.inlineData ? p.inlineData.data.length : "text"), [6, 7, 8, "text"], "the latest three, before the text");
+    assert.ok(!JSON.stringify(calls[0].body).includes("svg"), "an SVG is never sent");
+    for (const prov of ["openai", "openrouter", "local"]) {
+      stub(() => ({ body: { choices: [{ message: { content: "x" } }] } }));
+      use(prov, { key: KEY, baseUrl: "http://localhost:9/v1" });
+      r = await COFAI.complete(visionConv);
+      const last = calls[0].body.messages[calls[0].body.messages.length - 1];
+      assert.strictEqual(last.content[0].type, "text"); assert.strictEqual(last.content.filter(c => c.type === "image_url").length, 3, prov);
+      assert.ok(last.content[1].image_url.url.startsWith("data:image/jpeg;base64,QUJD"), prov);
+      assert.strictEqual(typeof calls[0].body.messages[0].content, "string", "the system message stays a string");
+    }
+    stub(() => ({ body: { content: [{ type: "text", text: "x" }] } }));
+    use("anthropic", { key: KEY });
+    await COFAI.complete(visionConv);
+    const last = calls[0].body.messages[calls[0].body.messages.length - 1];
+    assert.deepStrictEqual(last.content.map(c => c.type), ["image", "image", "image", "text"]);
+    assert.deepStrictEqual(Object.keys(last.content[0].source), ["type", "media_type", "data"]); assert.strictEqual(last.content[0].source.type, "base64");
+    assert.ok(calls[0].body.messages.every(m => m.role !== "assistant" || typeof m.content === "string"), "assistant turns carry no image");
+  });
+  await t("images: the demo skips them and says so; a model that refuses images gives « unsupported »; no image, the shapes are unchanged", async () => {
+    use("mock");
+    let r = await COFAI.complete(visionConv);
+    assert.strictEqual(r.imagesSkipped, 3); assert.strictEqual(r.imagesSent, 0);
+    use("local", { baseUrl: "http://localhost:9/v1" });
+    stub(() => ({ status: 400, body: { error: { message: "this model does not support image input (vision)" } } }));
+    await assert.rejects(COFAI.complete(visionConv), e => e.code === "unsupported" && e.images === true);
+    stub(() => ({ body: { choices: [{ message: { content: "x" } }] } }));
+    r = await COFAI.complete(conv);
+    assert.ok(!("imagesSent" in r)); assert.ok(calls[0].body.messages.every(m => typeof m.content === "string"));
+  });
+  await t("timeout: a request without answer is abandoned with the code « timeout » (a fetch that ignores the signal too)", async () => {
+    use("openai", { key: KEY });
+    COFAI._fetch = () => new Promise(() => { });            // never answers, ignores the signal
+    const t0 = Date.now();
+    await assert.rejects(COFAI.complete(Object.assign({ timeoutMs: 120 }, conv)), e => e.code === "timeout" && e.timeoutMs === 120);
+    assert.ok(Date.now() - t0 < 2000);
+    const ac = new AbortController(); setTimeout(() => ac.abort(), 30);
+    await assert.rejects(COFAI.complete(Object.assign({ timeoutMs: 5000, signal: ac.signal }, conv)), e => e.code === "aborted", "Stop stays « aborted »");
+  });
+  await t("connection test: a tiny real call; its result stored per provider as a fingerprint (never the key), invalidated by a new key or model", async () => {
+    COFAI.settings.clear();
+    use("gemini", { key: KEY });
+    assert.strictEqual(COFAI.settings.usable(), false, "not tested: not usable");
+    stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "OK" }] } }] } }));
+    const r = await COFAI.test();
+    assert.strictEqual(r.ok, true); assert.strictEqual(calls.length, 1); assert.ok(calls[0].body.generationConfig.maxOutputTokens <= 32);
+    assert.strictEqual(COFAI.settings.tested(), true); assert.strictEqual(COFAI.settings.usable(), true);
+    const raw = store.get("cof-ai-settings"); assert.ok(/"tested":"t1-[0-9a-f]+"/.test(raw)); assert.ok(!raw.includes(KEY), "never the key in localStorage (not remembered)");
+    COFAI.settings._reset(); assert.strictEqual(COFAI.settings.usable(), true, "kept across a reload while the key is in the session");
+    COFAI.settings.save(Object.assign(COFAI.settings.load(), { model: "gemini-other" }));
+    assert.strictEqual(COFAI.settings.usable(), false, "another model: test again");
+    COFAI.settings.save(Object.assign(COFAI.settings.load(), { model: "" }));
+    assert.strictEqual(COFAI.settings.usable(), true, "back to the tested model");
+    stub(() => ({ status: 401, body: { error: { message: "API_KEY_INVALID" } } }));
+    await assert.rejects(COFAI.test(), e => e.code === "bad-key");
+    assert.strictEqual(COFAI.settings.usable(), false, "a refused key clears the test");
+    use("mock"); assert.strictEqual(COFAI.settings.usable(), false, "the demo is never « a model »");
+    assert.strictEqual((await COFAI.test()).demo, true);
+    use("local", { baseUrl: "http://localhost:9/v1" });
+    stub(() => ({ body: { choices: [{ message: { content: "OK" } }] } }));
+    await COFAI.test(); assert.strictEqual(COFAI.settings.usable(), true, "a local model needs no key");
+  });
+  await t("mock: a memory marker of the block is evoked; the group's next speaker is a candidate that did not speak last", async () => {
+    use("mock");
+    let r = await COFAI.complete({ system: "│ Name: Clara\n│ Memory with a picture [[m2]]: the beach", messages: [{ role: "user", content: "hi" }] });
+    assert.ok(r.text.endsWith("[[m2]]"), r.text);
+    r = await COFAI.complete({ system: "NEXT SPEAKER\n│ CANDIDATE: clara\n│ CANDIDATE: martien\nLAST SPEAKER: clara", messages: [{ role: "user", content: "x" }], json: true });
+    assert.deepStrictEqual(r.json, { next: "martien" });
+  });
+
   console.log(`\n${n} cofai tests passed`);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -97,6 +97,8 @@ const server = http.createServer((q, r) => {
   const errors = [];
   const newPage = async (vp, scheme) => {
     const ctx = await browser.newContext({ viewport: vp, acceptDownloads: true, colorScheme: scheme || "light", locale: "en-US" });
+    // the demonstration chosen in this tab (the setup dialog of a first opening without a model is tested on its own)
+    await ctx.addInitScript(() => { try { sessionStorage.setItem("cof-player-demo", "1"); } catch (e) { } });
     const page = await ctx.newPage();
     page.on("pageerror", e => errors.push(e.message));
     page.on("console", m => { if (m.type() === "error" && !/favicon|cof-icon/.test(m.text())) errors.push(m.text()); });
@@ -202,6 +204,17 @@ const server = http.createServer((q, r) => {
   assert.ok(props.filter(p => !p.rev && !p.sens).every(p => p.on), "the others are ticked");
   assert.ok(props.filter(p => p.rev).every(p => !p.on), "a revision is unticked until chosen");
   await shot(page, "player-lived-desktop.png");
+  // decision C: before writing, what is added, the personal-data warning (the builder's wording), what is not written
+  { const sum = await page.textContent("#livedSum");
+    assert.ok(/Will be added to the preset Clara — young adult \(EN\): \d+ lived memory/.test(sum), sum);
+    assert.ok(/personal memory\(ies\) and 0 personal psyche node\(s\) will be included \(a user's data\)/.test(sum) && /do not share it as is/.test(sum), sum);
+    assert.ok(/Not written: the text of the conversation itself, the character's secrets/.test(sum), sum);
+    assert.ok((await page.textContent("#btnDownload")).startsWith("Confirm and download"));
+    const boxes = await page.$$("#livedList .mem input[type=checkbox]"); const was = [];
+    for (const b of boxes) { was.push(await b.isChecked()); if (await b.isChecked()) await b.uncheck(); }
+    assert.ok(/Nothing is ticked: nothing will be written/.test(await page.textContent("#livedSum"))); assert.ok(await page.$eval("#btnDownload", b => b.disabled));
+    for (let i = 0; i < boxes.length; i++) if (was[i]) await boxes[i].check(); }
+  ok("lived (decision C): what will be added, personal data « do not share it as is », what is not written; nothing ticked, nothing written");
   // edit the first memory, tick the revision
   await page.fill("#livedList .mem:not(.rev) textarea", "Today someone told me their site is heavy, and we talked about the Martian.");
   await page.check("#livedList .mem.rev input[type=checkbox]");

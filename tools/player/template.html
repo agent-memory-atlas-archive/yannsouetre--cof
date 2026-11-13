@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Content-Security-Policy: scripts and styles are this page's own; images are the file's (blob:, data:). connect-src opens
+<!-- Content-Security-Policy: scripts and styles are this page's own; images, sounds and videos are the file's (blob:, data:). connect-src opens
      HTTPS (the provider you choose: Gemini, OpenAI, Anthropic, OpenRouter, or any OpenAI-compatible endpoint) and localhost (a
      local model). The page only ever calls the provider set in the settings: no address comes from the .cof, and model output is
      shown as text (no link, no image URL), so a crafted file has no way to send anything elsewhere. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>COF Player</title>
 <meta name="description" content="Talk with a character from a .cof file through your own AI key; what it lives can be saved into a new .cof. Runs in your browser.">
 <meta property="og:type" content="website">
@@ -123,6 +123,7 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .dlg.on{display:flex}
 .dbox{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:20px 24px;width:min(720px,100%);max-height:calc(100vh - 32px);overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.3);position:relative}
 .dbox.narrow{width:min(480px,100%)}
+.dbox a{color:var(--accent)}
 .dbox h3{margin:0 0 4px;font:700 19px var(--display);padding-right:34px}
 .dbox .x{position:absolute;top:12px;right:14px;width:30px;height:30px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:18px;line-height:1}
 .prov{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
@@ -146,10 +147,30 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 .mem.rev{border-style:dashed;border-color:var(--offer)}
 .mem.sens{border-color:color-mix(in srgb,var(--warn) 50%,var(--line))}
 .rules{background:color-mix(in srgb,var(--warn) 8%,var(--panel));border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));border-radius:12px;padding:10px 14px;font-size:13px;margin-top:10px}
+.lsum{border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 7%,var(--panel));border-radius:12px;padding:10px 14px;font-size:13.5px;margin-top:10px;overflow-wrap:anywhere}
+.lsum b{display:block;margin-bottom:4px}.lsum ul{margin:0;padding-left:18px}.lsum li{margin:3px 0}.lsum p{margin:0}.lsum .warnli{color:var(--warn);font-weight:600}
 .rules b{display:block;margin-bottom:4px}.rules ul{margin:0;padding-left:18px}.rules li{margin:3px 0}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;justify-content:flex-end}
 .dbox .btns{position:sticky;bottom:-20px;background:var(--panel);padding:10px 0 4px;border-top:1px solid var(--line)}
 .done{margin-top:10px;font-size:13.5px;color:var(--ok)}
+/* owner's review of 13 Nov.: model state, setup, errors with what to do */
+.mstate{background:transparent;border:1px solid #3a4a47;color:#bfeee2;border-radius:999px;padding:5px 11px;font:500 12.5px var(--body);cursor:pointer;max-width:min(320px,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mstate:hover{border-color:var(--teal)}.mstate.demo{border-color:#e0a54a;color:#ffd08a;background:rgba(224,165,74,.12)}.mstate.untested{color:#e7dcc4}
+.testrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 0}.testrow .hint{min-width:0;overflow-wrap:anywhere}
+.testrow .okk{color:var(--ok)}.testrow .bad{color:var(--err)}
+.demobox{margin-top:14px;padding:10px 12px;border:1px dashed color-mix(in srgb,var(--warn) 60%,var(--line));border-radius:10px}.demobox .hint{margin:6px 0 0}
+.m.err .acts2,.m.note .acts2{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;justify-content:center}.m.err .acts2{justify-content:flex-start}
+.spkbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.spkl{font-size:13px;font-weight:600}.spks{color:var(--muted)}
+.grow{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;background:var(--bg)}.grow .tog{margin:0 0 6px}.grow select{width:100%}.grow .grefuse{color:var(--err);margin:6px 0 0}
+.ptabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.ptab{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptab[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}.tag.who{font-weight:600}
+.mmrow{margin:10px 0 4px}.mmrow select{width:auto;max-width:100%}.mmrow .hint{margin-top:4px}
+.mm{display:flex;flex-direction:column;gap:8px;margin-top:8px}.mmf{margin:0;display:flex;flex-direction:column;gap:6px}
+.mmi{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end}.mmf img,.mmf video{max-width:min(380px,100%);border-radius:10px;border:1px solid var(--line);display:block}
+.mmi img:not(:first-child){height:96px;width:auto;max-width:40%;object-fit:cover}.mmf audio{width:min(320px,100%)}
+.mmf figcaption{font-size:12px;color:var(--muted)}.mmf.fid-faded img,.mmf.fid-faded video{filter:saturate(.55) contrast(.9)}.mmf.fid-fragment img,.mmf.fid-fragment video{filter:saturate(.3) blur(1.2px)}
+.m.demo .tx{border-color:color-mix(in srgb,var(--warn) 60%,var(--line));color:var(--ink);background:color-mix(in srgb,var(--warn) 8%,transparent)}
 @media (min-width:901px){
  body{height:100vh;display:flex;flex-direction:column}
  .main{flex:1}
@@ -177,6 +198,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <div class="pre" id="preWrap" hidden data-tt="presetHelp"><label for="selPreset" data-t="presetLbl">PRESET</label><select id="selPreset"></select></div>
   <div class="tools">
     <button class="btn" type="button" id="btnOpen" data-t="open">Open a .cof</button>
+    <button class="mstate" type="button" id="modelState"></button>
     <button class="btn" type="button" id="btnSettings" data-t="settings">⚙ Settings</button>
     <button class="btn primary" type="button" id="btnLived" disabled><span data-t="saveLived">Save what was lived</span><span class="cnt" id="livedCnt">0</span></button>
     <button class="themebtn" id="btnTheme" type="button">Theme</button>
@@ -190,6 +212,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="input" id="inputBar">
       <div id="notices"></div>
+      <div class="spkbar" id="spkBar" role="group" hidden></div>
       <div class="row"><textarea id="inp" rows="1" aria-label="Message" data-ta="message" disabled></textarea><button class="btn primary" type="button" id="btnSend" disabled data-t="send">Send</button></div>
       <div class="acts">
         <button class="btn small" type="button" id="btnIllustrate" disabled data-t="illustrate">Illustrate</button>
@@ -225,14 +248,45 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <div><label class="l" for="setTemp"><span data-t="temp">Conversation temperature</span><span data-t="colonSep">: </span><b id="tempV"></b></label><input id="setTemp" type="range" min="0" max="1.5" step="0.1"></div>
     <div><label class="l" for="setSelTemp"><span data-t="selTemp">Selection temperature</span><span data-t="colonSep">: </span><b id="selTempV"></b></label><input id="setSelTemp" type="range" min="0" max="15" step="1"><div class="rng"><span data-t="selTempLo">0 · always the best scored</span><span data-t="selTempHi">15 · varied draw</span></div></div>
   </div>
-  <div style="margin-top:12px;max-width:260px"><label class="l" for="setBudget" data-t="budget">Memories and nodes per turn</label><input id="setBudget" type="number" min="3" max="60" step="1"></div>
+  <div class="testrow" id="setTestRow"><button class="btn small" type="button" id="btnSetTest" data-t="setupTest">Test the connection</button><span class="hint" id="setTestState" role="status"></span></div>
+  <div class="g2" style="margin-top:12px">
+    <div><label class="l" for="setBudget" data-t="budget">Memories and nodes per turn</label><input id="setBudget" type="number" min="3" max="60" step="1"></div>
+    <div><label class="l" for="setTimeout" data-t="timeoutLbl">Wait for an answer (seconds)</label><input id="setTimeout" type="number" min="10" max="600" step="5"></div>
+  </div>
   <fieldset><legend data-t="contentTitle">Content — the file's safe defaults</legend>
     <label class="tog"><input type="checkbox" id="togPersonal"> <span data-t="togPersonal">Personal memories — I am the person they are about</span></label>
     <label class="tog"><input type="checkbox" id="togSecrets"> <span data-t="togSecrets">Secrets as context (never quoted)</span></label>
     <label class="tog"><input type="checkbox" id="togDangerous"> <span data-t="togDangerous">“Dangerous” psyche nodes (this player has no tools)</span></label>
     <label class="tog" id="togExplicitRow"><input type="checkbox" id="togExplicit"> <span><span data-t="togExplicit">Explicit memories (adult preset whose rights allow it)</span> <span class="hint" id="explicitNA"></span></span></label>
+    <div class="mmrow"><label class="l" for="setMemMedia" data-t="mmLbl">Memories in pictures</label><select id="setMemMedia"><option value="off" data-t="mm_off">Off</option><option value="shown" data-t="mm_shown">Shown</option><option value="inner" data-t="mm_inner">Inner</option></select><div class="hint" data-t="mmHint"></div></div>
   </fieldset>
   <div class="btns"><button class="btn primary" type="button" data-close data-t="close">Close</button></div>
+</div></div>
+
+<!-- first opening without a model (owner's review of 13 Nov.) -->
+<div class="dlg" id="dlgSetup" role="dialog" aria-modal="true" aria-labelledby="suT"><div class="dbox">
+  <button class="x" type="button" data-close aria-label="Close" data-ta="close">×</button>
+  <h3 id="suT" data-t="setupTitle">To talk, you need a model</h3>
+  <p style="margin:6px 0 12px" data-t="setupText">…</p>
+  <span style="font-size:13px;font-weight:600;display:block;margin-bottom:4px" id="suPvT" data-t="provider">Text provider</span>
+  <div class="prov" role="group" aria-labelledby="suPvT" id="suChips"></div>
+  <div class="g2">
+    <div id="suKeyBox"><label class="l" for="suKey" data-t="key">API key</label><input id="suKey" type="password" autocomplete="off" spellcheck="false"><div class="hint" id="suKeyHelp"></div></div>
+    <div><label class="l" for="suModel" data-t="model">Model</label><input id="suModel" type="text" spellcheck="false"><div class="hint" id="suBaseBox"><label class="l" for="suBase" style="margin-top:8px" data-t="baseUrl">Base URL</label><input id="suBase" type="text" spellcheck="false" placeholder="http://localhost:11434/v1"></div></div>
+  </div>
+  <label class="tog" id="suRememberRow"><input type="checkbox" id="suRemember"> <span data-t="remember">Remember on this device</span></label>
+  <div class="testrow"><button class="btn" type="button" id="btnSuTest" data-t="setupTest">Test the connection</button><span class="hint" id="suState" role="status"></span></div>
+  <div class="demobox"><button class="btn" type="button" id="btnSuDemo" data-t="setupDemo">Try the demonstration</button><p class="hint" data-t="setupDemoNote">…</p></div>
+  <div class="btns"><button class="btn" type="button" id="btnSuMore" data-t="setupMore">All settings</button><button class="btn primary" type="button" id="btnSuGo" disabled data-t="setupGo">Talk</button></div>
+</div></div>
+
+<!-- group conversation (owner's review of 13 Nov.) -->
+<div class="dlg" id="dlgGroup" role="dialog" aria-modal="true" aria-labelledby="grT"><div class="dbox narrow">
+  <button class="x" type="button" data-close aria-label="Close" data-ta="close">×</button>
+  <h3 id="grT" data-t="grpTitle">Group conversation</h3><p class="hint" style="margin:4px 0 10px" data-t="grpSub"></p>
+  <div id="grpList"></div>
+  <p class="hint" data-t="grpMinorRule"></p><p class="hint" id="grpCount" role="status"></p>
+  <div class="btns"><button class="btn" type="button" data-close data-t="cancel">Cancel</button><button class="btn primary" type="button" id="btnGrpStart" data-t="grpStart">Start</button></div>
 </div></div>
 
 <!-- confirmation -->
@@ -248,6 +302,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <p class="hint" style="margin:0 0 6px" data-t="livedSub">Proposals drawn from this conversation. Untick, correct: only what is ticked goes into the file.</p>
   <div id="livedList"></div>
   <p class="hint" id="livedDest"></p>
+  <div class="lsum" id="livedSum" role="status"></div>
   <div class="rules"><b data-t="rulesTitle">What the player guarantees</b><ul>
     <li data-t="rule1">The file is built and downloaded in this browser; nothing is sent anywhere.</li>
     <li data-t="rule2">Every member of the original file is copied byte for byte; only new nodes and the manifest change.</li>

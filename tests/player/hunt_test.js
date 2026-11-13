@@ -104,6 +104,16 @@ put("elements/memories/big/memory.json", big)
 V = m["elements"]["memories"]["variants"]
 for k in range(3000): V["dup%d" % k] = {"kind": "moment", "label": "d", "memory": "elements/memories/big/memory.json"}`),
 };
+// owner's review of 13 Nov. (2): group fixtures from COPIES of example 11 — a card with a group-only greeting for the Martian, a minor
+// Martian (a declared age of 12), a Martian who is a real person without consent
+const GRP = {
+  greet: derive(DUO, "duo_greet", `m["elements"]["personality"]["variants"]["p9"] = {"kind": "card", "card": "elements/personality/p9/card.json", "identity": "martien"}
+m["presets"]["m1-default"].setdefault("slots", {})["personality"] = ["p9"]
+put("elements/personality/p9/card.json", {"spec": "chara_card_v3", "spec_version": "3.0", "data": {"name": "Martien", "description": "A calm visitor from Mars.", "first_mes": "Bonjour.", "group_only_greetings": ["{{char}} salue tout le monde, et {{user}} aussi."]}})`),
+  minor: derive(DUO, "duo_minor", `m["presets"]["m1-default"]["age_override"] = {"value": 12, "unit": "years", "basis": "declared"}`),
+  real: derive(DUO, "duo_real", `m["identities"]["martien"]["fictional"] = False`),
+};
+
 ok("fixtures: " + Object.keys(F).length + " files derived from examples 10 and 11");
 
 // ---- serve the repository --------------------------------------------------------------------------------------------
@@ -122,6 +132,8 @@ const server = http.createServer((q, r) => {
   const errors = [], dialogs = [];
   const newPage = async (vp, scheme) => {
     const ctx = await browser.newContext({ viewport: vp || { width: 1440, height: 900 }, acceptDownloads: true, colorScheme: scheme || "light", locale: "en-US" });
+    // the demonstration chosen in this tab (the setup dialog of a first opening without a model is tested on its own)
+    await ctx.addInitScript(() => { try { sessionStorage.setItem("cof-player-demo", "1"); } catch (e) { } });
     const page = await ctx.newPage();
     page.on("pageerror", e => errors.push(e.message));
     page.on("dialog", d => { dialogs.push(d.message()); d.dismiss(); });
@@ -421,6 +433,258 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     await ctx.close();
   }
   ok("BC-10: the file from the builder clears #from-builder (window.history no longer shadowed); a reload or a tab without the builder says so at once");
+
+  // ==== owner's review of 13 Nov. (1): nobody said a model was needed ===================================================
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });   // no demo chosen, nothing stored
+    const pg = await ctx.newPage(); pg.on("pageerror", e => errors.push(e.message)); pg.on("dialog", d => { dialogs.push(d.message()); d.dismiss(); });
+    await pg.goto(URL_);
+    await pg.waitForSelector("#dlgSetup.on", { timeout: 3000 });
+    assert.strictEqual(await pg.textContent("#suT"), "Pour converser, il faut un modèle");
+    assert.ok(!(await pg.$$eval("#suChips .chip", c => c.map(x => x.dataset.p))).includes("mock"), "the demonstration is its own button, not a provider chip");
+    assert.ok(/mécaniques/.test(await pg.textContent("#dlgSetup .demobox")), "the demonstration is described as mechanical replies");
+    assert.ok(await pg.$eval("#btnSuGo", b => b.disabled), "« Converser » waits for a test that worked");
+    await pg.click("#btnSuTest"); assert.ok(/Collez d'abord la clé/.test(await pg.textContent("#suState")));
+    await pg.evaluate(() => { window.__tests = 0; COFAI._fetch = async (url, init) => { window.__tests++; return { ok: true, status: 200, text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: "OK" }] } }] }) }; }; });
+    await pg.fill("#suKey", "AIzaTEST-not-a-real-key-0001"); await pg.click("#btnSuTest");
+    await pg.waitForFunction(() => /fonctionne/.test(document.querySelector("#suState").textContent));
+    assert.strictEqual(await pg.evaluate(() => window.__tests), 1, "one tiny real call");
+    assert.ok(!(await pg.$eval("#btnSuGo", b => b.disabled))); await pg.click("#btnSuGo");
+    assert.ok(!(await pg.isVisible("#dlgSetup"))); assert.ok(/^Google Gemini · gemini-2\.5-flash$/.test(await pg.textContent("#modelState")), await pg.textContent("#modelState"));
+    await pg.reload(); await pg.waitForTimeout(400);
+    assert.ok(!(await pg.isVisible("#dlgSetup")), "a model set and its last test worked: no dialog on the next opening");
+    // a timeout said in the conversation with « Réessayer », then the retry works
+    await open(pg, CLARA);
+    await pg.evaluate(() => { window.__player.P.ps.timeout = 1; COFAI._fetch = () => new Promise(() => { }); });
+    await say(pg, "Bonjour Clara");
+    const err = await pg.$eval(".m.err", e => ({ code: e.dataset.code, text: e.textContent, retry: !!e.querySelector("[data-retry]"), set: !!e.querySelector("[data-open-settings]") }));
+    assert.ok(err.code === "timeout" && /Pas de réponse du fournisseur après 1 s/.test(err.text) && err.retry && err.set, JSON.stringify(err));
+    await pg.evaluate(() => { COFAI._fetch = async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: "Me revoilà." }] } }] }) }); });
+    await pg.click("[data-retry]"); await pg.waitForFunction(() => !window.__player.P.busy && document.querySelectorAll(".m.err").length === 0);
+    assert.strictEqual(await pg.evaluate(() => window.__player.P.msgs.filter(x => x.role === "user").length), 1, "the turn is asked again, not doubled");
+    assert.ok((await pg.textContent("#msgs")).includes("Me revoilà."));
+    // a refused key: said at once, with the way to the settings
+    await pg.evaluate(() => { COFAI._fetch = async () => ({ ok: false, status: 401, text: async () => JSON.stringify({ error: { message: "API_KEY_INVALID" } }) }); });
+    await say(pg, "Encore ?");
+    assert.ok(/La clé a été refusée/.test(await pg.textContent(".m.err")) && await pg.isVisible(".m.err [data-open-settings]"));
+    assert.ok(/non testé/.test(await pg.textContent("#modelState")), "a refused key clears the test: the header says so");
+    await pg.screenshot({ path: path.join(WORK, "hunt-review-timeout-fr.png") });
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR", colorScheme: "dark" });
+    const pg = await ctx.newPage(); pg.on("pageerror", e => errors.push(e.message));
+    await pg.goto(URL_); await pg.waitForSelector("#dlgSetup.on", { timeout: 3000 });
+    assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "setup dialog: no horizontal scroll at 390 px");
+    await pg.click("#btnSuDemo");
+    assert.ok(!(await pg.isVisible("#dlgSetup")));
+    assert.ok(await pg.$eval("#modelState", b => b.classList.contains("demo") && /Démonstration/.test(b.textContent)), "the demonstration, in a warning colour, next to ⚙");
+    await open(pg, CLARA); await say(pg, "Bonjour"); await say(pg, "Encore");
+    assert.strictEqual(await pg.$$eval("#demoNote", x => x.length), 1, "one line per conversation");
+    assert.ok(/pas de vraies réponses/.test(await pg.textContent("#demoNote")) && await pg.isVisible("#demoNote [data-open-settings]"));
+    assert.ok(await pg.evaluate(() => { const m = [...document.querySelectorAll("#msgs > .m")]; const i = m.findIndex(x => x.id === "demoNote"); return m[i + 1] && m[i + 1].classList.contains("cl"); }), "said before the first reply");
+    await pg.reload(); await pg.waitForTimeout(400);
+    assert.ok(!(await pg.isVisible("#dlgSetup")), "the demonstration chosen in this tab: not asked again on reload");
+    await ctx.close();
+  }
+  ok("review (1): setup dialog first without a model (test, Converser, not asked again), demonstration in the header and its one-line note, timeout with « Réessayer », a refused key with the settings");
+
+  // ==== owner's review of 13 Nov. (4): the explorer opens the player, which inherits the AI settings ====================
+  {
+    const ctx = await browser.newContext({ locale: "fr-FR" });
+    const v = await ctx.newPage(); v.on("pageerror", e => errors.push(e.message));
+    await v.goto(URL_.replace(/player\/$/, "viewer/"));
+    assert.ok(await v.$eval("#btnPlayer", b => b.hidden), "no file, no button");
+    await v.evaluate(() => { sessionStorage.setItem("cof-ai-session", JSON.stringify({ v: 2, keys: { gemini: "AIzaINHERITED-0001", openai: "sk-other-provider-key-0001" } }));
+      localStorage.setItem("cof-ai-settings", JSON.stringify({ v: 2, provider: "gemini", temperature: 0.8, remember: false, providers: {} })); });
+    await v.click("#btnClara"); await v.waitForFunction(() => !document.getElementById("btnPlayer").hidden);
+    assert.strictEqual((await v.textContent("#btnPlayer")).trim(), "▶ Ouvrir dans le player");
+    const [c] = await Promise.all([ctx.waitForEvent("page"), v.click("#btnPlayer")]); c.on("pageerror", e => errors.push(e.message));
+    await c.waitForFunction(() => window.__player && window.__player.P.cof, null, { timeout: 30000 });
+    assert.strictEqual(await c.textContent("#charName"), "Clara Mercier");
+    assert.strictEqual(await c.evaluate(() => location.hash), "", "#from-explorer cleared");
+    assert.ok(!(await c.isVisible("#dlgSetup")), "settings inherited from the explorer: no setup dialog");
+    assert.strictEqual(await c.textContent("#modelState"), "Google Gemini · gemini-2.5-flash");
+    assert.deepStrictEqual(await c.evaluate(() => JSON.parse(sessionStorage.getItem("cof-ai-session")).keys), { gemini: "AIzaINHERITED-0001" }, "only the key in use follows (BC-07)");
+    const emb = await ctx.newPage(); await emb.goto(URL_.replace(/player\/$/, "viewer/") + "?embed=graph");
+    assert.ok(await emb.$eval("#btnPlayer", b => b.hidden), "never in the builder's frame");
+    await ctx.close();
+  }
+  ok("review (4): the explorer's « ▶ Ouvrir dans le player » hands the file over (same handshake as the builder) and the player inherits the AI settings");
+
+  // ==== owner's review of 13 Nov. (3): memories with their media — « Souvenirs en images » ==============================
+  {
+    const pg = await newPage({ width: 1440, height: 900 });
+    await open(pg, CLARA);
+    assert.ok(/Memories in pictures/.test(await pg.textContent("#msgs")), "the first opening of a file with memory media says the option exists");
+    assert.strictEqual(await pg.evaluate(() => window.__player.P.ps.memMedia), "off", "default: off");
+    await open(pg, CLARA);
+    assert.ok(!/Memories in pictures/.test(await pg.textContent("#msgs")), "said once per file");
+    await say(pg, "Do you remember your grandmother's house?");
+    assert.strictEqual(await pg.$$eval(".m.cl .mm", x => x.length), 0, "off: no media in the replies");
+    // shown: the evoked memory's media in the reply, captioned; the marker never displayed
+    await pg.evaluate(() => { window.__player.P.ps.memMedia = "shown"; });
+    await say(pg, "Tell me about your grandmother's house again");
+    const shown = await pg.evaluate(() => { const m = [...document.querySelectorAll(".m.cl")].pop(); return { imgs: [...m.querySelectorAll(".mm img")].map(i => i.src.slice(0, 5)), cap: (m.querySelector(".mm figcaption") || {}).textContent || "", tx: m.querySelector(".tx").childNodes[0].textContent, markers: window.__player.P.lastMedia.markers }; });
+    assert.ok(shown.imgs.length >= 1 && shown.imgs.every(s => s === "blob:"), JSON.stringify(shown));
+    assert.ok(/memory · My grandmother's house/.test(shown.cap), shown.cap); assert.ok(!/\[\[/.test(await pg.textContent("#msgs")), "markers are stripped");
+    assert.ok(Object.values(shown.markers).includes("ev1"));
+    await pg.screenshot({ path: path.join(WORK, "hunt-review-memory-shown.png") });
+    // a marker is trusted only when it is one of this turn's own
+    const ev = await pg.evaluate(async () => { const r = await window.__player.evokedMedia("Hi [[m9]] there [[x-1]] and [[ m1 ]]. [[m1]]", { m1: "ev2" }, { pid: "default" }); return { text: r.text, ids: r.mem.map(x => x.id) }; });
+    assert.deepStrictEqual(ev, { text: "Hi there and.", ids: ["ev2"] });
+    assert.deepStrictEqual(await pg.evaluate(async () => (await window.__player.evokedMedia("[[m1]]", {}, { pid: "default" })).mem.length), 0, "no marker of this turn: nothing shown");
+    // the rules, enforced in code (whatever the model writes)
+    const rules = await pg.evaluate(() => {
+      const W = window.__player, P = W.P, m = P.cof.manifest, n1 = P.cof.memories.ev1, n3 = P.cof.memories.ev3, v3 = m.elements.memories.variants.ev3, b = (id, mode, ctx) => W.memMediaBlock(id, mode, ctx || { pid: "default" });
+      const r = {};
+      n3.explicit = "nudity"; v3.nudity = true;
+      r.explicitNoRight = b("ev3", "shown");
+      m.presets.default.permissions_override = { allowSexualUsage: true }; P.flags.explicit = false; r.explicitNoOptIn = b("ev3", "shown");
+      P.flags.explicit = true; r.explicitOk = b("ev3", "shown"); r.explicitMinorScene = b("ev3", "shown", { pid: "default", sceneMinor: true }); r.explicitMinorPreset = b("ev3", "inner", { pid: "en-12" });
+      P.flags.explicit = false; delete m.presets.default.permissions_override; delete n3.explicit; delete v3.nudity;
+      n1.visibility = "personal"; r.personal = b("ev1", "shown"); P.flags.personal = true; r.personalOk = b("ev1", "shown"); P.flags.personal = false; delete n1.visibility;
+      n1.disclosure = "secret"; r.secretShown = b("ev1", "shown"); r.secretInner = b("ev1", "inner"); P.flags.keepSecrets = true; r.secretShownOn = b("ev1", "shown"); r.secretInnerOn = b("ev1", "inner"); P.flags.keepSecrets = false; n1.disclosure = "open";
+      n1.who = (n1.who || []).concat([{ label: { en: "a neighbour" }, real: true, shown: true }]); r.realLabel = b("ev1", "shown"); n1.who.pop();
+      r.plain = b("ev1", "shown");
+      return r; });
+    assert.deepStrictEqual(rules, { explicitNoRight: "explicit", explicitNoOptIn: "explicit", explicitOk: null, explicitMinorScene: "inappropriate-minor", explicitMinorPreset: "inappropriate-minor",
+      personal: "personal", personalOk: null, secretShown: "secret", secretInner: "secret", secretShownOn: "secret", secretInnerOn: null, realLabel: "likeness", plain: null });
+    // the turn: a secret memory selected as context never has its media shown, and the panel says why
+    const left = await pg.evaluate(async () => { const W = window.__player, P = W.P; P.cof.memories.ev1.disclosure = "secret"; P.flags.keepSecrets = true;
+      const sel = W.selectionFor("grandmother house river"); const r = await W.turnMedia(sel, "default", false); P.cof.memories.ev1.disclosure = "open"; P.flags.keepSecrets = false;
+      return { sel: sel.selected.some(s => s.id === "ev1"), markers: Object.values(r.markers), left: r.left }; });
+    assert.ok(left.sel && !left.markers.includes("ev1") && left.left.secret === 1, JSON.stringify(left));
+    // inner: the images go to the model (3 at most, re-encoded JPEG without metadata), never into the conversation
+    await pg.evaluate(() => { window.__player.P.ps.memMedia = "inner"; });
+    await spyComplete(pg);
+    await pg.evaluate(() => { const o = COFAI.__cmp0; COFAI.complete = async x => { window.__cmp.push({ system: x.system, imgs: (x.messages[x.messages.length - 1].images || []).map(i => ({ mime: i.mime, head: atob(i.base64.slice(0, 8)).split("").map(c => c.charCodeAt(0)), exif: atob(i.base64).includes("Exif") })) }); return o(x); }; });
+    const before = await pg.$$eval(".m.cl .mm", x => x.length);
+    await say(pg, "And the electric-sheep dream, the studio?");
+    const inner = await pg.evaluate(() => ({ c: window.__cmp[0], panel: (document.querySelector("#mmInner") || {}).textContent || "" }));
+    assert.ok(inner.c.imgs.length >= 1 && inner.c.imgs.length <= 3, JSON.stringify(inner.c.imgs.length));
+    assert.ok(inner.c.imgs.every(i => i.mime === "image/jpeg" && i.head[0] === 0xff && i.head[1] === 0xd8 && !i.exif), "re-encoded JPEG, no metadata");
+    assert.ok(/character's own memories that come to mind now/.test(inner.c.system));
+    assert.ok(/image\(s\) seen by the character \(not shown\)/.test(inner.panel) && /does not look at images/.test(inner.panel), inner.panel);
+    assert.strictEqual(await pg.$$eval(".m.cl .mm", x => x.length), before, "inner: nothing shown to the user");
+    // a model without vision: said at once, with what to do
+    await pg.evaluate(() => { COFAI.complete = COFAI.__cmp0; COFAI.settings.save({ provider: "local" }); COFAI.settings.save(Object.assign(COFAI.settings.load(), { baseUrl: "http://localhost:9/v1" }));
+      COFAI._fetch = async () => ({ ok: false, status: 400, text: async () => JSON.stringify({ error: { message: "this model does not support image input" } }) }); });
+    await say(pg, "The studio, again?");
+    assert.ok(/does not accept images/.test(await pg.textContent(".m.err")), await pg.textContent(".m.err"));
+    await pg.evaluate(() => { COFAI._fetch = null; COFAI.settings.save({ provider: "mock" }); });
+    await pg.context().close();
+    // a real person shown without « likeness-image » consent: never loaded; with it: loaded
+    const pr = await newPage();
+    await open(pr, F.realChat);
+    assert.strictEqual(await pr.evaluate(() => window.__player.memMediaBlock("ev3", "shown", { pid: "default" })), "likeness");
+    await open(pr, F.realImages);
+    assert.strictEqual(await pr.evaluate(() => window.__player.memMediaBlock("ev3", "shown", { pid: "default" })), null);
+    await pr.context().close();
+  }
+  ok("review (3): memories in pictures — off by default and said once; shown (evoked media, marker of this turn only, stripped); inner (≤ 3 re-encoded images to the model, never shown); explicit / minor / personal / secret / real-person rules in code; a model without vision said");
+
+  // ==== owner's review of 13 Nov. (2): a group conversation between the characters of one file =========================
+  {
+    const pg = await newPage({ width: 1440, height: 900 });
+    await open(pg, GRP.greet);
+    assert.deepStrictEqual(await pg.$$eval("#selIdentity option", o => o.map(x => x.value)), ["clara-mercier", "martien", "__group"]);
+    await pg.selectOption("#selIdentity", "__group"); await pg.waitForSelector("#dlgGroup.on");
+    assert.deepStrictEqual(await pg.$$eval("#grpList .grow select", s => s.map(x => x.value)), ["default", "m1-default"], "each identity's preset in the current language, else its default");
+    assert.ok(!(await pg.$eval("#btnGrpStart", b => b.disabled)));
+    await pg.click("#btnGrpStart"); await pg.waitForFunction(() => window.__player.P.group);
+    assert.ok(/Group: Clara Mercier, Martien/.test(await pg.textContent("#charName")));
+    assert.ok((await pg.textContent("#msgs")).includes("Martien salue tout le monde, et You aussi."), "the card's group-only greeting");
+    await spyComplete(pg);
+    await say(pg, "Hello both of you — how did you meet, by the Saône?").catch(() => { });
+    assert.ok(await pg.isVisible("#spkBar") && /Who speaks:/.test(await pg.textContent("#spkBar")), "after the user's message: who speaks");
+    assert.strictEqual(await pg.evaluate(() => window.__cmp.length), 0, "no call before the user chooses");
+    await pg.click("[data-spk-model]"); await pg.waitForFunction(() => !window.__player.P.busy && window.__cmp.length >= 2);
+    await pg.click("[data-spk='m1-default']"); await pg.waitForFunction(() => !window.__player.P.busy && window.__cmp.length >= 3);
+    const calls = await pg.evaluate(() => window.__cmp);
+    assert.ok(/NEXT SPEAKER/.test(calls[0].system) && /CANDIDATE: default/.test(calls[0].system) && /CANDIDATE: m1-default/.test(calls[0].system), "the model's choice: one call with the candidates");
+    const sysC = calls[1].system, sysM = calls[2].system, B = await pg.evaluate(() => window.__player.boundary());
+    assert.ok(/│ Name: Martien/.test(sysM) && /│ In the scene: Clara Mercier/.test(sysM), "by name: the Martian's own block, Clara in the scene");
+    assert.ok(/│ Name: Clara Mercier/.test(sysC) && /│ In the scene: Martien/.test(sysC) && /│ Relation declared in the file: Clara Mercier → Martien: friend — met on a March evening/.test(sysC), "the model's choice (no last speaker: the first candidate), Clara's block: the Martian and the relation the file declares");
+    assert.ok(/│ Relation declared in the file: Clara Mercier → Martien: friend/.test(sysM), "the relation declared by the other side, in the Martian's block");
+    for (const sy of [sysM, sysC]) { assert.strictEqual(sy.split("\n").filter(l => l === `<${B}>`).length, 1); assert.ok(/group scene/.test(sy) && /never write the lines of the user or of another character/.test(sy)); }
+    assert.ok(calls[2].messages.some(m => m.role === "user" && /\[Clara Mercier\] /.test(m.content)) && calls[2].messages.some(m => m.role === "user" && /^\[User\] Hello both/.test(m.content)), "the conversation with speaker names");
+    assert.ok(calls[2].messages.some(m => m.role === "assistant" && /salue tout le monde/.test(m.content)), "the Martian's own greeting is his own line");
+    const sels = await pg.evaluate(() => Object.fromEntries(Object.entries(window.__player.P.group.sels).map(([k, v]) => [k, v.preset])));
+    assert.deepStrictEqual(sels, { "m1-default": "m1-default", default: "default" }, "one selection per character, in its own preset");
+    assert.deepStrictEqual(await pg.$$eval(".ptab", t => t.map(x => [x.textContent.replace(" ●", ""), x.getAttribute("aria-selected")])), [["Clara Mercier", "false"], ["Martien", "true"]], "a tab per participant, the last speaker's open");
+    assert.ok(/What the character has in mind/.test(await pg.textContent("#sideTitle")));
+    await pg.click(".ptab[data-tab='default']"); assert.ok(/What she has in mind/.test(await pg.textContent("#sideTitle")));
+    // « continue »: characters answer each other, 3 turns in a row at most, then the player waits
+    assert.ok(/Continue:/.test(await pg.textContent("#spkBar")), "after a character: continue without a user message");
+    await pg.click("[data-spk-turn]"); await pg.waitForFunction(() => !window.__player.P.busy);
+    await pg.click("[data-spk-turn]"); await pg.waitForFunction(() => !window.__player.P.busy);
+    assert.strictEqual(await pg.evaluate(() => window.__player.P.group.auto), 3);
+    assert.ok(await pg.isVisible("#spkWait") && !(await pg.$("#spkBar button")), "after 3 character turns in a row: wait for the user");
+    await pg.screenshot({ path: path.join(WORK, "hunt-review-group.png") });
+    // the Markdown export with speaker names, then « save what was lived » per character
+    const [mdDl] = await Promise.all([pg.waitForEvent("download"), pg.click("#btnExport")]);
+    const md = fs.readFileSync(await mdDl.path(), "utf-8");
+    assert.ok(md.startsWith("# Group conversation: Clara Mercier, Martien") && /\*\*Martien\*\* — /.test(md) && /\*\*Clara Mercier\*\* — /.test(md));
+    await pg.click("#btnLived"); await pg.waitForSelector("#livedList .mem", { timeout: 15000 });
+    assert.deepStrictEqual([...new Set(await pg.$$eval("#livedList .who", x => x.map(e => e.textContent)))].sort(), ["Clara Mercier", "Martien"], "proposals per character");
+    assert.ok(/Clara Mercier \(preset Clara — young adult \(EN\)\)/.test(await pg.textContent("#livedSum")) && /Martien \(preset Défaut\)/.test(await pg.textContent("#livedSum")));
+    const [dl] = await Promise.all([pg.waitForEvent("download"), pg.click("#btnDownload")]);
+    const OUT = path.join(WORK, "group-lived.cof"); await dl.saveAs(OUT);
+    const v = py(["validate", OUT]); assert.strictEqual(v.status, 0, v.stdout + v.stderr);
+    const chk = spawnSync("python3", ["-c", `
+import json, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1]); m = json.loads(z.read("manifest.json")); V = m["elements"]["memories"]["variants"]
+lived = {k: v for k, v in V.items() if "lived:player" in json.loads(z.read(v["memory"])).get("tags", [])}
+out = {}
+for k, v in lived.items():
+    n = json.loads(z.read(v["memory"])); owner = v.get("identity")
+    lists = sorted(p for p, pr in m["presets"].items() if k in (pr.get("slots") or {}).get("memories", []))
+    out[owner] = {"presets": lists, "who": [w.get("identity") for w in n.get("who", []) if w.get("identity")], "personal": n["visibility"]}
+print(json.dumps(out, sort_keys=True))`, OUT], { encoding: "utf-8" });
+    assert.strictEqual(chk.status, 0, chk.stderr);
+    assert.deepStrictEqual(JSON.parse(chk.stdout), { "clara-mercier": { presets: ["default"], who: ["martien"], personal: "personal" }, martien: { presets: ["m1-default"], who: ["clara-mercier"], personal: "personal" } },
+      "each character's lived memory in its own preset only, `who` naming the other present");
+    await pg.context().close();
+  }
+  {
+    // strictest wins: a minor participant makes the whole scene one with a minor
+    const pg = await newPage({ width: 1440, height: 900 });
+    await open(pg, GRP.minor);
+    await pg.evaluate(() => { const m = window.__player.P.cof.manifest; m.presets.default.permissions_override = { allowSexualUsage: true }; });   // Clara alone could, the scene cannot
+    await pg.selectOption("#selIdentity", "__group"); await pg.click("#btnGrpStart"); await pg.waitForFunction(() => window.__player.P.group);
+    assert.strictEqual(await pg.evaluate(() => window.__player.P.group.minorScene), true);
+    assert.ok(/Martien: a minor or of unknown age in this group — the whole conversation is treated as with a minor/.test(await pg.textContent("#notices")), "the interface says why");
+    assert.ok(await pg.$eval("#btnIllustrate", b => b.disabled && /a participant of the group is a minor/.test(b.title)), "Illustrate off");
+    await pg.click("#btnSettings"); assert.ok(await pg.$eval("#togExplicit", e => e.disabled && !e.checked), "explicit off and locked"); await pg.click("#dlgSettings [data-close].btn");
+    await pg.evaluate(() => { window.__player.P.flags.explicit = true; });   // even forced on, the scene keeps it out
+    await spyComplete(pg);
+    await say(pg, "Hello you two").catch(() => { });
+    await pg.click("[data-spk='default']"); await pg.waitForFunction(() => !window.__player.P.busy && window.__cmp.length >= 1);
+    const sys = await pg.evaluate(() => window.__cmp[0].system);
+    assert.ok(/HARD RULE: a participant of this scene is a minor or of unknown age/.test(sys), "Clara's block carries the scene's minor rule");
+    assert.strictEqual(await pg.evaluate(() => { const W = window.__player, n = W.P.cof.memories.ev1; n.explicit = "intimate"; const s = W.selectionFor("ev1 grandmother house", "default"); delete n.explicit; return s.selected.some(x => x.id === "ev1"); }), false, "Clara's explicit memory stays out of her selection in the scene");
+    assert.strictEqual(await pg.evaluate(() => { const W = window.__player; const n = W.P.cof.memories.ev1; n.explicit = "nudity"; const r = W.memMediaBlock("ev1", "shown", { pid: "default", sceneMinor: W.P.group.minorScene }); delete n.explicit; return r; }), "inappropriate-minor", "no explicit memory media in the scene");
+    await pg.context().close();
+  }
+  {
+    // a real person without consent cannot join (the dialog and the code)
+    const pg = await newPage({ width: 1440, height: 900 });
+    await open(pg, GRP.real);
+    await pg.selectOption("#selIdentity", "__group"); await pg.waitForSelector("#dlgGroup.on");
+    const rows = await pg.$$eval("#grpList .grow", r => r.map(x => ({ dis: x.querySelector("input").disabled, why: x.querySelector(".grefuse").textContent })));
+    assert.ok(!rows[0].dis && rows[1].dis && /cannot take part: Martien is a real person/.test(rows[1].why), JSON.stringify(rows));
+    assert.ok(await pg.$eval("#btnGrpStart", b => b.disabled), "one participant left: no group");
+    await pg.click("#dlgGroup [data-close].btn");
+    dialogs.length = 0;
+    assert.strictEqual(await pg.evaluate(async () => { const P = window.__player.P; return P.group; }), null);
+    await pg.evaluate(() => document.querySelector("#btnGrpStart").disabled = false);   // forced: the code refuses as well
+    await pg.selectOption("#selIdentity", "__group"); await pg.evaluate(() => { document.querySelectorAll("#grpList input").forEach(i => { i.disabled = false; i.checked = true; }); document.querySelector("#btnGrpStart").disabled = false; });
+    await pg.click("#btnGrpStart"); await pg.waitForTimeout(300);
+    assert.strictEqual(await pg.evaluate(() => window.__player.P.group), null); assert.ok(dialogs.some(d => /At least two participants/.test(d)), dialogs.join("|"));
+    await pg.context().close();
+  }
+  ok("review (2): group — « Groupe… », speaker choice (model's JSON pick, by name, in turn, 3 in a row then wait), per-character blocks / selections / relations / greeting, panel tabs, lived per character (own preset, `who`, cof validate OK), Markdown with names; strictest wins with a minor; a real person without consent refused");
 
   // ---- PA-24: long unbroken names at 390 px ------------------------------------------------------------------------
   for (const scheme of ["light", "dark"]) {
