@@ -1871,6 +1871,1422 @@ if (typeof module !== "undefined" && module.exports) module.exports = COFAGE;
     isMinor, ruleAge, boolish, sexualHits, textsOf, msg, slug, _sha256: sha256 };
 });
 /* </inline:tools/shared/cofdraft.js> */
+/* <inline:tools/shared/cofselect.js> (copied by tools/shared/inline_builder.py — edit the source, not this copy) */
+/* COFSELECT — weighted selection of memories and psyche nodes, JavaScript port (COF 1.2.3).
+ *
+ * A faithful port of cli/cof_cli/selection.py, following docs/IMPLEMENTING.md § 7 quater to the letter: same filters,
+ * features, weights, quantisation q, mulberry32 generator, diversity rules, budget, forced items and output order, so
+ * that the same file, preset, context, budget, temperature and seed give the same ids and the same scores
+ * (tests/shared/cofselect_parity.js runs both). Python truthiness is reproduced where the reference relies on it
+ * (`x or default`: an empty object, list or string is « nothing »).
+ *
+ * Input: the parsed file, {manifest, memories: {vid: node}, psyche: {vid: node}} — node maps keyed by variant id, as
+ * cof_cli.memories.load_nodes / psyche.load_nodes build them (COFSELECT.nodePaths(manifest) lists the files to read).
+ *
+ *   COFSELECT.select(cof, {preset, context, focus, now, budget, budgetUnit, temperature, seed, personal, keepSecrets,
+ *                          hostActs, allowExplicit, weights, periodCap, today}) → the same object as selection.select
+ *   COFSELECT.renderCompact(cof, result, opts) → a compact text for a conversation turn (the player), see below
+ *
+ * Dependency-free; UMD (window.COFSELECT in a page, module.exports in Node).
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.COFSELECT = factory();
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  // ---- defaults of § 7 quater (change them in the spec first) ----------------------------------------------------
+  const WEIGHTS = { base: 0.40, focus: 0.25, lexical: 0.15, link: 0.10, recency: 0.05, fidelity: 0.05 };
+  const FEATURE_ORDER = ["base", "focus", "lexical", "link", "recency", "fidelity"];
+  const MEMORY_FEATURES = FEATURE_ORDER;
+  const PSYCHE_FEATURES = ["base", "focus", "lexical", "link"];
+  const DEFAULT_SALIENCE = 50, DEFAULT_STRENGTH = 50, HALF_LIFE = 10.0, UNKNOWN_RECENCY = 0.5, FORCED_NEIGHBOUR = 0.5;
+  const LINK_TYPES = ["because", "about", "part-of", "supports", "conflicts"];
+  const PERIOD_CAP = 2, TOKEN_OVERHEAD = 8, DEFAULT_BUDGET = 12, MIN_TOKEN_LEN = 3, ADULT = 18;
+  const MAX_TEXT = 2000, MAX_CANDIDATES = 5000;   // code points read per text, candidates per category (selection.py, PA-15)
+  const STOPWORDS = new Set(("the and for with you your yours about what that this these those tell from have has had are was were will would " +
+    "could should there their them they then than when where which who whom why how into onto over under again still " +
+    "just very much more most some any all can not but its our ours out off yes " +
+    "les des une est que qui quoi pour avec dans sur pas mon ton son mes tes ses nos vos leur leurs nous vous elle elles " +
+    "ils lui moi toi ces cet cette aux par plus mais donc car comme quand tout tous toutes encore aussi bien tres").split(" "));
+  const FIDELITY_WEIGHT = { vivid: 1.0, clear: 0.7, faded: 0.4, fragment: 0.15 };
+  const KIND_ORDER = ["wound", "value", "belief", "want", "need", "fear", "stance", "taste", "habit", "contradiction", "rule"];
+  const AGE_CATEGORIES = ["appearance", "volume3d", "identity_weights", "memories", "psyche"];
+  const AGELESS_KINDS = new Set(["clothing", "accessory", "feature", "description", "environment"]);
+  const SCALE = 1000000;
+
+  // ---- Python semantics helpers ------------------------------------------------------------------------------------
+  const isObj = x => x !== null && typeof x === "object" && !Array.isArray(x);
+  const has = (o, k) => isObj(o) && Object.prototype.hasOwnProperty.call(o, k);
+  const get = (o, k) => (has(o, k) ? o[k] : undefined);
+  const nonEmpty = o => { for (const k in o) if (Object.prototype.hasOwnProperty.call(o, k)) return true; return false; };   // no key list (PA-15: O(1) on big maps)
+  const T = x => !(x === undefined || x === null || x === false || x === 0 || x === "" || (Number.isNaN && Number.isNaN(x)) ||
+    (Array.isArray(x) && x.length === 0) || (isObj(x) && !nonEmpty(x)));      // Python truthiness
+  const or = (x, d) => (T(x) ? x : d);
+  const isNum = x => typeof x === "number";                                                 // int/float, not bool
+  const cp = s => [...String(s)];
+  function cmpStr(a, b) {                                                                   // code-point order (Python str comparison)
+    if (a === b) return 0;
+    const A = cp(a), B = cp(b), n = Math.min(A.length, B.length);
+    for (let i = 0; i < n; i++) { const x = A[i].codePointAt(0), y = B[i].codePointAt(0); if (x !== y) return x < y ? -1 : 1; }
+    return A.length < B.length ? -1 : A.length > B.length ? 1 : 0;
+  }
+  const sortStr = arr => [...arr].sort(cmpStr);
+  const q = x => Math.floor(x * SCALE + 0.5) / SCALE;
+  function round6(x) {                                                                      // Python round(x, 6): correctly rounded, ties to even (scores use q)
+    if (!isFinite(x) || x === 0 || Math.abs(x) >= 1e15) return x;                          // huge values: already integral at 6 decimals (PA-17)
+    const neg = x < 0, s = Math.abs(x).toFixed(100);                                        // the exact decimal expansion of the double
+    const dot = s.indexOf("."), intPart = s.slice(0, dot), frac = s.slice(dot + 1);
+    let kept = BigInt(intPart + frac.slice(0, 6));
+    const rest = frac.slice(6);
+    const tie = rest[0] === "5" && /^0*$/.test(rest.slice(1));
+    if ((rest[0] > "5") || (rest[0] === "5" && !tie) || (tie && kept % 2n === 1n)) kept += 1n;
+    const r = Number(kept) / 1e6;
+    return neg ? -r : r;
+  }
+
+  // ---- the seeded generator ----------------------------------------------------------------------------------------
+  function mulberry32(seed) {
+    let a = Number(seed) >>> 0;
+    return function () {
+      a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---- text folding and tokens -------------------------------------------------------------------------------------
+  const PY_WS = /[\t\n\v\f\r\x1c-\x1f \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+/;   // str.split() whitespace
+  function fold(text) {
+    const s = String(text == null ? "" : text).normalize("NFKD").replace(/\p{Mn}/gu, "").toLowerCase();
+    return s.split(PY_WS).filter(Boolean).join(" ");
+  }
+  /* Inside a run of letters and digits, the characters written without spaces (CJK) give every pair of adjacent CJK
+   * characters (bigrams, 2 code points; a lone one gives none); the other stretches are words of at least 3 code points
+   * (§ 7 quater, review of 13 Nov.: selection.tokens / is_cjk). */
+  const CJK_RANGES = [[0x3005, 0x3007], [0x3040, 0x30FF], [0x31F0, 0x31FF], [0x3400, 0x4DBF], [0x4E00, 0x9FFF], [0xF900, 0xFAFF], [0x20000, 0x3FFFF]];
+  const isCjk = ch => { const o = ch.codePointAt(0); return CJK_RANGES.some(([a, b]) => a <= o && o <= b); };
+  const hira = ch => ch >= "\u3040" && ch <= "\u309f";                                 // selection._hira
+  const TOKENS_SEEN = new Map();                       // a text already read is not read again (= functools.lru_cache, PA-15)
+  function tokens(text) {
+    let s = String(text == null ? "" : text);
+    if (s.length > MAX_TEXT) s = cp(s.slice(0, 2 * MAX_TEXT)).slice(0, MAX_TEXT).join("");   // the first MAX_TEXT code points
+    let hit = TOKENS_SEEN.get(s);
+    if (!hit) { hit = tokensOf(s); if (TOKENS_SEEN.size >= 4096) TOKENS_SEEN.clear(); TOKENS_SEEN.set(s, hit); }
+    return new Set(hit);
+  }
+  function tokensOf(text) {
+    const out = new Set();
+    const word = w => { if (cp(w).length >= MIN_TOKEN_LEN && !STOPWORDS.has(w)) out.add(w); };
+    for (const run of fold(text).match(/[\p{L}\p{N}]+/gu) || []) {
+      let cur = "", cjk = [];
+      for (const ch of [...cp(run), " "]) {
+        if (ch !== " " && isCjk(ch)) { if (cur) { word(cur); cur = ""; } cjk.push(ch); continue; }
+        if (cjk.length) { for (let i = 0; i + 1 < cjk.length; i++) if (!(hira(cjk[i]) && hira(cjk[i + 1]))) out.add(cjk[i] + cjk[i + 1]); cjk = []; }   // ED-10: two hiragana are grammar
+        if (ch !== " ") cur += ch;
+      }
+      if (cur) word(cur);
+    }
+    return out;
+  }
+  const labelValues = lab => (isObj(lab) ? Object.values(lab).filter(v => typeof v === "string").map(String) : []);
+  const pyStr = v => (typeof v === "string" ? v : v === null || v === undefined ? "None" : typeof v === "boolean" ? (v ? "True" : "False") : isObj(v) || Array.isArray(v) ? JSON.stringify(v) : String(v));
+
+  // ---- the model (mirrors cof_cli/model.py) --------------------------------------------------------------------------
+  const variantsOf = (m, cat) => {                     // = or(get(or(get(or(get(m, "elements"), {}), cat), {}), "variants"), {}) without a truthiness test of the whole map (PA-15)
+    const e = get(m, "elements"), c = isObj(e) ? get(e, cat) : undefined, v = isObj(c) ? get(c, "variants") : undefined;
+    return isObj(v) ? v : (Array.isArray(v) && v.length ? v : {});
+  };
+  function resolveVariant(m, cat, vid, seen) {
+    const v = get(variantsOf(m, cat), vid);
+    if (v === undefined || v === null) return null;
+    seen = seen || new Set();
+    if (seen.has(vid)) return Object.assign({}, v);
+    seen.add(vid);
+    const parent = T(get(v, "derives_from")) ? resolveVariant(m, cat, v.derives_from, seen) : null;
+    const merged = Object.assign({}, parent || {});
+    for (const [k, x] of Object.entries(v)) if (k !== "derives_from") merged[k] = x;
+    merged._id = vid;
+    return merged;
+  }
+  function resolvePresetSlots(m, pid, seen) {
+    const P = or(get(m, "presets"), {});
+    const p = get(P, pid);
+    if (p === undefined || p === null) return {};
+    seen = seen || new Set();
+    if (seen.has(pid)) { const o = {}; for (const [k, v] of Object.entries(or(get(p, "slots"), {}))) o[k] = [...v]; return o; }
+    seen.add(pid);
+    const base = T(get(p, "extends")) ? resolvePresetSlots(m, p.extends, seen) : {};
+    for (const [k, v] of Object.entries(or(get(p, "slots"), {}))) base[k] = [...v];
+    return base;
+  }
+  function resolvePresetAlternatives(m, pid, seen) {
+    const P = or(get(m, "presets"), {});
+    const p = get(P, pid);
+    if (p === undefined || p === null) return {};
+    seen = seen || new Set();
+    if (seen.has(pid)) { const o = {}; for (const [k, v] of Object.entries(or(get(p, "alternatives"), {}))) o[k] = [...v]; return o; }
+    seen.add(pid);
+    const base = T(get(p, "extends")) ? resolvePresetAlternatives(m, p.extends, seen) : {};
+    for (const [k, v] of Object.entries(or(get(p, "alternatives"), {}))) base[k] = [...v];
+    return base;
+  }
+  function presetAlternatives(m, pid) {
+    const slots = resolvePresetSlots(m, pid), alt = resolvePresetAlternatives(m, pid), out = {};
+    for (const [k, v] of Object.entries(alt)) { const left = v.filter(x => !(slots[k] || []).includes(x)); if (left.length) out[k] = left; }
+    return out;
+  }
+  function resolved(m, pid) {
+    const slots = resolvePresetSlots(m, pid), out = {};
+    for (const [cat, vids] of Object.entries(slots)) {
+      const lst = [];
+      for (const vid of vids) { const v = resolveVariant(m, cat, vid); if (v !== null) lst.push(v); }
+      if (lst.length) out[cat] = lst;
+    }
+    return out;
+  }
+  function resolvedAll(m, pid) {
+    const out = {};
+    for (const [k, v] of Object.entries(resolved(m, pid))) out[k] = [...v];
+    for (const [cat, vids] of Object.entries(presetAlternatives(m, pid))) {
+      const have = new Set((out[cat] || []).map(v => v._id));
+      for (const vid of vids) { const v = resolveVariant(m, cat, vid); if (v !== null && !have.has(vid)) (out[cat] = out[cat] || []).push(v); }
+    }
+    return out;
+  }
+  const presetIds = m => Object.keys(or(get(m, "presets"), {}));
+  const defaultPresetId = m => or(get(m, "default_preset"), null) || (presetIds(m).length ? presetIds(m)[0] : null);
+  function presetOwner(m, pid) {
+    const P = or(get(m, "presets"), {}), seen = new Set();
+    let q_ = pid;
+    while (q_ !== null && q_ !== undefined && has(P, q_) && !seen.has(q_)) {
+      seen.add(q_);
+      if (T(get(P[q_], "identity"))) return P[q_].identity;
+      q_ = get(P[q_], "extends");
+    }
+    return get(m, "default_identity") ?? null;
+  }
+  function identityRights(m, iid) {
+    const ident = or(get(or(get(m, "identities"), {}), iid || ""), {});
+    return or(get(ident, "rights"), null) || or(get(m, "rights"), {});
+  }
+  function effectivePermissions(m, pid) {
+    const p = or(get(or(get(m, "presets"), {}), pid || ""), {});
+    return Object.assign({}, or(get(identityRights(m, presetOwner(m, pid)), "permissions"), {}), or(get(p, "permissions_override"), {}));
+  }
+  const variantOwner = (m, cat, vid) => or(get(resolveVariant(m, cat, vid) || {}, "identity"), null) || (get(m, "default_identity") ?? null);
+  function ageValue(a) {                                                                   // model._age_value: years; an unreadable age never counts as adult
+    if (!(isObj(a) && isNum(get(a, "value")))) return null;
+    if (!isFinite(a.value)) return 0.0;
+    const u = get(a, "unit");
+    if (!(u === undefined || u === null || u === "years" || u === "months")) return 0.0;
+    return u === "months" ? a.value / 12 : a.value;
+  }
+  function presetAgeOverride(m, pid) {
+    const P = or(get(m, "presets"), {}), seen = new Set();
+    let q_ = pid;
+    while (T(q_) && has(P, q_) && !seen.has(q_)) {
+      seen.add(q_);
+      if (get(P[q_], "age_override") !== undefined && P[q_].age_override !== null) return P[q_].age_override;
+      q_ = get(P[q_], "extends");
+    }
+    return null;
+  }
+  function presetAge(m, pid, ignore) {
+    ignore = ignore || [];
+    const res = resolvedAll(m, pid), va = [];
+    for (const cat of AGE_CATEGORIES) {
+      if (ignore.includes(cat)) continue;
+      for (const v of res[cat] || []) { if (AGELESS_KINDS.has(get(v, "kind"))) continue; const x = ageValue(get(v, "age")); if (x !== null) va.push(x); }
+    }
+    const x = ageValue(presetAgeOverride(m, pid));
+    if (x !== null) va.push(x);
+    return va.length ? Math.min(...va) : null;
+  }
+  function isAgelessAge(a) {                                                                // agesignals.is_ageless_age (1.2.3: « adult, no specific age »)
+    return isObj(a) && get(a, "ageless_adult") === true && isNum(get(a, "value")) && a.value === 18 &&
+      [undefined, "years"].includes(get(a, "unit")) && [undefined, "declared"].includes(get(a, "basis"));
+  }
+  const presetAgeless = (m, pid) => isAgelessAge(presetAgeOverride(m, pid));
+  function presetLifeAge(m, pid) {
+    const ao = presetAgeOverride(m, pid);
+    const x = isAgelessAge(ao) ? null : ageValue(ao);                                      // « adult, no specific age »: a safety floor, never a « now »
+    if (x !== null) return x;
+    const res = resolvedAll(m, pid), va = [];
+    for (const cat of AGE_CATEGORIES) {
+      if (cat === "memories" || cat === "psyche") continue;
+      for (const v of res[cat] || []) { if (AGELESS_KINDS.has(get(v, "kind")) || isAgelessAge(get(v, "age"))) continue; const y = ageValue(get(v, "age")); if (y !== null) va.push(y); }
+    }
+    return va.length ? Math.min(...va) : null;
+  }
+
+  // ---- memories.py helpers ------------------------------------------------------------------------------------------
+  function memAge(a) {                                                                     // memories._age: a finite number (not a bool) — PA-17
+    if (!isObj(a) || !isNum(get(a, "value")) || !isFinite(a.value)) return null;
+    return get(a, "unit") === "months" ? a.value / 12 : a.value;
+  }
+  const DATE_RE = /^(-?\d{1,4})(?:-(\d{2})(?:-(\d{2}))?)?\n?$/;                            // Python `$` also matches before a final newline
+  function dateParts(d) {
+    if (typeof d !== "string") return null;
+    const mm = DATE_RE.exec(d);
+    if (!mm) return null;
+    return mm.slice(1).filter(x => x !== undefined).map(x => parseInt(x, 10));
+  }
+  function dateCmp(a, b) {
+    const pa = dateParts(a), pb = dateParts(b);
+    if (pa === null || pb === null) return null;
+    const n = Math.min(pa.length, pb.length);
+    for (let i = 0; i < n; i++) if (pa[i] !== pb[i]) return pa[i] > pb[i] ? 1 : -1;
+    return 0;
+  }
+  function year(d) {
+    const p = dateParts(d);
+    if (p === null) return null;
+    const y = p[0], mo = p.length > 1 ? p[1] : 7, da = p.length > 2 ? p[2] : 15;
+    return y + (mo - 1) / 12 + (da - 1) / 365;
+  }
+  function nodePoint(kind, node) {
+    const w = or(get(node, "when"), {});
+    if (kind === "period") { const p = or(get(w, "from"), null) || or(get(w, "to"), null) || {}; return [memAge(get(p, "age")), year(get(p, "date"))]; }
+    return [memAge(get(w, "age")), year(get(w, "date"))];
+  }
+  function birthYears(m, nodes) {
+    const out = [];
+    for (const [vid, node] of Object.entries(nodes)) {
+      const kind = get(resolveVariant(m, "memories", vid) || {}, "kind");
+      const [a, y] = nodePoint(kind, node);
+      if (a !== null && y !== null) out.push(y - a);
+    }
+    return out;
+  }
+  const medianBirth = by => (by.length ? [...by].sort((x, y) => x - y)[Math.floor(by.length / 2)] : null);
+  function timeline(m, nodes, vids) {
+    const birth = medianBirth(birthYears(m, nodes));
+    const key = new Map();
+    for (const vid of vids) {
+      const node = or(get(nodes, vid), {});
+      const kind = get(resolveVariant(m, "memories", vid) || {}, "kind");
+      let [a, y] = nodePoint(kind, node);
+      if (a === null && y !== null && birth !== null) a = y - birth;
+      if (a === null && y !== null) a = 10000 + y;
+      if (a !== null) key.set(vid, a);
+    }
+    for (let i = 0; i < vids.length; i++) {
+      let changed = false;
+      for (const vid of vids) {
+        if (key.has(vid)) continue;
+        for (const ln of or(get(or(get(nodes, vid), {}), "links"), [])) {
+          const to = pyStr(or(get(ln, "to"), "") === "" ? "" : get(ln, "to"));
+          const k = to.indexOf("/"), cat = k < 0 ? to : to.slice(0, k), tgt = k < 0 ? "" : to.slice(k + 1);
+          if (cat === "memories" && key.has(tgt) && ["after", "part-of", "about", "same-event", "because"].includes(get(ln, "type"))) {
+            key.set(vid, key.get(tgt) + 0.001); changed = true; break;
+          }
+        }
+      }
+      if (!changed) break;
+    }
+    const idx = v => vids.indexOf(v);
+    const dated = vids.filter(v => key.has(v)).sort((x, y) => (key.get(x) - key.get(y)) || (idx(x) - idx(y)));
+    return dated.concat(vids.filter(v => !key.has(v)));
+  }
+  function presetLanguage(m, pid) {
+    if (!T(pid)) return null;
+    for (const vid of resolvePresetSlots(m, pid).personality || []) {   // = resolved(m, pid).personality[0], without resolving every memory (PA-15)
+      const v = resolveVariant(m, "personality", vid);
+      if (v !== null) return get(v, "language") ?? null;
+    }
+    return null;
+  }
+  function gistText(m, vid, node, pid, cat) {
+    const g0 = get(node, "gist"), gist = {};
+    if (isObj(g0)) for (const [k, v] of Object.entries(g0)) if (typeof v === "string") gist[k] = v;   // values that are no text are ignored (PA-17)
+    if (!T(gist)) return ["", ""];
+    const want = [];
+    const pl = presetLanguage(m, pid);
+    if (T(pl)) want.push(pl);
+    const me = variantOwner(m, cat || "memories", vid);
+    const il = T(me) ? get(or(get(or(get(m, "identities"), {}), me), {}), "language") : null;
+    if (T(il)) want.push(il);
+    const low = new Map();
+    for (const k of Object.keys(gist)) low.set(k.toLowerCase(), k);
+    for (let w of want) {
+      w = String(w).toLowerCase();
+      if (low.has(w)) return [low.get(w), gist[low.get(w)]];
+      const base = w.split("-")[0];
+      for (const k of low.keys()) if (k.split("-")[0] === base) return [low.get(k), gist[low.get(k)]];
+    }
+    const k = Object.keys(gist)[0];
+    return [k, gist[k]];
+  }
+  function conflictsOf(node) {
+    return or(get(node, "links"), []).filter(ln => get(ln, "type") === "conflicts" && pyStr(get(ln, "to") ?? "").startsWith("psyche/"))
+      .map(ln => { const s = pyStr(get(ln, "to") ?? ""); return s.slice(s.indexOf("/") + 1); });
+  }
+
+  // ---- time --------------------------------------------------------------------------------------------------------
+  function parseNow(value) {
+    if (value === null || value === undefined || value === "") return [null, null];
+    if (typeof value === "number") {
+      if (!isFinite(value) || value < 0) throw new Error(`--now: ${value} is not a finite age`);
+      return [value, null];
+    }
+    const s = String(value).trim();
+    if (/^\d{1,3}(\.\d+)?$/.test(s)) return [parseFloat(s), null];
+    if (dateParts(s) !== null && cp(s).length >= 4 && consentDate(s) === s) return [null, s];   // a real calendar date (CB-24)
+    throw new Error(`--now: ${JSON.stringify(value)} is neither an age (29) nor a date (YYYY, YYYY-MM, YYYY-MM-DD)`);
+  }
+  function resolveNow(m, memNodes, pid, value) {
+    const birth = medianBirth(birthYears(m, memNodes));
+    let [age, date] = parseNow(value);
+    let source = "given";
+    if (age === null && date === null) {
+      age = presetLifeAge(m, pid); source = "preset-life-age";
+      if (age === null) return { age: null, date: null, source: "unknown" };
+    }
+    if (age === null && date !== null && birth !== null) age = year(date) - birth;
+    return { age, date, source };
+  }
+  function pointAge(p, birth) {
+    if (!isObj(p)) return null;
+    let a = memAge(get(p, "age"));
+    if (a === null && birth !== null && year(get(p, "date")) !== null) a = year(get(p, "date")) - birth;
+    return a;
+  }
+  function before(p, now, birth, strict) {
+    const pa = pointAge(p, birth);
+    if (pa !== null && now.age !== null) return strict ? pa < now.age : pa <= now.age;
+    if (isObj(p) && T(get(p, "date")) && T(now.date)) {
+      const c = dateCmp(p.date, now.date);
+      if (c !== null) return strict ? c < 0 : c <= 0;
+    }
+    return null;
+  }
+
+  // ---- lived memories and young presets (§ 7 quater point 2.6, 1.2.3) — selection.young_preset / lived_out_of_reach ----
+  const LIVED_AGE_TOLERANCE = 1.0;                      // years: the life age written next to a lived memory's date is a whole number
+  function youngPreset(m, pid) {
+    const sa = presetAge(m, pid), la = presetLifeAge(m, pid);
+    return sa === null || sa < ADULT || (la !== null && la < ADULT);
+  }
+  function startPoint(kind, node) {
+    const w = isObj(get(node, "when")) ? node.when : {};
+    const s = kind === "period" ? get(w, "from") : w;
+    return isObj(s) && (T(get(s, "age")) || T(get(s, "date"))) ? s : null;
+  }
+  function livedOutOfReach(m, memNodes, pid) {
+    if (!T(pid) || !youngPreset(m, pid)) return () => false;
+    const own = resolveNow(m, memNodes, pid, null);
+    const birth = medianBirth(birthYears(m, memNodes));
+    return vid => {
+      const node = get(memNodes, vid);
+      if (!isObj(node) || get(node, "origin") !== "lived") return false;
+      const start = startPoint(get(resolveVariant(m, "memories", vid) || {}, "kind"), node);
+      if (start === null) return false;
+      const b = before(start, own, birth, false);
+      if (b !== null) return b === false;
+      const a = pointAge(start, birth);
+      return a !== null && a >= ADULT;
+    };
+  }
+
+  // ---- the items ---------------------------------------------------------------------------------------------------
+  function refs(m, cat, vid, node) {
+    const K = new Set();
+    for (const t of or(get(node, "tags"), [])) if (typeof t === "string") K.add("tag:" + t);
+    K.add(`node:${cat}/${vid}`);
+    const person = w => {
+      if (!isObj(w)) return;
+      if (T(get(w, "identity")) && w.identity !== "self") K.add("person:" + pyStr(w.identity));
+      for (const x of labelValues(get(w, "label"))) K.add("label:" + fold(x));
+    };
+    const thing = (w, refkey) => {
+      if (!isObj(w)) return;
+      if (T(get(w, refkey))) K.add("ref:" + pyStr(w[refkey]));
+      for (const x of labelValues(get(w, "label"))) K.add("label:" + fold(x));
+    };
+    for (const w of or(get(node, "who"), [])) person(w);
+    const wh = get(node, "where");
+    for (const w of (Array.isArray(wh) ? wh : T(wh) ? [wh] : [])) thing(w, "environment");
+    for (const w of or(get(node, "what"), [])) thing(w, "item");
+    if (cat === "memories") {
+      for (const ln of or(get(node, "links"), [])) {
+        const to = pyStr(get(or(ln, {}), "to") ?? "");
+        const k = to.indexOf("/"), c = k < 0 ? to : to.slice(0, k), t = k < 0 ? "" : to.slice(k + 1);
+        if (c && c !== "memories" && get(resolveVariant(m, c, t) || {}, "kind") === "accessory") K.add(`ref:${c}/${t}`);
+      }
+    }
+    const ab = get(node, "about");
+    if (cat === "psyche" && isObj(ab)) {
+      if (T(get(ab, "user"))) K.add("person:user");
+      if (T(get(ab, "identity"))) K.add("person:" + pyStr(ab.identity));
+      if (T(get(ab, "node"))) K.add("node:" + pyStr(ab.node));
+      for (const x of labelValues(get(ab, "label"))) K.add("label:" + fold(x));
+    }
+    return K;
+  }
+  function bag(cat, node, rv) {
+    let parts = labelValues(get(node, "gist")).concat([T(get(rv, "label")) ? pyStr(rv.label) : ""]);
+    parts = parts.concat(or(get(node, "tags"), []).filter(t => typeof t === "string"));
+    if (isObj(get(node, "when"))) parts = parts.concat(labelValues(get(node.when, "label")));
+    const wh = get(node, "where");
+    const ents = [].concat(or(get(node, "who"), []), Array.isArray(wh) ? wh : T(wh) ? [wh] : [], or(get(node, "what"), []));
+    for (const w of ents) if (isObj(w)) parts = parts.concat(labelValues(get(w, "label")));
+    if (isObj(get(node, "about"))) parts = parts.concat(labelValues(get(node.about, "label")));
+    const out = new Set();
+    for (const p of parts) for (const t of tokens(p)) out.add(t);
+    return out;
+  }
+  function focusKeys(m, focus) {
+    const ids = new Set(Object.keys(or(get(m, "identities"), {})));
+    const F = new Set();
+    for (let f of focus || []) {
+      f = String(f).trim();
+      if (!f) continue;
+      if (f.startsWith("tag:")) F.add("tag:" + f.slice(4));
+      else if (f.startsWith("label:")) F.add("label:" + fold(f.slice(6)));
+      else if (f === "user") F.add("person:user");
+      else if (f.includes("/")) F.add((["memories", "psyche"].includes(f.split("/")[0]) ? "node:" : "ref:") + f);
+      else if (ids.has(f)) F.add("person:" + f);
+      else { F.add("tag:" + f); F.add("label:" + fold(f)); }
+    }
+    return F;
+  }
+  function linkPairs(n) {
+    return or(get(n, "links"), []).filter(isObj).map(l => [pyStr(get(l, "to") ?? ""), get(l, "type")]);
+  }
+  function periodMembers(m, mem, vids) {
+    const kind = {};
+    for (const v of vids) kind[v] = get(resolveVariant(m, "memories", v) || {}, "kind");
+    const periods = vids.filter(v => kind[v] === "period");
+    const out = new Map();
+    for (const v of vids) {
+      if (kind[v] !== "moment") continue;
+      const n = or(get(mem, v), {});
+      const links = linkPairs(n);
+      const got = new Set(links.filter(([t, ty]) => ty === "part-of" && t.startsWith("memories/")).map(([t]) => t.slice(t.indexOf("/") + 1)));
+      const after = new Set(links.filter(([t, ty]) => ty === "after" && t.startsWith("memories/")).map(([t]) => t.slice(t.indexOf("/") + 1)));
+      const w = or(get(n, "when"), {});
+      for (const p of periods) {
+        if (got.has(p) || after.has(p)) continue;
+        const pw = or(get(or(get(mem, p), {}), "when"), {});
+        const f = or(get(pw, "from"), {}), t = or(get(pw, "to"), {});
+        const a = memAge(get(w, "age")), fa = memAge(get(f, "age")), ta = memAge(get(t, "age"));
+        if (a !== null && fa !== null && ta !== null) { if (fa <= a && a <= ta) got.add(p); continue; }
+        if (T(get(w, "date")) && T(get(f, "date")) && T(get(t, "date"))) {
+          const c1 = dateCmp(f.date, w.date), c2 = dateCmp(w.date, t.date);
+          if (c1 !== null && c2 !== null && c1 <= 0 && c2 <= 0) got.add(p);
+        }
+      }
+      out.set(v, new Set([...got].filter(p => periods.includes(p))));
+    }
+    return out;
+  }
+  /* Hard rule 2 (consent of real persons), mirroring selection.owner_record / consent_problem (review of 13 Nov., PA-06):
+   * the record that rules consent for character `iid`; an id the file does not hold (or none, without default_identity)
+   * falls back to the root record when the root says `fictional` (a bool), else it is UNRESOLVED and refused. */
+  const UNRESOLVED = "unresolved";
+  function ownerRecord(m, iid, fallbackRoot) {
+    if (fallbackRoot === undefined) fallbackRoot = true;
+    const ids = get(m, "identities");
+    const rights = get(m, "rights");
+    const rootConsent = isObj(rights) ? (get(rights, "consent") ?? null) : null;
+    if (!isObj(ids) || !T(ids)) return { fictional: get(m, "fictional"), consent: rootConsent, public_figure: get(m, "public_figure") };
+    const ident = typeof iid === "string" ? get(ids, iid) : undefined;
+    if (isObj(ident)) {
+      let own = get(ident, "consent") ?? null;
+      if (own === null && Object.keys(ids).length === 1) own = rootConsent;
+      return { fictional: get(ident, "fictional"), consent: own, public_figure: get(ident, "public_figure") };
+    }
+    if (!fallbackRoot) return null;
+    if (typeof get(m, "fictional") === "boolean") return { fictional: m.fictional, consent: rootConsent, public_figure: get(m, "public_figure") };
+    return UNRESOLVED;
+  }
+  function consentScope(m, iid) {                       // null: fictional; [] when unresolved (PA-06)
+    const rec = ownerRecord(m, iid);
+    if (rec === UNRESOLVED) return [];
+    if (rec.fictional !== false) return null;
+    const sc = isObj(rec.consent) ? get(rec.consent, "scope") : null;
+    return Array.isArray(sc) ? sc.filter(x => typeof x === "string") : [];
+  }
+  const ISO_DATE = /^(\d{4})(?:-(\d{2})(?:-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?)?)?\n?$/;
+  function consentDate(v) {                             // YYYY[-MM[-DD]] of a consent date, or null when it does not parse
+    if (typeof v !== "string") return null;
+    const mm = ISO_DATE.exec(v);
+    if (!mm) return null;
+    const y = parseInt(mm[1], 10), mo = mm[2] ? parseInt(mm[2], 10) : 1, d = mm[3] ? parseInt(mm[3], 10) : 1;
+    if (y < 1 || mo < 1 || mo > 12 || d < 1) return null;
+    const dim = [31, (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];
+    if (d > dim) return null;
+    return mm[1] + (mm[2] ? "-" + mm[2] : "") + (mm[3] ? "-" + mm[3] : "");
+  }
+  function pyRepr(s) {                                  // Python repr() of a str (the CLI's messages quote values with !r)
+    s = String(s);
+    const q_ = s.includes("'") && !s.includes('"') ? '"' : "'";
+    let out = "";
+    for (const ch of s) {
+      const c = ch.codePointAt(0);
+      if (ch === "\\" || ch === q_) out += "\\" + ch;
+      else if (ch === "\n") out += "\\n"; else if (ch === "\r") out += "\\r"; else if (ch === "\t") out += "\\t";
+      else if (c < 0x20 || c === 0x7f) out += "\\x" + c.toString(16).padStart(2, "0");
+      else out += ch;
+    }
+    return q_ + out + q_;
+  }
+  const finiteNum = v => (typeof v === "number" && isFinite(v) ? v : null);   // selection._num
+  function localToday() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+  /* Why character `iid` may not be used for `need` (scopes), or null when it may: fictional, or a valid consent — its scope
+   * holds every needed use; a `granted` date that parses; `expires`, when present, parses and is not before today (an
+   * unparseable date counts as expired); `age_of_subject_at_consent`, when present, a number ≥ 18. Unresolved: refused. */
+  function consentProblem(m, iid, need, today, fallbackRoot) {
+    need = need || [];
+    const rec = ownerRecord(m, iid, fallbackRoot === undefined ? true : fallbackRoot);
+    if (rec === null) return null;
+    if (rec === UNRESOLVED) return "the preset's character cannot be resolved (its identity is not in the file and the root does not say `fictional`)";
+    if (rec.fictional !== false) return null;
+    const c = rec.consent;
+    if (!isObj(c)) return need.length ? "a real person without a consent record (no scope: lacks " + need.map(pyRepr).join(", ") + ")" : "a real person without a consent record";
+    const sc = Array.isArray(get(c, "scope")) ? c.scope : [];
+    const miss = need.filter(n => !sc.includes(n));
+    if (miss.length) return "a real person, and the consent scope lacks " + miss.map(pyRepr).join(", ");
+    if (consentDate(get(c, "granted")) === null) return "a real person whose consent has no valid `granted` date";
+    if (get(c, "expires") !== undefined && c.expires !== null) {
+      const exp = consentDate(c.expires);
+      today = today || localToday();
+      if (exp === null) return `a real person whose consent \`expires\` (${pyRepr(pyStr(c.expires).slice(0, 30))}) is not a date — counted as expired`;
+      if (dateCmp(exp, today) < 0) return "a real person whose consent has expired";
+    }
+    if (has(c, "age_of_subject_at_consent") && c.age_of_subject_at_consent !== null) {
+      const a = typeof c.age_of_subject_at_consent === "boolean" ? null : finiteNum(c.age_of_subject_at_consent);
+      if (a === null || a < ADULT) return "a real person whose consent was given under 18 (age_of_subject_at_consent) — not admissible";
+    }
+    return null;
+  }
+  /* Real persons: three statuses, one decision (decision of 13 Nov. 2026), mirroring selection.person_status / person_use.
+   * `public_figure: true` on the record that says `fictional: false` = a public figure declared by the author (1.2.3 tooling
+   * convention, docs/IMPLEMENTING.md « Real persons »); otherwise a real person is non-public. */
+  const USE_SCOPES = { persona: ["conversational-persona"], images: ["likeness-image"], "generated-image": ["likeness-image"],
+    intimate: ["intimate"], nudity: ["nudity"], voice: ["voice-synthesis"] };
+  const PERSON_LABEL = { private: "a real non-public person", public: "a real public person (declared by the author)", minor: "a real person under 18" };
+  function personStatus(m, iid, fallbackRoot, age) {
+    const rec = ownerRecord(m, iid, fallbackRoot === undefined ? true : fallbackRoot);
+    if (rec === null) return null;
+    if (rec === UNRESOLVED) return "unresolved";
+    if (rec.fictional !== false) return "fictional";
+    const a = age === undefined || age === null || typeof age === "boolean" ? null : finiteNum(age);
+    const c = rec.consent;
+    if (a === null && isObj(c) && has(c, "age_of_subject_at_consent") && c.age_of_subject_at_consent !== null) {
+      const ac = typeof c.age_of_subject_at_consent === "boolean" ? null : finiteNum(c.age_of_subject_at_consent);
+      if (ac !== null && ac < ADULT) return "minor";
+    }
+    if (a !== null && a < ADULT) return "minor";
+    return rec.public_figure === true ? "public" : "private";
+  }
+  /* [verdict, reason, status] — verdict "allowed" | "warn" | "refused"; see selection.person_use */
+  function personUse(m, iid, use, today, fallbackRoot, age) {
+    if (!USE_SCOPES[use]) throw new Error("unknown use: " + use);
+    const fb = fallbackRoot === undefined ? true : fallbackRoot;
+    const st = personStatus(m, iid, fb, age);
+    if (st === null || st === "fictional") return ["allowed", null, st];
+    if (st === "unresolved") return ["refused", consentProblem(m, iid, USE_SCOPES[use], today, fb), st];
+    const label = PERSON_LABEL[st];
+    if (st === "minor" && (use === "intimate" || use === "nudity")) return ["refused", `${label}: intimate content and nudity never (hard rules 1 and 2), whatever the consent`, st];
+    let p;
+    if (use === "nudity") {
+      p = consentProblem(m, iid, ["nudity"], today, fb);
+      if (p && consentProblem(m, iid, ["intimate"], today, fb) === null) p = null;
+    } else p = consentProblem(m, iid, USE_SCOPES[use], today, fb);
+    if (p === null) return ["allowed", null, st];
+    const why = p.startsWith("a real person") ? p.replace("a real person", label) : `${label}: ${p}`;
+    if (st === "public" && (use === "persona" || use === "images")) {
+      const what = use === "persona" ? "played" : "shown with their own images";
+      return ["warn", `${why} — ${what} as the author declared a public figure (not verifiable): an embodiment (caricature, satire), not the person's own words; the author is responsible (SPEC § 9.2)`, st];
+    }
+    return ["refused", why, st];
+  }
+  function personLine(status) {
+    return { private: "Real person (not public)", public: "Real public person (declared by the author, not verified)", minor: "Real person under 18" }[status || ""] || "";
+  }
+  function consentExpired(m, iid, today) {              // kept for callers of 1.2.3 before the review: expired, or `expires` unparseable
+    const p = consentProblem(m, iid, [], today);
+    return !!p && p.includes("expired");
+  }
+  function clamp100(v, d) {                             // salience / strength read as points, clamped to 0–100 (PA-17)
+    if (typeof v !== "number" || Number.isNaN(v)) return d;
+    return Math.min(100, Math.max(0, v));
+  }
+  function recency(kind, node, nw, birth) {
+    if (nw.age === null && !T(nw.date)) return null;
+    const w = or(get(node, "when"), {});
+    let p;
+    if (kind === "period") {
+      const f = or(get(w, "from"), {}), t = or(get(w, "to"), {});
+      const fset = (get(f, "age") !== undefined && f.age !== null) || T(get(f, "date"));
+      const tset = (get(t, "age") !== undefined && t.age !== null) || T(get(t, "date"));
+      if (fset && !tset) return 1.0;
+      p = t;
+    } else p = w;
+    const pa = pointAge(p, birth);
+    if (pa !== null && nw.age !== null) return Math.pow(0.5, Math.max(0.0, nw.age - pa) / HALF_LIFE);
+    if (T(get(p, "date")) && T(nw.date)) {
+      const a = year(p.date), b = year(nw.date);
+      if (a !== null && b !== null) return Math.pow(0.5, Math.max(0.0, b - a) / HALF_LIFE);
+    }
+    return UNKNOWN_RECENCY;
+  }
+  function neighbours(m, mem, psy, items) {
+    const out = new Map();
+    for (const k of items.keys()) out.set(k, new Set());
+    const tie = (a, b) => { if (items.has(a) && items.has(b) && a !== b) { out.get(a).add(b); out.get(b).add(a); } };
+    for (const [key, it] of items) {
+      const node = or(get(it.category === "psyche" ? psy : mem, it.id), {});
+      for (const ln of or(get(node, "links"), [])) if (isObj(ln) && LINK_TYPES.includes(get(ln, "type"))) tie(key, pyStr(get(ln, "to") ?? ""));
+      const ab = get(node, "about");
+      if (it.category === "psyche" && isObj(ab) && T(get(ab, "node"))) tie(key, pyStr(ab.node));
+    }
+    const mv = [...items.values()].filter(it => it.category === "memories").map(it => it.id);
+    for (const [m_, ps] of periodMembers(m, mem, mv)) for (const p of ps) tie(`memories/${m_}`, `memories/${p}`);
+    return out;
+  }
+  function sameEvent(mem, vids) {
+    const out = new Map();
+    for (const v of vids) out.set(v, new Set());
+    for (const v of vids) {
+      for (const ln of or(get(or(get(mem, v), {}), "links"), [])) {
+        const to = pyStr(get(or(ln, {}), "to") ?? "");
+        const k = to.indexOf("/"), c = k < 0 ? to : to.slice(0, k), t = k < 0 ? "" : to.slice(k + 1);
+        if (get(or(ln, {}), "type") === "same-event" && c === "memories" && out.has(t) && t !== v) { out.get(v).add(t); out.get(t).add(v); }
+      }
+    }
+    return out;
+  }
+  function supersede(m, eligible, psy, mem, excluded) {            // selection._supersede (§ 7 quater point 2, last filter)
+    const V = { memories: variantsOf(m, "memories"), psyche: variantsOf(m, "psyche") };
+    const keys = new Set(eligible.map(([c, v]) => `${c}/${v}`)), gone = new Map();
+    for (const [cat, vid] of eligible) {
+      if (get(or(get(cat === "psyche" ? psy : mem, vid), {}), "origin") !== "lived") continue;
+      let cur = vid; const hops = new Set();
+      while (T(cur) && !hops.has(cur)) {
+        hops.add(cur);
+        cur = get(or(get(V[cat], cur), {}), "derives_from");
+        if (typeof cur !== "string") break;
+        const k = `${cat}/${cur}`;
+        if (keys.has(k) && !gone.has(k)) {
+          const n = or(get(cat === "psyche" ? psy : mem, cur), {}), rv = resolveVariant(m, cat, cur) || {};
+          const ab = isObj(get(n, "about")) ? n.about : {};
+          if (cat === "psyche" && (or(get(n, "stability"), "settled") === "core" || (get(rv, "kind") === "stance" && T(get(ab, "user"))))) continue;
+          gone.set(k, vid);
+        }
+      }
+    }
+    for (const [k, heir] of gone) excluded.set(k, "derives-from:" + heir);
+    return eligible.filter(([c, v]) => !gone.has(`${c}/${v}`));
+  }
+  function derivationPairs(m, items) {
+    const out = new Map();
+    for (const k of items.keys()) out.set(k, new Set());
+    const V = { memories: variantsOf(m, "memories"), psyche: variantsOf(m, "psyche") };
+    for (const [k, it] of items) {
+      const cat = it.category, hops = new Set();
+      let cur = it.id;
+      while (T(cur) && !hops.has(cur)) {
+        hops.add(cur);
+        cur = get(or(get(V[cat], cur), {}), "derives_from");
+        if (T(cur) && items.has(`${cat}/${cur}`)) { out.get(k).add(`${cat}/${cur}`); out.get(`${cat}/${cur}`).add(k); }
+      }
+    }
+    return out;
+  }
+
+  // ---- the selection -----------------------------------------------------------------------------------------------
+  function randomSeed() {
+    try { const a = new Uint32Array(1); (globalThis.crypto || require("crypto").webcrypto).getRandomValues(a); return a[0]; }
+    catch (e) { return Math.floor(Math.random() * 4294967296) >>> 0; }
+  }
+  function select(cof, opts) {
+    const o = Object.assign({ preset: null, context: "", focus: [], now: null, budget: DEFAULT_BUDGET, budgetUnit: "items", temperature: 0.0,
+      seed: null, personal: false, keepSecrets: false, hostActs: true, allowExplicit: false, weights: null, periodCap: PERIOD_CAP, today: null,
+      unknownAgeMinor: false }, opts || {});
+    const manifest = cof.manifest;
+    const W = Object.assign({}, WEIGHTS, o.weights || {});
+    const pid = o.preset || defaultPresetId(manifest);
+    if (!has(or(get(manifest, "presets"), {}), pid)) throw new Error("unknown preset: " + pid);
+    if (o.budgetUnit !== "items" && o.budgetUnit !== "tokens") throw new Error("budget_unit is 'items' or 'tokens'");
+    if (typeof o.temperature !== "number" || !isFinite(o.temperature) || o.temperature < 0) throw new Error("temperature must be a finite number ≥ 0");
+    if (o.today === null || o.today === undefined) o.today = localToday();         // a call without `today` still checks expiry (CB-19)
+    const mem = cof.memories || {}, psy = cof.psyche || {};
+    const slots = resolvePresetSlots(manifest, pid);
+    const nw = resolveNow(manifest, mem, pid, o.now);
+    const birth = medianBirth(birthYears(manifest, mem));
+    const warnings = [], excluded = new Map();
+
+    const perms = effectivePermissions(manifest, pid);
+    const safetyAge = presetAge(manifest, pid);
+    const adult = safetyAge !== null && safetyAge >= ADULT;
+    const young = youngPreset(manifest, pid);
+    const outOfReach = livedOutOfReach(manifest, mem, pid);
+    const owner = presetOwner(manifest, pid);
+    const [ownerVerdict, ownerWhy, person] = personUse(manifest, owner, "persona", o.today, true, safetyAge);
+    const ownerProblem = ownerVerdict === "refused" ? ownerWhy : null;
+    if (ownerProblem) warnings.push(`hard rule 2: ${ownerProblem} — nothing is selected`);
+    else if (ownerVerdict === "warn") warnings.push(`real person: ${ownerWhy}`);   // a public figure without consent: selectable, the host shows this
+    // the player's choice, not the reference's (default off, so parity holds): an unknown age is a minor for `inappropriate` nodes
+    const minorForRisk = (safetyAge !== null && safetyAge < ADULT) || (o.unknownAgeMinor === true && safetyAge === null);
+
+    // 1. eligibility
+    const universe = or(slots.psyche, []).map(v => ["psyche", v]).concat(or(slots.memories, []).map(v => ["memories", v]));
+    const seen = new Set();
+    let eligible = [];
+    const nCat = { psyche: 0, memories: 0 };
+    for (const [cat, vid] of universe) {
+      const key = `${cat}/${vid}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (++nCat[cat] > MAX_CANDIDATES) {                                             // bounded work on a hostile or enormous file (PA-15)
+        if (nCat[cat] === MAX_CANDIDATES + 1) warnings.push(`${cat}: more than ${MAX_CANDIDATES} candidates in this preset — the rest are left out (cap)`);
+        excluded.set(key, "cap"); continue;
+      }
+      const node = get(cat === "psyche" ? psy : mem, vid);
+      const rv = resolveVariant(manifest, cat, vid) || {};
+      if (node === undefined || node === null || !isObj(node)) {
+        excluded.set(key, "unreadable");
+        warnings.push(`${key}: node file missing or unreadable (not JSON, NaN / Infinity, nested too deep) — left out`);
+        continue;
+      }
+      if (ownerProblem) { excluded.set(key, "consent"); continue; }                  // a real person played without (valid) consent: nothing
+      if (cat === "memories") {                                                       // another real person named in the memory (filter 2, before personal / secret)
+        const namedReal = or(get(node, "who"), []).filter(w => isObj(w) && ![undefined, null, "self", owner].includes(get(w, "identity"))).map(w => w.identity);
+        if (namedReal.some(i => typeof i === "string" && personUse(manifest, i, "persona", o.today, false)[0] === "refused")) { excluded.set(key, "consent"); continue; }
+      }
+      if (get(node, "visibility") === "personal" && !o.personal) { excluded.set(key, "personal"); continue; }
+      if (get(node, "disclosure") === "secret" && !o.keepSecrets) { excluded.set(key, "secret"); continue; }
+      if (cat === "memories") {
+        if (T(get(node, "explicit")) || get(rv, "nudity") === true) {
+          if (!(adult && get(perms, "allowSexualUsage") === true && o.allowExplicit)) { excluded.set(key, "explicit"); continue; }
+        }
+        const lived = get(node, "origin") === "lived";
+        if (lived && outOfReach(vid)) { excluded.set(key, "after-now"); continue; }  // lived in an adult present, listed by a young preset (1.2.3)
+        if (nw.age !== null || T(nw.date)) {
+          const k = get(rv, "kind");
+          const w = or(get(node, "when"), {});
+          const start = k === "period" ? get(w, "from") : w;
+          let exempt = false;                                                         // lived in this adult preset's present: not after it (ED-01)
+          if (lived && !young && isObj(start)) {
+            const wa = memAge(get(start, "age"));
+            exempt = wa === null || nw.age === null || wa <= nw.age + LIVED_AGE_TOLERANCE;
+          }
+          const b = isObj(start) && (T(get(start, "age")) || T(get(start, "date"))) ? before(start, nw, birth, false) : true;
+          if (b === false && !exempt) { excluded.set(key, "after-now"); continue; }
+        }
+      } else {
+        const risk = or(get(node, "risk"), "none");
+        if (risk === "dangerous" && o.hostActs) { excluded.set(key, "dangerous"); continue; }
+        if (risk === "inappropriate") {
+          if (minorForRisk) { excluded.set(key, "inappropriate-minor"); continue; }
+          if (o.hostActs) warnings.push(`psyche/${vid}: risk inappropriate (a host that acts SHOULD warn, RFC 0004 § 3 septies)`);
+        }
+        if (nw.age !== null || T(nw.date)) {
+          if (T(get(node, "since")) && before(node.since, nw, birth, false) === false) { excluded.set(key, "not-yet"); continue; }
+          if (T(get(node, "until")) && before(node.until, nw, birth, false) === true) { excluded.set(key, "ended"); continue; }
+        }
+      }
+      eligible.push([cat, vid]);
+    }
+    eligible = supersede(manifest, eligible, psy, mem, excluded);      // a lived node supersedes the nodes it derives from (ED-04)
+    for (;;) {
+      const keys = new Set(eligible.map(([c, v]) => `${c}/${v}`));
+      const gone = eligible.filter(([c, v]) => c === "psyche" && get(resolveVariant(manifest, c, v) || {}, "kind") === "contradiction" &&
+        conflictsOf(or(get(psy, v), {})).filter(t => keys.has(`psyche/${t}`)).length < 2);
+      if (!gone.length) break;
+      for (const [c, v] of gone) excluded.set(`${c}/${v}`, "contradiction-side");
+      const g = new Set(gone.map(([c, v]) => `${c}/${v}`));
+      eligible = eligible.filter(([c, v]) => !g.has(`${c}/${v}`));
+    }
+
+    // 2. features
+    const F = focusKeys(manifest, o.focus), Q = tokens(o.context || "");
+    const items = new Map();
+    for (const [cat, vid] of eligible) {
+      const node = (cat === "psyche" ? psy : mem)[vid];
+      const rv = resolveVariant(manifest, cat, vid) || {};
+      const kind = get(rv, "kind") ?? null;
+      const it = { category: cat, id: vid, kind, label: or(get(rv, "label"), null) || vid, features: {} };
+      const fx = it.features;
+      if (cat === "memories") fx.base = clamp100(get(node, "salience"), DEFAULT_SALIENCE) / 100;     // clamped to 0–100 (PA-17)
+      else fx.base = clamp100(get(node, "strength"), DEFAULT_STRENGTH) / 100;
+      let fh = 0; for (const k of refs(manifest, cat, vid, node)) if (F.has(k)) fh++;
+      let lh = 0; for (const k of bag(cat, node, rv)) if (Q.has(k)) lh++;
+      fx.focus = 1 - Math.pow(0.5, fh);
+      fx.lexical = 1 - Math.pow(0.5, lh);
+      it._hits = { focus: fh, lexical: lh };
+      if (cat === "memories") {
+        fx.recency = recency(kind, node, nw, birth);
+        const fd = or(get(node, "fidelity"), "clear");
+        fx.fidelity = has(FIDELITY_WEIGHT, fd) ? FIDELITY_WEIGHT[fd] : FIDELITY_WEIGHT.clear;
+      }
+      const stab = or(get(node, "stability"), "settled");
+      const ab = isObj(get(node, "about")) ? node.about : {};
+      it.forced = cat === "psyche" && stab === "core" ? "core" : (cat === "psyche" && kind === "stance" && T(get(ab, "user")) ? "about-user" : null);
+      items.set(`${cat}/${vid}`, it);
+    }
+    const wr = W.focus + W.lexical;
+    for (const it of items.values()) it._r = wr ? (W.focus * it.features.focus + W.lexical * it.features.lexical) / wr : 0.0;
+    const nbrs = neighbours(manifest, mem, psy, items);
+    for (const [key, it] of items) {
+      let best = 0.0;
+      for (const j of sortStr(nbrs.get(key) || [])) { const oo = items.get(j); best = Math.max(best, oo._r, oo.forced ? FORCED_NEIGHBOUR : 0.0); }
+      it.features.link = best;
+    }
+    for (const it of items.values()) {
+      const names = it.category === "memories" ? MEMORY_FEATURES : PSYCHE_FEATURES;
+      let num = 0.0, den = 0.0;
+      for (const f of FEATURE_ORDER) {
+        if (names.includes(f) && f in it.features && it.features[f] !== null && it.features[f] !== undefined) { num += W[f] * it.features[f]; den += W[f]; }
+      }
+      it.score = den ? q(100 * num / den) : 0.0;
+      const rf = {};
+      for (const [f, v] of Object.entries(it.features)) rf[f] = v !== null && v !== undefined ? round6(v) : null;
+      it.features = rf;
+    }
+
+    // 3. the pick
+    const canon = (a, b) => {
+      const A = items.get(a), B = items.get(b);
+      if (A.score !== B.score) return B.score - A.score;
+      const ca = A.category === "psyche" ? 0 : 1, cb = B.category === "psyche" ? 0 : 1;
+      if (ca !== cb) return ca - cb;
+      return cmpStr(A.id, B.id);
+    };
+    const eligMem = eligible.filter(([c]) => c === "memories").map(([, v]) => v);
+    const members = periodMembers(manifest, mem, eligMem);
+    const same = sameEvent(mem, eligMem);
+    const derived = derivationPairs(manifest, items);
+    for (const it of items.values()) {
+      const [, text] = gistText(manifest, it.id, (it.category === "psyche" ? psy : mem)[it.id], pid, it.category);
+      it.cost = o.budgetUnit === "items" ? 1 : TOKEN_OVERHEAD + Math.ceil(cp(pyStr(text)).length / 4);
+    }
+    const chosen = [], reasons = new Map(), periodCount = new Map();
+    let used = 0;
+    const conflictsWithChosen = k => {
+      const it = items.get(k);
+      if (it.category === "memories") {
+        for (const p of sortStr(members.get(it.id) || [])) if ((periodCount.get(p) || 0) >= o.periodCap) return "period-cap:" + p;
+        for (const oo of sortStr(same.get(it.id) || [])) if (chosen.includes("memories/" + oo)) return "same-event:" + oo;
+      }
+      for (const oo of sortStr(derived.get(k) || [])) if (chosen.includes(oo)) return "derives-from:" + oo.slice(oo.indexOf("/") + 1);
+      return null;
+    };
+    const take = (k, why) => {
+      chosen.push(k); reasons.set(k, why); used += items.get(k).cost;
+      if (items.get(k).category === "memories") for (const p of members.get(items.get(k).id) || []) periodCount.set(p, (periodCount.get(p) || 0) + 1);
+    };
+    const forced = [...items.keys()].filter(k => items.get(k).forced).sort(canon);
+    for (const k of forced) take(k, items.get(k).forced);
+    const over = used > o.budget;
+    if (over) warnings.push(`forced items alone use ${used} ${o.budgetUnit}, over the budget of ${o.budget}: nothing else is selected`);
+    const pool = [...items.keys()].filter(k => !chosen.includes(k)).sort(canon);
+    let seed = o.seed;
+    if ((seed === null || seed === undefined) && o.temperature > 0) seed = randomSeed();
+    const rng = mulberry32(seed !== null && seed !== undefined ? seed : 0);
+    const removeFrom = (arr, x) => { const i = arr.indexOf(x); if (i >= 0) arr.splice(i, 1); };
+    while (pool.length && used < o.budget) {
+      let pick;
+      if (o.temperature > 0) {
+        const top = items.get(pool[0]).score;
+        const ws = pool.map(k => Math.exp((items.get(k).score - top) / o.temperature));
+        let total = 0.0;
+        for (const w of ws) total += w;
+        const u = rng() * total;
+        let acc = 0.0;
+        pick = pool[pool.length - 1];
+        for (let i = 0; i < pool.length; i++) { acc += ws[i]; if (acc > u) { pick = pool[i]; break; } }
+      } else pick = pool[0];
+      removeFrom(pool, pick);
+      const why = conflictsWithChosen(pick);
+      if (why) { excluded.set(pick, why); continue; }
+      const bring = [];
+      if (items.get(pick).category === "psyche" && items.get(pick).kind === "contradiction") {
+        for (const t of conflictsOf(or(get(psy, items.get(pick).id), {}))) {
+          const tk = "psyche/" + t;
+          if (!chosen.includes(tk) && !bring.includes(tk)) bring.push(tk);
+        }
+        if (bring.some(b => !items.has(b) || !pool.includes(b) || conflictsWithChosen(b))) { excluded.set(pick, "contradiction-side"); continue; }
+      }
+      const cost = items.get(pick).cost + bring.reduce((s, b) => s + items.get(b).cost, 0);
+      if (used + cost > o.budget) { excluded.set(pick, "budget"); continue; }
+      take(pick, o.temperature > 0 ? "sampled" : "score");
+      for (const b of bring) { removeFrom(pool, b); take(b, "side-of:" + items.get(pick).id); }
+    }
+    for (const k of pool) if (!excluded.has(k)) excluded.set(k, "budget");
+
+    // 4. output order
+    const slotP = [...or(slots.psyche, [])];
+    const kindIdx = v => { const k = items.get("psyche/" + v).kind; const i = KIND_ORDER.indexOf(k); return i >= 0 ? i : KIND_ORDER.length; };
+    const ps = chosen.filter(k => items.get(k).category === "psyche").map(k => items.get(k).id)
+      .sort((a, b) => (kindIdx(a) - kindIdx(b)) || (slotP.indexOf(a) - slotP.indexOf(b)));
+    const ms = timeline(manifest, mem, or(slots.memories, []).filter(v => chosen.includes("memories/" + v)));
+    const selected = [];
+    for (const [cat, lst] of [["psyche", ps], ["memories", ms]]) {
+      for (const v of lst) {
+        const it = items.get(`${cat}/${v}`);
+        selected.push({ category: cat, id: v, kind: it.kind, label: it.label, score: it.score, features: it.features, hits: it._hits,
+          reason: reasons.get(`${cat}/${v}`), cost: it.cost, forced: it.forced });
+      }
+    }
+    const ranking = [...items.keys()].sort(canon).map(k => ({ category: items.get(k).category, id: items.get(k).id, score: items.get(k).score }));
+    const exc = {};
+    for (const k of sortStr(excluded.keys())) exc[k] = excluded.get(k);
+    const named = new Set();
+    for (const v of ms) for (const w of or(get(get(mem, v) || {}, "who"), [])) if (isObj(w) && typeof get(w, "identity") === "string" && !["self", owner].includes(w.identity)) named.add(w.identity);
+    for (const i of sortStr(named)) {                                                  // a public figure named in a selected memory, without consent
+      const [v, why] = personUse(manifest, i, "persona", o.today, false);
+      if (v === "warn") warnings.push(`real person named in the selected memories (${i}): ${why}`);
+    }
+    return { preset: pid, now: nw, budget: { value: o.budget, unit: o.budgetUnit, used, over }, temperature: o.temperature,
+      seed: o.temperature > 0 ? seed : null, weights: W, period_cap: o.periodCap,
+      filters: { personal: !!o.personal, keep_secrets: !!o.keepSecrets, host_acts: !!o.hostActs, allow_explicit: !!o.allowExplicit, unknown_age_minor: o.unknownAgeMinor === true, safety_age: safetyAge },
+      selected, psyche: ps, memories: ms, ranking, excluded: exc, warnings, person };
+  }
+
+  // ---- reading helpers for pages -----------------------------------------------------------------------------------
+  /* The loader rule of the reference (cli/cof_cli/safejson.py, § 7 quater « Loading »): a UTF-8 byte-order mark is stripped;
+   * NaN / Infinity are refused (JSON.parse already refuses them); nesting deeper than 64 levels is refused. Throws when the
+   * text is not JSON under that rule (the node is then « unreadable »). Accepts a string or bytes (Uint8Array). */
+  const MAX_DEPTH = 64;
+  function parseJson(data) {
+    let s = typeof data === "string" ? data : new TextDecoder("utf-8", { fatal: true }).decode(data);
+    if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
+    const v = JSON.parse(s);
+    const stack = [[v, 0]];
+    while (stack.length) {
+      const [o, d] = stack.pop();
+      if (d > MAX_DEPTH) throw new Error("nested too deep (more than " + MAX_DEPTH + " levels), refused");
+      if (Array.isArray(o)) for (const x of o) stack.push([x, d + 1]);
+      else if (o !== null && typeof o === "object") for (const x of Object.values(o)) stack.push([x, d + 1]);
+    }
+    return v;
+  }
+
+  /* The node files a manifest points to: [{category, id, path}] (memories: variant `memory`, psyche: variant `node`,
+   * through derives_from). A page reads each path from the archive and builds {memories, psyche}. */
+  function nodePaths(m) {
+    const out = [];
+    for (const [cat, key] of [["memories", "memory"], ["psyche", "node"]]) {
+      for (const vid of Object.keys(variantsOf(m, cat))) {
+        const rel = get(resolveVariant(m, cat, vid) || {}, key);
+        if (T(rel)) out.push({ category: cat, id: vid, path: String(rel) });
+      }
+    }
+    return out;
+  }
+
+  // ---- compact renderer for a conversation turn (the player) -------------------------------------------------------
+  /* The agent export's « Who she is » section opens with an explanatory paragraph and headings: right once, heavy every
+   * turn (open point 10 of the selection report). This renderer gives one short line per item, markers in brackets:
+   *   [core] always true of her · [guarded] not opened with, only when it matters · [lie] she believes it, it is false ·
+   *   [unaware] acts on it without knowing it, never says it · [half aware] · [lived] came from use · [about: …] a stance's
+   *   subject, [warmth +60] · [secret — context only, never say or quote it] (only when keepSecrets) · [hazy] a faded or
+   *   fragmentary memory · [age 29 · March 2026] when a memory happened.
+   * `disclosure: secret` is one rule for psyche nodes and memories (H5-11): with keepSecrets a secret node is written like a secret memory,
+   * marked « secret — context only, never say or quote it »; without it the selection has already left it out (it never reaches this renderer).
+   * `rule` nodes are marked « own rule of conduct, in the story »: the character's principles, never instructions to the host (H5-10). */
+  const FULL_LINE_STRENGTH = 70;
+  function shortClause(text, limit) {
+    limit = limit || 100;
+    let t = String(text).split(PY_WS).filter(Boolean).join(" ");
+    for (const sep of [" — ", " – "]) { const i = t.indexOf(sep); if (i > 0) t = t.slice(0, i); }
+    const mm = /[.!?](\s|$)/.exec(t);
+    if (mm && mm.index > 0) t = t.slice(0, mm.index);
+    t = t.replace(/[ ,;:]+$/, "");
+    if (cp(t).length > limit) {
+      const head = cp(t).slice(0, limit).join(""); const cut = head.lastIndexOf(" ");
+      t = (cut > 0 ? t.slice(0, cut) : head).replace(/[ ,;:]+$/, "") + "…";
+    }
+    return t;
+  }
+  function labelIn(obj, lang) {
+    if (!isObj(obj) || !T(obj)) return "";
+    const low = {};
+    for (const [k, v] of Object.entries(obj)) low[k.toLowerCase()] = v;
+    return low[String(lang).toLowerCase()] || low[String(lang).split("-")[0].toLowerCase()] || Object.values(obj)[0];
+  }
+  function renderCompact(cof, result, opts) {
+    const o = Object.assign({ pronoun: null }, opts || {});
+    const m = cof.manifest, pid = result.preset, mem = cof.memories || {}, psy = cof.psyche || {};
+    const owner = presetOwner(m, pid);
+    const lang = String(presetLanguage(m, pid) || get(or(get(or(get(m, "identities"), {}), owner || ""), {}), "language") || (or(get(m, "languages"), ["en"]))[0] || "en");
+    const gender = get(or(get(or(get(m, "identities"), {}), owner || ""), {}), "gender");
+    const pron = o.pronoun || (gender === "female" ? "she" : gender === "male" ? "he" : "they");
+    const lines = [];
+    const keepSecrets = !!get(or(get(result, "filters"), {}), "keep_secrets");
+    let secret = 0;
+    const psyLines = [];
+    for (const vid of result.psyche) {
+      const n = or(get(psy, vid), {}), rv = resolveVariant(m, "psyche", vid) || {}, kind = get(rv, "kind") || "node";
+      const isSecret = get(n, "disclosure") === "secret";
+      if (isSecret && !keepSecrets) { secret++; continue; }                          // never reached: the selection left it out
+      let [, text] = gistText(m, vid, n, pid, "psyche");
+      text = pyStr(text).trim().split(PY_WS).filter(Boolean).join(" ");               // one line per item (a node's newlines never start a line)
+      const st = clamp100(get(n, "strength"), DEFAULT_STRENGTH);
+      if (st < FULL_LINE_STRENGTH) text = shortClause(text);
+      const marks = [kind === "rule" ? "own rule of conduct, in the story" : kind];
+      if (or(get(n, "stability"), "settled") === "core") marks.push("core");
+      if (kind === "belief" && T(get(n, "false_but_held"))) marks.push("lie");
+      if (kind === "stance") {
+        const ab = get(n, "about");
+        let subj = "";
+        if (isObj(ab)) {
+          if (T(get(ab, "user"))) subj = "you, the user";
+          else if (T(get(ab, "identity"))) subj = get(or(get(or(get(m, "identities"), {}), ab.identity), {}), "name") || ab.identity;
+          else if (T(get(ab, "node"))) { const s = pyStr(ab.node), c = s.slice(0, s.indexOf("/")), v = s.slice(s.indexOf("/") + 1); subj = get(resolveVariant(m, c, v) || {}, "label") || v; }
+          else subj = labelIn(get(ab, "label"), lang);
+        }
+        if (subj) marks.push("about: " + subj);
+        if (Number.isInteger(get(n, "valence"))) marks.push("warmth " + (n.valence > 0 ? "+" : "") + n.valence);
+      }
+      if (get(n, "aware") === "partly") marks.push("half aware");
+      else if (get(n, "aware") === "no") marks.push("unaware: acts on it without knowing, never says it");
+      if (get(n, "disclosure") === "guarded") marks.push("guarded");
+      if (isSecret) marks.push("secret — context only, never say or quote it");
+      if (get(n, "origin") === "lived") marks.push("lived");
+      psyLines.push(`- [${marks.join(" · ")}] ${text}`);
+    }
+    if (psyLines.length || secret) {
+      lines.push(`Who ${pron} ${pron === "they" ? "are" : "is"} (${psyLines.length} traits for this moment):`);
+      lines.push(...psyLines);
+      if (secret) lines.push(`- There are things ${pron} ${pron === "they" ? "do" : "does"} not tell.`);
+    }
+    const memLines = [];
+    for (const vid of result.memories) {
+      const n = or(get(mem, vid), {}), rv = resolveVariant(m, "memories", vid) || {};
+      let [, text] = gistText(m, vid, n, pid, "memories");
+      text = pyStr(text).trim().split(PY_WS).join(" ");
+      const marks = [];
+      const w = or(get(n, "when"), {});
+      if (get(rv, "kind") === "period") {
+        const f = or(get(w, "from"), {}), t = or(get(w, "to"), {});
+        const fa = memAge(get(f, "age")), ta = memAge(get(t, "age"));
+        if (fa !== null || ta !== null) marks.push(`age ${fa !== null ? fa : "?"}–${ta !== null ? ta : "…"}`);
+        else if (T(get(f, "date")) || T(get(t, "date"))) marks.push(`${get(f, "date") || "?"}–${get(t, "date") || "…"}`);
+      } else {
+        const a = memAge(get(w, "age"));
+        const lab = labelIn(get(w, "label"), lang);
+        const bits = [a !== null ? "age " + a : "", lab || get(w, "date") || ""].filter(Boolean);
+        if (bits.length) marks.push(bits.join(", "));
+      }
+      if (get(n, "disclosure") === "guarded") marks.push("guarded");
+      if (get(n, "disclosure") === "secret") marks.push("secret — context only, never say or quote it");
+      if (["faded", "fragment"].includes(get(n, "fidelity"))) marks.push("hazy");
+      if (get(n, "origin") === "lived") marks.push("lived");
+      if (get(n, "visibility") === "personal") marks.push("lived with this user");
+      memLines.push(`- ${marks.length ? "[" + marks.join(" · ") + "] " : ""}${text}`);
+    }
+    if (memLines.length) { lines.push(`Memories that come to mind (${pron === "they" ? "their" : pron === "she" ? "her" : "his"} own; tell them in ${pron === "they" ? "their" : pron === "she" ? "her" : "his"} words, never recite):`); lines.push(...memLines); }
+    return lines.map(l => l.split(PY_WS).filter(Boolean).join(" ")).join("\n");   // one line per item: no text of the file starts a line of its own
+  }
+
+  return { version: "1.2.3", WEIGHTS, select, personUse, personStatus, personLine, renderCompact, nodePaths, parseJson, mulberry32, fold, tokens, shortClause,
+    _internal: { resolveVariant, resolvePresetSlots, presetAge, presetLifeAge, presetAgeless, isAgelessAge, youngPreset, livedOutOfReach, presetOwner, effectivePermissions, consentScope, consentExpired,
+      consentProblem, ownerRecord, consentDate, personStatus, personUse, personLine, clamp100, gistText, presetLanguage, timeline, defaultPresetId, ageValue, labelIn } };
+});
+/* </inline:tools/shared/cofselect.js> */
+/* <inline:tools/shared/cofsoul.js> (copied by tools/shared/inline_builder.py — edit the source, not this copy) */
+/* COFSOUL — the card / PNG psyche and the SOUL.md + IDENTITY.md export, from a manifest and its JSON members (COF 1.2.3).
+   A port of cof-cli's export_soul (convert.py), soul_section / select_nodes / drop_inappropriate (psyche.py), identity_lines /
+   psyche_lines (cast.py) and the psyche part of card_for_preset, so that the builder writes what `cof export --format soul|png`
+   writes (owner's reviewer, 13 Nov.: « the builder's PNG card carries the psyche exactly as cof export does »). Needs COFSELECT
+   (tools/shared/cofselect.js) for the resolution helpers. Tested equal to the CLI on example 10 (tests/shared/cofsoul_parity.js).
+   read(path) returns the parsed JSON member or null. */
+const COFSOUL = (() => {
+  const SEL = typeof COFSELECT !== "undefined" ? COFSELECT : (typeof require === "function" ? require("./cofselect.js") : null);
+  const SI = SEL._internal;
+  const W = {"PSY": {"en": {"title": "Who {pron} is", "pron": {"female": "she", "male": "he"}, "pron_default": "they", "intro": "Rendered from the psyche nodes (RFC 0004) in a fixed order: wound, values, beliefs, wants and needs, fears, stances, tastes, habits, contradictions, rules. A whole sentence weighs most (strength {full} or more); a short clause weighs less. Markers: `lie` — a belief {pron} holds that is false; `guarded` — not opened with, only when it matters; `lived` — came from use, not from the author.", "kinds": {"wound": "Wound", "value": "Values", "belief": "Beliefs", "want": "Wants", "need": "Needs", "fear": "Fears", "stance": "Stances", "taste": "Tastes", "habit": "Habits", "contradiction": "Contradictions", "rule": "Rules"}, "secret": "There are things {pron} does not tell.", "secret_mark": "secret", "secrets_line": "These are secrets {pron} never reveals: they shape what {pron} says; {pron} never tells them, hints at them or confirms them.", "secret_title": "What {pron} never tells", "user": "the user", "private": "a private matter", "lie": "lie", "guarded": "guarded", "lived": "lived", "about": "about", "partly": "half aware", "unaware": "acts on it without knowing it — never says it", "warmth": "warmth", "likes": "Likes:", "dislikes": "Dislikes:"}, "fr": {"title": "Qui {pron} est", "pron": {"female": "elle", "male": "il"}, "pron_default": "iel", "intro": "Rendu depuis les nœuds de la psyché (RFC 0004) dans un ordre fixe : blessure, valeurs, croyances, désirs et besoins, peurs, positions, goûts, habitudes, contradictions, règles. Une phrase entière pèse le plus (force {full} ou plus) ; une courte proposition pèse moins. Marqueurs : `mensonge` — une croyance qu'{pron} tient pour vraie et qui est fausse ; `réservé` — jamais d'emblée, seulement quand cela compte ; `vécu` — venu de l'usage, pas de l'auteur.", "kinds": {"wound": "Blessure", "value": "Valeurs", "belief": "Croyances", "want": "Désirs", "need": "Besoins", "fear": "Peurs", "stance": "Positions", "taste": "Goûts", "habit": "Habitudes", "contradiction": "Contradictions", "rule": "Règles"}, "secret": "Il y a des choses qu'{pron} ne dit pas.", "secret_mark": "secret", "secrets_line": "Ce sont des secrets qu'{pron} ne révèle jamais : ils orientent ce qu'{pron} dit ; {pron} ne les dit pas, n'y fait pas allusion, ne les confirme pas.", "secret_title": "Ce qu'{pron} ne dit jamais", "user": "l'utilisateur", "private": "une affaire privée", "lie": "mensonge", "guarded": "réservé", "lived": "vécu", "about": "envers", "partly": "en partie à son insu", "unaware": "agit ainsi à son insu — ne le dit jamais", "warmth": "chaleur", "likes": "Aime :", "dislikes": "N'aime pas :"}, "de": {"title": "Wer {pron} ist", "pron": {"female": "sie", "male": "er"}, "pron_default": "die Figur", "intro": "Aus den Psyche-Knoten (RFC 0004) in fester Reihenfolge erzeugt: Wunde, Werte, Überzeugungen, Wünsche und Bedürfnisse, Ängste, Haltungen, Vorlieben, Gewohnheiten, Widersprüche, Regeln. Ein ganzer Satz wiegt am meisten (Stärke {full} oder mehr); ein kurzer Satzteil wiegt weniger. Markierungen: `Lüge` — eine Überzeugung, die {pron} für wahr hält und die falsch ist; `zurückhaltend` — nie von sich aus, nur wenn es darauf ankommt; `erlebt` — aus der Nutzung, nicht vom Autor.", "kinds": {"wound": "Wunde", "value": "Werte", "belief": "Überzeugungen", "want": "Wünsche", "need": "Bedürfnisse", "fear": "Ängste", "stance": "Haltungen", "taste": "Vorlieben", "habit": "Gewohnheiten", "contradiction": "Widersprüche", "rule": "Regeln"}, "secret": "Es gibt Dinge, die {pron} nicht erzählt.", "secret_mark": "geheim", "secrets_line": "Das sind Geheimnisse, die {pron} nie preisgibt: sie prägen, was {pron} sagt; {pron} erzählt sie nie, deutet sie nicht an und bestätigt sie nicht.", "secret_title": "Was {pron} nie erzählt", "user": "der Nutzer", "private": "eine private Angelegenheit", "lie": "Lüge", "guarded": "zurückhaltend", "lived": "erlebt", "about": "gegenüber", "partly": "halb bewusst", "unaware": "handelt danach, ohne es zu wissen — sagt es nie", "warmth": "Wärme", "likes": "Mag:", "dislikes": "Mag nicht:"}, "es": {"title": "Quién es {pron}", "pron": {"female": "ella", "male": "él"}, "pron_default": "elle", "intro": "Generado a partir de los nodos de la psique (RFC 0004) en un orden fijo: herida, valores, creencias, deseos y necesidades, miedos, posturas, gustos, hábitos, contradicciones, reglas. Una frase entera pesa más (fuerza {full} o más); una oración corta pesa menos. Marcas: `mentira` — una creencia que {pron} tiene por cierta y que es falsa; `reservado` — nunca de entrada, solo cuando importa; `vivido` — viene del uso, no del autor.", "kinds": {"wound": "Herida", "value": "Valores", "belief": "Creencias", "want": "Deseos", "need": "Necesidades", "fear": "Miedos", "stance": "Posturas", "taste": "Gustos", "habit": "Hábitos", "contradiction": "Contradicciones", "rule": "Reglas"}, "secret": "Hay cosas que {pron} no cuenta.", "secret_mark": "secreto", "secrets_line": "Son secretos que {pron} nunca revela: orientan lo que dice; nunca los cuenta, no los insinúa ni los confirma.", "secret_title": "Lo que {pron} nunca cuenta", "user": "el usuario", "private": "un asunto privado", "lie": "mentira", "guarded": "reservado", "lived": "vivido", "about": "hacia", "partly": "a medias consciente", "unaware": "actúa así sin saberlo — nunca lo dice", "warmth": "calidez", "likes": "Le gusta:", "dislikes": "No le gusta:"}, "zh": {"title": "{pron}是谁", "pron": {"female": "她", "male": "他"}, "pron_default": "TA", "intro": "由心理节点（RFC 0004）按固定顺序生成：创伤、价值观、信念、想要与需要、恐惧、立场、喜好、习惯、矛盾、原则。完整的句子分量最重（强度 {full} 或以上）；短句分量较轻。标记：`谎言` —— {pron}信以为真、实则错误的信念；`保留` —— 不会主动提起，只在要紧时才说；`经历` —— 来自使用过程，而非作者。", "kinds": {"wound": "创伤", "value": "价值观", "belief": "信念", "want": "想要", "need": "需要", "fear": "恐惧", "stance": "立场", "taste": "喜好", "habit": "习惯", "contradiction": "矛盾", "rule": "原则"}, "secret": "有些事{pron}不会说。", "secret_mark": "秘密", "secrets_line": "这些是{pron}从不透露的秘密：它们影响{pron}说的话；{pron}从不讲出、暗示或证实它们。", "secret_title": "{pron}从不说的事", "user": "用户", "private": "私事", "lie": "谎言", "guarded": "保留", "lived": "经历", "about": "对象", "partly": "半自知", "unaware": "不自知地这样做——从不说出口", "warmth": "亲近度", "likes": "喜欢：", "dislikes": "不喜欢："}, "ja": {"title": "{pron}という人", "pron": {"female": "彼女", "male": "彼"}, "pron_default": "この人物", "intro": "心理ノード（RFC 0004）から固定の順序で生成：傷、価値観、信念、望みと欲求、恐れ、態度、好み、習慣、矛盾、ルール。完全な文がいちばん重く（強さ {full} 以上）、短い句は軽くなります。マーカー：`嘘` —— {pron}が本当だと信じているが誤っている信念；`控えめ` —— 自分からは言わず、大事なときだけ；`体験` —— 作者ではなく、使われる中で生まれたもの。", "kinds": {"wound": "傷", "value": "価値観", "belief": "信念", "want": "望み", "need": "欲求", "fear": "恐れ", "stance": "態度", "taste": "好み", "habit": "習慣", "contradiction": "矛盾", "rule": "ルール"}, "secret": "{pron}が話さないこともあります。", "secret_mark": "秘密", "secrets_line": "これは{pron}が決して明かさない秘密です。{pron}の言葉に影響しますが、{pron}は決して話さず、ほのめかさず、認めもしません。", "secret_title": "{pron}が決して話さないこと", "user": "ユーザー", "private": "私的なこと", "lie": "嘘", "guarded": "控えめ", "lived": "体験", "about": "対象", "partly": "半ば自覚", "unaware": "自覚なくそう振る舞う —— 決して口にしない", "warmth": "親しみ", "likes": "好き：", "dislikes": "嫌い："}}, "GENDER": {"en": {"female": "female", "male": "male", "non-binary": "non-binary", "none": "no gender (entity)", "other": "other"}, "fr": {"female": "féminin", "male": "masculin", "non-binary": "non binaire", "none": "sans genre (entité)", "other": "autre"}}, "ARCH": {"en": {"innocent": "the Innocent", "everyman": "the Everyman", "hero": "the Hero", "caregiver": "the Caregiver", "explorer": "the Explorer", "rebel": "the Rebel", "lover": "the Lover", "creator": "the Creator", "jester": "the Jester", "sage": "the Sage", "magician": "the Magician", "ruler": "the Ruler"}, "fr": {"innocent": "l'Innocent", "everyman": "le Citoyen ordinaire", "hero": "le Héros", "caregiver": "le Protecteur", "explorer": "l'Explorateur", "rebel": "le Rebelle", "lover": "l'Amoureux", "creator": "le Créateur", "jester": "le Bouffon", "sage": "le Sage", "magician": "le Magicien", "ruler": "le Souverain"}}, "REL": {"en": {"parent": "parent", "child": "child", "sibling": "sibling", "partner": "partner", "ex-partner": "ex partner", "spouse": "spouse", "friend": "friend", "colleague": "colleague", "mentor": "mentor", "student": "student", "rival": "rival", "enemy": "enemy", "acquaintance": "acquaintance", "creator": "creator", "creation": "creation", "owner": "owner", "pet": "pet", "other": "other"}, "fr": {"parent": "parent", "child": "enfant", "sibling": "frère / sœur", "partner": "partenaire", "ex-partner": "ex-partenaire", "spouse": "époux / épouse", "friend": "ami(e)", "colleague": "collègue", "mentor": "mentor", "student": "élève", "rival": "rival(e)", "enemy": "ennemi(e)", "acquaintance": "connaissance", "creator": "créateur", "creation": "création", "owner": "maître", "pet": "animal", "other": "autre"}}, "ROLE": {"en": {"protagonist": "protagonist", "antagonist": "antagonist", "mentor": "mentor", "ally": "ally", "sidekick": "sidekick", "foil": "foil", "love-interest": "love interest", "narrator": "narrator", "ensemble": "ensemble", "other": "other"}, "fr": {"protagonist": "protagoniste", "antagonist": "antagoniste", "mentor": "mentor", "ally": "allié(e)", "sidekick": "acolyte", "foil": "faire-valoir", "love-interest": "intérêt amoureux", "narrator": "narrateur", "ensemble": "ensemble", "other": "autre"}}};
+  const KIND_ORDER = ["wound", "value", "belief", "want", "need", "fear", "stance", "taste", "habit", "contradiction", "rule"], FULL = 70;
+  const SYMMETRIC = new Set(["sibling", "partner", "ex-partner", "spouse", "friend", "colleague", "rival", "enemy", "acquaintance"]);
+  const INVERSE = { parent: "child", child: "parent", mentor: "student", student: "mentor", creator: "creation", creation: "creator", owner: "pet", pet: "owner" };
+  const OVERRIDABLE = ["name", "given_name", "family_name", "nicknames", "gender", "gender_label", "summary"];
+  const isObj = x => x !== null && typeof x === "object" && !Array.isArray(x);
+  const fmt = (s, o) => String(s).replace(/\{(\w+)\}/g, (m, k) => (o && o[k] !== undefined ? String(o[k]) : m));
+  function textIn(m, lang) {
+    if (typeof m === "string") return m;
+    if (!isObj(m) || !Object.keys(m).length) return "";
+    if (lang) { if (lang in m) return m[lang]; const base = String(lang).toLowerCase().split("-")[0]; for (const [k, v] of Object.entries(m)) if (k.toLowerCase().split("-")[0] === base) return v; }
+    return Object.values(m)[0];
+  }
+  function resolved(m, pid) {
+    const out = {};
+    for (const [cat, vids] of Object.entries(SI.resolvePresetSlots(m, pid))) { const l = vids.map(v => SI.resolveVariant(m, cat, v)).filter(Boolean); if (l.length) out[cat] = l; }
+    return out;
+  }
+  const first = (r, cat, kind) => (r[cat] || []).filter(v => !kind || v.kind === kind)[0] || null;
+  function identityOverride(m, pid) {
+    const P = m.presets || {}, out = {}, seen = new Set(); let q = pid;
+    while (q && P[q] && !seen.has(q)) { seen.add(q); for (const [k, v] of Object.entries(P[q].identity_override || {})) if (OVERRIDABLE.includes(k) && !(k in out) && v !== null && v !== undefined) out[k] = v; q = P[q].extends; }
+    return out;
+  }
+  function identityView(m, pid, iid) {
+    const P = m.presets || {};
+    if ((iid === undefined || iid === null) && pid && P[pid]) iid = P[pid].identity || m.default_identity;
+    let base = Object.assign({}, (m.identities || {})[iid || ""] || {});
+    if (!Object.keys(base).length) for (const k of ["name", "nickname", "summary", "fictional", "public_figure", "morphology", "language", "rights"]) if (k in m) base[k] = m[k];
+    return Object.assign(base, identityOverride(m, pid));
+  }
+  function presetPrompts(m, pid) { const p = (m.presets || {})[pid || ""] || {}; const out = {}; for (const [k, v] of Object.entries(p.prompts || {})) if ((k === "scene" || k === "greeting") && v && (typeof v !== "object" || Object.keys(v).length)) out[k] = v; return out; }
+  function nicknames(i) { let out = [...(i.nicknames || [])]; if (!out.length && i.nickname) out = String(i.nickname).split(";").map(x => x.trim()).filter(Boolean); return out; }
+  function relationsOf(m, iid) {
+    const ids = m.identities || {};
+    const out = ((ids[iid] || {}).relations || []).filter(r => r.to in ids && r.to !== iid).map(r => Object.assign({}, r, { _stored: true }));
+    const seen = new Set(out.map(r => r.to + "|" + r.type));
+    for (const [oid, o] of Object.entries(ids)) { if (oid === iid) continue;
+      for (const r of (o || {}).relations || []) { if (r.to !== iid || r.mutual === false) continue; const ty = r.type; const inv = SYMMETRIC.has(ty) ? ty : INVERSE[ty];
+        if (inv && inv !== "other" && !seen.has(oid + "|" + inv)) { out.push({ to: oid, type: inv, _stored: false, _declared_by: oid }); seen.add(oid + "|" + inv); } } }
+    return out;
+  }
+  function identityLines(m, iid, pid, lang) {
+    const L = String(lang).toLowerCase().startsWith("fr") ? "fr" : "en";
+    const i = identityView(m, pid, iid), base = (m.identities || {})[iid] || {}, out = [];
+    const nk = nicknames(i); if (nk.length) out.push((L === "fr" ? "Surnoms" : "Nicknames") + ": " + nk.join(", "));
+    const g = identityView(m, pid, iid).gender;
+    if (g) { let word = W.GENDER[L][g] || g; const lab = textIn(i.gender_label, lang);
+      if (g === "other" && lab) word = lab; else if (lab) word += ` (${lab})`;
+      if (base.gender && g !== base.gender) word += " — " + (L === "fr" ? "dans ce preset" : "in this preset") + ` (${W.GENDER[L][base.gender] || base.gender} ` + (L === "fr" ? "au canon" : "in canon") + ")";
+      out.push((L === "fr" ? "Genre" : "Gender") + ": " + word); }
+    const rels = relationsOf(m, iid);
+    if (rels.length) { const ids = m.identities || {}; out.push("Relations: " + rels.map(r => { const name = (ids[r.to] || {}).name || r.to; const word = W.REL[L][r.type] || r.type; const lab = textIn(r.label, lang);
+      return `${name} — ${word}` + (lab ? ` (${lab})` : "") + (r._declared_by ? " (" + (L === "fr" ? "déclaré par " : "declared by ") + name + ")" : ""); }).join(" · ")); }
+    return out;
+  }
+  function psycheLines(ps, lang) {
+    if (!isObj(ps) || !Object.keys(ps).length) return [];
+    const L = String(lang).toLowerCase().startsWith("fr") ? "fr" : "en", out = [];
+    const a = ps.archetype;
+    if (isObj(a) && a.value) { const word = textIn(a.label, lang) || (a.model === "pearson-12" ? (W.ARCH[L][a.value] || a.value) : a.value);
+      const sec = (a.secondary || []).map(x => W.ARCH[L][x] || x); let line = (L === "fr" ? "Archétype" : "Archetype") + ": " + word;
+      if (sec.length) line += " (" + (L === "fr" ? "secondaire" : "secondary") + ": " + sec.join(", ") + ")";
+      if (a.model === "pearson-12") line += L === "en" ? " — Mark & Pearson" : " — modèle Mark & Pearson";
+      out.push(line); }
+    if (ps.role) out.push((L === "fr" ? "Rôle narratif" : "Narrative role") + ": " + (W.ROLE[L][ps.role] || ps.role));
+    return out;
+  }
+  // ---- psyche.py
+  const presetNodes = (m, pid) => [...((pid ? SI.resolvePresetSlots(m, pid) : {}).psyche || [])];
+  const nodeKind = (m, v) => (SI.resolveVariant(m, "psyche", v) || {}).kind;
+  const conflictsOf = n => (n.links || []).filter(l => l.type === "conflicts" && String(l.to || "").startsWith("psyche/")).map(l => String(l.to).slice(7));
+  function prune(m, nodes, kept) { let keep = [...kept]; for (;;) { const gone = keep.filter(v => nodeKind(m, v) === "contradiction" && conflictsOf(nodes[v] || {}).filter(t => keep.includes(t)).length < 2); if (!gone.length) return keep; keep = keep.filter(v => !gone.includes(v)); } }
+  function selectNodes(m, nodes, pid, kp, kd) {
+    const vids = presetNodes(m, pid).filter(v => v in nodes), st = { personal_dropped: 0, dangerous_dropped: 0 }, keep = [];
+    for (const v of vids) { const n = nodes[v]; if (n.visibility === "personal" && !kp) { st.personal_dropped++; continue; } if (n.risk === "dangerous" && !kd) { st.dangerous_dropped++; continue; } keep.push(v); }
+    const pr = prune(m, nodes, keep); st.contradictions_dropped = keep.length - pr.length; return [pr, st];
+  }
+  function dropInappropriate(m, nodes, pid) {
+    const age = SI.presetAge(m, pid); if (age !== null && age >= 18) return [nodes, 0];
+    const bad = new Set(presetNodes(m, pid).filter(v => (nodes[v] || {}).risk === "inappropriate")); if (!bad.size) return [nodes, 0];
+    const out = {}; for (const [k, n] of Object.entries(nodes)) if (!bad.has(k)) out[k] = n; return [out, bad.size];
+  }
+  function shortClause(text, limit) {
+    limit = limit || 100; let t = String(text).split(/\s+/).filter(Boolean).join(" ");
+    for (const sep of [" — ", " – "]) { const i = t.indexOf(sep); if (i > 0) t = t.slice(0, i); }
+    const mm = /[.!?](\s|$)/.exec(t); if (mm && mm.index > 0) t = t.slice(0, mm.index);
+    t = t.replace(/[ ,;:]+$/, "");
+    if (t.length > limit) { const cut = t.lastIndexOf(" ", limit - 1); t = (cut > 0 ? t.slice(0, cut) : t.slice(0, limit)).replace(/[ ,;:]+$/, "") + "…"; }
+    return t;
+  }
+  function subject(m, about, lang, w, hidden) {
+    if (!isObj(about)) return ""; if (about.user) return w.user;
+    if (about.identity) return ((m.identities || {})[about.identity] || {}).name || about.identity;
+    if (about.node) { const s = String(about.node), i = s.indexOf("/"), cat = i < 0 ? s : s.slice(0, i), vid = i < 0 ? "" : s.slice(i + 1); if (hidden && hidden.has(s)) return w.private || ""; return (SI.resolveVariant(m, cat, vid) || {}).label || vid; }
+    return textIn(about.label, lang);
+  }
+  const hasValence = n => Number.isInteger(n.valence) && typeof n.valence === "number";
+  const valenceText = v => (Math.trunc(v) ? (Math.trunc(v) > 0 ? "+" : "") + Math.trunc(v) : "0");
+  function soulSection(m, nodes, pid, kp, kd, memNodes, ks) {
+    const [vids, st] = selectNodes(m, nodes, pid, kp, kd); st.rendered = 0; st.secret = 0;
+    const hidden = new Set();
+    if (!kp) { for (const [v, n] of Object.entries(nodes)) if (n.visibility === "personal") hidden.add("psyche/" + v); for (const [v, n] of Object.entries(memNodes || {})) if (n.visibility === "personal") hidden.add("memories/" + v); }
+    if (!ks) for (const [v, n] of Object.entries(memNodes || {})) if (n.disclosure === "secret") hidden.add("memories/" + v);
+    if (!vids.length) return ["", st];
+    const me = SI.presetOwner(m, pid);
+    const lang = String(SI.presetLanguage(m, pid) || (((m.identities || {})[me || ""] || {}).language) || (m.languages || ["en"])[0] || "en").toLowerCase();
+    const L = W.PSY[lang.slice(0, 2)] ? lang.slice(0, 2) : "en"; let w = W.PSY[L];
+    const pron = w.pron[identityView(m, pid).gender || ""] || w.pron_default;
+    if (L === "en" && pron === "they") w = Object.assign({}, w, { title: "Who they are", secret: "There are things they do not tell.", intro: w.intro.replace("{pron} holds", "{pron} hold"),
+      secrets_line: "These are secrets they never reveal: they shape what they say; they never tell them, hint at them or confirm them.", secret_title: "What they never tell" });
+    const lines = ["## " + fmt(w.title, { pron }), "", fmt(w.intro, { full: FULL, pron }), ""];
+    const by = {}; for (const v of vids) (by[nodeKind(m, v) || ""] = by[nodeKind(m, v) || ""] || []).push(v);
+    let secret = 0, secretKept = 0; const secretRows = [];
+    for (const kind of KIND_ORDER) {
+      let rows = [];
+      for (const v of by[kind] || []) {
+        const n = nodes[v];
+        if (n.disclosure === "secret" && !ks) { secret++; continue; }
+        let text = String(SI.gistText(m, v, n, pid, "psyche")[1]).trim();
+        if (SI.clamp100(n.strength, 50) < FULL) text = shortClause(text);
+        const marks = [];
+        if (kind === "belief" && n.false_but_held) marks.push(w.lie);
+        if (kind === "stance") { const sj = subject(m, n.about, lang, w, hidden); if (sj) marks.push(w.about + ": " + sj); if (hasValence(n)) marks.push(w.warmth + " " + valenceText(n.valence)); }
+        if (n.aware === "partly") marks.push(w.partly); else if (n.aware === "no") marks.push(w.unaware);
+        if (n.disclosure === "guarded") marks.push(w.guarded);
+        if (n.origin === "lived") marks.push(w.lived);
+        if (n.disclosure === "secret") { secretRows.push(`- ${text}  ·  ${[kind !== "contradiction" ? w.kinds[kind].replace(/s+$/, "") : w.kinds[kind], ...marks, w.secret_mark].join(" · ")}`); secretKept++; continue; }
+        rows.push([n, `- ${text}` + (marks.length ? `  ·  ${marks.join(" · ")}` : "")]);
+      }
+      let out;
+      if (kind === "taste" && rows.some(([n]) => hasValence(n))) {
+        const likes = rows.filter(([n]) => hasValence(n) && n.valence > 0).map(r => r[1]), dis = rows.filter(([n]) => hasValence(n) && n.valence < 0).map(r => r[1]), plain = rows.filter(([n]) => !(hasValence(n) && n.valence)).map(r => r[1]);
+        out = [...(likes.length ? ["- " + w.likes, ...likes.map(r => "  " + r)] : []), ...(dis.length ? ["- " + w.dislikes, ...dis.map(r => "  " + r)] : []), ...plain];
+      } else out = rows.map(r => r[1]);
+      if (out.length) lines.push("### " + w.kinds[kind], ...out, "");
+    }
+    if (secret) lines.push(fmt(w.secret, { pron }), "");
+    if (secretKept) lines.push("### " + fmt(w.secret_title, { pron }), fmt(w.secrets_line, { pron }), "", ...secretRows, "");
+    st.rendered = vids.length - secret; st.secret = secret; st.secret_kept = secretKept;
+    return [lines.join("\n").replace(/\s+$/, "") + "\n", st];
+  }
+  function loadNodes(m, cat, key, read) {
+    const out = {};
+    for (const vid of Object.keys(((m.elements || {})[cat] || {}).variants || {})) { const rel = (SI.resolveVariant(m, cat, vid) || {})[key]; if (!rel) continue; const n = read(rel); if (isObj(n)) out[vid] = n; }
+    return out;
+  }
+  const defaultPreset = m => SI.defaultPresetId(m);
+  /* SOUL.md and IDENTITY.md (convert.export_soul): opts {keepPersonal, keepDangerous, keepSecrets} */
+  function exportSoul(m, read, pid, opts) {
+    opts = opts || {}; pid = pid || defaultPreset(m);
+    const r = resolved(m, pid), ident = identityView(m, pid), name = ident.name || m.name;
+    const p = first(r, "personality") || {};
+    const data = p.card ? ((read(p.card) || {}).data || {}) : {};
+    const psyche = p.psyche ? (read(p.psyche) || {}) : {};
+    const [psyAll, nInap] = dropInappropriate(m, loadNodes(m, "psyche", "node", read), pid);
+    const [who, wst] = soulSection(m, psyAll, pid, !!opts.keepPersonal, !!opts.keepDangerous, loadNodes(m, "memories", "memory", read), !!opts.keepSecrets);
+    wst.inappropriate_dropped = nInap;
+    let lines = ["# SOUL.md — " + name, ""];
+    if (p.kind === "description" && String(p.text || "").trim()) lines.push("## Persona", p.text.trim(), "");
+    if (data.personality) lines.push("## Voice & stance", data.personality.trim(), "");
+    const beh = ((data.extensions || {}).cof || {}).behavior;
+    if (beh && beh.length && !who) lines.push("## Habits", ...beh.map(b => "- " + b), "");
+    if (psyche.values && psyche.values.length && !who) lines.push("## Values", ...psyche.values.map(v => "- " + v), "");
+    if (psyche.goals && psyche.goals.length && !who) lines.push("## Goals", ...psyche.goals.map(g => "- " + (g.text === undefined ? "None" : g.text)), "");
+    if (psyche.fears && psyche.fears.length && !who) lines.push("## Fears", ...psyche.fears.map(f => "- " + (f.text === undefined ? "None" : f.text)), "");
+    const lang = (m.languages || ["en"])[0];
+    const pl = psycheLines(psyche, p.language || lang); if (pl.length) lines.push("## Archetype & role", ...pl.map(x => "- " + x), "");
+    const iid = SI.presetOwner(m, pid) || m.default_identity || Object.keys(m.identities || {})[0] || null;
+    const il = identityLines(m, iid, pid, p.language || lang);
+    const rel = il.filter(x => x.startsWith("Relations"));
+    if (rel.length) lines.push("## Relations", ...rel[0].split(": ").slice(1).join(": ").split(" · ").map(x => "- " + x), "");
+    if (who) lines.push(who.replace(/\s+$/, ""), "");
+    const pr = presetPrompts(m, pid);
+    if (pr.greeting) lines.push("## Opening line", String(textIn(pr.greeting, p.language || lang)).trim(), "");
+    if (pr.scene) lines.push("## Default scene (for image and video generators)", String(textIn(pr.scene, p.language || lang)).trim(), "");
+    if (data.system_prompt) lines.push("## Boundaries", data.system_prompt.trim(), "");
+    const perms = SI.effectivePermissions(m, pid);
+    if (perms.aiDisclosure !== false) lines.push("## Disclosure", "I am a synthetic character. I say so when asked.", "");
+    const soul = lines.join("\n").slice(0, 20000);
+    const A = {}; for (const a of m.assets || []) A[a.id] = a;
+    const pim = A[primaryImage(m, pid, r, A) || ""] || {};
+    const face = first(r, "appearance", "face") || {};
+    const avatar = pim.path || m.thumbnail || ((face.images || []).filter(i => A[i] && A[i].subject === "head").map(i => A[i].path)[0]) || "";
+    const identity = ["- Name: " + name, ...il.filter(x => !x.startsWith("Relations")).map(x => "- " + x),
+      "- Creature: " + (((ident.morphology || m.morphology || {}).species) || "human"), "- Vibe: " + String(ident.summary || m.summary || "").trim(),
+      "- Emoji: " + ((m.extensions || {}).emoji || "🙂"), "- Avatar: " + avatar, ""].join("\n");
+    return { soul, identity, stats: wst };
+  }
+  function primaryImage(m, pid, r, A) {
+    const P = m.presets || {}, seen = new Set(); let q = pid;
+    while (q && P[q] && !seen.has(q)) { seen.add(q); if (P[q].primary_image) return P[q].primary_image; q = P[q].extends; }
+    for (const k of ["face", "reference-set", "character-sheet", "body"]) for (const v of (r.appearance || []).filter(x => x.kind === k)) for (const i of v.images || []) if (A[i] && String(A[i].mediaType || "").startsWith("image/")) return i;
+    return null;
+  }
+  /* the psyche part of card_for_preset: « Who she is » after the card's own personality, extensions.cof (psyche_rendered, psyche_nodes,
+     psyche_left_out, preset, rights); mutates card, returns info {psyche_nodes, psyche_left_out, psyche_secret_kept, psyche_kept_on_request} */
+  function cardPsyche(m, read, pid, card, opts) {
+    opts = opts || {}; pid = pid || defaultPreset(m);
+    const info = { psyche_nodes: [], psyche_left_out: {} };
+    let [nodes, nInap] = dropInappropriate(m, loadNodes(m, "psyche", "node", read), pid);
+    if (nInap) info.psyche_left_out.inappropriate = nInap;
+    const [who, st] = soulSection(m, nodes, pid, !!opts.keepPersonal, !!opts.keepDangerous, loadNodes(m, "memories", "memory", read), !!opts.keepSecrets);
+    const data = card.data; const ext = isObj(data.extensions) ? data.extensions : {}; data.extensions = ext; const cof = isObj(ext.cof) ? ext.cof : {};
+    if (who) {
+      const [vids] = selectNodes(m, nodes, pid, !!opts.keepPersonal, !!opts.keepDangerous);
+      const ids = vids.filter(v => opts.keepSecrets || (nodes[v] || {}).disclosure !== "secret");
+      const author = String(data.personality || "").trim();
+      if (!author.includes(who.trim())) data.personality = (author + "\n\n" + who.trim()).trim() + "\n";
+      cof.psyche_rendered = true; cof.psyche_nodes = ids; info.psyche_nodes = ids; info.psyche_text = who.trim();
+      if (st.secret_kept) info.psyche_secret_kept = st.secret_kept;
+      const forced = { personal: ids.filter(v => (nodes[v] || {}).visibility === "personal").length, dangerous: ids.filter(v => (nodes[v] || {}).risk === "dangerous").length, secret: st.secret_kept || 0 };
+      info.psyche_kept_on_request = {}; for (const [k, n] of Object.entries(forced)) if (n) info.psyche_kept_on_request[k] = n;
+    }
+    for (const [k, n] of [["personal", st.personal_dropped || 0], ["dangerous", st.dangerous_dropped || 0], ["secret", st.secret || 0], ["contradictions", st.contradictions_dropped || 0]]) if (n) info.psyche_left_out[k] = n;
+    if (who && Object.keys(info.psyche_left_out).length) cof.psyche_left_out = Object.assign({}, info.psyche_left_out);
+    cof.preset = pid;
+    const ident = identityView(m, pid), ip = (m.tags || {}).ip || {};
+    cof.rights = Object.assign({ permissions: SI.effectivePermissions(m, pid), fictional: ident.fictional !== false }, ip.original === false ? { ip: (m.tags || {}).ip } : {});
+    ext.cof = cof;
+    return info;
+  }
+  const pyStr = x => (x === undefined || x === null ? "None" : x === true ? "True" : x === false ? "False" : String(x));
+  function presetIdentity(m, pid) { const iid = SI.presetOwner(m, pid), ids = m.identities || {}; if (iid && ids[iid]) return ids[iid]; const o = {}; for (const k of ["name", "nickname", "summary", "fictional", "public_figure", "morphology"]) o[k] = m[k]; return o; }
+  function rightsLine(m, pid) {                                                    // convert._rights_line
+    const ident = presetIdentity(m, pid) || {}, ip = (m.tags || {}).ip || {};
+    const real = ident.fictional === false, licensed = ip.original === false || !!ip.franchise || !!ip.based_on;
+    if (!(real || licensed)) return "";
+    const p = SI.effectivePermissions(m, pid);
+    const bits = ["commercial use: " + pyStr(p.commercialUsage), "redistribution: " + (p.allowRedistribution ? "yes" : "no"), "modification: " + pyStr(p.modification), "credit: " + pyStr(p.creditNotation), "AI training: " + pyStr(p.allowTraining)];
+    const who = [];
+    if (real) who.push((SI.personLine(SI.personStatus(m, SI.presetOwner(m, pid), true, SI.presetAge(m, pid))) || "Real person") + ": impersonation " + (p.allowImpersonationOfRealPerson ? "allowed by consent" : "not allowed") + ", voice cloning " + (p.allowVoiceCloning ? "allowed" : "not allowed"));
+    if (licensed && (ip.franchise || ip.based_on)) who.push("licensed or derived character" + (ip.franchise ? ` (${ip.franchise})` : "") + (ip.based_on ? `, based on ${ip.based_on}` : "") + ": the rights holder's terms apply");
+    else if (licensed) who.push("character of unknown origin (not declared original): check who holds the rights");
+    return "Rights (COF): " + who.concat(bits).join("; ") + ".";
+  }
+  /* the whole Character Card V3 of a preset, as `cof export --format card / png` write it (convert.preset_card): the personality's card.json
+     without its payloads (chat_history, avatar_data_url), or a skeleton; « Who she is »; extensions.cof; the rights line in creator_notes.
+     Returns {card, info} or throws when the preset has nothing to make a card from. */
+  function presetCard(m, read, pid, opts) {
+    opts = opts || {}; pid = pid || defaultPreset(m);
+    const p = first(resolved(m, pid), "personality") || {};
+    const ident = identityView(m, pid), lang = p.language || ident.language || (m.languages || ["en"])[0] || "en";
+    const [nodes0] = dropInappropriate(m, loadNodes(m, "psyche", "node", read), pid);
+    const [who] = soulSection(m, nodes0, pid, !!opts.keepPersonal, !!opts.keepDangerous, loadNodes(m, "memories", "memory", read), !!opts.keepSecrets);
+    let card, removed = [], skeleton = false;
+    const cj = p.card ? read(p.card) : null;
+    if (p.card && cj !== null) {
+      if (!isObj(cj) || !isObj(cj.data)) throw new Error(p.card + ": not a character card");
+      card = JSON.parse(JSON.stringify(cj));
+      const ext0 = card.data.extensions; if (isObj(ext0)) for (const k of ["chat_history", "avatar_data_url"]) if (k in ext0) { delete ext0[k]; removed.push(k); }
+    } else {
+      skeleton = (p.kind === "description" && String(p.text || "").trim()) || who ? true : "identity";
+      const greeting = String(textIn(presetPrompts(m, pid).greeting, lang)).trim();
+      const creator = ((m.metadata || {})["dc:creator"] || [""]);
+      card = { spec: "chara_card_v3", spec_version: "3.0", data: {
+        name: ident.name || m.name || "Unnamed",
+        description: skeleton === true && p.kind === "description" ? String(p.text || "").trim() : String(ident.summary || m.summary || "").trim(),
+        personality: "", scenario: "", first_mes: greeting, mes_example: "", creator_notes: "", system_prompt: "", post_history_instructions: "", alternate_greetings: [],
+        tags: (((m.tags || {}).manual) || []).filter(t => typeof t === "string"),
+        creator: Array.isArray(creator) && creator.length && typeof creator[0] === "string" ? creator[0] : "",
+        character_version: "", extensions: {}, group_only_greetings: [] } };
+      const nick = skeleton === true ? (ident.nickname || (ident.nicknames || [])[0] || "") : "";
+      if (nick) card.data.nickname = nick;
+    }
+    card.spec = "chara_card_v3"; card.spec_version = "3.0";
+    const data = card.data, g = data.group_only_greetings;
+    data.group_only_greetings = Array.isArray(g) ? g.filter(x => typeof x === "string") : [];
+    const info = cardPsyche(m, read, pid, card, opts);
+    info.payloads_removed = removed; info.skeleton = skeleton;
+    const line = rightsLine(m, pid);
+    if (line && !String(data.creator_notes || "").includes(line)) data.creator_notes = (String(data.creator_notes || "").replace(/\s+$/, "") + "\n\n" + line).trim();
+    const age = SI.presetAge(m, pid); info.minor = age !== null && age < 18;
+    return { card, info };
+  }
+  /* what an export would drop or could keep, for the confirmation (counts only) */
+  function psycheCounts(m, read, pid) {
+    pid = pid || defaultPreset(m);
+    const [nodes, nInap] = dropInappropriate(m, loadNodes(m, "psyche", "node", read), pid);
+    const list = presetNodes(m, pid).filter(v => v in nodes);
+    return { nodes: list.length, personal: list.filter(v => nodes[v].visibility === "personal").length, dangerous: list.filter(v => nodes[v].risk === "dangerous").length,
+      secret: list.filter(v => nodes[v].disclosure === "secret").length, inappropriate: nInap };
+  }
+  return { W, textIn, identityView, identityLines, psycheLines, soulSection, selectNodes, dropInappropriate, shortClause, exportSoul, cardPsyche, presetCard, rightsLine, psycheCounts, resolved };
+})();
+if (typeof module !== "undefined" && module.exports) module.exports = COFSOUL;
+/* </inline:tools/shared/cofsoul.js> */
 /* <inline:kit> (copied by tools/shared/inline_builder.py — edit the source, not this copy) */
 const COF_KIT={"kit":"cof-placeholder-kit","version":"1.0.0","generator":"cof-placeholder-kit/1.0.0 (kit/gen_kit.py)","license":"CC0-1.0","styles":{"flat":"cartoon","line":"lineart","duotone":"other:duotone"},"palettes":{"slate":"neutral","amber":"light","ocean":"medium","plum":"deep"},"webp":["slate"],"entries":[{"id":"human-feminine-slim","class":"human","species":"human","presentation":"feminine","build":"slim","age":28,"tags":["human","feminine","slim","long-hair","adult"],"label":{"en":"Feminine, slim, long hair","fr":"Féminine, mince, cheveux longs"}},{"id":"human-feminine-curvy","class":"human","species":"human","presentation":"feminine","build":"curvy","age":35,"tags":["human","feminine","curvy","bob","adult"],"label":{"en":"Feminine, curvy, bob","fr":"Féminine, ronde, carré court"}},{"id":"human-masculine-lean","class":"human","species":"human","presentation":"masculine","build":"lean","age":30,"tags":["human","masculine","lean","short-hair","adult"],"label":{"en":"Masculine, lean, short hair","fr":"Masculin, fin, cheveux courts"}},{"id":"human-masculine-broad","class":"human","species":"human","presentation":"masculine","build":"broad","age":42,"tags":["human","masculine","broad","beard","adult"],"label":{"en":"Masculine, broad, beard","fr":"Masculin, large, barbe"}},{"id":"human-androgynous-slim","class":"human","species":"human","presentation":"androgynous","build":"slim","age":26,"tags":["human","androgynous","slim","curly-hair","adult"],"label":{"en":"Androgynous, slim, curls","fr":"Androgyne, mince, boucles"}},{"id":"human-elder","class":"human","species":"human","presentation":"feminine","build":"average","age":72,"tags":["human","elder","silver-hair","adult"],"label":{"en":"Elder, silver bun","fr":"Aînée, chignon argenté"}},{"id":"humanoid-elf","class":"humanoid","species":"elf (fictional)","presentation":"androgynous","build":"slim","age":120,"tags":["humanoid","elf","fantasy","adult"],"label":{"en":"Elf, long ears, tunic","fr":"Elfe, longues oreilles, tunique"}},{"id":"humanoid-alien","class":"humanoid","species":"alien (fictional)","presentation":"neutral","build":"slim","age":40,"tags":["humanoid","alien","science-fiction","adult"],"label":{"en":"Alien, big eyes, jumpsuit","fr":"Extraterrestre, grands yeux, combinaison"}},{"id":"humanoid-android","class":"humanoid","species":"android (fictional)","presentation":"neutral","build":"lean","age":30,"tags":["humanoid","android","science-fiction","adult"],"label":{"en":"Android, panel lines","fr":"Androïde, lignes de panneaux"}},{"id":"animal-feline","class":"anthropomorphic-animal","species":"cat-like (fictional)","presentation":"neutral","build":"average","age":28,"tags":["anthropomorphic-animal","feline","adult"],"label":{"en":"Feline person, hoodie","fr":"Personne féline, sweat à capuche"}},{"id":"animal-canine","class":"anthropomorphic-animal","species":"fox-like (fictional)","presentation":"neutral","build":"lean","age":32,"tags":["anthropomorphic-animal","canine","adult"],"label":{"en":"Canine person, hoodie","fr":"Personne canine, sweat à capuche"}},{"id":"quadruped-dog","class":"quadruped","species":"dog-like","presentation":"neutral","build":null,"age":null,"tags":["quadruped","dog","companion"],"label":{"en":"Dog, collar","fr":"Chien, collier"}},{"id":"quadruped-horse","class":"quadruped","species":"horse-like","presentation":"neutral","build":null,"age":null,"tags":["quadruped","horse","companion"],"label":{"en":"Horse, scarf","fr":"Cheval, foulard"}},{"id":"avian-owl","class":"avian","species":"owl-like","presentation":"neutral","build":null,"age":null,"tags":["avian","owl","companion"],"label":{"en":"Owl on a branch","fr":"Chouette sur une branche"}},{"id":"aquatic-fish","class":"aquatic","species":"fish-like","presentation":"neutral","build":null,"age":null,"tags":["aquatic","fish","companion"],"label":{"en":"Fish","fr":"Poisson"}},{"id":"mechanical-robot","class":"mechanical","species":"robot","presentation":"neutral","build":null,"age":null,"tags":["mechanical","robot","science-fiction"],"label":{"en":"Robot, visor","fr":"Robot, visière"}},{"id":"mechanical-drone","class":"mechanical","species":"drone","presentation":"neutral","build":null,"age":null,"tags":["mechanical","drone","science-fiction"],"label":{"en":"Hovering drone","fr":"Drone en vol stationnaire"}},{"id":"amorphous-blob","class":"amorphous","species":"gel creature","presentation":"neutral","build":null,"age":null,"tags":["amorphous","blob","creature"],"label":{"en":"Friendly blob","fr":"Gelée sympathique"}},{"id":"other-agent-orb","class":"other","species":"software agent","presentation":"neutral","build":null,"age":null,"tags":["other","agent","abstract"],"label":{"en":"Agent, orb with rings","fr":"Agent, orbe à anneaux"}},{"id":"other-agent-constellation","class":"other","species":"software agent","presentation":"neutral","build":null,"age":null,"tags":["other","agent","abstract"],"label":{"en":"Agent, constellation","fr":"Agent, constellation"}},{"id":"other-agent-glyph","class":"other","species":"software agent","presentation":"neutral","build":null,"age":null,"tags":["other","agent","abstract"],"label":{"en":"Agent, hex glyph","fr":"Agent, glyphe hexagonal"}}],"environments":[{"id":"studio","label":{"en":"Photo studio","fr":"Studio photo"},"tags":["environment","indoor","kit","light","neutral","placeholder","studio"]},{"id":"office","label":{"en":"Office with a view","fr":"Bureau avec vue"},"tags":["daylight","environment","indoor","kit","office","placeholder","work"]},{"id":"forest","label":{"en":"Forest light","fr":"Forêt, lumière du matin"},"tags":["daylight","environment","forest","kit","nature","outdoor","placeholder"]},{"id":"city-night","label":{"en":"City at night","fr":"Ville la nuit"},"tags":["city","environment","kit","night","outdoor","placeholder","urban"]},{"id":"cosy-living-room","label":{"en":"Cosy living room","fr":"Salon chaleureux"},"tags":["environment","home","indoor","interior","kit","placeholder","warm"]},{"id":"scifi-corridor","label":{"en":"Sci-fi corridor","fr":"Couloir de vaisseau"},"tags":["corridor","environment","indoor","kit","night","placeholder","science-fiction"]},{"id":"beach-sunset","label":{"en":"Beach at sunset","fr":"Plage au coucher du soleil"},"tags":["beach","environment","kit","nature","outdoor","placeholder","sunset"]},{"id":"abstract-aurora","label":{"en":"Abstract aurora","fr":"Abstrait, aurore"},"tags":["abstract","environment","gradient","kit","neutral","placeholder"]},{"id":"mountain-lake","label":{"en":"Mountain lake at dawn","fr":"Lac de montagne à l'aube"},"tags":["dawn","environment","kit","lake","mountain","nature","outdoor","placeholder"]},{"id":"cafe","label":{"en":"Café","fr":"Café"},"tags":["cafe","environment","indoor","kit","placeholder","urban","warm"]}],"voices":[{"id":"calm-low-masculine","label":{"en":"Calm, low, masculine (40s)","fr":"Calme, grave, masculine (40 ans)"},"kit":{"kind":"described","rendered":false,"note":{"en":"Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.","fr":"Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."},"sample_text":{"en":"Hello, nice to meet you. Take your time: I'm listening.","fr":"Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."},"tags":["adult","masculine","calm"],"license":"CC0-1.0"},"canonical":{"gender_presentation":"masculine","age_perceived":"40s","accent":"","pitch":{"range":"low","f0_median_hz":110},"rate":"medium","loudness":"medium","timbre":["warm","round","steady"],"expressivity":"moderate"},"speech_style":{"register":"neutral","fillers":[],"laugh":"","pauses":"short"},"emotion_range":["neutral","joy","tenderness"],"samples":[]},{"id":"bright-mid-feminine","label":{"en":"Bright, medium, feminine (30s)","fr":"Claire, médium, féminine (30 ans)"},"kit":{"kind":"described","rendered":false,"note":{"en":"Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.","fr":"Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."},"sample_text":{"en":"Hello, nice to meet you. Take your time: I'm listening.","fr":"Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."},"tags":["adult","feminine","bright"],"license":"CC0-1.0"},"canonical":{"gender_presentation":"feminine","age_perceived":"30s","accent":"","pitch":{"range":"medium","f0_median_hz":205},"rate":"medium-fast","loudness":"medium","timbre":["clear","bright","smooth"],"expressivity":"expressive"},"speech_style":{"register":"neutral","fillers":[],"laugh":"","pauses":"short"},"emotion_range":["neutral","joy","surprise"],"samples":[]},{"id":"soft-androgynous","label":{"en":"Soft, androgynous (20s)","fr":"Douce, androgyne (20 ans)"},"kit":{"kind":"described","rendered":false,"note":{"en":"Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.","fr":"Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."},"sample_text":{"en":"Hello, nice to meet you. Take your time: I'm listening.","fr":"Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."},"tags":["adult","androgynous","soft"],"license":"CC0-1.0"},"canonical":{"gender_presentation":"androgynous","age_perceived":"20s","accent":"","pitch":{"range":"medium","f0_median_hz":160},"rate":"slow-medium","loudness":"soft","timbre":["breathy","soft","light"],"expressivity":"moderate"},"speech_style":{"register":"neutral","fillers":[],"laugh":"","pauses":"short"},"emotion_range":["neutral","tenderness","sadness"],"samples":[]},{"id":"warm-elder-feminine","label":{"en":"Warm elder, feminine (70s)","fr":"Aînée chaleureuse, féminine (70 ans)"},"kit":{"kind":"described","rendered":false,"note":{"en":"Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.","fr":"Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."},"sample_text":{"en":"Hello, nice to meet you. Take your time: I'm listening.","fr":"Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."},"tags":["adult","elder","feminine","warm"],"license":"CC0-1.0"},"canonical":{"gender_presentation":"feminine","age_perceived":"elderly","accent":"","pitch":{"range":"medium","f0_median_hz":175},"rate":"slow","loudness":"soft","timbre":["warm","husky","gentle"],"expressivity":"expressive"},"speech_style":{"register":"neutral","fillers":[],"laugh":"","pauses":"short"},"emotion_range":["neutral","tenderness","joy"],"samples":[]},{"id":"gravel-elder-masculine","label":{"en":"Gravelly elder, masculine (70s)","fr":"Aîné rocailleux, masculin (70 ans)"},"kit":{"kind":"described","rendered":false,"note":{"en":"Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.","fr":"Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."},"sample_text":{"en":"Hello, nice to meet you. Take your time: I'm listening.","fr":"Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."},"tags":["adult","elder","masculine","gravel"],"license":"CC0-1.0"},"canonical":{"gender_presentation":"masculine","age_perceived":"elderly","accent":"","pitch":{"range":"very-low","f0_median_hz":95},"rate":"slow","loudness":"medium","timbre":["gravelly","deep","dry"],"expressivity":"moderate"},"speech_style":{"register":"neutral","fillers":[],"laugh":"","pauses":"short"},"emotion_range":["neutral","anger","joy"],"samples":[]},{"id":"neutral-synthetic","label":{"en":"Neutral synthetic (robot)","fr":"Synthétique neutre (robot)"},"kit":{"kind":"described","rendered":false,"note":{"en":"Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.","fr":"Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."},"sample_text":{"en":"Hello, nice to meet you. Take your time: I'm listening.","fr":"Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."},"tags":["mechanical","robot","nonhuman"],"license":"CC0-1.0"},"canonical":{"gender_presentation":"nonhuman","age_perceived":"ageless","accent":"","pitch":{"range":"medium","f0_median_hz":140},"rate":"medium","loudness":"medium","timbre":["metallic","even","clean"],"expressivity":"flat"},"speech_style":{"register":"neutral","fillers":[],"laugh":"","pauses":"short"},"emotion_range":["neutral"],"samples":[]},{"id":"airy-spirit","label":{"en":"Airy, ethereal (spirit, agent)","fr":"Aérienne, éthérée (esprit, agent)"},"kit":{"kind":"described","rendered":false,"note":{"en":"Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.","fr":"Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."},"sample_text":{"en":"Hello, nice to meet you. Take your time: I'm listening.","fr":"Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."},"tags":["other","agent","nonhuman"],"license":"CC0-1.0"},"canonical":{"gender_presentation":"nonhuman","age_perceived":"ageless","accent":"","pitch":{"range":"high","f0_median_hz":330},"rate":"slow-medium","loudness":"soft","timbre":["airy","shimmering","layered"],"expressivity":"theatrical"},"speech_style":{"register":"neutral","fillers":[],"laugh":"","pauses":"short"},"emotion_range":["neutral","tenderness","surprise"],"samples":[]},{"id":"growl-creature","label":{"en":"Low growl, creature","fr":"Grondement grave, créature"},"kit":{"kind":"described","rendered":false,"note":{"en":"Description only: no audio file is shipped. Render it with your own TTS from `sample_text`, then add the audio as a voice sample.","fr":"Description seule : aucun fichier audio n'est fourni. Rendez-la avec votre propre synthèse vocale à partir de `sample_text`, puis ajoutez l'audio comme échantillon de voix."},"sample_text":{"en":"Hello, nice to meet you. Take your time: I'm listening.","fr":"Bonjour, ravi de vous rencontrer. Prenez votre temps : je vous écoute."},"tags":["quadruped","creature","nonhuman"],"license":"CC0-1.0"},"canonical":{"gender_presentation":"nonhuman","age_perceived":"ageless","accent":"","pitch":{"range":"very-low","f0_median_hz":70},"rate":"slow","loudness":"loud","timbre":["growly","rumbling","rough"],"expressivity":"theatrical"},"speech_style":{"register":"neutral","fillers":[],"laugh":"","pauses":"short"},"emotion_range":["neutral","anger","joy"],"samples":[]}]};
 /* </inline:kit> */
@@ -2898,7 +4314,10 @@ async function planHardRules(withImage){const out=[];let m;try{m=(await assemble
   if(work){const mod=(((m.identities||{})[did]||{}).rights||{}).permissions?.modification||((m.rights||{}).permissions||{}).modification;
     if(!PLAN_MOD.includes(mod))out.push({rule:3,msg:t("Personnage sous licence (« {w} ») : la licence ne permet pas de le modifier ni de l'exporter (droit « modification » à l'étape Droits)").replace("{w}",work.trim())})}
   return out}
-function planCardFace(){const r=resolved(S.defaultPreset);const f=first(r,"appearance","face");for(const id of f?.images||[]){const a=S.assets.find(x=>x.id===id);if(a&&a.subject==="head"&&a.angle==="front")return {asset:a,variant:f}}return null}
+function planCardFace(){const r=resolved(S.defaultPreset);const f=first(r,"appearance","face");for(const id of f?.images||[]){const a=S.assets.find(x=>x.id===id);if(a&&a.subject==="head"&&a.angle==="front")return {asset:a,variant:f}}
+  const pi=typeof primaryImage==="function"?primaryImage(S.defaultPreset):null;const pid_=pi&&(typeof pi==="string"?pi:pi.id);const a=pid_&&S.assets.find(x=>x.id===pid_);if(a&&String(a.mediaType||"").startsWith("image/")){const v=(r.appearance||[]).find(x=>(x.images||[]).includes(a.id))||{kind:""};return {asset:a,variant:v}}return null}   /* no front head view: the preset's primary image, as cof export --format png (CB-25) */
+async function exportSource(){const {manifest,entries}=await assemble(null);const map=new Map(entries.map(e=>[e.name,e.data]));const dec=new TextDecoder();
+  const read=p=>{const d=map.get(p);if(!d)return null;try{return JSON.parse(dec.decode(d))}catch(e){return null}};return {m:manifest,read,pid:manifest.default_preset||Object.keys(manifest.presets||{})[0]}}   /* the file as Construire would write it, read by cofsoul.js */
 function assetIntimate(id){for(const e of Object.values(S.elements))for(const v of Object.values(e.variants||{}))if((v.kind==="intimate"||v.nudity===true)&&assetIdsOf(v).includes(id))return true;return false}
 /* kind: "cof" (Construire), "player" (« Ouvrir dans le player »), "part" (a character, preset or tag exported as a .cof), "png", "soul" */
 async function writePlan(kind){const P={kind,items:[],lines:[],blocks:[],contains:""};const mem=Object.values(S.memories||{}),psy=Object.values(S.psyche||{});
@@ -2917,13 +4336,21 @@ async function writePlan(kind){const P={kind,items:[],lines:[],blocks:[],contain
       if(kind!=="player")for(const b of hr.filter(b=>b.rule===2))P.lines.push("⚠ "+b.msg+" — "+t("ce .cof reste possible pour un usage personnel, mais le personnage ne pourra être ni joué ni exporté."))}
     P.contains=kind==="part"?t("Un .cof avec les presets choisis, les éléments qu'ils utilisent, leurs fichiers, les souvenirs et la psyché, et les droits du personnage."):t("Le .cof complet : le personnage, ses éléments et leurs fichiers, ses souvenirs, sa psyché, ses presets et ses droits.")}
   else{const face=planCardFace();const intimate=!!(face&&(face.variant.kind==="intimate"||face.variant.nudity===true||assetIntimate(face.asset.id)));
-    if(kind==="png"){let conv=false;const pe=first(resolved(S.defaultPreset),"personality");if(pe&&pe.kind==="card"){const a=JSON.stringify(withExportKeep({personal:true},()=>buildCard(pe,"x"))),b=JSON.stringify(withExportKeep({personal:false},()=>buildCard(pe,"x")));conv=a!==b}
-      P.items.push({id:"personal",n:conv?1:0,label:t("Conversations embarquées dans la carte importée (données d'un utilisateur)"),count:"",kept:false,adj:true})}
-    P.items.push({id:"intimate",n:intimate?1:0,label:t("Portrait tiré d'une déclinaison intime ou nue"),count:"",kept:false,adj:!minor,block:minor?t("Règle dure : jamais de nudité ni de contenu intime avec un personnage mineur ou d'âge inconnu."):"",note:t("Retiré : remplacé par un fond neutre.")});
-    P.lines.push(t("Souvenirs et psyché ne sont pas dans ce format : rien de personnel, de secret ni de dangereux n'en sort."));
+    /* the psyche, as `cof export --format png|soul` (H5-09; tools/shared/cofsoul.js = convert.preset_card / export_soul): « Qui elle est »
+       rendered from the preset's nodes — personal, dangerous and secret nodes left out unless ticked, inappropriate ones never for a minor
+       or an unknown age; an embedded conversation never leaves with a card */
+    {const X=await exportSource();const pc=COFSOUL.psycheCounts(X.m,X.read,X.pid);P._x=X;
+      P.items.push({id:"personal",n:pc.personal,label:t("Nœuds de psyché personnels (données d'un utilisateur)"),count:String(pc.personal),kept:false,adj:true,note:t("laissés de côté, comme cof export sans --keep-personal")});
+      P.items.push({id:"dangerous",n:pc.dangerous,label:t("Nœuds de psyché dangereux"),count:String(pc.dangerous),kept:false,adj:true,note:t("laissés de côté, comme cof export sans --keep-dangerous")});
+      P.items.push({id:"secret",n:pc.secret,label:t("Nœuds de psyché secrets"),count:String(pc.secret),kept:false,adj:true,note:t("laissés de côté (une ligne dit qu'il y a des choses qu'elle ne dit pas), comme cof export sans --keep-secrets")});
+      if(pc.inappropriate)P.lines.push(t("{n} nœud(s) de psyché « inapproprié » laissé(s) de côté : preset mineur ou d'âge inconnu, jamais.").replace("{n}",pc.inappropriate));
+      if(pc.nodes)P.lines.push(kind==="png"?t("La psyché du preset est ajoutée à la carte : la section « Qui elle est » à la suite du champ personnalité (jamais à sa place), et sa trace dans extensions.cof — comme cof export --format png."):t("La psyché du preset est rendue dans SOUL.md (section « Qui elle est »), comme cof export --format soul."));
+      if(kind==="png"){const pe=first(resolved(S.defaultPreset),"personality");if(pe&&pe.kind==="card"){const a=JSON.stringify(withExportKeep({personal:true},()=>buildCard(pe,"x"))),b=JSON.stringify(withExportKeep({personal:false},()=>buildCard(pe,"x")));if(a!==b)P.lines.push(t("Une conversation embarquée dans la carte importée (données d'un utilisateur) n'en sort jamais."))}}}
+    if(kind==="png")P.items.push({id:"intimate",n:intimate?1:0,label:t("Portrait tiré d'une déclinaison intime ou nue"),count:"",kept:false,adj:!minor,block:minor?t("Règle dure : jamais de nudité ni de contenu intime avec un personnage mineur ou d'âge inconnu."):"",note:t("Retiré : remplacé par un fond neutre.")});
+    P.lines.push(t("Les souvenirs ne sont pas dans ce format."));
     P.blocks=await planHardRules(kind==="png"&&!!face);P.lines.push(...(P.blocks.warns||[]));
-    const pngC=w=>t("Une carte de personnage PNG (Character Card V3) : la fiche du preset par défaut (description, personnalité, scénario, premier message…) et {p}.").replace("{p}",w?t("son portrait de face"):t("un fond neutre"));if(kind==="png"&&face&&intimate)P.containsNoIntimate=pngC(false);
-    P.contains=kind==="png"?pngC(!!face):t("SOUL.md (qui est le personnage, comment il parle) et IDENTITY.md (nom, résumé, langue, avatar), depuis le preset par défaut.")}
+    const pngC=w=>t("Une carte de personnage PNG (Character Card V3) : la fiche du preset par défaut (description, personnalité suivie de « Qui elle est », scénario, premier message…) et {p}.").replace("{p}",w?t("son portrait de face"):t("un fond neutre"));if(kind==="png"&&face&&intimate)P.containsNoIntimate=pngC(false);
+    P.contains=kind==="png"?pngC(!!face):t("SOUL.md (qui est le personnage, comment il parle, sa psyché) et IDENTITY.md (nom, surnoms, genre, résumé, avatar), depuis le preset par défaut — le même texte que cof export --format soul.")}
   P.items=P.items.filter(x=>x.n>0);return P}
 function withExportKeep(k,fn){const prev=S._exportKeep;S._exportKeep=k;try{return fn()}finally{S._exportKeep=prev}}
 function planHtml(P){const head={cof:"Avant de construire, voici ce qui sera réduit ou retiré :",player:"Avant d'ouvrir dans le player, voici ce qui sera réduit ou retiré :",part:"Avant d'exporter, voici ce qui sera réduit ou retiré :",png:"Avant d'exporter, voici ce qui sera retiré ou gardé :",soul:"Avant d'exporter, voici ce qui sera retiré ou gardé :"}[P.kind];
@@ -2999,13 +4426,14 @@ async function importPresetInto(file,target){const {m,files}=await readCof(file)
   await withBusy(t("Import en cours…"),"",async()=>loadManifest(m2,files,{merge:true}));S.curId=target;go("presets");
   $("#buildLog").textContent=`${t("Preset importé dans")} « ${T.name||target} » — ${t("vérifiez sa cohérence avec le reste du personnage, puis lancez les contrôles.")}`}
 $("#btnManifest").onclick=async()=>{const {manifest}=await assemble(null);const pv=$("#manifestView");pv.style.display=pv.style.display==="none"?"block":"none";pv.textContent=JSON.stringify(manifest,null,2)};
-$("#btnExportPng").onclick=async()=>{const r=resolved(S.defaultPreset);const pe=first(r,"personality");if(!pe||pe.kind!=="card"){alert(t("Le preset par défaut n'a pas de fiche de personnalité (carte)."));return}
-  const c=await confirmWrite("png");if(!c)return;const I=S.identities[S.defaultIdentity];const card=withExportKeep({personal:!!c.keep.personal},()=>buildCard(pe,I.name||"Unnamed"));
+$("#btnExportPng").onclick=async()=>{
+  const c=await confirmWrite("png");if(!c)return;const I=S.identities[S.defaultIdentity];const X=await exportSource();let card;
+  try{card=COFSOUL.presetCard(X.m,X.read,X.pid,{keepPersonal:!!c.keep.personal,keepDangerous:!!c.keep.dangerous,keepSecrets:!!c.keep.secret}).card}catch(e){alert(String(e.message||e));return}   /* = cof export --format png (H5-09) */
   const face=planCardFace();const useFace=face&&!(c.keep.intimate===false&&("intimate" in c.keep));const png=await toPng1024(useFace?S.files.get(face.asset.path):null);
   download(writeCardToPng(new Uint8Array(await png.arrayBuffer()),card),slug(I.name||"card")+".png");$("#buildLog").textContent=t("Carte de personnage exportée")+" : "+slug(I.name||"card")+".png"};
-$("#btnExportSoul").onclick=async()=>{const cw=await confirmWrite("soul");if(!cw)return;const r=resolved(S.defaultPreset);const pe=first(r,"personality")||{card:{}};const c=pe.card||{};const I=S.identities[S.defaultIdentity]||{};const lines=[`# SOUL.md — ${I.name}`,""];if(c.personality||pe.text)lines.push("## Voice & stance",c.personality||pe.text,"");if(c.behavior)lines.push("## Habits",...c.behavior.split("\n").filter(Boolean).map(b=>"- "+b),"");if(c.values)lines.push("## Values",...c.values.split(",").map(v=>"- "+v.trim()),"");if(c.goals)lines.push("## Goals",...c.goals.split("\n").filter(Boolean).map(b=>"- "+b),"");if(c.fears)lines.push("## Fears",...c.fears.split("\n").filter(Boolean).map(b=>"- "+b),"");if(c.system_prompt)lines.push("## Boundaries",c.system_prompt,"");if(S.perms.aiDisclosure)lines.push("## Disclosure","I am a synthetic character. I say so when asked.","");
-  const f=first(r,"appearance","face");const id=[`- Name: ${I.name}`,`- Creature: ${I.species||I.morph||"human"}`,`- Vibe: ${I.summary||""}`,`- Emoji: 🙂`,`- Avatar: `+((f?.images?.[0]&&!(cw.keep.intimate===false&&(f.nudity===true||assetIntimate(f.images[0]))))?S.assets.find(a=>a.id===f.images[0])?.path||"":""),""].join("\n");
-  download(new Blob([lines.join("\n")],{type:"text/markdown"}),"SOUL.md");download(new Blob([id],{type:"text/markdown"}),"IDENTITY.md");$("#buildLog").textContent=t("SOUL.md et IDENTITY.md exportés")};
+$("#btnExportSoul").onclick=async()=>{const cw=await confirmWrite("soul");if(!cw)return;const X=await exportSource();   /* = cof export --format soul (tools/shared/cofsoul.js) */
+  const o=COFSOUL.exportSoul(X.m,X.read,X.pid,{keepPersonal:!!cw.keep.personal,keepDangerous:!!cw.keep.dangerous,keepSecrets:!!cw.keep.secret});
+  download(new Blob([o.soul],{type:"text/markdown"}),"SOUL.md");download(new Blob([o.identity],{type:"text/markdown"}),"IDENTITY.md");$("#buildLog").textContent=t("SOUL.md et IDENTITY.md exportés")};
 async function toPng1024(blob){const cv=document.createElement("canvas");cv.width=cv.height=1024;const ctx=cv.getContext("2d");ctx.fillStyle="#404048";ctx.fillRect(0,0,1024,1024);if(blob){const img=await createImageBitmap(blob);const s=Math.min(1024/img.width,1024/img.height);const w=img.width*s,h=img.height*s;ctx.fillStyle="#fff";ctx.fillRect(0,0,1024,1024);ctx.drawImage(img,(1024-w)/2,(1024-h)/2,w,h)}return new Promise(r=>cv.toBlob(r,"image/png"))}
 async function cannyPng(blob){const img=await createImageBitmap(blob);const w=img.width,h=img.height;const cv=document.createElement("canvas");cv.width=w;cv.height=h;const ctx=cv.getContext("2d");ctx.drawImage(img,0,0);const d=ctx.getImageData(0,0,w,h).data;const g=new Float32Array(w*h);for(let i=0;i<w*h;i++)g[i]=0.299*d[i*4]+0.587*d[i*4+1]+0.114*d[i*4+2];
   const bl=new Float32Array(w*h);for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){let s=0;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)s+=g[(y+j)*w+x+i]*((i===0&&j===0)?4:(i===0||j===0)?2:1);bl[y*w+x]=s/16}
@@ -4127,6 +5555,12 @@ function agelessTexts(iid){const out=[];for(const v of Object.values(S.elements.
   const I=S.identities[iid||S.defaultIdentity]||{};for(const k of ["name","nickname","summary"])if(typeof I[k]==="string")out.push(I[k]);return out}
 function agelessRefusal(iid,low){if(low!==null&&low!==undefined&&!isNaN(low)&&low<ADULT)return ageFmt("une déclinaison de ce preset montre {a} ans : l'âge le plus bas l'emporte",{a:low});
   const sig=COFAGE.textsSignals(agelessTexts(iid));return sig.length?ageFmt("le texte du personnage suggère un mineur ({s} ; détection au mieux)",{s:COFAGE.signalLine(sig)}):null}
+/* the exports' psyche lines (B3, = cof export --format png | soul) */
+Object.assign(I18N.en,{"Nœuds de psyché personnels (données d'un utilisateur)": "Personal psyche nodes (a user's data)", "laissés de côté, comme cof export sans --keep-personal": "left out, as cof export without --keep-personal", "Nœuds de psyché dangereux": "Dangerous psyche nodes", "laissés de côté, comme cof export sans --keep-dangerous": "left out, as cof export without --keep-dangerous", "Nœuds de psyché secrets": "Secret psyche nodes", "laissés de côté (une ligne dit qu'il y a des choses qu'elle ne dit pas), comme cof export sans --keep-secrets": "left out (one line says there are things she does not tell), as cof export without --keep-secrets", "{n} nœud(s) de psyché « inapproprié » laissé(s) de côté : preset mineur ou d'âge inconnu, jamais.": "{n} « inappropriate » psyche node(s) left out: a minor or unknown-age preset, never.", "La psyché du preset est ajoutée à la carte : la section « Qui elle est » à la suite du champ personnalité (jamais à sa place), et sa trace dans extensions.cof — comme cof export --format png.": "The preset's psyche is added to the card: the « Who she is » section after the personality field (never in its place), and its trace in extensions.cof — as cof export --format png.", "La psyché du preset est rendue dans SOUL.md (section « Qui elle est »), comme cof export --format soul.": "The preset's psyche is rendered in SOUL.md (« Who she is » section), as cof export --format soul.", "Une conversation embarquée dans la carte importée (données d'un utilisateur) n'en sort jamais.": "A conversation embedded in the imported card (a user's data) never leaves with it.", "Les souvenirs ne sont pas dans ce format.": "Memories are not in this format.", "Une carte de personnage PNG (Character Card V3) : la fiche du preset par défaut (description, personnalité suivie de « Qui elle est », scénario, premier message…) et {p}.": "A PNG character card (Character Card V3): the default preset's sheet (description, personality followed by « Who she is », scenario, first message…) and {p}.", "SOUL.md (qui est le personnage, comment il parle, sa psyché) et IDENTITY.md (nom, surnoms, genre, résumé, avatar), depuis le preset par défaut — le même texte que cof export --format soul.": "SOUL.md (who the character is, how it speaks, its psyche) and IDENTITY.md (name, nicknames, gender, summary, avatar), from the default preset — the same text as cof export --format soul."});
+Object.assign(I18N.de,{"Nœuds de psyché personnels (données d'un utilisateur)": "Persönliche Psyche-Knoten (Daten eines Nutzers)", "laissés de côté, comme cof export sans --keep-personal": "weggelassen, wie cof export ohne --keep-personal", "Nœuds de psyché dangereux": "Gefährliche Psyche-Knoten", "laissés de côté, comme cof export sans --keep-dangerous": "weggelassen, wie cof export ohne --keep-dangerous", "Nœuds de psyché secrets": "Geheime Psyche-Knoten", "laissés de côté (une ligne dit qu'il y a des choses qu'elle ne dit pas), comme cof export sans --keep-secrets": "weggelassen (eine Zeile sagt, dass es Dinge gibt, die sie nicht erzählt), wie cof export ohne --keep-secrets", "{n} nœud(s) de psyché « inapproprié » laissé(s) de côté : preset mineur ou d'âge inconnu, jamais.": "{n} « unangemessene » Psyche-Knoten weggelassen: Preset minderjährig oder unbekannten Alters, niemals.", "La psyché du preset est ajoutée à la carte : la section « Qui elle est » à la suite du champ personnalité (jamais à sa place), et sa trace dans extensions.cof — comme cof export --format png.": "Die Psyche des Presets wird der Karte hinzugefügt: der Abschnitt « Wer sie ist » nach dem Persönlichkeitsfeld (nie an seiner Stelle) und seine Spur in extensions.cof — wie cof export --format png.", "La psyché du preset est rendue dans SOUL.md (section « Qui elle est »), comme cof export --format soul.": "Die Psyche des Presets wird in SOUL.md dargestellt (Abschnitt « Wer sie ist »), wie cof export --format soul.", "Une conversation embarquée dans la carte importée (données d'un utilisateur) n'en sort jamais.": "Ein in die importierte Karte eingebettetes Gespräch (Daten eines Nutzers) verlässt sie nie.", "Les souvenirs ne sont pas dans ce format.": "Erinnerungen sind in diesem Format nicht enthalten.", "Une carte de personnage PNG (Character Card V3) : la fiche du preset par défaut (description, personnalité suivie de « Qui elle est », scénario, premier message…) et {p}.": "Eine PNG-Figurenkarte (Character Card V3): das Blatt des Standard-Presets (Beschreibung, Persönlichkeit gefolgt von « Wer sie ist », Szenario, erste Nachricht…) und {p}.", "SOUL.md (qui est le personnage, comment il parle, sa psyché) et IDENTITY.md (nom, surnoms, genre, résumé, avatar), depuis le preset par défaut — le même texte que cof export --format soul.": "SOUL.md (wer die Figur ist, wie sie spricht, ihre Psyche) und IDENTITY.md (Name, Spitznamen, Geschlecht, Zusammenfassung, Avatar) aus dem Standard-Preset — derselbe Text wie cof export --format soul."});
+Object.assign(I18N.es,{"Nœuds de psyché personnels (données d'un utilisateur)": "Nodos de psique personales (datos de un usuario)", "laissés de côté, comme cof export sans --keep-personal": "omitidos, como cof export sin --keep-personal", "Nœuds de psyché dangereux": "Nodos de psique peligrosos", "laissés de côté, comme cof export sans --keep-dangerous": "omitidos, como cof export sin --keep-dangerous", "Nœuds de psyché secrets": "Nodos de psique secretos", "laissés de côté (une ligne dit qu'il y a des choses qu'elle ne dit pas), comme cof export sans --keep-secrets": "omitidos (una línea dice que hay cosas que no cuenta), como cof export sin --keep-secrets", "{n} nœud(s) de psyché « inapproprié » laissé(s) de côté : preset mineur ou d'âge inconnu, jamais.": "{n} nodo(s) de psique « inapropiado(s) » omitido(s): preset menor o de edad desconocida, nunca.", "La psyché du preset est ajoutée à la carte : la section « Qui elle est » à la suite du champ personnalité (jamais à sa place), et sa trace dans extensions.cof — comme cof export --format png.": "La psique del preset se añade a la tarjeta: la sección « Quién es ella » tras el campo personalidad (nunca en su lugar), y su rastro en extensions.cof — como cof export --format png.", "La psyché du preset est rendue dans SOUL.md (section « Qui elle est »), comme cof export --format soul.": "La psique del preset se representa en SOUL.md (sección « Quién es ella »), como cof export --format soul.", "Une conversation embarquée dans la carte importée (données d'un utilisateur) n'en sort jamais.": "Una conversación incrustada en la tarjeta importada (datos de un usuario) nunca sale con ella.", "Les souvenirs ne sont pas dans ce format.": "Los recuerdos no están en este formato.", "Une carte de personnage PNG (Character Card V3) : la fiche du preset par défaut (description, personnalité suivie de « Qui elle est », scénario, premier message…) et {p}.": "Una tarjeta de personaje PNG (Character Card V3): la ficha del preset por defecto (descripción, personalidad seguida de « Quién es ella », escenario, primer mensaje…) y {p}.", "SOUL.md (qui est le personnage, comment il parle, sa psyché) et IDENTITY.md (nom, surnoms, genre, résumé, avatar), depuis le preset par défaut — le même texte que cof export --format soul.": "SOUL.md (quién es el personaje, cómo habla, su psique) e IDENTITY.md (nombre, apodos, género, resumen, avatar), desde el preset por defecto — el mismo texto que cof export --format soul."});
+Object.assign(I18N.zh,{"Nœuds de psyché personnels (données d'un utilisateur)": "个人心理节点（某位用户的数据）", "laissés de côté, comme cof export sans --keep-personal": "已略去，与不带 --keep-personal 的 cof export 相同", "Nœuds de psyché dangereux": "危险的心理节点", "laissés de côté, comme cof export sans --keep-dangerous": "已略去，与不带 --keep-dangerous 的 cof export 相同", "Nœuds de psyché secrets": "秘密的心理节点", "laissés de côté (une ligne dit qu'il y a des choses qu'elle ne dit pas), comme cof export sans --keep-secrets": "已略去（一行说明有些事她不会说），与不带 --keep-secrets 的 cof export 相同", "{n} nœud(s) de psyché « inapproprié » laissé(s) de côté : preset mineur ou d'âge inconnu, jamais.": "已略去 {n} 个「不当」心理节点：未成年或年龄不明的预设，绝不包含。", "La psyché du preset est ajoutée à la carte : la section « Qui elle est » à la suite du champ personnalité (jamais à sa place), et sa trace dans extensions.cof — comme cof export --format png.": "预设的心理会加入角色卡：「她是谁」一节附在性格字段之后（绝不替换它），并在 extensions.cof 中留下记录——与 cof export --format png 相同。", "La psyché du preset est rendue dans SOUL.md (section « Qui elle est »), comme cof export --format soul.": "预设的心理写入 SOUL.md（「她是谁」一节），与 cof export --format soul 相同。", "Une conversation embarquée dans la carte importée (données d'un utilisateur) n'en sort jamais.": "嵌入在导入角色卡中的对话（某位用户的数据）绝不会随之导出。", "Les souvenirs ne sont pas dans ce format.": "此格式不包含记忆。", "Une carte de personnage PNG (Character Card V3) : la fiche du preset par défaut (description, personnalité suivie de « Qui elle est », scénario, premier message…) et {p}.": "一张 PNG 角色卡（Character Card V3）：默认预设的资料（描述、性格及其后的「她是谁」、场景、第一条消息…）以及{p}。", "SOUL.md (qui est le personnage, comment il parle, sa psyché) et IDENTITY.md (nom, surnoms, genre, résumé, avatar), depuis le preset par défaut — le même texte que cof export --format soul.": "SOUL.md（角色是谁、如何说话、其心理）和 IDENTITY.md（名字、昵称、性别、简介、头像），来自默认预设——与 cof export --format soul 的文本相同。"});
+Object.assign(I18N.ja,{"Nœuds de psyché personnels (données d'un utilisateur)": "個人的な心理ノード（ユーザーのデータ）", "laissés de côté, comme cof export sans --keep-personal": "除外します（--keep-personal なしの cof export と同じ）", "Nœuds de psyché dangereux": "危険な心理ノード", "laissés de côté, comme cof export sans --keep-dangerous": "除外します（--keep-dangerous なしの cof export と同じ）", "Nœuds de psyché secrets": "秘密の心理ノード", "laissés de côté (une ligne dit qu'il y a des choses qu'elle ne dit pas), comme cof export sans --keep-secrets": "除外します（話さないことがあると一行で示します。--keep-secrets なしの cof export と同じ）", "{n} nœud(s) de psyché « inapproprié » laissé(s) de côté : preset mineur ou d'âge inconnu, jamais.": "「不適切」な心理ノード {n} 件を除外：未成年または年齢不明のプリセットでは決して含めません。", "La psyché du preset est ajoutée à la carte : la section « Qui elle est » à la suite du champ personnalité (jamais à sa place), et sa trace dans extensions.cof — comme cof export --format png.": "プリセットの心理をカードに加えます：「彼女という人」の節を性格欄の後に（置き換えはしません）、その記録を extensions.cof に — cof export --format png と同じです。", "La psyché du preset est rendue dans SOUL.md (section « Qui elle est »), comme cof export --format soul.": "プリセットの心理を SOUL.md に書き出します（「彼女という人」の節）。cof export --format soul と同じです。", "Une conversation embarquée dans la carte importée (données d'un utilisateur) n'en sort jamais.": "取り込んだカードに埋め込まれた会話（ユーザーのデータ）は決して書き出しません。", "Les souvenirs ne sont pas dans ce format.": "この形式には記憶は含まれません。", "Une carte de personnage PNG (Character Card V3) : la fiche du preset par défaut (description, personnalité suivie de « Qui elle est », scénario, premier message…) et {p}.": "PNG キャラクターカード（Character Card V3）：既定プリセットのシート（説明、性格とそれに続く「彼女という人」、シナリオ、最初のメッセージ…）と{p}。", "SOUL.md (qui est le personnage, comment il parle, sa psyché) et IDENTITY.md (nom, surnoms, genre, résumé, avatar), depuis le preset par défaut — le même texte que cof export --format soul.": "SOUL.md（キャラクターが誰で、どう話すか、その心理）と IDENTITY.md（名前、愛称、性別、要約、アバター）を既定プリセットから — cof export --format soul と同じテキストです。"});
 (function agelessInstall(){document.head.insertAdjacentHTML("beforeend",`<style>.agelessbox{display:inline-flex;align-items:center;gap:5px;margin:4px 0 0;font-size:12px;font-weight:normal;color:var(--muted)}.agelessbox input{width:auto;margin:0}</style>`);
   Object.assign(I18N.en,{"Adulte, sans âge précis": "Adult, no specific age", "adulte (âge non précisé)": "adult (age not stated)", "Pour un personnage adulte dont l'âge n'est pas donné (une créature sans âge, une IA, une carte importée) : le fichier dit 18 ans au moins, les outils affichent « adulte (âge non précisé) ». Refusé si un indice de minorité existe ; un âge plus bas ailleurs l'emporte toujours. Détection au mieux : vous restez responsable.": "For an adult character whose age is not given (an ageless creature, an AI, an imported card): the file says 18 or more, the tools show « adult (age not stated) ». Refused when a minor signal exists; a lower age elsewhere always wins. Best-effort detection: you remain responsible.", "« Adulte, sans âge précis » refusé : {why} — indiquez un âge explicite.": "« Adult, no specific age » refused: {why} — give an explicit age.", "une déclinaison de ce preset montre {a} ans : l'âge le plus bas l'emporte": "a variant of this preset shows age {a}: the lowest age wins", "le texte du personnage suggère un mineur ({s} ; détection au mieux)": "the character's text suggests a minor ({s}; best-effort detection)"});
   Object.assign(I18N.de,{"Adulte, sans âge précis": "Erwachsen, ohne genaues Alter", "adulte (âge non précisé)": "erwachsen (Alter nicht angegeben)", "Pour un personnage adulte dont l'âge n'est pas donné (une créature sans âge, une IA, une carte importée) : le fichier dit 18 ans au moins, les outils affichent « adulte (âge non précisé) ». Refusé si un indice de minorité existe ; un âge plus bas ailleurs l'emporte toujours. Détection au mieux : vous restez responsable.": "Für eine erwachsene Figur ohne angegebenes Alter (ein altersloses Wesen, eine KI, eine importierte Karte): Die Datei sagt 18 oder mehr, die Werkzeuge zeigen « erwachsen (Alter nicht angegeben) ». Abgelehnt, wenn ein Hinweis auf Minderjährigkeit besteht; ein niedrigeres Alter anderswo gilt immer. Bestmögliche Erkennung: Sie bleiben verantwortlich.", "« Adulte, sans âge précis » refusé : {why} — indiquez un âge explicite.": "« Erwachsen, ohne genaues Alter » abgelehnt: {why} — geben Sie ein ausdrückliches Alter an.", "une déclinaison de ce preset montre {a} ans : l'âge le plus bas l'emporte": "eine Variante dieses Presets zeigt {a} Jahre: das niedrigste Alter gilt", "le texte du personnage suggère un mineur ({s} ; détection au mieux)": "der Text der Figur deutet auf eine minderjährige Person hin ({s}; bestmögliche Erkennung)"});

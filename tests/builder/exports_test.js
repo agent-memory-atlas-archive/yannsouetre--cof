@@ -80,7 +80,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
 
   /* 4. SOUL.md and the PNG card */
   await p.evaluate(() => { window.__dl.length = 0; }); await p.click("#btnExportSoul"); await p.waitForSelector("#dlg.on [data-wcontains]");
-  d = await dlg(p); check(d.h === "Exporter SOUL.md + IDENTITY.md ?" && /SOUL\.md \(qui est le personnage/.test(d.contains) && /Souvenirs et psyché ne sont pas dans ce format/.test(d.body) && !d.blocks.length, "SOUL.md: the popup says what the files hold and that memories and psyche stay out");
+  d = await dlg(p); check(d.h === "Exporter SOUL.md + IDENTITY.md ?" && /SOUL\.md \(qui est le personnage/.test(d.contains) && /Les souvenirs ne sont pas dans ce format/.test(d.body) && /rendue dans SOUL\.md/.test(d.body) && !d.blocks.length, "SOUL.md: the popup says what the files hold, that the psyche is rendered (as cof export --format soul) and memories stay out");
   await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(300);
   check(await p.evaluate(() => window.__dl.filter(b => b.type === "text/markdown").length === 2), "confirmed: SOUL.md and IDENTITY.md written");
   /* a card preset with a front portrait flagged nudity (Clara has none: one is made from one of her images) */
