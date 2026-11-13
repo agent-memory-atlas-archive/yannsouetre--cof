@@ -11,6 +11,7 @@ import pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BLOCKS = ("zip", "png", "payloads", "selfdesc", "cai-core")
+INLINE = ("tools/shared/cofage.js",)
 
 
 def shared_blocks(builder: str) -> dict:
@@ -32,6 +33,10 @@ def render() -> str:
         if tpl.count(mark) != 1:
             sys.exit(f"template.html: marker {mark} must appear once")
         tpl = tpl.replace(mark, f"/* <shared:{name}> (from builder/index.html) */\n{body}/* </shared:{name}> */")
+    for rel in INLINE:                              # shared files of tools/shared (1.2.3: cofage.js, the ageless-adult helpers)
+        mark = f"/*@inline:{rel}@*/"
+        if tpl.count(mark) == 1:
+            tpl = tpl.replace(mark, f"/* <inline:{rel}> (copied by tools/import-page/gen.py — edit the source) */\n{(ROOT / rel).read_text('utf-8')}/* </inline:{rel}> */")
     left = re.findall(r"/\*@shared:[\w-]+@\*/", tpl)
     if left:
         sys.exit(f"template.html: unknown markers {left}")

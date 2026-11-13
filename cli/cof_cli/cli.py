@@ -417,6 +417,9 @@ def _declare_ageless(a, d: Path, existed: bool = False) -> str | None:
         for v in ((e or {}).get("variants") or {}).values():
             if isinstance(v, dict) and decl(v.get("age")):
                 v["age"][AGELESS_KEY] = True
+    for t_ in m.get("preset_tags") or []:                  # the explorer's age facet: « adult (age not stated) », never « 18 »
+        if isinstance(t_, dict) and t_.get("facet") == "age" and t_.get("id") == "age-18":
+            t_.update(id="adult", label="adult (age not stated)")
     mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
     return None
 

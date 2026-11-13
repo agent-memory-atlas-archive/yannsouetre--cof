@@ -188,6 +188,29 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await page.context().close();
   }
 
+  /* 4 bis. « Adulte, sans âge précis » (1.2.3, decision A of 13 Nov.): the avatar kept without a number, the marker written, the age
+     field reads « adulte (âge non précisé) »; refused when the card suggests a minor (best-effort detector, COFAGE) */
+  {
+    const page = await newPage("fr");
+    await drop(page, [path.join(FX, "wren.personatext.json")]);
+    await page.check("#adult"); await page.waitForTimeout(200);
+    const f = await page.evaluate(() => ({ dis: document.querySelector("#age").disabled, ph: document.querySelector("#age").placeholder, why: document.querySelector("#adultWhy").textContent }));
+    check(f.dis && f.ph === "adulte (âge non précisé)" && /détection au mieux/.test(f.why), "ageless box: the age field reads « adulte (âge non précisé) », the hint says best-effort " + JSON.stringify(f));
+    const d = await download(page, "#dlMine", "pt-adult.cof"); const m = JSON.parse(zread(d.out, "manifest.json"));
+    const AG = JSON.stringify({ value: 18, unit: "years", basis: "declared", ageless_adult: true });
+    check(validate(d.out).status === 0 && JSON.stringify(m.presets.default.age_override) === AG && JSON.stringify(m.elements.appearance.variants.f1.age) === AG, "the avatar kept, preset and face carry the ageless-adult marker, valid");
+    check((m.preset_tags || []).every(t => t.facet !== "age" || (t.id === "adult" && !/^18$/.test(t.label))), "the age facet says adult, never 18 " + JSON.stringify(m.preset_tags));
+    const langs = await page.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { document.querySelector("#lang").value = l; document.querySelector("#lang").dispatchEvent(new Event("change")); return document.querySelector('#ageBox [data-t="Adulte, sans âge précis"]').textContent; }));
+    check(new Set(langs).size === 5 && langs.every(x => !/Adulte, sans/.test(x)), "the box in five other languages: " + langs.join(" | "));
+    await page.evaluate(() => { const S = window.cofImport.ST; S.card = { spec: "chara_card_v2", data: { name: "Mia", description: "Mia is a schoolgirl.", personality: "", scenario: "", first_mes: "", mes_example: "" } }; });
+    await page.uncheck("#adult"); const msgs = []; page.on("dialog", x => { msgs.push(x.message()); x.accept().catch(() => {}); });
+    await page.evaluate(() => document.querySelector("#adult").click()); await page.waitForTimeout(200);
+    check(!(await page.isChecked("#adult")) && msgs.some(x => /schoolgirl/.test(x) && /(refused|refusé|abgelehnt|rechazado|拒)/.test(x)), "refused when the card suggests a minor: " + (msgs[0] || "(no dialog)"));
+    fs.rmSync(d.out, { force: true });
+    check(page.errors.length === 0, "no page error (" + page.errors.join(" | ") + ")");
+    await page.context().close();
+  }
+
   /* 5. your name, the content tick, a conversation without a card */
   {
     const page = await newPage("en");
