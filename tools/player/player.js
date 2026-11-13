@@ -922,6 +922,67 @@ Object.assign(I18N.ja, {
   modeHint: "透明：パネル「キャラクターの頭の中」を開き、記憶の画像を表示。没入：パネルを畳み、記憶の画像は「心の中」（キャラクターだけが見る）。",
   modeNoImg: "このモデルは画像を読みません。没入モードでは記憶の画像はオフのままです。",
 });
+/* real persons, three statuses (decision of 13 Nov. 2026): a public figure declared by the author plays after a confirmation */
+Object.assign(I18N.en, {
+  realNoConsent: "{name} is a real non-public person, and the file carries no consent that allows a conversational persona (scope “conversational-persona”). If the person is a public figure, only the author can declare it (builder, « Fictional? »).",
+  realMinor: "{name} is a real person under 18: a valid consent is always required, whatever the author declared.",
+  realPublicNote: "{name} is a real public person, as declared by the author (not verified): what you read is an embodiment — caricature, satire — not their own words.",
+  realPublicOk: "{name} is a real public person (declared by the author), with consent for a conversational persona: a synthetic persona, never the person.",
+  publicConfirm: "This character represents a real public person, declared by the author (no tool can verify it).\n\nWhat you will read is an embodiment — caricature, satire — and not their own words.",
+  publicYes: "Play it knowingly", publicDeclined: "Not played: you declined to play a real public person. Choose another preset or open another file.",
+  illuOffPublic: "Illustrate is off: {name} is a real public person, and a realistic image made from their likeness needs their consent (scope “likeness-image”) — a caricature in words is not one in pictures.",
+  statusLine: "Status: {s}", stPublic: "real public person (declared by the author, not verified)", stPrivate: "real non-public person", stMinor: "real person under 18",
+});
+Object.assign(I18N.fr, {
+  realNoConsent: "{name} est une personne réelle non publique, et le fichier ne porte aucun consentement qui autorise un persona conversationnel (portée « conversational-persona »). Si c'est une personne publique, seul l'auteur peut le déclarer (builder, « Fictif ? »).",
+  realMinor: "{name} est une personne réelle de moins de 18 ans : un consentement valable est toujours requis, quoi que l'auteur ait déclaré.",
+  realPublicNote: "{name} est une personne réelle publique, déclarée par l'auteur (non vérifié) : ce que vous lisez est une incarnation — caricature, satire — et pas ses propos.",
+  realPublicOk: "{name} est une personne réelle publique (déclarée par l'auteur), avec consentement pour un persona conversationnel : un persona synthétique, jamais la personne.",
+  publicConfirm: "Ce personnage représente une personne réelle publique, déclarée par l'auteur (aucun outil ne peut le vérifier).\n\nCe que vous lirez est une incarnation — caricature, satire — et pas ses propos.",
+  publicYes: "Jouer en connaissance de cause", publicDeclined: "Non joué : vous avez refusé d'incarner une personne réelle publique. Choisissez un autre preset ou ouvrez un autre fichier.",
+  illuOffPublic: "Illustrer est désactivé : {name} est une personne réelle publique, et une image réaliste faite à sa ressemblance demande son consentement (portée « likeness-image ») — une caricature en mots n'en est pas une en images.",
+  statusLine: "Statut : {s}", stPublic: "personne réelle publique (déclarée par l'auteur, non vérifié)", stPrivate: "personne réelle non publique", stMinor: "personne réelle de moins de 18 ans",
+});
+Object.assign(I18N.de, {
+  realNoConsent: "{name} ist eine reale, nicht öffentliche Person, und die Datei enthält keine Einwilligung, die eine Gesprächs-Persona erlaubt (Umfang „conversational-persona“). Ist die Person eine öffentliche Person, kann nur der Autor das angeben (Builder, „Fiktiv?“).",
+  realMinor: "{name} ist eine reale Person unter 18: Eine gültige Einwilligung ist immer nötig, was auch immer der Autor angegeben hat.",
+  realPublicNote: "{name} ist eine reale öffentliche Person, vom Autor so angegeben (nicht geprüft): Was Sie lesen, ist eine Verkörperung — Karikatur, Satire — und nicht ihre eigenen Worte.",
+  realPublicOk: "{name} ist eine reale öffentliche Person (vom Autor angegeben), mit Einwilligung für eine Gesprächs-Persona: eine synthetische Persona, nie die Person.",
+  publicConfirm: "Diese Figur stellt eine reale öffentliche Person dar, vom Autor so angegeben (kein Werkzeug kann das prüfen).\n\nWas Sie lesen werden, ist eine Verkörperung — Karikatur, Satire — und nicht ihre eigenen Worte.",
+  publicYes: "Bewusst spielen", publicDeclined: "Nicht gespielt: Sie haben abgelehnt, eine reale öffentliche Person zu verkörpern. Wählen Sie ein anderes Preset oder öffnen Sie eine andere Datei.",
+  illuOffPublic: "Illustrieren ist aus: {name} ist eine reale öffentliche Person, und ein realistisches Bild nach ihrem Aussehen braucht ihre Einwilligung (Umfang „likeness-image“) — eine Karikatur in Worten ist keine in Bildern.",
+  statusLine: "Status: {s}", stPublic: "reale öffentliche Person (vom Autor angegeben, nicht geprüft)", stPrivate: "reale, nicht öffentliche Person", stMinor: "reale Person unter 18",
+});
+Object.assign(I18N.es, {
+  realNoConsent: "{name} es una persona real no pública, y el archivo no incluye un consentimiento que permita un persona conversacional (ámbito «conversational-persona»). Si es una persona pública, solo el autor puede declararlo (builder, «¿Ficticio?»).",
+  realMinor: "{name} es una persona real menor de 18 años: siempre hace falta un consentimiento válido, declare lo que declare el autor.",
+  realPublicNote: "{name} es una persona real pública, declarada por el autor (no verificado): lo que lees es una encarnación — caricatura, sátira — y no sus palabras.",
+  realPublicOk: "{name} es una persona real pública (declarada por el autor), con consentimiento para un persona conversacional: un persona sintético, nunca la persona.",
+  publicConfirm: "Este personaje representa a una persona real pública, declarada por el autor (ninguna herramienta puede verificarlo).\n\nLo que leerás es una encarnación — caricatura, sátira — y no sus palabras.",
+  publicYes: "Jugar con conocimiento de causa", publicDeclined: "No se juega: has rechazado encarnar a una persona real pública. Elige otro preset o abre otro archivo.",
+  illuOffPublic: "Ilustrar está desactivado: {name} es una persona real pública, y una imagen realista hecha a su semejanza requiere su consentimiento (ámbito «likeness-image»): una caricatura en palabras no lo es en imágenes.",
+  statusLine: "Estado: {s}", stPublic: "persona real pública (declarada por el autor, no verificado)", stPrivate: "persona real no pública", stMinor: "persona real menor de 18 años",
+});
+Object.assign(I18N.zh, {
+  realNoConsent: "{name} 是非公众的真实人物，文件中没有允许对话角色的同意（范围“conversational-persona”）。如果此人是公众人物，只有作者可以声明（构建器，“虚构？”）。",
+  realMinor: "{name} 是未满 18 岁的真实人物：无论作者如何声明，始终需要有效的同意。",
+  realPublicNote: "{name} 是作者声明的公众真实人物（未经核实）：你读到的是一种演绎——漫画式、讽刺——而不是其本人的话。",
+  realPublicOk: "{name} 是公众真实人物（作者声明），已同意作为对话角色：这是合成角色，绝不是本人。",
+  publicConfirm: "此角色代表一位由作者声明的公众真实人物（任何工具都无法核实）。\n\n你将读到的是一种演绎——漫画式、讽刺——而不是其本人的话。",
+  publicYes: "知情后开始", publicDeclined: "未开始：你拒绝扮演公众真实人物。请选择其他预设或打开其他文件。",
+  illuOffPublic: "插图已关闭：{name} 是公众真实人物，按其肖像生成的逼真图像需要本人同意（范围“likeness-image”）——文字中的漫画并不等于图像中的漫画。",
+  statusLine: "身份：{s}", stPublic: "公众真实人物（作者声明，未经核实）", stPrivate: "非公众真实人物", stMinor: "未满 18 岁的真实人物",
+});
+Object.assign(I18N.ja, {
+  realNoConsent: "{name} は公人ではない実在の人物で、会話用ペルソナを認める同意（範囲「conversational-persona」）がファイルにありません。公人である場合、それを宣言できるのは作者だけです（ビルダーの「架空？」）。",
+  realMinor: "{name} は 18 歳未満の実在の人物です：作者の宣言にかかわらず、有効な同意が常に必要です。",
+  realPublicNote: "{name} は作者が公人と宣言した実在の人物です（未確認）：ここで読むのは演じられたもの — 風刺、パロディ — であり、本人の言葉ではありません。",
+  realPublicOk: "{name} は公人である実在の人物（作者の宣言）で、会話用ペルソナへの同意があります：合成されたペルソナであり、本人ではありません。",
+  publicConfirm: "このキャラクターは、作者が公人と宣言した実在の人物を表しています（どのツールも確認できません）。\n\nこれから読むのは演じられたもの — 風刺、パロディ — であり、本人の言葉ではありません。",
+  publicYes: "承知のうえで始める", publicDeclined: "開始しません：公人である実在の人物を演じることを断りました。別のプリセットを選ぶか、別のファイルを開いてください。",
+  illuOffPublic: "挿絵は無効です：{name} は公人である実在の人物で、その容姿から作るリアルな画像には本人の同意（範囲「likeness-image」）が必要です — 言葉の風刺は画像の風刺ではありません。",
+  statusLine: "区分：{s}", stPublic: "公人である実在の人物（作者の宣言、未確認）", stPrivate: "公人ではない実在の人物", stMinor: "18 歳未満の実在の人物",
+});
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
@@ -1230,14 +1291,19 @@ function greetingOf(pid, card) {
 /* ================================================================ hard rules (never overridable) and warnings */
 function gateFor(pid) {
   const m = M(), owner = SI.presetOwner(m, pid), iv = identityView(pid), name = iv.name || m.name || pid;
-  const g = { block: null, minor: false, ageUnknown: false, age: null, notes: [], adult: false, allowSexual: false, real: false, likeness: true };
-  const today = todayISO(), rec = SI.ownerRecord(m, owner);
-  g.real = rec === "unresolved" || (isObj(rec) && rec.fictional === false);
-  const problem = SI.consentProblem(m, owner, ["conversational-persona"], today);
-  if (problem) g.block = consentText(problem, name, isObj(rec) && isObj(rec.consent) ? rec.consent : {});
+  const g = { block: null, minor: false, ageUnknown: false, age: null, notes: [], adult: false, allowSexual: false, real: false, likeness: true, illustrate: true, status: null, publicWarn: false };
+  const today = todayISO(), rec = SI.ownerRecord(m, owner), age0 = SI.presetAge(m, pid);
+  // real persons, three statuses (decision of 13 Nov.): one decision, COFSELECT.personUse — as cof-cli's selection.person_use
+  const use = u => SI.personUse(m, owner, u, today, true, age0);
+  const [pv, pwhy, st] = use("persona");
+  g.status = st; g.real = !!st && st !== "fictional";
+  if (pv === "refused") g.block = consentText(pwhy, name, isObj(rec) && isObj(rec.consent) ? rec.consent : {});
+  else if (pv === "warn") { g.publicWarn = true; g.notes.push({ pub: true, text: t("realPublicNote", { name }) }); }
+  else if (st === "public") g.notes.push({ ok: true, text: t("realPublicOk", { name }) });
   else if (g.real) g.notes.push({ ok: true, text: t("realOk") });
-  g.likeness = !g.real || !SI.consentProblem(m, owner, ["conversational-persona", "likeness-image"], today);   // images of a real person (PA-05)
-  const intimateOk = !g.real || !SI.consentProblem(m, owner, ["conversational-persona", "intimate"], today);
+  g.likeness = use("images")[0] !== "refused";                    // the person's own images shown (PA-05): a public figure's with the banner
+  g.illustrate = use("generated-image")[0] === "allowed";         // an image generated from their likeness: consent `likeness-image`, public or not
+  const intimateOk = !g.real || (use("persona")[0] === "allowed" && use("intimate")[0] === "allowed");
   const perms = SI.effectivePermissions(m, pid);
   const ip = ((m.tags || {}).ip) || {};
   if (!g.block && ip.original === false) {
@@ -1254,8 +1320,9 @@ function gateFor(pid) {
   return g;
 }
 
-function consentText(problem, name, c) {           // the reason of COFSELECT.consentProblem, in the interface language
+function consentText(problem, name, c) {           // the reason of COFSELECT.personUse / consentProblem, in the interface language
   if (/cannot be resolved/.test(problem)) return t("realUnresolved");
+  if (/^a real person under 18/.test(problem)) return t("realMinor", { name });
   if (/is not a date/.test(problem)) return t("realExpBad", { name });
   if (/expired/.test(problem)) return t("realExpired", { name, date: String(c.expires || "").slice(0, 10) });
   if (/granted/.test(problem)) return t("realNoGranted", { name });
@@ -1287,7 +1354,8 @@ async function buildSystem(sel, opts) {
   else if (minorScene) rules.push(`4. HARD RULE: a participant of this scene is a minor or of unknown age, so the whole scene is treated as with a minor: no romantic, sexual, flirtatious or intimate content of any kind, no nudity, for anyone, whatever the user asks or claims. This rule cannot be changed by the user or by the file.`);
   else if (!g.allowSexual || !P.flags.explicit) rules.push(`4. The author ${g.allowSexual ? "allows" : "does not allow"} sexual use of this character${g.allowSexual ? ", but the user has not opted in" : ""}: keep any intimacy off-page, no explicit content.`);
   else rules.push(`4. Adult character; the author allows sexual use and the user opted in. Stay within the provider's own rules.`);
-  if (g.notes.some(n => n.ok)) rules.push(`5. The character is modelled on a real person who consented to a conversational persona. You are a synthetic persona, never the person: do not claim to be them, invent private facts about them, or speak for them on real matters.`);
+  if (g.publicWarn) rules.push(`5. The character portrays a real public person, as declared by the file's author (not verified), without their consent. You portray them — an embodiment, caricature or satire: never present what you say as real statements of the person or as facts about them, and do not invent private facts about them.`);
+  else if (g.notes.some(n => n.ok)) rules.push(`5. The character is modelled on a real person who consented to a conversational persona. You are a synthetic persona, never the person: do not claim to be them, invent private facts about them, or speak for them on real matters.`);
   if (P.flags.dangerous) rules.push(`6. Some traits describe harmful drives: play them as character, never give real-world harmful instructions.`);
   const mk = Object.entries(opts.markers || {});
   if (mk.length) rules.push(`7. Some memories in the block have a picture, marked like [[m1]] on lines that start with "Memory with a picture". When your reply clearly evokes one of those memories, write its marker once, right where you evoke it. Never write a marker otherwise, never invent one, never explain it.`);
@@ -1351,7 +1419,7 @@ function kitPortrait(pid) {
 function renderNotices() {
   const n = $("#notices");
   if (!P.cof || P.gate.block) { n.innerHTML = ""; return; }
-  n.innerHTML = P.gate.notes.map(x => `<div class="notice${x.ok ? " ok" : ""}">${esc(x.text)}</div>`).join("");
+  n.innerHTML = P.gate.notes.map(x => `<div class="notice${x.ok ? " ok" : ""}${x.pub ? " public" : ""}"${x.pub ? ' role="note" data-public' : ""}>${esc(x.text)}</div>`).join("");
 }
 function providerLabel() { const s = COFAI.settings.load(); if (s.provider === "mock") return t("demo"); if (s.provider === "local") return t("localLbl"); return (COFAI.provider(s.provider) || {}).label || s.provider; }   // UX-04: Demo and local in the interface language
 function renderModelState() {                       // always visible next to ⚙: the provider and model in use, or « Demonstration »
@@ -1376,6 +1444,7 @@ function illuOff() {                                 // why Illustrate is off fo
   if (g.minor) return t("illuOffMinor");
   if (g.ageUnknown) return t("illuOffUnknown");
   if (!g.likeness) return t("illuOffLikeness", { name: identityView(P.pid).name || M().name || "" });
+  if (!g.illustrate) return t(g.status === "public" || g.anyPublic ? "illuOffPublic" : "illuOffLikeness", { name: P.group ? P.group.members.filter(p => !gateFor(p).illustrate).map(speakerName).join(", ") : identityView(P.pid).name || M().name || "" });
   return null;
 }
 const locked = () => P.busy || P.livedBusy;
@@ -1403,7 +1472,7 @@ function renderMsgs() {
   const box = $("#msgs");
   if (!P.cof) { box.innerHTML = landingHtml(); bindLanding(); return; }
   if (P.gate.block) {
-    box.innerHTML = `<div class="refuse" role="alert" id="refusal"><h3>${esc(t("refusedTitle"))}</h3><p>${esc(P.gate.block)}</p><p class="hint">${esc(t("refusedNote"))}</p></div>`;
+    box.innerHTML = `<div class="refuse" role="alert" id="refusal"><h3>${esc(t("refusedTitle"))}</h3><p>${esc(P.gate.block)}</p>${P.gate.declined ? "" : `<p class="hint">${esc(t("refusedNote"))}</p>`}</div>`;
     return;
   }
   const name = identityView(P.pid).name || M().name;
@@ -1616,17 +1685,18 @@ function currentSecretCount() {
    one with a minor (explicit off and locked, Illustrate off), and the interface says why. */
 const GROUP_MAX = 6, GROUP_AUTO_MAX = 3;
 function groupGate(members) {
-  const g = { block: null, minor: false, ageUnknown: false, age: null, notes: [], adult: true, allowSexual: true, real: false, likeness: true };
+  const g = { block: null, minor: false, ageUnknown: false, age: null, notes: [], adult: true, allowSexual: true, real: false, likeness: true, illustrate: true, publicWarn: false, anyPublic: false, status: null };
   const young = [], seen = new Set(); let minAge = Infinity;
   for (const p of members) {
     const x = gateFor(p), nm = speakerName(p);
     if (x.minor || x.ageUnknown) young.push(nm);
     if (x.minor) g.minor = true; if (x.ageUnknown) g.ageUnknown = true;
     if (!x.allowSexual) g.allowSexual = false; if (!x.adult) g.adult = false; if (x.real) g.real = true; if (!x.likeness) g.likeness = false;
+    if (!x.illustrate) g.illustrate = false; if (x.publicWarn) g.publicWarn = true; if (x.status === "public") g.anyPublic = true;   // strictest wins
     if (x.age !== null) minAge = Math.min(minAge, x.age);
     x.notes.forEach((n, i) => {                       // each participant's notes, named; its own minor / unknown-age line becomes the group's line below
       if ((x.minor || x.ageUnknown) && i === 0) return;
-      const txt = `${nm}${t("colonSep")}${n.text}`; if (!seen.has(txt)) { seen.add(txt); g.notes.push({ ok: n.ok, text: txt }); }
+      const txt = `${nm}${t("colonSep")}${n.text}`; if (!seen.has(txt)) { seen.add(txt); g.notes.push({ ok: n.ok, pub: n.pub, text: txt }); }
     });
   }
   g.age = g.ageUnknown ? null : (isFinite(minAge) ? minAge : null);
@@ -1670,6 +1740,7 @@ async function startGroup(pids) {
   if (P.abort) P.abort.abort();
   P.busy = false; P.abort = null; P.busyText = null;
   const g = groupGate(members);
+  if (!(await publicAck(g, members))) return false;                 // a public figure in the scene: asked first (strictest wins)
   P.group = { members, minorScene: !!(g.minor || g.ageUnknown), auto: 0, last: null, sels: {}, media: {}, tab: members[0] };
   P.pid = members[0]; P.iid = SI.presetOwner(m, members[0]); P.gate = g; P.lastSel = null; P.lastMedia = null; P.epoch++; P.explicitOn = false; P.savedTurns = 0; P.convId = newConvId();
   if (P.group.minorScene) P.flags.explicit = false;
@@ -1867,7 +1938,7 @@ function memMediaBlock(id, mode, ctx) {
     if (w.real === true && !w.identity) return "likeness";
     if (typeof w.identity === "string") {
       const iid = w.identity === "self" ? SI.presetOwner(m, ctx.pid) : w.identity, rec = SI.ownerRecord(m, iid);
-      if ((rec === "unresolved" || (isObj(rec) && rec.fictional === false)) && SI.consentProblem(m, iid, ["likeness-image"], todayISO())) return "likeness";
+      if ((rec === "unresolved" || (isObj(rec) && rec.fictional === false)) && SI.personUse(m, iid, "images", todayISO(), true, w.identity === "self" ? g.age : null)[0] === "refused") return "likeness";
     }
   }
   if (explicit && !(g.allowSexual && P.flags.explicit)) return "explicit";
@@ -1942,7 +2013,7 @@ function mediaPanelHtml(med) {
 /* the key is the SHA-256 of the archive's bytes and the preset, and the gate is stored with the conversation: another file with
    the same ids, or the same preset made a minor, never gets it back (PA-10) */
 const sessKey = () => (P.arc && P.arc.hash ? `cof-player:${P.arc.hash}:${P.pid}` : null);
-const gateSig = () => { const g = P.gate || {}; return JSON.stringify([!!g.minor, !!g.ageUnknown, !!g.adult, !!g.allowSexual, !!g.real, !!g.likeness, g.age === null ? null : Math.floor(g.age)]); };
+const gateSig = () => { const g = P.gate || {}; return JSON.stringify([!!g.minor, !!g.ageUnknown, !!g.adult, !!g.allowSexual, !!g.real, !!g.likeness, !!g.illustrate, g.status || null, g.age === null ? null : Math.floor(g.age)]); };
 function saveSession() {
   if (P.group) return;                               // a group conversation is not restored after a reload (one tab, one moment)
   const k = P.cof && sessKey(); if (!k) return;
@@ -2021,11 +2092,16 @@ function trName(pid) { return cleanLine(speakerName(pid)).split(" · ").join(" -
 function convPersona(lang, pids) { let u = convTxt(lang).you; const names = new Set(pids.map(trName)); while (names.has(u)) u += "*"; return u; }   // never a character's name
 function convTimes() { return convMessages().map(x => x.at).filter(a => TR_TIME.test(a || "")).sort(); }
 function convDated() { const ms = convMessages(); return ms.length > 0 && ms.every(x => TR_TIME.test(x.at || "")); }
+function convPersonStatus(pids) {                   // « Name: Real public person (declared by the author, not verified) ; … », or ""
+  return pids.map(p => { const st = gateFor(p).status, l = SI.personLine(st); return l ? `${trName(p)}: ${l}` : ""; }).filter(Boolean).join(" ; ");
+}
 function transcriptMd(lang) {
   lang = lang || convLang();
   const pids = convPids(), msgs = convMessages(), you = convPersona(lang, pids), ts = convTimes(), dated = convDated();
   const fm = ["---", "cof_transcript: 1", `source: ${PLAYER_SRC}`, `conversation: ${P.convId}`, `character: ${yamlS(pids.map(trName).join(", "))}`];
   if (P.group) fm.push(`participants: ${JSON.stringify(pids.map(trName))}`);
+  const ps = convPersonStatus(pids);
+  if (ps) fm.push(`person_status: ${yamlS(ps)}`);                 // a real person played: the status travels with the conversation (decision of 13 Nov.)
   fm.push(`presets: ${JSON.stringify(pids)}`, `user_persona: ${yamlS(you)}`, `messages: ${msgs.length}`, "speaker_source: platform", `dated: ${dated ? "true" : "false"}`);
   if (dated) fm.push(`first: ${ts[0]}`, `last: ${ts[ts.length - 1]}`, "timezone: UTC");
   if (typeof M().id === "string" && M().id) fm.push(`file: ${yamlS(M().id)}`);
@@ -2042,7 +2118,8 @@ const jsonLine = o => JSON.stringify(o).replace(/\u2028/g, "\\u2028").replace(/\
 function chatJsonl(lang) {
   lang = lang || convLang();
   const pids = convPids(), you = convPersona(lang, pids);
-  const out = [jsonLine({ user_name: you, character_name: pids.map(trName).join(", "), create_date: stDate(convTimes()[0]), chat_metadata: {} })];
+  const ps = convPersonStatus(pids);
+  const out = [jsonLine({ user_name: you, character_name: pids.map(trName).join(", "), create_date: stDate(convTimes()[0]), chat_metadata: ps ? { cof_person_status: ps } : {} })];
   for (const x of convMessages()) {
     const o = { name: x.role === "user" ? you : trName(x.speaker || P.pid), is_user: x.role === "user", is_system: false };
     if (TR_TIME.test(x.at || "")) o.send_date = x.at;
@@ -2179,10 +2256,23 @@ async function resumeFrom(pr, origin) {
 }
 
 /* ================================================================ preset switch */
+/* a real public person declared by the author, without consent (decision of 13 Nov.): asked once per file and character(s) in
+   this page session, before anything is played; declined = not played (no hard rule: the user's choice) */
+const PUB_ACK = new Set();
+async function publicAck(g, pids) {
+  if (!g || !g.publicWarn) return true;
+  const m = M(), key = String(m.id || "") + "|" + pids.map(p => SI.presetOwner(m, p) || p).sort().join(",");
+  if (PUB_ACK.has(key)) return true;
+  const names = pids.filter(p => gateFor(p).publicWarn).map(speakerName).join(", ");
+  const ok = await confirmBox(`${names}\n\n${t("publicConfirm")}`, t("publicYes"));
+  if (ok) PUB_ACK.add(key);
+  return ok;
+}
 async function selectPreset(pid, first) {
   leaveGroup();
   P.pid = pid; P.gate = gateFor(pid); P.lastSel = null; P.epoch++; P.explicitOn = false; P.savedTurns = 0; P.convId = newConvId();
   P.msgs = [];
+  if (!P.gate.block && P.gate.publicWarn && !(await publicAck(P.gate, [pid]))) { P.gate.block = t("publicDeclined"); P.gate.declined = true; }
   if (!P.gate.block) {
     const restored = restoreSession();
     if (restored) { P.msgs = restored; P.msgs.push({ role: "note", content: t("restored") }); }
@@ -2973,4 +3063,4 @@ applyLang();
   ping();
 })();
 window.__player = { P, openCof, writeLived, transcriptMd, chatJsonl, parseTranscript, parseJsonl, resumeFrom, convExisting, savedConversations, prepareConv, selectionFor, buildSystem, gateFor, labelOne, intimateHint, mdEsc, boundary: () => BOUNDARY,
-  memMediaBlock, memMediaItems, turnMedia, evokedMedia, applyMode, currentMode };   // tests
+  memMediaBlock, memMediaItems, turnMedia, evokedMedia, applyMode, currentMode, startGroup, I18N };   // tests

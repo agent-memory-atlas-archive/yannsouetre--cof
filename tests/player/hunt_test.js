@@ -685,7 +685,7 @@ print(json.dumps(out, sort_keys=True))`, OUT], { encoding: "utf-8" });
     await open(pg, GRP.real);
     await pg.selectOption("#selIdentity", "__group"); await pg.waitForSelector("#dlgGroup.on");
     const rows = await pg.$$eval("#grpList .grow", r => r.map(x => ({ dis: x.querySelector("input").disabled, why: x.querySelector(".grefuse").textContent })));
-    assert.ok(!rows[0].dis && rows[1].dis && /cannot take part: Martien is a real person/.test(rows[1].why), JSON.stringify(rows));
+    assert.ok(!rows[0].dis && rows[1].dis && /cannot take part: Martien is a real non-public person/.test(rows[1].why), JSON.stringify(rows));
     assert.ok(await pg.$eval("#btnGrpStart", b => b.disabled), "one participant left: no group");
     await pg.click("#dlgGroup [data-close].btn");
     dialogs.length = 0;
