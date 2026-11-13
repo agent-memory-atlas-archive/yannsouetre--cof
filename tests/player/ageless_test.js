@@ -85,6 +85,21 @@ const server = http.createServer((q, r) => {
   ok("ageless + a face of apparent age 15: a minor (the lowest wins), not shown as adult");
   await page.context().close();
 
+  // the explorer displays it too (never « 18 »); with a face of 15 it shows the lower age
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: "fr-FR" });
+    const v = await ctx.newPage(); v.on("pageerror", e => errors.push("explorer: " + e.message));
+    await v.goto(`http://localhost:${server.address().port}/viewer/?lang=fr`); await v.waitForTimeout(400);
+    await v.setInputFiles("#file", F.ageless); await v.waitForTimeout(1500);
+    let txt = await v.evaluate(() => document.body.innerText);
+    assert.ok(/adulte \(âge non précisé\)|adult \(age not stated\)/.test(txt) && !/âge 18|age 18/.test(txt), txt.slice(0, 600));
+    ok("explorer: « adulte (âge non précisé) », never « âge 18 »");
+    await v.setInputFiles("#file", F.agelessTeen); await v.waitForTimeout(1500);
+    txt = await v.evaluate(() => document.body.innerText);
+    assert.ok(/(âge|age) 15/.test(txt) && !/adulte \(âge non précisé\)|adult \(age not stated\)/.test(txt), txt.slice(0, 600));
+    ok("explorer: ageless + a face of 15 shows age 15 (the lowest wins)");
+    await ctx.close();
+  }
   const js = fs.readFileSync(path.join(ROOT, "tools", "player", "player.js"), "utf8");
   const got = (js.match(/agelessAdult: "[^"]+"/g) || []).map(x => x.slice(15, -1));
   assert.ok(got.length === 6 && new Set(got).size === 6, got.join(" | "));
