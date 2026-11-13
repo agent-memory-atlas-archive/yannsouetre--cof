@@ -759,6 +759,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   const DEFAULT_SALIENCE = 50, DEFAULT_STRENGTH = 50, HALF_LIFE = 10.0, UNKNOWN_RECENCY = 0.5, FORCED_NEIGHBOUR = 0.5;
   const LINK_TYPES = ["because", "about", "part-of", "supports", "conflicts"];
   const PERIOD_CAP = 2, TOKEN_OVERHEAD = 8, DEFAULT_BUDGET = 12, MIN_TOKEN_LEN = 3, ADULT = 18;
+  const MAX_TEXT = 2000, MAX_CANDIDATES = 5000;   // code points read per text, candidates per category (selection.py, PA-15)
   const STOPWORDS = new Set(("the and for with you your yours about what that this these those tell from have has had are was were will would " +
     "could should there their them they then than when where which who whom why how into onto over under again still " +
     "just very much more most some any all can not but its our ours out off yes " +
@@ -774,8 +775,9 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   const isObj = x => x !== null && typeof x === "object" && !Array.isArray(x);
   const has = (o, k) => isObj(o) && Object.prototype.hasOwnProperty.call(o, k);
   const get = (o, k) => (has(o, k) ? o[k] : undefined);
+  const nonEmpty = o => { for (const k in o) if (Object.prototype.hasOwnProperty.call(o, k)) return true; return false; };   // no key list (PA-15: O(1) on big maps)
   const T = x => !(x === undefined || x === null || x === false || x === 0 || x === "" || (Number.isNaN && Number.isNaN(x)) ||
-    (Array.isArray(x) && x.length === 0) || (isObj(x) && Object.keys(x).length === 0));      // Python truthiness
+    (Array.isArray(x) && x.length === 0) || (isObj(x) && !nonEmpty(x)));      // Python truthiness
   const or = (x, d) => (T(x) ? x : d);
   const isNum = x => typeof x === "number";                                                 // int/float, not bool
   const cp = s => [...String(s)];
@@ -822,7 +824,15 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   const CJK_RANGES = [[0x3005, 0x3007], [0x3040, 0x30FF], [0x31F0, 0x31FF], [0x3400, 0x4DBF], [0x4E00, 0x9FFF], [0xF900, 0xFAFF], [0x20000, 0x3FFFF]];
   const isCjk = ch => { const o = ch.codePointAt(0); return CJK_RANGES.some(([a, b]) => a <= o && o <= b); };
   const hira = ch => ch >= "\u3040" && ch <= "\u309f";                                 // selection._hira
+  const TOKENS_SEEN = new Map();                       // a text already read is not read again (= functools.lru_cache, PA-15)
   function tokens(text) {
+    let s = String(text == null ? "" : text);
+    if (s.length > MAX_TEXT) s = cp(s.slice(0, 2 * MAX_TEXT)).slice(0, MAX_TEXT).join("");   // the first MAX_TEXT code points
+    let hit = TOKENS_SEEN.get(s);
+    if (!hit) { hit = tokensOf(s); if (TOKENS_SEEN.size >= 4096) TOKENS_SEEN.clear(); TOKENS_SEEN.set(s, hit); }
+    return new Set(hit);
+  }
+  function tokensOf(text) {
     const out = new Set();
     const word = w => { if (cp(w).length >= MIN_TOKEN_LEN && !STOPWORDS.has(w)) out.add(w); };
     for (const run of fold(text).match(/[\p{L}\p{N}]+/gu) || []) {
@@ -840,7 +850,10 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   const pyStr = v => (typeof v === "string" ? v : v === null || v === undefined ? "None" : typeof v === "boolean" ? (v ? "True" : "False") : isObj(v) || Array.isArray(v) ? JSON.stringify(v) : String(v));
 
   // ---- the model (mirrors cof_cli/model.py) --------------------------------------------------------------------------
-  const variantsOf = (m, cat) => or(get(or(get(or(get(m, "elements"), {}), cat), {}), "variants"), {});
+  const variantsOf = (m, cat) => {                     // = or(get(or(get(or(get(m, "elements"), {}), cat), {}), "variants"), {}) without a truthiness test of the whole map (PA-15)
+    const e = get(m, "elements"), c = isObj(e) ? get(e, cat) : undefined, v = isObj(c) ? get(c, "variants") : undefined;
+    return isObj(v) ? v : (Array.isArray(v) && v.length ? v : {});
+  };
   function resolveVariant(m, cat, vid, seen) {
     const v = get(variantsOf(m, cat), vid);
     if (v === undefined || v === null) return null;
@@ -1023,8 +1036,11 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   }
   function presetLanguage(m, pid) {
     if (!T(pid)) return null;
-    const p = (resolved(m, pid).personality || [])[0];
-    return get(p || {}, "language") ?? null;
+    for (const vid of resolvePresetSlots(m, pid).personality || []) {   // = resolved(m, pid).personality[0], without resolving every memory (PA-15)
+      const v = resolveVariant(m, "personality", vid);
+      if (v !== null) return get(v, "language") ?? null;
+    }
+    return null;
   }
   function gistText(m, vid, node, pid, cat) {
     const g0 = get(node, "gist"), gist = {};
@@ -1389,10 +1405,15 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     const universe = or(slots.psyche, []).map(v => ["psyche", v]).concat(or(slots.memories, []).map(v => ["memories", v]));
     const seen = new Set();
     let eligible = [];
+    const nCat = { psyche: 0, memories: 0 };
     for (const [cat, vid] of universe) {
       const key = `${cat}/${vid}`;
       if (seen.has(key)) continue;
       seen.add(key);
+      if (++nCat[cat] > MAX_CANDIDATES) {                                             // bounded work on a hostile or enormous file (PA-15)
+        if (nCat[cat] === MAX_CANDIDATES + 1) warnings.push(`${cat}: more than ${MAX_CANDIDATES} candidates in this preset — the rest are left out (cap)`);
+        excluded.set(key, "cap"); continue;
+      }
       const node = get(cat === "psyche" ? psy : mem, vid);
       const rv = resolveVariant(manifest, cat, vid) || {};
       if (node === undefined || node === null || !isObj(node)) {
@@ -1809,6 +1830,7 @@ const I18N = { en: {
   "why_secret": "{n} secrets left out (what the character never tells).",
   "why_dangerous": "{n} “dangerous” nodes left out.",
   "why_settings": "Settings to include them",
+  "x_cap": "over the limit",
   // </ux-13nov>
   demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", ageYears: "{n}", fictional: "fictional", minorTag: "minor", kitTag: "stand-in image", kitTitle: "Stand-in image from the COF kit (CC0): this character has no picture of its own.", 
   tagline: "Talk with a character file", character: "Character", presetLbl: "Preset", open: "Open a .cof", settings: "⚙ Settings", saveLived: "Save what was lived",
@@ -1903,6 +1925,7 @@ const I18N = { en: {
   "why_secret": "{n} secrets laissés de côté (ce que le personnage ne dit jamais).",
   "why_dangerous": "{n} nœuds « dangereux » laissés de côté.",
   "why_settings": "Réglages pour les inclure",
+  "x_cap": "au-delà de la limite",
   // </ux-13nov>
   demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
   tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Réglages", saveLived: "Enregistrer le vécu",
@@ -1997,6 +2020,7 @@ const I18N = { en: {
   "why_secret": "{n} Geheimnisse weggelassen (was die Figur nie erzählt).",
   "why_dangerous": "{n} „gefährliche“ Knoten weggelassen.",
   "why_settings": "Einstellungen, um sie einzubeziehen",
+  "x_cap": "über dem Limit",
   // </ux-13nov>
   demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", ageYears: "{n} Jahre", fictional: "fiktive Figur", minorTag: "minderjährig", kitTag: "Platzhalterbild", kitTitle: "Platzhalterbild aus dem COF-Kit (CC0): diese Figur hat kein eigenes Bild.", 
   tagline: "Mit einer Figurendatei sprechen", character: "Figur", presetLbl: "Preset", open: ".cof öffnen", settings: "⚙ Einstellungen", saveLived: "Erlebtes speichern",
@@ -2082,6 +2106,7 @@ const I18N = { en: {
   "why_secret": "{n} secretos dejados de lado (lo que el personaje nunca cuenta).",
   "why_dangerous": "{n} nodos «peligrosos» dejados de lado.",
   "why_settings": "Ajustes para incluirlos",
+  "x_cap": "más allá del límite",
   // </ux-13nov>
   demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", ageYears: "{n} años", fictional: "personaje ficticio", minorTag: "menor", kitTag: "imagen provisional", kitTitle: "Imagen provisional del kit COF (CC0): este personaje no tiene imagen propia.", 
   tagline: "Conversar con un archivo de personaje", character: "Personaje", presetLbl: "Preset", open: "Abrir un .cof", settings: "⚙ Ajustes", saveLived: "Guardar lo vivido",
@@ -2167,6 +2192,7 @@ const I18N = { en: {
   "why_secret": "{n} 个秘密未选入（角色从不说出的事）。",
   "why_dangerous": "{n} 个“危险”节点未选入。",
   "why_settings": "在设置中纳入",
+  "x_cap": "超出上限",
   // </ux-13nov>
   demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", ageYears: "{n} 岁", fictional: "虚构角色", minorTag: "未成年", kitTag: "占位图", kitTitle: "来自 COF 素材包的占位图（CC0）：此角色没有自己的图片。", 
   tagline: "与角色文件对话", character: "角色", presetLbl: "预设", open: "打开 .cof", settings: "⚙ 设置", saveLived: "保存经历",
@@ -2252,6 +2278,7 @@ const I18N = { en: {
   "why_secret": "{n} 件の秘密を除外しました（キャラクターが決して話さないこと）。",
   "why_dangerous": "{n} 件の「危険」なノードを除外しました。",
   "why_settings": "設定で含める",
+  "x_cap": "上限超過",
   // </ux-13nov>
   demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", ageYears: "{n} 歳", fictional: "架空のキャラクター", minorTag: "未成年", kitTag: "仮の画像", kitTitle: "COF キットの仮の画像（CC0）：このキャラクターには自分の画像がありません。", 
   tagline: "キャラクターファイルと話す", character: "キャラクター", presetLbl: "プリセット", open: ".cof を開く", settings: "⚙ 設定", saveLived: "体験を保存",

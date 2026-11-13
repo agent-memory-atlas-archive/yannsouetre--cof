@@ -53,3 +53,28 @@ def test_rg01_unknown_age_inappropriate_left_out_of_every_export(unknown_age_ina
     assert rc == 0, o + e
     assert "INAPPROPRIATE-TASTE-XYZ" not in text_of(out)
     assert "inappropriate psyche node" in o + e
+
+
+def test_pa15_bounded_selection(tmp_path):
+    """PA-15: a huge gist read by many variants and an enormous preset stay bounded — only the first MAX_TEXT code points
+    of a text are read, at most MAX_CANDIDATES candidates per category (the rest `cap`), the same in cofselect.js."""
+    import random
+    import time
+    from cof_cli.selection import MAX_CANDIDATES, MAX_TEXT, select, tokens
+    assert "zebra" not in tokens("lantern " * 10 + "x" * MAX_TEXT + " zebra") and "zebra" in tokens("lantern zebra")   # past MAX_TEXT: not read
+    d = tmp_path / "big"
+    shutil.copytree(TEXT_ONLY, d)
+    m = json.loads((d / "manifest.json").read_text("utf-8"))
+    pid = m.get("default_preset") or next(iter(m["presets"]))
+    rnd = random.Random(1)
+    words = ["".join(rnd.choice("abcdefghij") for _ in range(6)) for _ in range(3000)]
+    (d / "elements/memories/big").mkdir(parents=True)
+    (d / "elements/memories/big/memory.json").write_text(json.dumps({"gist": {"en": "hello " + " ".join(rnd.choice(words) for _ in range(150000))}}), "utf-8")
+    n = MAX_CANDIDATES + 10
+    m.setdefault("elements", {})["memories"] = {"variants": {f"m{i}": {"kind": "moment", "label": f"m{i}", "memory": "elements/memories/big/memory.json"} for i in range(n)}}
+    m["presets"][pid].setdefault("slots", {})["memories"] = [f"m{i}" for i in range(n)]
+    (d / "manifest.json").write_text(json.dumps(m), "utf-8")
+    t = time.time()
+    r = select(d, m, pid, context="hello")
+    assert time.time() - t < 60
+    assert sum(1 for v in r["excluded"].values() if v == "cap") == 10 and any("(cap)" in w for w in r["warnings"])

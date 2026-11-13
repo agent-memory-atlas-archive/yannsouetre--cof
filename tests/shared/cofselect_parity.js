@@ -327,5 +327,19 @@ function shortOf(t) { return COFSELECT.shortClause(t).slice(0, 25); }
   assert.ok(txt.split("\n").length < 50);
   console.log("ok   compact renderer");
 }
+// ---- PA-15 (regression check): a 3 MB gist read by 6 000 variants — bounded like selection.py (MAX_TEXT, MAX_CANDIDATES)
+{
+  const m = JSON.parse(fs.readFileSync(path.join(ROOT, "spec/examples/01-clara-text-only/manifest.json"), "utf8"));
+  const pid = m.default_preset || Object.keys(m.presets)[0], W = [];
+  for (let i = 0; i < 3000; i++) W.push((i * 7919).toString(36) + "word");
+  const g = []; for (let i = 0; i < 300000; i++) g.push(W[(i * 31) % 3000]);
+  const big = { gist: { en: "hello " + g.join(" ") } }, mem = {};
+  m.elements = m.elements || {}; m.elements.memories = { variants: {} }; m.presets[pid].slots = m.presets[pid].slots || {}; m.presets[pid].slots.memories = [];
+  for (let i = 0; i < 6000; i++) { m.elements.memories.variants["m" + i] = { kind: "moment", label: "m" + i, memory: "x.json" }; m.presets[pid].slots.memories.push("m" + i); mem["m" + i] = big; }
+  const t = Date.now(), r = COFSELECT.select({ manifest: m, memories: mem, psyche: {} }, { preset: pid, context: "hello", today: "2026-11-13" });
+  const caps = Object.values(r.excluded).filter(x => x === "cap").length;
+  assert.ok(Date.now() - t < 15000 && caps === 1000 && r.warnings.some(w => /\(cap\)/.test(w)), `PA-15: ${Date.now() - t} ms, ${caps} capped`);
+  console.log(`ok   PA-15: 6 000 variants of a 3 MB gist selected in ${Date.now() - t} ms, 1 000 over the cap`);
+}
 fs.rmSync(WORK, { recursive: true, force: true });
 console.log(`\ncofselect parity: all passed`);
