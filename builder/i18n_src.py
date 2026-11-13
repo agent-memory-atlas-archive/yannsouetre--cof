@@ -962,6 +962,7 @@ W2 = {
 ,
 "COF Builder — tout se passe dans votre navigateur, rien n'est envoyé sans que vous le demandiez (l'IA réglée dans ⚙ Paramétrage, quand vous l'appelez). Spec et code : github.com/yannsouetre/cof · Yann Souetre": ("COF Builder — everything happens in your browser, nothing is sent unless you ask (the AI set in ⚙ Settings, when you call it). Spec and code: github.com/yannsouetre/cof · Yann Souetre","COF Builder — alles geschieht in Ihrem Browser, nichts wird gesendet, ohne dass Sie es verlangen (die in ⚙ Einstellungen eingerichtete KI, wenn Sie sie aufrufen). Spezifikation und Code: github.com/yannsouetre/cof · Yann Souetre","COF Builder — todo ocurre en su navegador, no se envía nada sin que usted lo pida (la IA configurada en ⚙ Ajustes, cuando la llama). Especificación y código: github.com/yannsouetre/cof · Yann Souetre","COF Builder — 一切都在您的浏览器中进行，除非您要求，否则不会发送任何内容（在 ⚙ 设置中配置的 AI，仅在您调用时）。规范与代码：github.com/yannsouetre/cof · Yann Souetre","COF Builder — すべてブラウザー内で行われ、求めない限り何も送信されません（⚙ 設定の AI は、呼び出したときのみ）。仕様とコード：github.com/yannsouetre/cof · Yann Souetre"),
 # ---- Fichier final
+"Ouvrir dans le player": ("Open in the player","Im Player öffnen","Abrir en el player","在播放器中打开","player で開く"),
 "Exporter :": ("Export:","Exportieren:","Exportar:","导出：","書き出し："),
 "Importer :": ("Import:","Importieren:","Importar:","导入：","読み込み："),
 "Exporter la carte de personnage (PNG)": ("Export the character card (PNG)","Figurenkarte exportieren (PNG)","Exportar la tarjeta de personaje (PNG)","导出角色卡（PNG）","キャラクターカードを書き出す（PNG）"),

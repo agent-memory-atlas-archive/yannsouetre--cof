@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Builder (COF 1.2.3) — the « Fichier final » step and the confirmation before every write (decision C of Yann, 13 November).
-   On a copy of example 10 (Clara): the main line « Construire et télécharger le .cof » with « ▶ Ouvrir dans le player » and « Voir le
+   On a copy of example 10 (Clara): the main line « Construire et télécharger le .cof » with « Ouvrir dans le player » and « Voir le
    manifeste » to its right; one line « Exporter : » (PNG card, SOUL.md + IDENTITY.md, a character, a preset or tag — the word in each
    label) and one line « Importer : » (a character, a preset). The same popup (writePlan / confirmWrite) before Construire, the player,
    the .cof exports, the PNG card and SOUL.md: what is left out by default (personal memories and nodes, dangerous nodes, an intimate
@@ -47,7 +47,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const lay = await p.evaluate(() => { const r = id => document.getElementById(id).getBoundingClientRect(); const b = r("btnBuild"), pl = r("btnToPlayer"), m = r("btnManifest");
     const line = id => { const el = document.getElementById(id); return { first: el.firstElementChild.textContent, btns: [...el.querySelectorAll("button")].map(x => x.textContent), top: el.getBoundingClientRect().top }; };
     return { main: Math.abs(b.top - pl.top) < 4 && Math.abs(b.top - m.top) < 4 && pl.left > b.right && m.left > pl.right, mainTop: b.top, exp: line("bExport"), imp: line("bImport"), old: !!document.querySelector("#step-build .inline:not(.bmain) #btnChars") }; });
-  check(lay.main, "main line: « Construire et télécharger le .cof », then « ▶ Ouvrir dans le player » and « Voir le manifeste » to its right");
+  check(lay.main, "main line: « Construire et télécharger le .cof », then « Ouvrir dans le player » and « Voir le manifeste » to its right");
   check(lay.exp.first === "Exporter :" && lay.exp.btns.length === 4 && lay.exp.btns.every(t => /^Exporter /.test(t)) && /PNG/.test(lay.exp.btns[0]) && /SOUL\.md \+ IDENTITY\.md/.test(lay.exp.btns[1]) && /personnage/.test(lay.exp.btns[2]) && /preset ou un tag/.test(lay.exp.btns[3]), "« Exporter : » line: the card PNG, SOUL.md + IDENTITY.md, a character, a preset or tag — the word in each label (" + lay.exp.btns.join(" | ") + ")");
   check(lay.imp.first === "Importer :" && lay.imp.btns.length === 2 && lay.imp.btns.every(t => /^Importer /.test(t)) && lay.imp.top > lay.exp.top && lay.exp.top > lay.mainTop, "« Importer : » line under it: a character, a preset (" + lay.imp.btns.join(" | ") + ")");
   await p.screenshot({ path: path.join(SHOTS, "fichier-final-fr-1440.png") });
@@ -124,10 +124,10 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(!d.blocks.length && d.btns.includes("Confirmer et exporter"), "the licence allows modification: the export is possible again"); await close(p);
   await p.evaluate(() => { const I = S.identities[S.defaultIdentity]; I.ip = "original"; I.franchise = ""; });
 
-  /* 6. « ▶ Ouvrir dans le player »: the same information */
+  /* 6. « Ouvrir dans le player »: the same information */
   await p.evaluate(() => { variants("appearance")[window.__face].nudity = false; });
   await p.evaluate(() => { window.open = () => ({ close() {}, postMessage() {} }); }); await p.click("#btnToPlayer"); await p.waitForSelector("#dlg.on [data-wcontains]", { timeout: 15000 });
-  d = await dlg(p); check(d.h === "Ouvrir dans le player ?" && /Le fichier contiendra :/.test(d.contains) && d.btns.includes("Ouvrir"), "« ▶ Ouvrir dans le player » builds a file: the same popup, « Ouvrir »");
+  d = await dlg(p); check(d.h === "Ouvrir dans le player ?" && /Le fichier contiendra :/.test(d.contains) && d.btns.includes("Ouvrir"), "« Ouvrir dans le player » builds a file: the same popup, « Ouvrir »");
   await close(p);
   await p.context().close();
 
