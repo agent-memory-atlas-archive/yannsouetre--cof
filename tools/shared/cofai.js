@@ -8,8 +8,14 @@
  *   COFAI.settings.load() / .save(s, {remember}) / .clear() / .keepOnly(provider)
  *                                        the view of the current provider: {provider, model, imageModel, baseUrl (local only),
  *                                        temperature, key, remember}; stored per provider (see « settings » below)
- *   await COFAI.complete({system, messages:[{role, content}], temperature, maxTokens, json, signal})
- *                                        → {text, usage:{input, output}, model}  (json:true adds `json`, the parsed value)
+ *   await COFAI.complete({system, messages:[{role, content, images?:[{mime, base64}]}], temperature, maxTokens, json, signal,
+ *                         timeoutMs})    → {text, usage:{input, output}, model, imagesSent}  (json:true adds `json`, the parsed value)
+ *                                        images: vision input for gemini, openai, anthropic, openrouter, local (at most
+ *                                        MAX_IMAGES per request, the latest kept; jpeg / png / webp / gif only); the mock skips them
+ *                                        (imagesSkipped). A model that refuses images → error code « unsupported ».
+ *                                        timeoutMs: the request is abandoned after that delay → error code « timeout ».
+ *   await COFAI.test({timeoutMs})       → {ok, model} — a tiny real call; the result is stored per provider (fingerprint of the
+ *                                        key and model, never the key): COFAI.settings.tested() / .usable()
  *   await COFAI.image({prompt, references:[{mime, base64}], size, signal}) → {mime, base64, model}
  *   COFAI.errors                         {CofAIError, NO_KEY, BAD_KEY, QUOTA, NETWORK, SAFETY, BAD_REQUEST, UNSUPPORTED, BAD_JSON, ABORTED, SERVER}
  *
@@ -31,28 +37,28 @@
    * current lists. They are only defaults: the user can type any model id in the settings (model / image model). */
   const PROVIDERS = [
     { id: "gemini", label: "Google Gemini", needsKey: true, supportsImages: true,
-      defaultModel: "gemini-2.5-flash", defaultImageModel: "gemini-2.5-flash-image",
+      defaultModel: "gemini-2.5-flash", defaultImageModel: "gemini-2.5-flash-image", vision: true,
       docsUrl: "https://aistudio.google.com/apikey", baseUrl: "https://generativelanguage.googleapis.com/v1beta" },
     { id: "openai", label: "OpenAI", needsKey: true, supportsImages: true,
-      defaultModel: "gpt-4.1-mini", defaultImageModel: "gpt-image-1",
+      defaultModel: "gpt-4.1-mini", defaultImageModel: "gpt-image-1", vision: true,
       docsUrl: "https://platform.openai.com/api-keys", baseUrl: "https://api.openai.com/v1" },
     { id: "anthropic", label: "Anthropic Claude", needsKey: true, supportsImages: false,
-      defaultModel: "claude-sonnet-4-5", defaultImageModel: "",
+      defaultModel: "claude-sonnet-4-5", defaultImageModel: "", vision: true,
       docsUrl: "https://console.anthropic.com/settings/keys", baseUrl: "https://api.anthropic.com/v1" },
     { id: "openrouter", label: "OpenRouter", needsKey: true, supportsImages: false,
-      defaultModel: "openai/gpt-4.1-mini", defaultImageModel: "",
+      defaultModel: "openai/gpt-4.1-mini", defaultImageModel: "", vision: true,
       docsUrl: "https://openrouter.ai/keys", baseUrl: "https://openrouter.ai/api/v1" },
     { id: "local", label: "Local model (Ollama, LM Studio…)", needsKey: false, supportsImages: false,
-      defaultModel: "llama3.1", defaultImageModel: "",
+      defaultModel: "llama3.1", defaultImageModel: "", vision: true,
       docsUrl: "https://github.com/ollama/ollama/blob/main/docs/faq.md", baseUrl: "http://localhost:11434/v1" },
     { id: "mock", label: "Demo (offline, no key)", needsKey: false, supportsImages: true,
-      defaultModel: "mock-1", defaultImageModel: "mock-image-1", docsUrl: "", baseUrl: "" },
+      defaultModel: "mock-1", defaultImageModel: "mock-image-1", vision: false, docsUrl: "", baseUrl: "" },
   ];
   const byId = id => PROVIDERS.find(p => p.id === id) || null;
 
   /* ---- errors ------------------------------------------------------------------------------------------------------ */
   const CODES = { NO_KEY: "no-key", BAD_KEY: "bad-key", QUOTA: "quota", NETWORK: "network", SAFETY: "safety",
-    BAD_REQUEST: "bad-request", UNSUPPORTED: "unsupported", BAD_JSON: "bad-json", ABORTED: "aborted", SERVER: "server" };
+    BAD_REQUEST: "bad-request", UNSUPPORTED: "unsupported", BAD_JSON: "bad-json", ABORTED: "aborted", SERVER: "server", TIMEOUT: "timeout" };
   class CofAIError extends Error {
     constructor(code, message, extra) {
       super(message);
@@ -96,7 +102,10 @@
    * baseUrl, key only when « remember » is ticked}}}; sessionStorage `cof-ai-session` = {v: 2, keys: {<id>: key}} when it is
    * not. The single-slot shape of the first 1.2.3 drafts is migrated once, when read. */
   const STORE = "cof-ai-settings", SESSION = "cof-ai-session";
-  const SLOT = { model: "", imageModel: "", key: "", baseUrl: "" };
+  const SLOT = { model: "", imageModel: "", key: "", baseUrl: "", tested: "" };
+  /* « Tester la connexion » (1.2.3): what is stored is a fingerprint of the provider, model, base URL and key — 32 bits of FNV-1a,
+     never the key — so a test that worked is not asked again while nothing changed, and a changed key or model asks again */
+  const fingerprint = (id, sl) => { let h = 2166136261; const s = [id, sl.model || "", sl.baseUrl || "", sl.key || ""].join("\u0000"); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return "t1-" + (h >>> 0).toString(16); };
   let current = null;                            // {provider, temperature, remember, providers} — keys included (memory only)
   const ls = () => { try { return G.localStorage || null; } catch (e) { return null; } };
   const ss = () => { try { return G.sessionStorage || null; } catch (e) { return null; } };
@@ -104,7 +113,8 @@
   const temp = x => { const t = Number(x); return isFinite(t) ? Math.min(2, Math.max(0, t)) : 0.8; };
   function cleanSlot(id, o) {
     o = o && typeof o === "object" ? o : {};
-    const r = { model: String(o.model || "").trim().slice(0, 200), imageModel: String(o.imageModel || "").trim().slice(0, 200), key: String(o.key || "").trim().slice(0, 500), baseUrl: "" };
+    const r = { model: String(o.model || "").trim().slice(0, 200), imageModel: String(o.imageModel || "").trim().slice(0, 200), key: String(o.key || "").trim().slice(0, 500), baseUrl: "",
+      tested: /^t1-[0-9a-f]{1,8}$/.test(String(o.tested || "")) ? String(o.tested) : "" };
     if (id === "local") r.baseUrl = String(o.baseUrl || "").trim().slice(0, 500);   // PA-02: a base URL only for the local provider
     return r;
   }
@@ -125,7 +135,7 @@
       if (st) {
         const providers = {};
         for (const [id, sl] of Object.entries(c.providers)) {
-          const o = {}; if (sl.model) o.model = sl.model; if (sl.imageModel) o.imageModel = sl.imageModel; if (sl.baseUrl) o.baseUrl = sl.baseUrl;
+          const o = {}; if (sl.model) o.model = sl.model; if (sl.imageModel) o.imageModel = sl.imageModel; if (sl.baseUrl) o.baseUrl = sl.baseUrl; if (sl.tested) o.tested = sl.tested;
           if (c.remember && sl.key) o.key = sl.key;           // localStorage holds a key only when « remember » is ticked
           if (Object.keys(o).length) providers[id] = o;
         }
@@ -167,7 +177,7 @@
       current.remember = !!((opts && "remember" in opts) ? opts.remember : ("remember" in s ? s.remember : current.remember));
       const slot = current.providers[id];
       for (const k of ["model", "imageModel", "key", "baseUrl"]) {
-        if (!(k in s)) continue;
+        if (!(k in s)) continue;   // (`tested` is written by COFAI.test / a call that worked, never by a page)
         const v = String(s[k] == null ? "" : s[k]).trim();
         if (id !== prev && (v === "" || v === String(prevSlot[k] || ""))) continue;   // a switch: the previous provider's values stay with it
         slot[k] = v;
@@ -190,6 +200,25 @@
       if (!current.remember) { for (const p of PROVIDERS) if (p.id !== id && current.providers[p.id]) current.providers[p.id].key = ""; persist(); }
       return view(current);
     },
+    /* the last « Tester la connexion » (or a real call) of this provider worked with the key and model now set */
+    tested(id) {
+      if (!current) settings.load();
+      id = byId(id) ? id : current.provider;
+      const sl = current.providers[id]; return !!(sl && sl.tested && sl.tested === fingerprint(id, sl));
+    },
+    /* a real model is set: not the demo, a key when the provider needs one, and its last test worked */
+    usable(id) {
+      if (!current) settings.load();
+      id = byId(id) ? id : current.provider;
+      const p = byId(id), sl = current.providers[id];
+      return id !== "mock" && !!sl && (!p.needsKey || !!sl.key) && settings.tested(id);
+    },
+    _mark(id, ok) {                                 // internal: a test or a call of this provider worked (ok) or the key was refused
+      if (!current) settings.load();
+      const sl = current.providers[id]; if (!sl || id === "mock") return;
+      const v = ok ? fingerprint(id, sl) : "";
+      if (sl.tested !== v) { sl.tested = v; persist(); }
+    },
     _reset() { current = null; },                 // tests: forget the memory copy, read storage again
   };
   function effective(over) {
@@ -210,7 +239,11 @@
     const f = COFAI._fetch || G.fetch;
     if (typeof f !== "function") throw new CofAIError(CODES.NETWORK, "fetch is not available here", { provider: s.provider });
     let res;
-    try { res = await f(url, Object.assign({}, init, { signal })); }
+    try {
+      const call = f(url, Object.assign({}, init, { signal }));
+      // a fetch that ignores the signal (an old browser, a stub) still stops waiting when the request is abandoned (timeout, Stop)
+      res = signal ? await Promise.race([call, new Promise((_, rej) => { const no = () => rej(Object.assign(new Error("aborted"), { name: "AbortError" })); if (signal.aborted) no(); else signal.addEventListener("abort", no, { once: true }); })]) : await call;
+    }
     catch (e) {
       if (e && (e.name === "AbortError" || (signal && signal.aborted))) throw new CofAIError(CODES.ABORTED, "cancelled", { provider: s.provider });
       throw new CofAIError(CODES.NETWORK, "network error or CORS refusal", { provider: s.provider, hint: networkHint(s.provider, s.base), hintCode: networkHintCode(s.provider), baseUrl: s.provider === "local" ? s.base : "" });
@@ -240,20 +273,35 @@
     if (s.p.needsKey && !s.key) throw new CofAIError(CODES.NO_KEY, "no API key: open the settings and paste your " + s.p.label + " key", { provider: s.provider });
   }
 
-  /* messages: [{role: "user"|"assistant", content}] — roles normalised, empty ones dropped, consecutive same-role merged;
-   * for the providers that want a user turn first, a neutral one is put before an opening greeting */
+  /* messages: [{role: "user"|"assistant", content, images?}] — roles normalised, empty ones dropped, consecutive same-role merged;
+   * for the providers that want a user turn first, a neutral one is put before an opening greeting. Images (vision input) ride on
+   * user turns only, at most MAX_IMAGES in the whole request (the latest kept), jpeg / png / webp / gif, each under MAX_IMAGE_B64
+   * characters of base64; the page downsizes and re-encodes them before (no metadata leaves). */
+  const MAX_IMAGES = 3, MAX_IMAGE_B64 = 1500000, IMG_MIME = /^image\/(jpeg|png|webp|gif)$/;
+  function cleanImages(list) {
+    return (Array.isArray(list) ? list : []).filter(x => x && typeof x.base64 === "string" && x.base64.length > 0 && x.base64.length <= MAX_IMAGE_B64 &&
+      /^[A-Za-z0-9+/=]+$/.test(x.base64) && IMG_MIME.test(String(x.mime || ""))).map(x => ({ mime: x.mime, base64: x.base64 }));
+  }
   function normalise(messages, userFirst) {
     const out = [];
     for (const m of messages || []) {
       if (!m || typeof m.content !== "string" || !m.content.trim()) continue;
       const role = m.role === "assistant" || m.role === "model" ? "assistant" : "user";
-      if (out.length && out[out.length - 1].role === role) out[out.length - 1].content += "\n\n" + m.content;
-      else out.push({ role, content: m.content });
+      const imgs = role === "user" ? cleanImages(m.images) : [];
+      if (out.length && out[out.length - 1].role === role) { const o = out[out.length - 1]; o.content += "\n\n" + m.content; if (imgs.length) o.images = (o.images || []).concat(imgs); }
+      else out.push(imgs.length ? { role, content: m.content, images: imgs } : { role, content: m.content });
     }
     if (userFirst && out.length && out[0].role === "assistant") out.unshift({ role: "user", content: "(The conversation begins.)" });
     if (!out.length) out.push({ role: "user", content: "(The conversation begins.)" });
+    let left = MAX_IMAGES;                         // the cap, from the latest turn backwards
+    for (let i = out.length - 1; i >= 0; i--) {
+      const im = out[i].images; if (!im) continue;
+      const keep = im.slice(Math.max(0, im.length - left)); left -= keep.length;
+      if (keep.length) out[i].images = keep; else delete out[i].images;
+    }
     return out;
   }
+  const imageCount = msgs => msgs.reduce((n, m) => n + (m.images ? m.images.length : 0), 0);
   const JSON_RULE = "Answer with one JSON object only: no prose before or after, no code fence.";
 
   /* ---- adapters: request shape and response reading, one per provider ---------------------------------------------- */
@@ -261,7 +309,8 @@
     gemini: {
       build(s, o) {
         const body = {
-          contents: normalise(o.messages, true).map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+          contents: normalise(o.messages, true).map(m => ({ role: m.role === "assistant" ? "model" : "user",
+            parts: (m.images || []).map(x => ({ inlineData: { mimeType: x.mime, data: x.base64 } })).concat([{ text: m.content }]) })),
           generationConfig: { temperature: o.temperature, maxOutputTokens: o.maxTokens },
         };
         if (o.system) body.systemInstruction = { parts: [{ text: o.system }] };
@@ -280,7 +329,8 @@
     },
     openai: {
       build(s, o) {
-        const msgs = (o.system ? [{ role: "system", content: o.system }] : []).concat(normalise(o.messages, false));
+        const msgs = (o.system ? [{ role: "system", content: o.system }] : []).concat(normalise(o.messages, false).map(m => m.images ? { role: m.role,
+          content: [{ type: "text", text: m.content }].concat(m.images.map(x => ({ type: "image_url", image_url: { url: "data:" + x.mime + ";base64," + x.base64 } }))) } : m));
         const body = { model: s.modelId, messages: msgs, temperature: o.temperature };
         if (s.provider === "openai") body.max_completion_tokens = o.maxTokens; else body.max_tokens = o.maxTokens;
         if (o.json) body.response_format = { type: "json_object" };
@@ -300,7 +350,8 @@
     },
     anthropic: {
       build(s, o) {
-        const body = { model: s.modelId, max_tokens: o.maxTokens, temperature: Math.min(1, o.temperature), messages: normalise(o.messages, true) };
+        const body = { model: s.modelId, max_tokens: o.maxTokens, temperature: Math.min(1, o.temperature), messages: normalise(o.messages, true).map(m => m.images ? { role: m.role,
+          content: m.images.map(x => ({ type: "image", source: { type: "base64", media_type: x.mime, data: x.base64 } })).concat([{ type: "text", text: m.content }]) } : m) };
         const sys = [o.system, o.json ? JSON_RULE : ""].filter(Boolean).join("\n\n");
         if (sys) body.system = sys;
         return { url: s.base + "/messages", init: { method: "POST", headers: {
@@ -349,6 +400,12 @@
       const r = COFAI.mock.respond(o);
       if (r != null) return typeof r === "string" ? r : JSON.stringify(r);
     }
+    if (o.json && /NEXT SPEAKER/.test(o.system || "")) {
+      // the player's group mode: who speaks next — the first candidate that did not speak last
+      const cands = [...String(o.system).matchAll(/CANDIDATE: ([a-z0-9][a-z0-9.-]*)/g)].map(x => x[1]);
+      const last = (String(o.system).match(/LAST SPEAKER: ([a-z0-9][a-z0-9.-]*)/) || [])[1];
+      return JSON.stringify({ next: cands.find(c => c !== last) || cands[0] || null });
+    }
     if (o.json) {
       // the player's « save what was lived » request: proposals from what the user said (marked by the prompt)
       const transcript = msgs.map(m => m.content).join("\n").match(/^USER: .+$/gm);    // a transcript (USER: / CHARACTER: lines) or the user turns themselves
@@ -379,7 +436,10 @@
     const nm = sys0.match(/^\S{0,2}\s?Name: ([^\n]+)$/m), old = sys0.match(/You are playing (\p{Lu}[^\n.,(]{0,59})(?:[\n.,(]|$)/u);   // a name starts with a capital: never « the character… »
     const name = nm ? Array.from(nm[1].trim()).slice(0, 80).join("") : old ? old[1] : "The character";
     const line = MOCK_LINES[hash(said) % MOCK_LINES.length];
-    return said ? `*${name.trim()} nods.* You said: “${said.slice(0, 140)}”. ${line}` : `*${name.trim()} smiles.* ${line}`;
+    // the player's « memories in images » marker (a memory with media selected for this turn): the demo evokes the first one
+    const mk = sys0.match(/\[\[(m\d{1,2})\]\]/);
+    const evoke = mk ? ` *Thinking back.* [[${mk[1]}]]` : "";
+    return said ? `*${name.trim()} nods.* You said: “${said.slice(0, 140)}”. ${line}${evoke}` : `*${name.trim()} smiles.* ${line}${evoke}`;
   }
   function mockImage(o) {
     const words = String(o.prompt || "").replace(/[<>&"']/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
@@ -390,22 +450,56 @@
   }
 
   /* ---- complete --------------------------------------------------------------------------------------------------- */
+  function withTimeout(signal, ms) {                // one signal for the caller's Stop and the timeout
+    ms = Math.floor(Number(ms) || 0);
+    if (!(ms > 0) || typeof G.AbortController !== "function") return { signal, timedOut: () => false, done() { } };
+    const c = new G.AbortController(); let to = false;
+    const timer = setTimeout(() => { to = true; c.abort(); }, ms);
+    const onAb = () => c.abort();
+    if (signal) { if (signal.aborted) c.abort(); else signal.addEventListener("abort", onAb, { once: true }); }
+    return { signal: c.signal, timedOut: () => to, done() { clearTimeout(timer); if (signal) signal.removeEventListener("abort", onAb); } };
+  }
   async function complete(opts) {
     const o = Object.assign({ system: "", messages: [], maxTokens: 1024, json: false }, opts || {});
     const s = effective(o.settings);
+    const tm = withTimeout(o.signal, o.timeoutMs);
+    o.signal = tm.signal;
+    try {
+      const r = await completeInner(o, s);
+      if (!o.settings) settings._mark(s.provider, true);     // a call that worked counts as a test that worked
+      return r;
+    } catch (e) {
+      if (e && e.code === CODES.ABORTED && tm.timedOut()) throw new CofAIError(CODES.TIMEOUT, "no answer after " + Math.round(o.timeoutMs / 1000) + " s", { provider: s.provider, timeoutMs: o.timeoutMs });
+      if (e && e.code === CODES.BAD_KEY && !o.settings) settings._mark(s.provider, false);
+      throw e;
+    } finally { tm.done(); }
+  }
+  async function test(opts) {                         // « Tester la connexion »: a tiny real call (its result is stored by complete)
+    const o = opts || {};
+    const s = effective();
+    if (s.provider === "mock") return { ok: true, model: s.modelId, demo: true };
+    const r = await complete({ system: "", messages: [{ role: "user", content: "Reply with the single word OK." }], maxTokens: 32, temperature: 0, timeoutMs: o.timeoutMs || 30000, signal: o.signal });
+    return { ok: true, model: r.model };
+  }
+  async function completeInner(o, s) {
     o.temperature = o.temperature == null ? s.temperature : Math.min(2, Math.max(0, Number(o.temperature) || 0));
     o.maxTokens = Math.max(16, Math.min(32768, Math.floor(Number(o.maxTokens) || 1024)));
     if (o.json && s.provider !== "anthropic") o.system = [o.system, JSON_RULE].filter(Boolean).join("\n\n");   // OpenAI's json_object wants the word JSON in the prompt
     const once = async (oo) => {
       if (oo.signal && oo.signal.aborted) throw new CofAIError(CODES.ABORTED, "cancelled", { provider: s.provider });
-      if (s.provider === "mock") {
+      const nImg = imageCount(normalise(oo.messages, false));
+      if (s.provider === "mock") {                     // no vision in the demo: the images are skipped, and the result says so
         const text = mockComplete(oo);
-        return { text, usage: { input: Math.ceil(((oo.system || "") + oo.messages.map(m => m.content).join("")).length / 4), output: Math.ceil(text.length / 4) }, model: s.modelId };
+        return { text, usage: { input: Math.ceil(((oo.system || "") + oo.messages.map(m => m.content).join("")).length / 4), output: Math.ceil(text.length / 4) }, model: s.modelId, ...(nImg ? { imagesSent: 0, imagesSkipped: nImg } : {}) };
       }
       needKey(s);
       const ad = ADAPTERS[s.provider];
       const { url, init } = ad.build(s, oo);
-      return ad.read(s, await http(s, url, init, oo.signal));
+      try { const r = ad.read(s, await http(s, url, init, oo.signal)); if (nImg) r.imagesSent = nImg; return r; }
+      catch (e) {                                      // a model without vision refuses the request: said as such
+        if (nImg && e && e.code === CODES.BAD_REQUEST && /image|vision|multi.?modal/i.test(e.message || "")) throw new CofAIError(CODES.UNSUPPORTED, "this model does not accept images: " + e.message, { provider: s.provider, images: true });
+        throw e;
+      }
     };
     const r = await once(o);
     if (!o.json) return r;
@@ -464,7 +558,7 @@
     throw new CofAIError(CODES.UNSUPPORTED, "no image support for " + s.p.label, { provider: s.provider });
   }
 
-  const COFAI = { version: "1.2.3", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, image, errors,
+  const COFAI = { version: "1.2.3", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES,
     parseJsonLoose, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise, _scrub: scrub };
   return COFAI;
 });
