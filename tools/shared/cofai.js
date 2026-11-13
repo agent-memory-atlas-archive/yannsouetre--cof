@@ -62,11 +62,23 @@
     }
   }
   const errors = Object.assign({ CofAIError }, CODES);
+  const SCRUB_RUN = 12;
   const scrub = (s, key) => {                    // an error text never carries the key, even if a server echoes it
     s = String(s == null ? "" : s).slice(0, 600);
     if (key && key.length >= 6) s = s.split(key).join("•••");
+    if (key && key.length >= SCRUB_RUN) {         // PA-21: any run of 12 characters of the key (a server that echoes part of it)
+      const hit = new Uint8Array(s.length);
+      for (let i = 0; i + SCRUB_RUN <= key.length; i++) {
+        const part = key.slice(i, i + SCRUB_RUN);
+        for (let j = s.indexOf(part); j >= 0; j = s.indexOf(part, j + 1)) hit.fill(1, j, j + SCRUB_RUN);
+      }
+      let out = "";
+      for (let i = 0; i < s.length; i++) { if (!hit[i]) out += s[i]; else if (!hit[i - 1] || i === 0) out += "•••"; }
+      s = out;
+    }
     return s.replace(/\b(sk-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/g, "$1•••").replace(/\b(AIza[A-Za-z0-9_-]{4})[A-Za-z0-9_-]+/g, "$1•••");
   };
+  function networkHintCode(provider) { return provider === "local" ? "local" : provider === "anthropic" ? "anthropic" : "generic"; }   // pages translate by code
   function networkHint(provider, baseUrl) {
     if (provider === "local") return "The local server refused the page (CORS) or is not running. Ollama: start it with OLLAMA_ORIGINS set to this page's origin (or *), e.g. OLLAMA_ORIGINS=\"*\" ollama serve. LM Studio: enable CORS in the server settings. Base URL now: " + (baseUrl || "(none)");
     if (provider === "anthropic") return "Anthropic accepts browser calls only with the anthropic-dangerous-direct-browser-access header, which COF sets; check your network, an ad blocker or a company proxy.";
@@ -193,7 +205,7 @@
     try { res = await f(url, Object.assign({}, init, { signal })); }
     catch (e) {
       if (e && (e.name === "AbortError" || (signal && signal.aborted))) throw new CofAIError(CODES.ABORTED, "cancelled", { provider: s.provider });
-      throw new CofAIError(CODES.NETWORK, "network error or CORS refusal", { provider: s.provider, hint: networkHint(s.provider, s.base) });
+      throw new CofAIError(CODES.NETWORK, "network error or CORS refusal", { provider: s.provider, hint: networkHint(s.provider, s.base), hintCode: networkHintCode(s.provider), baseUrl: s.provider === "local" ? s.base : "" });
     }
     let body = null, text = "";
     try { text = await res.text(); body = text ? JSON.parse(text) : null; } catch (e) { body = null; }
@@ -272,7 +284,7 @@
       read(s, b) {
         const c = (b.choices || [])[0] || {};
         const msg = c.message || {};
-        if (msg.refusal) throw new CofAIError(CODES.SAFETY, "refused by the model: " + scrub(msg.refusal), { provider: s.provider });
+        if (msg.refusal) throw new CofAIError(CODES.SAFETY, "refused by the model: " + scrub(msg.refusal, s.key), { provider: s.provider });
         if (c.finish_reason === "content_filter" && !msg.content) throw new CofAIError(CODES.SAFETY, "refused by the provider's content filter", { provider: s.provider });
         const u = b.usage || {};
         return { text: typeof msg.content === "string" ? msg.content : "", usage: { input: u.prompt_tokens || 0, output: u.completion_tokens || 0 }, model: b.model || s.modelId };
@@ -349,7 +361,8 @@
       if (prim) for (const x of memories.concat(out.revisions || [])) x.gist_primary = "[" + prim + "] " + x.gist;
       return JSON.stringify(out);
     }
-    const name = ((o.system || "").match(/You are playing ([^\n.,(]+)/) || [])[1] || "The character";
+    const sys0 = o.system || "";                 // the player's block line « Name: … » (prefixed), else the older « You are playing … »
+    const name = (sys0.match(/^\S{0,2}\s?Name: ([^\n]{1,80})$/m) || sys0.match(/You are playing ([^\n.,(]+)/) || [])[1] || "The character";
     const line = MOCK_LINES[hash(said) % MOCK_LINES.length];
     return said ? `*${name.trim()} nods.* You said: “${said.slice(0, 140)}”. ${line}` : `*${name.trim()} smiles.* ${line}`;
   }
@@ -437,6 +450,6 @@
   }
 
   const COFAI = { version: "1.2.3", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, image, errors,
-    parseJsonLoose, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise };
+    parseJsonLoose, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise, _scrub: scrub };
   return COFAI;
 });

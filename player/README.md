@@ -13,4 +13,4 @@ A single HTML page where a character from a `.cof` talks with you **through your
 
 **Build**: the page is generated — edit `tools/player/player.js` (logic, texts), `tools/player/template.html` (layout, styles), `tools/shared/*.js`, then `python3 tools/player/gen.py`. It inlines the builder's shared `zip` and `selfdesc` blocks and fonts.
 
-**Tests**: `node tests/shared/cofai_test.js`, `node tests/shared/cofselect_parity.js`, `node tests/player/player_test.js [repo] [work-dir]` (Playwright, Demo provider; screenshots in the work dir).
+**Tests**: `node tests/shared/cofai_test.js`, `node tests/shared/cofselect_parity.js`, `node tests/player/player_test.js [repo] [work-dir]` (Playwright, Demo provider; screenshots in the work dir), `node tests/player/hunt_test.js [repo] [work-dir]` (the regression checks of the review of 13 November).

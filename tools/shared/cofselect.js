@@ -48,7 +48,6 @@
     (Array.isArray(x) && x.length === 0) || (isObj(x) && Object.keys(x).length === 0));      // Python truthiness
   const or = (x, d) => (T(x) ? x : d);
   const isNum = x => typeof x === "number";                                                 // int/float, not bool
-  const isNumOrBool = x => typeof x === "number" || typeof x === "boolean";                // isinstance(x, (int, float)) — bool is an int in Python
   const cp = s => [...String(s)];
   function cmpStr(a, b) {                                                                   // code-point order (Python str comparison)
     if (a === b) return 0;
@@ -59,7 +58,7 @@
   const sortStr = arr => [...arr].sort(cmpStr);
   const q = x => Math.floor(x * SCALE + 0.5) / SCALE;
   function round6(x) {                                                                      // Python round(x, 6): correctly rounded, ties to even (scores use q)
-    if (!isFinite(x) || x === 0) return x;
+    if (!isFinite(x) || x === 0 || Math.abs(x) >= 1e15) return x;                          // huge values: already integral at 6 decimals (PA-17)
     const neg = x < 0, s = Math.abs(x).toFixed(100);                                        // the exact decimal expansion of the double
     const dot = s.indexOf("."), intPart = s.slice(0, dot), frac = s.slice(dot + 1);
     let kept = BigInt(intPart + frac.slice(0, 6));
@@ -87,9 +86,23 @@
     const s = String(text == null ? "" : text).normalize("NFKD").replace(/\p{Mn}/gu, "").toLowerCase();
     return s.split(PY_WS).filter(Boolean).join(" ");
   }
+  /* Inside a run of letters and digits, the characters written without spaces (CJK) give every pair of adjacent CJK
+   * characters (bigrams, 2 code points; a lone one gives none); the other stretches are words of at least 3 code points
+   * (§ 7 quater, review of 13 Nov.: selection.tokens / is_cjk). */
+  const CJK_RANGES = [[0x3005, 0x3007], [0x3040, 0x30FF], [0x31F0, 0x31FF], [0x3400, 0x4DBF], [0x4E00, 0x9FFF], [0xF900, 0xFAFF], [0x20000, 0x3FFFF]];
+  const isCjk = ch => { const o = ch.codePointAt(0); return CJK_RANGES.some(([a, b]) => a <= o && o <= b); };
   function tokens(text) {
     const out = new Set();
-    for (const w of fold(text).match(/[\p{L}\p{N}]+/gu) || []) if (cp(w).length >= MIN_TOKEN_LEN && !STOPWORDS.has(w)) out.add(w);
+    const word = w => { if (cp(w).length >= MIN_TOKEN_LEN && !STOPWORDS.has(w)) out.add(w); };
+    for (const run of fold(text).match(/[\p{L}\p{N}]+/gu) || []) {
+      let cur = "", cjk = [];
+      for (const ch of [...cp(run), " "]) {
+        if (ch !== " " && isCjk(ch)) { if (cur) { word(cur); cur = ""; } cjk.push(ch); continue; }
+        if (cjk.length) { for (let i = 0; i + 1 < cjk.length; i++) out.add(cjk[i] + cjk[i + 1]); cjk = []; }
+        if (ch !== " ") cur += ch;
+      }
+      if (cur) word(cur);
+    }
     return out;
   }
   const labelValues = lab => (isObj(lab) ? Object.values(lab).filter(v => typeof v === "string").map(String) : []);
@@ -209,9 +222,9 @@
   }
 
   // ---- memories.py helpers ------------------------------------------------------------------------------------------
-  function memAge(a) {                                                                     // memories._age
-    if (!isObj(a) || !isNumOrBool(get(a, "value"))) return null;
-    return get(a, "unit") === "months" ? Number(a.value) / 12 : Number(a.value);
+  function memAge(a) {                                                                     // memories._age: a finite number (not a bool) — PA-17
+    if (!isObj(a) || !isNum(get(a, "value")) || !isFinite(a.value)) return null;
+    return get(a, "unit") === "months" ? a.value / 12 : a.value;
   }
   const DATE_RE = /^(-?\d{1,4})(?:-(\d{2})(?:-(\d{2}))?)?\n?$/;                            // Python `$` also matches before a final newline
   function dateParts(d) {
@@ -283,7 +296,8 @@
     return get(p || {}, "language") ?? null;
   }
   function gistText(m, vid, node, pid, cat) {
-    const gist = or(get(node, "gist"), {});
+    const g0 = get(node, "gist"), gist = {};
+    if (isObj(g0)) for (const [k, v] of Object.entries(g0)) if (typeof v === "string") gist[k] = v;   // values that are no text are ignored (PA-17)
     if (!T(gist)) return ["", ""];
     const want = [];
     const pl = presetLanguage(m, pid);
@@ -310,10 +324,13 @@
   // ---- time --------------------------------------------------------------------------------------------------------
   function parseNow(value) {
     if (value === null || value === undefined || value === "") return [null, null];
-    if (typeof value === "number") return [value, null];
+    if (typeof value === "number") {
+      if (!isFinite(value) || value < 0) throw new Error(`--now: ${value} is not a finite age`);
+      return [value, null];
+    }
     const s = String(value).trim();
     if (/^\d{1,3}(\.\d+)?$/.test(s)) return [parseFloat(s), null];
-    if (dateParts(s) !== null && cp(s).length >= 4) return [null, s];
+    if (dateParts(s) !== null && cp(s).length >= 4 && consentDate(s) === s) return [null, s];   // a real calendar date (CB-24)
     throw new Error(`--now: ${JSON.stringify(value)} is neither an age (29) nor a date (YYYY, YYYY-MM, YYYY-MM-DD)`);
   }
   function resolveNow(m, memNodes, pid, value) {
@@ -435,22 +452,93 @@
     }
     return out;
   }
-  function consentScope(m, iid) {
-    const ids = or(get(m, "identities"), {});
-    const ident = T(ids) ? get(ids, iid || "") : { fictional: get(m, "fictional"), consent: get(or(get(m, "rights"), {}), "consent") };
-    if (get(or(ident, {}), "fictional") !== false) return null;
-    let own = get(or(ident, {}), "consent");
-    if ((own === undefined || own === null) && (!T(ids) || Object.keys(ids).length === 1)) own = get(or(get(m, "rights"), {}), "consent");
-    return [...or(get(or(own, {}), "scope"), [])];
+  /* Hard rule 2 (consent of real persons), mirroring selection.owner_record / consent_problem (review of 13 Nov., PA-06):
+   * the record that rules consent for character `iid`; an id the file does not hold (or none, without default_identity)
+   * falls back to the root record when the root says `fictional` (a bool), else it is UNRESOLVED and refused. */
+  const UNRESOLVED = "unresolved";
+  function ownerRecord(m, iid, fallbackRoot) {
+    if (fallbackRoot === undefined) fallbackRoot = true;
+    const ids = get(m, "identities");
+    const rights = get(m, "rights");
+    const rootConsent = isObj(rights) ? (get(rights, "consent") ?? null) : null;
+    if (!isObj(ids) || !T(ids)) return { fictional: get(m, "fictional"), consent: rootConsent };
+    const ident = typeof iid === "string" ? get(ids, iid) : undefined;
+    if (isObj(ident)) {
+      let own = get(ident, "consent") ?? null;
+      if (own === null && Object.keys(ids).length === 1) own = rootConsent;
+      return { fictional: get(ident, "fictional"), consent: own };
+    }
+    if (!fallbackRoot) return null;
+    if (typeof get(m, "fictional") === "boolean") return { fictional: m.fictional, consent: rootConsent };
+    return UNRESOLVED;
   }
-  function consentExpired(m, iid, today) {
-    const ids = or(get(m, "identities"), {});
-    const ident = T(ids) ? get(ids, iid || "") : {};
-    const own = or(get(or(ident, {}), "consent"), null) || or(get(or(get(m, "rights"), {}), "consent"), null) || {};
-    const exp = isObj(own) ? get(own, "expires") : null;
-    if (!T(exp) || !T(today)) return false;
-    const c = dateCmp(pyStr(exp).slice(0, 10), today);
-    return c !== null && c < 0;
+  function consentScope(m, iid) {                       // null: fictional; [] when unresolved (PA-06)
+    const rec = ownerRecord(m, iid);
+    if (rec === UNRESOLVED) return [];
+    if (rec.fictional !== false) return null;
+    const sc = isObj(rec.consent) ? get(rec.consent, "scope") : null;
+    return Array.isArray(sc) ? sc.filter(x => typeof x === "string") : [];
+  }
+  const ISO_DATE = /^(\d{4})(?:-(\d{2})(?:-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?)?)?\n?$/;
+  function consentDate(v) {                             // YYYY[-MM[-DD]] of a consent date, or null when it does not parse
+    if (typeof v !== "string") return null;
+    const mm = ISO_DATE.exec(v);
+    if (!mm) return null;
+    const y = parseInt(mm[1], 10), mo = mm[2] ? parseInt(mm[2], 10) : 1, d = mm[3] ? parseInt(mm[3], 10) : 1;
+    if (y < 1 || mo < 1 || mo > 12 || d < 1) return null;
+    const dim = [31, (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mo - 1];
+    if (d > dim) return null;
+    return mm[1] + (mm[2] ? "-" + mm[2] : "") + (mm[3] ? "-" + mm[3] : "");
+  }
+  function pyRepr(s) {                                  // Python repr() of a str (the CLI's messages quote values with !r)
+    s = String(s);
+    const q_ = s.includes("'") && !s.includes('"') ? '"' : "'";
+    let out = "";
+    for (const ch of s) {
+      const c = ch.codePointAt(0);
+      if (ch === "\\" || ch === q_) out += "\\" + ch;
+      else if (ch === "\n") out += "\\n"; else if (ch === "\r") out += "\\r"; else if (ch === "\t") out += "\\t";
+      else if (c < 0x20 || c === 0x7f) out += "\\x" + c.toString(16).padStart(2, "0");
+      else out += ch;
+    }
+    return q_ + out + q_;
+  }
+  const finiteNum = v => (typeof v === "number" && isFinite(v) ? v : null);   // selection._num
+  function localToday() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+  /* Why character `iid` may not be used for `need` (scopes), or null when it may: fictional, or a valid consent — its scope
+   * holds every needed use; a `granted` date that parses; `expires`, when present, parses and is not before today (an
+   * unparseable date counts as expired); `age_of_subject_at_consent`, when present, a number ≥ 18. Unresolved: refused. */
+  function consentProblem(m, iid, need, today, fallbackRoot) {
+    need = need || [];
+    const rec = ownerRecord(m, iid, fallbackRoot === undefined ? true : fallbackRoot);
+    if (rec === null) return null;
+    if (rec === UNRESOLVED) return "the preset's character cannot be resolved (its identity is not in the file and the root does not say `fictional`)";
+    if (rec.fictional !== false) return null;
+    const c = rec.consent;
+    if (!isObj(c)) return need.length ? "a real person without a consent record (no scope: lacks " + need.map(pyRepr).join(", ") + ")" : "a real person without a consent record";
+    const sc = Array.isArray(get(c, "scope")) ? c.scope : [];
+    const miss = need.filter(n => !sc.includes(n));
+    if (miss.length) return "a real person, and the consent scope lacks " + miss.map(pyRepr).join(", ");
+    if (consentDate(get(c, "granted")) === null) return "a real person whose consent has no valid `granted` date";
+    if (get(c, "expires") !== undefined && c.expires !== null) {
+      const exp = consentDate(c.expires);
+      today = today || localToday();
+      if (exp === null) return `a real person whose consent \`expires\` (${pyRepr(pyStr(c.expires).slice(0, 30))}) is not a date — counted as expired`;
+      if (dateCmp(exp, today) < 0) return "a real person whose consent has expired";
+    }
+    if (has(c, "age_of_subject_at_consent") && c.age_of_subject_at_consent !== null) {
+      const a = typeof c.age_of_subject_at_consent === "boolean" ? null : finiteNum(c.age_of_subject_at_consent);
+      if (a === null || a < ADULT) return "a real person whose consent was given under 18 (age_of_subject_at_consent) — not admissible";
+    }
+    return null;
+  }
+  function consentExpired(m, iid, today) {              // kept for callers of 1.2.3 before the review: expired, or `expires` unparseable
+    const p = consentProblem(m, iid, [], today);
+    return !!p && p.includes("expired");
+  }
+  function clamp100(v, d) {                             // salience / strength read as points, clamped to 0–100 (PA-17)
+    if (typeof v !== "number" || Number.isNaN(v)) return d;
+    return Math.min(100, Math.max(0, v));
   }
   function recency(kind, node, nw, birth) {
     if (nw.age === null && !T(nw.date)) return null;
@@ -520,13 +608,15 @@
   }
   function select(cof, opts) {
     const o = Object.assign({ preset: null, context: "", focus: [], now: null, budget: DEFAULT_BUDGET, budgetUnit: "items", temperature: 0.0,
-      seed: null, personal: false, keepSecrets: false, hostActs: true, allowExplicit: false, weights: null, periodCap: PERIOD_CAP, today: null }, opts || {});
+      seed: null, personal: false, keepSecrets: false, hostActs: true, allowExplicit: false, weights: null, periodCap: PERIOD_CAP, today: null,
+      unknownAgeMinor: false }, opts || {});
     const manifest = cof.manifest;
     const W = Object.assign({}, WEIGHTS, o.weights || {});
     const pid = o.preset || defaultPresetId(manifest);
     if (!has(or(get(manifest, "presets"), {}), pid)) throw new Error("unknown preset: " + pid);
     if (o.budgetUnit !== "items" && o.budgetUnit !== "tokens") throw new Error("budget_unit is 'items' or 'tokens'");
-    if (o.temperature < 0) throw new Error("temperature must be ≥ 0");
+    if (typeof o.temperature !== "number" || !isFinite(o.temperature) || o.temperature < 0) throw new Error("temperature must be a finite number ≥ 0");
+    if (o.today === null || o.today === undefined) o.today = localToday();         // a call without `today` still checks expiry (CB-19)
     const mem = cof.memories || {}, psy = cof.psyche || {};
     const slots = resolvePresetSlots(manifest, pid);
     const nw = resolveNow(manifest, mem, pid, o.now);
@@ -537,7 +627,10 @@
     const safetyAge = presetAge(manifest, pid);
     const adult = safetyAge !== null && safetyAge >= ADULT;
     const owner = presetOwner(manifest, pid);
-    const ownerScope = consentScope(manifest, owner);
+    const ownerProblem = consentProblem(manifest, owner, ["conversational-persona"], o.today);
+    if (ownerProblem) warnings.push(`hard rule 2: ${ownerProblem} — nothing is selected`);
+    // the player's choice, not the reference's (default off, so parity holds): an unknown age is a minor for `inappropriate` nodes
+    const minorForRisk = (safetyAge !== null && safetyAge < ADULT) || (o.unknownAgeMinor === true && safetyAge === null);
 
     // 1. eligibility
     const universe = or(slots.psyche, []).map(v => ["psyche", v]).concat(or(slots.memories, []).map(v => ["memories", v]));
@@ -549,16 +642,22 @@
       seen.add(key);
       const node = get(cat === "psyche" ? psy : mem, vid);
       const rv = resolveVariant(manifest, cat, vid) || {};
-      if (node === undefined || node === null || !isObj(node)) { excluded.set(key, "unreadable"); continue; }
-      if (ownerScope !== null && (!ownerScope.includes("conversational-persona") || consentExpired(manifest, owner, o.today))) { excluded.set(key, "consent"); continue; }
+      if (node === undefined || node === null || !isObj(node)) {
+        excluded.set(key, "unreadable");
+        warnings.push(`${key}: node file missing or unreadable (not JSON, NaN / Infinity, nested too deep) — left out`);
+        continue;
+      }
+      if (ownerProblem) { excluded.set(key, "consent"); continue; }                  // a real person played without (valid) consent: nothing
+      if (cat === "memories") {                                                       // another real person named in the memory (filter 2, before personal / secret)
+        const namedReal = or(get(node, "who"), []).filter(w => isObj(w) && ![undefined, null, "self", owner].includes(get(w, "identity"))).map(w => w.identity);
+        if (namedReal.some(i => typeof i === "string" && consentProblem(manifest, i, ["conversational-persona"], o.today, false))) { excluded.set(key, "consent"); continue; }
+      }
       if (get(node, "visibility") === "personal" && !o.personal) { excluded.set(key, "personal"); continue; }
       if (get(node, "disclosure") === "secret" && !o.keepSecrets) { excluded.set(key, "secret"); continue; }
       if (cat === "memories") {
         if (T(get(node, "explicit")) || get(rv, "nudity") === true) {
           if (!(adult && get(perms, "allowSexualUsage") === true && o.allowExplicit)) { excluded.set(key, "explicit"); continue; }
         }
-        const namedReal = or(get(node, "who"), []).filter(w => isObj(w) && ![undefined, null, "self", owner].includes(get(w, "identity"))).map(w => w.identity);
-        if (namedReal.some(i => consentScope(manifest, i) !== null && !(consentScope(manifest, i) || []).includes("conversational-persona"))) { excluded.set(key, "consent"); continue; }
         if (nw.age !== null || T(nw.date)) {
           const k = get(rv, "kind");
           const w = or(get(node, "when"), {});
@@ -570,7 +669,7 @@
         const risk = or(get(node, "risk"), "none");
         if (risk === "dangerous" && o.hostActs) { excluded.set(key, "dangerous"); continue; }
         if (risk === "inappropriate") {
-          if (safetyAge !== null && safetyAge < ADULT) { excluded.set(key, "inappropriate-minor"); continue; }
+          if (minorForRisk) { excluded.set(key, "inappropriate-minor"); continue; }
           if (o.hostActs) warnings.push(`psyche/${vid}: risk inappropriate (a host that acts SHOULD warn, RFC 0004 § 3 septies)`);
         }
         if (nw.age !== null || T(nw.date)) {
@@ -599,8 +698,8 @@
       const kind = get(rv, "kind") ?? null;
       const it = { category: cat, id: vid, kind, label: or(get(rv, "label"), null) || vid, features: {} };
       const fx = it.features;
-      if (cat === "memories") { const sal = get(node, "salience"); fx.base = (isNum(sal) ? sal : DEFAULT_SALIENCE) / 100; }
-      else { const st = get(node, "strength"); fx.base = (isNum(st) ? st : DEFAULT_STRENGTH) / 100; }
+      if (cat === "memories") fx.base = clamp100(get(node, "salience"), DEFAULT_SALIENCE) / 100;     // clamped to 0–100 (PA-17)
+      else fx.base = clamp100(get(node, "strength"), DEFAULT_STRENGTH) / 100;
       let fh = 0; for (const k of refs(manifest, cat, vid, node)) if (F.has(k)) fh++;
       let lh = 0; for (const k of bag(cat, node, rv)) if (Q.has(k)) lh++;
       fx.focus = 1 - Math.pow(0.5, fh);
@@ -730,6 +829,24 @@
   }
 
   // ---- reading helpers for pages -----------------------------------------------------------------------------------
+  /* The loader rule of the reference (cli/cof_cli/safejson.py, § 7 quater « Loading »): a UTF-8 byte-order mark is stripped;
+   * NaN / Infinity are refused (JSON.parse already refuses them); nesting deeper than 64 levels is refused. Throws when the
+   * text is not JSON under that rule (the node is then « unreadable »). Accepts a string or bytes (Uint8Array). */
+  const MAX_DEPTH = 64;
+  function parseJson(data) {
+    let s = typeof data === "string" ? data : new TextDecoder("utf-8", { fatal: true }).decode(data);
+    if (s.charCodeAt(0) === 0xfeff) s = s.slice(1);
+    const v = JSON.parse(s);
+    const stack = [[v, 0]];
+    while (stack.length) {
+      const [o, d] = stack.pop();
+      if (d > MAX_DEPTH) throw new Error("nested too deep (more than " + MAX_DEPTH + " levels), refused");
+      if (Array.isArray(o)) for (const x of o) stack.push([x, d + 1]);
+      else if (o !== null && typeof o === "object") for (const x of Object.values(o)) stack.push([x, d + 1]);
+    }
+    return v;
+  }
+
   /* The node files a manifest points to: [{category, id, path}] (memories: variant `memory`, psyche: variant `node`,
    * through derives_from). A page reads each path from the archive and builds {memories, psyche}. */
   function nodePaths(m) {
@@ -786,8 +903,8 @@
       const n = or(get(psy, vid), {}), rv = resolveVariant(m, "psyche", vid) || {}, kind = get(rv, "kind") || "node";
       if (get(n, "disclosure") === "secret") { secret++; continue; }
       let [, text] = gistText(m, vid, n, pid, "psyche");
-      text = pyStr(text).trim();
-      const st = isNum(get(n, "strength")) ? n.strength : DEFAULT_STRENGTH;
+      text = pyStr(text).trim().split(PY_WS).filter(Boolean).join(" ");               // one line per item (a node's newlines never start a line)
+      const st = clamp100(get(n, "strength"), DEFAULT_STRENGTH);
       if (st < FULL_LINE_STRENGTH) text = shortClause(text);
       const marks = [kind === "rule" ? "own rule of conduct, in the story" : kind];
       if (or(get(n, "stability"), "settled") === "core") marks.push("core");
@@ -841,10 +958,10 @@
       memLines.push(`- ${marks.length ? "[" + marks.join(" · ") + "] " : ""}${text}`);
     }
     if (memLines.length) { lines.push(`Memories that come to mind (${pron === "they" ? "their" : pron === "she" ? "her" : "his"} own; tell them in ${pron === "they" ? "their" : pron === "she" ? "her" : "his"} words, never recite):`); lines.push(...memLines); }
-    return lines.join("\n");
+    return lines.map(l => l.split(PY_WS).filter(Boolean).join(" ")).join("\n");   // one line per item: no text of the file starts a line of its own
   }
 
-  return { version: "1.2.3", WEIGHTS, select, renderCompact, nodePaths, mulberry32, fold, tokens, shortClause,
+  return { version: "1.2.3", WEIGHTS, select, renderCompact, nodePaths, parseJson, mulberry32, fold, tokens, shortClause,
     _internal: { resolveVariant, resolvePresetSlots, presetAge, presetLifeAge, presetOwner, effectivePermissions, consentScope, consentExpired,
-      gistText, presetLanguage, timeline, defaultPresetId, ageValue } };
+      consentProblem, ownerRecord, consentDate, clamp100, gistText, presetLanguage, timeline, defaultPresetId, ageValue, labelIn } };
 });

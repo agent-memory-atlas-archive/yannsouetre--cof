@@ -13,4 +13,4 @@ Une seule page HTML où un personnage d'un `.cof` converse avec vous **par votre
 
 **Construction** : la page est générée — modifiez `tools/player/player.js` (logique, textes), `tools/player/template.html` (mise en page, styles), `tools/shared/*.js`, puis `python3 tools/player/gen.py`. Elle intègre les blocs partagés `zip` et `selfdesc` du builder et ses polices.
 
-**Tests** : `node tests/shared/cofai_test.js`, `node tests/shared/cofselect_parity.js`, `node tests/player/player_test.js [dépôt] [dossier de travail]` (Playwright, fournisseur Démo ; captures dans le dossier de travail).
+**Tests** : `node tests/shared/cofai_test.js`, `node tests/shared/cofselect_parity.js`, `node tests/player/player_test.js [dépôt] [dossier de travail]` (Playwright, fournisseur Démo ; captures dans le dossier de travail), `node tests/player/hunt_test.js [dépôt] [dossier de travail]` (les contrôles de non-régression de la revue du 13 novembre).

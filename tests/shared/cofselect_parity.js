@@ -81,6 +81,51 @@ F.realConsent = (() => {
   editManifest(d, m => Object.assign(m.identities.id1, { fictional: false, consent: { scope: ["conversational-persona"] } }));
   return d;
 })();
+// review of 13 Nov. (PA-06, CB-05): a consent is valid only with its scope, a `granted` date, an `expires` that parses and is not past,
+// and no age_of_subject_at_consent under 18; a preset whose identity is not in the file falls back to the root record, else refuses
+const realVariant = (name, fn) => { const d = lightCopy(name); editManifest(d, fn); return d; };
+F.realGranted = realVariant("real-granted", m => Object.assign(m.identities.id1, { fictional: false, consent: { scope: ["conversational-persona"], granted: "2026-01-01", expires: "2027-01-01T00:00:00Z" } }));
+F.realExpSpace = realVariant("real-exp-space", m => Object.assign(m.identities.id1, { fictional: false, consent: { scope: ["conversational-persona"], granted: "2024-01-01", expires: " 2030-01-01" } }));
+F.realUnder18 = realVariant("real-under18", m => Object.assign(m.identities.id1, { fictional: false, consent: { scope: ["conversational-persona"], granted: "2024-01-01", age_of_subject_at_consent: 16 } }));
+F.realGhost = realVariant("real-ghost", m => { m.identities.id1.fictional = false; m.fictional = false; for (const p of Object.values(m.presets)) if (p.identity) p.identity = "ghost"; });
+F.ghostRootFictional = realVariant("ghost-root-fictional", m => { m.fictional = true; for (const p of Object.values(m.presets)) if (p.identity) p.identity = "ghost"; });
+F.ghostUnresolved = realVariant("ghost-unresolved", m => { delete m.fictional; for (const p of Object.values(m.presets)) if (p.identity) p.identity = "ghost"; });
+F.namedRealNoGranted = realVariant("named-real", m => { m.identities.real2 = { name: "R", fictional: false, consent: { scope: ["conversational-persona"] } }; });
+editNode(F.namedRealNoGranted, "memories", "ev3", { who: [{ identity: "real2" }], visibility: "personal" });
+// a cast member's memory: its gist language is the member's (PA-16), seen in a token budget
+F.cast = (() => {
+  const d = path.join(WORK, "cast"); fs.mkdirSync(path.join(d, "elements/memories/ev1"), { recursive: true }); fs.mkdirSync(path.join(d, "elements/memories/ev2"), { recursive: true });
+  fs.writeFileSync(path.join(d, "manifest.json"), JSON.stringify({ cof: "1.2", id: "cast", name: "A", fictional: true, languages: ["fr", "en"],
+    identities: { a: { name: "A", fictional: true, language: "fr" }, b: { name: "B", fictional: true, language: "en" } }, default_identity: "a",
+    elements: { memories: { variants: { ev1: { kind: "moment", label: "first", memory: "elements/memories/ev1/memory.json", identity: "b" }, ev2: { kind: "moment", label: "second", memory: "elements/memories/ev2/memory.json", identity: "b" } } } },
+    presets: { pb: { identity: "b", slots: { memories: ["ev1", "ev2"] } } }, default_preset: "pb" }));
+  fs.writeFileSync(path.join(d, "elements/memories/ev1/memory.json"), JSON.stringify({ gist: { fr: "court", en: "a much longer English gist, which is the one B remembers in" }, salience: 60 }));
+  fs.writeFileSync(path.join(d, "elements/memories/ev2/memory.json"), JSON.stringify({ gist: { en: "a plain second memory" }, salience: 40 }));
+  return d;
+})();
+// the loader rule and the numbers of a node file (PA-17): BOM, NaN, non-string gist, huge / negative salience, deep nesting
+F.loader = (() => {
+  const d = lightCopy("loader");
+  const w = (cat, vid, text) => { const m = readJson(path.join(d, "manifest.json")); const v = m.elements[cat].variants[vid]; fs.writeFileSync(path.join(d, cat === "memories" ? v.memory : v.node), text); };
+  w("memories", "ev1", "\ufeff" + JSON.stringify({ gist: { en: "bom memory of the grandmother's house" }, salience: 90 }));
+  w("memories", "ev2", '{"gist": {"en": "nan memory"}, "salience": NaN}');
+  w("memories", "ev3", JSON.stringify({ gist: { en: 7, fr: "la rencontre avec le Martien" }, salience: 50 }));
+  w("memories", "ev4", '{"gist": {"en": "huge electric sheep"}, "salience": 1e308}');
+  w("memories", "ev5", '{"gist": {"en": "overflow wedding"}, "salience": 1e400}');
+  w("memories", "ev6", JSON.stringify({ gist: { en: "negative graduation" }, salience: -40 }));
+  w("memories", "ev7", '{"gist": {"en": "deep"}, "x": ' + "[".repeat(70) + "]".repeat(70) + "}");
+  w("psyche", "val1", JSON.stringify({ gist: { en: "strong lightness" }, strength: 1e30, stability: "core" }));
+  return d;
+})();
+
+// CJK bigrams in lexical matching (§ 7 quater, review of 13 Nov.): Chinese and Japanese gists and contexts
+F.cjk = (() => {
+  const d = lightCopy("cjk");
+  editNode(d, "memories", "ev3", { gist: { zh: "我在里昂的工作室第一次遇见了火星人。", ja: "リヨンのアトリエで初めて火星人に会った。" } });
+  editNode(d, "memories", "ev4", { gist: { zh: "我梦见电子羊。", en: "I dreamt of electric sheep." } });
+  editNode(d, "psyche", "hab1", { gist: { ja: "いつも再生紙のノートを持ち歩く。" } });
+  return d;
+})();
 
 // ---- cases -------------------------------------------------------------------------------------------------------
 const cases = [];
@@ -114,7 +159,12 @@ for (const o of [{}, { personal: true }, { keep_secrets: true }, { host_acts: fa
     add("edited", Object.assign({ preset, context: "", budget: 500, unit: "tokens" }, o));
   }
 }
-for (const f of ["realNoConsent", "realExpired", "realConsent"]) add(f, { preset: "default", context: CONTEXT, budget: 10 });
+for (const f of ["realNoConsent", "realExpired", "realConsent", "realGranted", "realExpSpace", "realUnder18", "realGhost", "ghostRootFictional", "ghostUnresolved"]) add(f, { preset: "default", context: CONTEXT, budget: 10 });
+for (const personal of [false, true]) add("namedRealNoGranted", { preset: "default", context: CONTEXT, budget: 40, personal });
+for (const context of ["火星人在里昂吗？", "火星人", "火", "ノートとリヨン", "Lyon里昂 electric羊"]) add("cjk", { preset: "default", context, budget: 10 });
+for (const now of ["2020-13-45", "2026-02-30", -3, "2024-02-29"]) add("clara", { preset: "default", now, budget: 12 });
+add("cast", { budget: 1000, unit: "tokens" }); add("cast", { budget: 20, unit: "tokens" });
+for (const preset of ["default", "en-65"]) { add("loader", { preset, context: "grandmother house electric sheep wedding", budget: 40 }); add("loader", { preset, budget: 300, unit: "tokens" }); }
 for (const preset of ["default", "fr", "m1-default"]) for (const context of ["", "Martien Lyon", "souvenir"]) {
   add("duo", { preset, context });
   add("duo", { preset, context, temperature: 5, seed: 3, budget: 100, unit: "tokens" });
@@ -154,7 +204,7 @@ function loadCof(dir) {
   const manifest = readJson(path.join(dir, "manifest.json"));
   const cof = { manifest, memories: {}, psyche: {} };
   for (const { category, id, path: rel } of COFSELECT.nodePaths(manifest)) {
-    try { const n = readJson(path.join(dir, rel)); if (n && typeof n === "object" && !Array.isArray(n)) cof[category][id] = n; } catch (e) { }
+    try { const n = COFSELECT.parseJson(fs.readFileSync(path.join(dir, rel))); if (n && typeof n === "object" && !Array.isArray(n)) cof[category][id] = n; } catch (e) { }   // the loader rule, as the player reads
   }
   return (loaded[dir] = cof);
 }
