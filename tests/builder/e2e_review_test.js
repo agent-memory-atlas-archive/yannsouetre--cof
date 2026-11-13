@@ -109,5 +109,19 @@ function explicitText(d, m) {
     await page.close();
   }
 
+  // ---- ED-14: the builder's .charx import takes the rendered psyche out of the personality, like cof import, and says where it is
+  {
+    const src = fixture("ed14");
+    const cx = path.join(WORK, "ed14.charx"); const r = py(["-m", "cof_cli.cli", "export", "--format", "charx", src, "-o", cx]);
+    const x = JSON.parse(py(["-c", "import sys,zipfile;sys.stdout.write(zipfile.ZipFile(sys.argv[1]).read('x_cof.json').decode())", cx]).stdout);
+    const page = await newPage("en"); await page.evaluate(() => welcomeOpen()); await page.setInputFiles("#welcome [data-wcardfile]", cx); await page.waitForTimeout(2500);
+    const st = await page.evaluate(() => ({ dlg: document.querySelector("#dlg.on")?.innerText || "", cards: Object.values(S.elements.personality?.variants || {}).map(v => JSON.stringify(v._raw || v.card || v)).join(" ") }));
+    const first = String(x.psyche_text || "").split("\n").find(l => l.trim().length > 30) || "@@none@@";
+    check(r.status === 0 && x.psyche_text && !st.cards.includes(first.trim().slice(0, 40)), "ED-14: the rendered « Who she is » text is not kept in the card's personality");
+    check(/does not rebuild psyche nodes from a \.charx/.test(st.dlg), "ED-14: the import says where the psyche still is (the original .cof, or cof import)");
+    check(page.errors.length === 0, "ED-14: no page error " + page.errors.join(" | "));
+    await page.close();
+  }
+
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });
