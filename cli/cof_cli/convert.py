@@ -496,8 +496,8 @@ def memory_section(src: Path, manifest: dict, pid: str | None, keep_personal: bo
     `disclosure: secret` nodes stay behind unless `keep_secrets` (hunt 1.2.2 CLI-02, decided B): an agent talks;
     their count goes to `stats["secret_dropped"]` when a dict is given. A `links:` line names only what the same export
     tells: memories it keeps and the psyche nodes in `shown_psyche`; a link to a withheld secret reads « (something she
-    keeps to herself) », any other withheld target is dropped (CB-10). `drop_explicit` (a minor or unknown-age preset):
-    explicit memories never leave, whatever was validated before (hard rule 1, CB-01)."""
+    keeps to herself) », any other withheld target is dropped (CB-10). `drop_explicit`: explicit memories stay behind —
+    the agent export sets it unless --keep-intimate AND allowSexualUsage on an adult preset (hard rule 1, CB-01, CB-16)."""
     from .memories import gist_text, load_nodes, preset_memories, text_in, timeline, when_label
     from .model import resolve_variant
     from .model import variant_owner
@@ -576,7 +576,7 @@ def memory_section(src: Path, manifest: dict, pid: str | None, keep_personal: bo
 
 
 def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal: bool = False, keep_dangerous: bool = False, keep_secrets: bool = False,
-                 likeness: bool = True) -> dict:
+                 likeness: bool = True, keep_intimate: bool = False) -> dict:
     """A ready-to-use agent workspace from one preset: SOUL.md, IDENTITY.md, avatar, skills/<name>/,
     memories at the root, documents in docs/, and COF.md (rights and provenance the agent host must honour).
     With a `memories` category (1.1): MEMORY.md = the host memory file (files/memory) followed by the canon gists in
@@ -586,7 +586,9 @@ def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal:
     Memories of `disclosure: secret` are not written unless `keep_secrets`; with it, AGENTS.md says they are never told.
     Never (review 13 Nov.): an intimate or nude avatar (CB-04), a file through a symbolic link (CB-06), explicit memories of
     a minor or unknown-age preset (CB-01), the avatar's metadata (CB-02); `likeness=False` (a real person whose consent
-    lacks likeness-image): no avatar and no memory media at all (hard rule 2)."""
+    lacks likeness-image): no avatar and no memory media at all (hard rule 2). Explicit memories (their gist) only with
+    `keep_intimate` AND the author's allowSexualUsage, never for a minor or unknown-age preset (as card / PNG / CHARX);
+    their media never."""
     import shutil
     from .container import inside_file
     from .model import asset_index, default_preset_id, effective_permissions, preset_identity, resolved
@@ -645,10 +647,12 @@ def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal:
     psy_kept, pst = select_nodes(manifest, psy_nodes, pid, keep_personal, keep_dangerous)
     shown = {v for v in psy_kept if (psy_nodes.get(v) or {}).get("disclosure") != "secret"}      # SOUL.md tells these (secrets: one line)
     section, kept, dropped = memory_section(src, manifest, pid, keep_personal, keep_secrets, mst, shown_psyche=shown,
-                                            drop_explicit=bool(minor_reason(manifest, pid)))
+                                            drop_explicit=bool(explicit_block(manifest, pid, keep_intimate)))
     done["memory_nodes"], done["personal_dropped"] = len(kept), dropped
     done["secret_dropped"] = mst.get("secret_dropped", 0)
     done["explicit_dropped"] = mst.get("explicit_dropped", 0)
+    done["explicit_why"] = explicit_block(manifest, pid, keep_intimate)
+    done["explicit_kept"] = sum(1 for _, rv_, n in kept if n.get("explicit") or rv_.get("nudity") is True)
     done["secret_kept"] = sum(1 for _, _, n in kept if n.get("disclosure") == "secret")
     done["avatar"] = done_av
     done["avatar_withheld"] = "intimate" if (av_file and av_hot) else ("likeness" if (av_file and not likeness) else None)
@@ -991,7 +995,20 @@ def charx_image_plan(src: Path, manifest: dict, pid: str | None, keep_intimate: 
     assets: list[dict] = []
     withheld = 0
     intimate_kept = 0
+    linked: set[str] = set()                       # images of the preset reached through a symbolic link: never read, said (CB-06)
     intimate_rels: list[str] = []                  # the images kept on request (--keep-intimate), for the way back (x_cof.json)
+
+    def is_link(path) -> bool:
+        from .container import safe_rel, ContainerError
+        try:
+            p = src
+            for part in Path(safe_rel(path)).parts:
+                p = p / part
+                if p.is_symlink():
+                    return True
+        except (ContainerError, TypeError):
+            return False
+        return False
 
     def add(kind: str, name: str, path: str, intimate: bool = False) -> bool:
         ext = Path(path).suffix.lower().lstrip(".") or "bin"
@@ -1009,6 +1026,9 @@ def charx_image_plan(src: Path, manifest: dict, pid: str | None, keep_intimate: 
         """The image may go: readable, and not intimate unless asked; counts what is withheld and what is kept on request."""
         nonlocal withheld, intimate_kept
         a = A.get(aid or "")
+        if a and a.get("path") and is_link(a["path"]):
+            linked.add(a["path"])
+            return False
         if not _image_ok(src, a, v, keep_intimate, hot):
             if a and _image_ok(src, a, v, True, hot):
                 withheld += 1
@@ -1051,7 +1071,8 @@ def charx_image_plan(src: Path, manifest: dict, pid: str | None, keep_intimate: 
         aid = next((x for x in env.get("images") or [] if _image_ok(src, A.get(x), env, True, hot)), None)     # one background: its first image
         if aid and take(aid, env):
             add("background", env["_id"], A[aid]["path"], is_intimate_image(A.get(aid), env, hot))
-    return {"assets": assets, "files": files, "withheld": withheld, "intimate_kept": intimate_kept, "intimate_rels": intimate_rels}
+    return {"assets": assets, "files": files, "withheld": withheld, "intimate_kept": intimate_kept, "intimate_rels": intimate_rels,
+            "linked": len(linked)}
 
 
 _X_WITHHELD_KEYS = ("revisions", "felt_then", "felt_now")      # never in x_cof.json: the card does not tell them (CB-09)
@@ -1200,7 +1221,7 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
         z.writestr("x_cof.json", json.dumps(x_cof, ensure_ascii=False, indent=2))
     return {**info, "assets": len(assets), "images": len(files), "memory_entries": len(entries), "personal_dropped": personal_dropped,
             "secret_dropped": mst.get("secret_dropped", 0), "explicit_dropped": explicit_dropped, "explicit_rights": explicit_rights,
-            "images_withheld": withheld, "metadata_notes": meta_notes,
+            "images_withheld": withheld, "metadata_notes": meta_notes, "images_linked": plan["linked"],
             "kept_on_request": on_request, "not_carried": not_carried, "pid": pid}
 
 
@@ -1218,6 +1239,20 @@ def first_language(manifest: dict, pid: str | None) -> str:
     me = preset_owner(manifest, pid)
     return (preset_language(manifest, pid) or ((manifest.get("identities") or {}).get(me or "") or {}).get("language")
             or (manifest.get("languages") or ["en"])[0] or "en")
+
+
+def explicit_block(manifest: dict, pid: str | None, keep_intimate: bool) -> str:
+    """Why explicit memories stay out of an agent / Hermes export, or "" when they may go: never for a minor or
+    unknown-age preset ("minor"); otherwise only on request ("flag": --keep-intimate) and with the author's
+    allowSexualUsage ("rights") — the rule of card, PNG and CHARX (CB-16)."""
+    from .model import effective_permissions
+    if minor_reason(manifest, pid):
+        return "minor"
+    if not keep_intimate:
+        return "flag"
+    if effective_permissions(manifest, pid).get("allowSexualUsage") is not True:
+        return "rights"
+    return ""
 
 
 def minor_reason(manifest: dict, pid: str | None) -> str:

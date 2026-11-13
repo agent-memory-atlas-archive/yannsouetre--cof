@@ -655,3 +655,40 @@ def test_pa16_cast_memory_cost_uses_the_memory_owner_language(tmp_path):
     res = select(d, load(d), budget=2000, budget_unit="tokens")
     it = next(s for s in res["selected"] if s["id"] == "ev1")
     assert it["cost"] == 8 + -(-len(long_en) // 4)
+
+
+# ---- coordinator's answers (13 Nov.): --keep-intimate for agent / Hermes, a WARN for a linked CHARX image -------------
+
+def _adult_explicit(tmp_path, sexual: bool) -> Path:
+    d = light_clara(tmp_path, f"adult-{sexual}")
+    m = load(d)
+    m["elements"]["memories"]["variants"]["ev2"].update(nudity=True, age={"value": 28, "unit": "years", "basis": "declared"})
+    m["tags"]["content"] = sorted(set(m["tags"]["content"]) - {"none"} | {"nudity"})
+    m["presets"]["default"]["permissions_override"] = {**(m["presets"]["default"].get("permissions_override") or {}), "allowSexualUsage": sexual}
+    save(d, m)
+    edit_node(d, "memories", "ev2", explicit="nudity", gist={"fr": "EXPLICITTEXT", "en": "EXPLICITTEXT"}, who=[{"identity": "self", "shown": True}])
+    return d
+
+
+@pytest.mark.parametrize("fmt,memfile", [("agent", "MEMORY.md"), ("hermes", "memories/MEMORY.md")])
+def test_agent_and_hermes_explicit_memories_need_keep_intimate_and_rights(tmp_path, capsys, fmt, memfile):
+    d = _adult_explicit(tmp_path, True)
+    rc, so, se = cof(capsys, "export", d, "--format", fmt, "-o", tmp_path / "a")
+    assert rc == 0, so + se
+    assert "EXPLICITTEXT" not in (tmp_path / "a" / memfile).read_text("utf-8") and "explicit memory (--keep-intimate)" in so
+    rc, so, se = cof(capsys, "export", d, "--format", fmt, "--keep-intimate", "-o", tmp_path / "b")
+    assert rc == 0 and "EXPLICITTEXT" in (tmp_path / "b" / memfile).read_text("utf-8") and "included on request: 1 explicit memory" in so, so + se
+    n = _adult_explicit(tmp_path, False)
+    rc, so, se = cof(capsys, "export", n, "--format", fmt, "--keep-intimate", "-o", tmp_path / "c")
+    assert rc == 0 and "EXPLICITTEXT" not in (tmp_path / "c" / memfile).read_text("utf-8") and "allowSexualUsage is not true" in so
+    rc, so, se = cof(capsys, "export", d, "--format", fmt, "--preset", "en-12", "--keep-intimate", "-o", tmp_path / "e")
+    assert rc == 1 and "hard rule 1" in se and not (tmp_path / "e").exists()
+
+
+def test_charx_says_when_a_linked_image_is_not_written(tmp_path, capsys):
+    secret = tmp_path / "outside.jpg"; secret.write_bytes(b"\xff\xd8\xffOUTSIDE")
+    d = tmp_path / "m"; shutil.copytree(MIXED, d)
+    a = next(x for x in load(d)["assets"] if x["id"] == "a-head-front-closeup")
+    os.remove(d / a["path"]); os.symlink(secret, d / a["path"])
+    rc, so, se = cof(capsys, "export", d, "--format", "charx", "-o", tmp_path / "s.charx")
+    assert rc == 0 and "1 image of the preset not written: a symbolic link" in so, so + se

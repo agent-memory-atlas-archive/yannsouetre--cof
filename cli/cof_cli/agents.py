@@ -84,7 +84,7 @@ def hermes_memory(entries: list[tuple[int, str]], limit: int = HERMES_MEMORY_CHA
 
 
 def export_hermes(src: Path, out: Path, preset: str | None = None, keep_personal: bool = False, keep_dangerous: bool = False, keep_secrets: bool = False,
-                  likeness: bool = True) -> dict:
+                  likeness: bool = True, keep_intimate: bool = False) -> dict:
     """A Hermes Agent profile folder (to use as $HERMES_HOME, or to copy into one): SOUL.md (with the identity lines),
     memories/MEMORY.md (`§` entries within the host's limit), skills/, COF.md, README-COF.md. Built on export_agent.
     Secret memories stay behind unless `keep_secrets`; with it their entries carry `(secret)` and SOUL.md says they are never told."""
@@ -93,7 +93,8 @@ def export_hermes(src: Path, out: Path, preset: str | None = None, keep_personal
     from .convert import export_agent
     with tempfile.TemporaryDirectory(prefix="cof-hermes-") as td:
         ws = Path(td) / "ws"
-        done = export_agent(src, ws, preset, keep_personal=keep_personal, keep_dangerous=keep_dangerous, keep_secrets=keep_secrets, likeness=likeness)
+        done = export_agent(src, ws, preset, keep_personal=keep_personal, keep_dangerous=keep_dangerous, keep_secrets=keep_secrets, likeness=likeness,
+                            keep_intimate=keep_intimate)
         out.mkdir(parents=True, exist_ok=True)
         soul = (ws / "SOUL.md").read_text("utf-8").rstrip() + "\n"
         ident = (ws / "IDENTITY.md").read_text("utf-8") if (ws / "IDENTITY.md").is_file() else ""
@@ -101,7 +102,7 @@ def export_hermes(src: Path, out: Path, preset: str | None = None, keep_personal
         if block:
             head, _, rest = soul.partition("\n")
             soul = head + "\n\n" + block + "\n" + rest.lstrip("\n")
-        entries = _memory_entries(src, preset, keep_personal, keep_secrets)
+        entries = _memory_entries(src, preset, keep_personal, keep_secrets, keep_intimate)
         if keep_secrets and done.get("secret_kept"):        # Hermes has no AGENTS.md: SOUL.md is what it reads every session
             soul = soul.rstrip("\n") + "\n\n" + SECRETS_LINE.replace("(in `MEMORY.md`)", "(in `memories/MEMORY.md`)") + "\n"
         (out / "SOUL.md").write_text(soul, "utf-8")
@@ -131,14 +132,14 @@ def export_hermes(src: Path, out: Path, preset: str | None = None, keep_personal
         return done
 
 
-def _memory_entries(src: Path, pid: str | None, keep_personal: bool, keep_secrets: bool = False) -> list[tuple[int, str]]:
+def _memory_entries(src: Path, pid: str | None, keep_personal: bool, keep_secrets: bool = False, keep_intimate: bool = False) -> list[tuple[int, str]]:
     """(salience, 'label (when): gist') per canon memory of the preset, timeline order."""
-    from .convert import minor_reason
+    from .convert import explicit_block
     from .memories import gist_text, load_nodes, preset_memories, timeline, when_label
     from .model import default_preset_id, resolve_variant
     manifest = json.loads((src / "manifest.json").read_text("utf-8"))
     pid = pid or default_preset_id(manifest)
-    no_explicit = bool(minor_reason(manifest, pid))      # a minor or unknown-age preset: never an explicit memory (hard rule 1, CB-01)
+    no_explicit = bool(explicit_block(manifest, pid, keep_intimate))     # --keep-intimate AND allowSexualUsage, never a minor (CB-01, CB-16)
     nodes = load_nodes(src, manifest)
     vids = [v for v in preset_memories(manifest, pid) if v in nodes]
     out = []
