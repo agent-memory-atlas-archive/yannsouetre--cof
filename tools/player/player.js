@@ -12,6 +12,10 @@ const I18N = { en: {
   "presetHelp": "Preset: one way of playing the character — age, language, style.",
   "illuHintOn": "To allow it with this adult preset: Settings → “Explicit memories”.",
   "illuHintNo": "Only an adult preset whose author allows it can, with Settings → “Explicit memories” on; this preset does not.",
+  "why_personal": "{n} personal memories or nodes left out (they belong to one user).",
+  "why_secret": "{n} secrets left out (what the character never tells).",
+  "why_dangerous": "{n} “dangerous” nodes left out.",
+  "why_settings": "Settings to include them",
   // </ux-13nov>
   demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", ageYears: "{n}", fictional: "fictional", minorTag: "minor", kitTag: "stand-in image", kitTitle: "Stand-in image from the COF kit (CC0): this character has no picture of its own.", 
   tagline: "Talk with a character file", character: "Character", presetLbl: "Preset", open: "Open a .cof", settings: "⚙ Settings", saveLived: "Save what was lived",
@@ -102,6 +106,10 @@ const I18N = { en: {
   "presetHelp": "Preset : une façon de jouer le personnage — âge, langue, style.",
   "illuHintOn": "Pour l'autoriser avec ce preset adulte : Réglages → « Souvenirs explicites ».",
   "illuHintNo": "Seul un preset adulte dont l'auteur l'autorise le peut, avec Réglages → « Souvenirs explicites » activé ; ce preset ne le permet pas.",
+  "why_personal": "{n} souvenirs ou nœuds personnels laissés de côté (ils appartiennent à un utilisateur).",
+  "why_secret": "{n} secrets laissés de côté (ce que le personnage ne dit jamais).",
+  "why_dangerous": "{n} nœuds « dangereux » laissés de côté.",
+  "why_settings": "Réglages pour les inclure",
   // </ux-13nov>
   demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
   tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Réglages", saveLived: "Enregistrer le vécu",
@@ -192,6 +200,10 @@ const I18N = { en: {
   "presetHelp": "Preset: eine Art, die Figur zu spielen — Alter, Sprache, Stil.",
   "illuHintOn": "Um es mit diesem erwachsenen Preset zu erlauben: Einstellungen → „Explizite Erinnerungen“.",
   "illuHintNo": "Nur ein erwachsenes Preset, dessen Autor es erlaubt, kann das, mit Einstellungen → „Explizite Erinnerungen“ eingeschaltet; dieses Preset erlaubt es nicht.",
+  "why_personal": "{n} persönliche Erinnerungen oder Knoten weggelassen (sie gehören einer Person).",
+  "why_secret": "{n} Geheimnisse weggelassen (was die Figur nie erzählt).",
+  "why_dangerous": "{n} „gefährliche“ Knoten weggelassen.",
+  "why_settings": "Einstellungen, um sie einzubeziehen",
   // </ux-13nov>
   demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", ageYears: "{n} Jahre", fictional: "fiktive Figur", minorTag: "minderjährig", kitTag: "Platzhalterbild", kitTitle: "Platzhalterbild aus dem COF-Kit (CC0): diese Figur hat kein eigenes Bild.", 
   tagline: "Mit einer Figurendatei sprechen", character: "Figur", presetLbl: "Preset", open: ".cof öffnen", settings: "⚙ Einstellungen", saveLived: "Erlebtes speichern",
@@ -273,6 +285,10 @@ const I18N = { en: {
   "presetHelp": "Preset: una forma de interpretar al personaje — edad, idioma, estilo.",
   "illuHintOn": "Para permitirlo con este preset adulto: Ajustes → «Recuerdos explícitos».",
   "illuHintNo": "Solo un preset adulto cuyo autor lo permita puede hacerlo, con Ajustes → «Recuerdos explícitos» activado; este preset no lo permite.",
+  "why_personal": "{n} recuerdos o nodos personales dejados de lado (pertenecen a un usuario).",
+  "why_secret": "{n} secretos dejados de lado (lo que el personaje nunca cuenta).",
+  "why_dangerous": "{n} nodos «peligrosos» dejados de lado.",
+  "why_settings": "Ajustes para incluirlos",
   // </ux-13nov>
   demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", ageYears: "{n} años", fictional: "personaje ficticio", minorTag: "menor", kitTag: "imagen provisional", kitTitle: "Imagen provisional del kit COF (CC0): este personaje no tiene imagen propia.", 
   tagline: "Conversar con un archivo de personaje", character: "Personaje", presetLbl: "Preset", open: "Abrir un .cof", settings: "⚙ Ajustes", saveLived: "Guardar lo vivido",
@@ -354,6 +370,10 @@ const I18N = { en: {
   "presetHelp": "预设：扮演角色的一种方式——年龄、语言、风格。",
   "illuHintOn": "若要在此成人预设中允许：设置 →“露骨记忆”。",
   "illuHintNo": "只有作者允许的成人预设才可以，并需在设置中开启“露骨记忆”；此预设不允许。",
+  "why_personal": "{n} 条个人记忆或节点未选入（它们属于某一位用户）。",
+  "why_secret": "{n} 个秘密未选入（角色从不说出的事）。",
+  "why_dangerous": "{n} 个“危险”节点未选入。",
+  "why_settings": "在设置中纳入",
   // </ux-13nov>
   demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", ageYears: "{n} 岁", fictional: "虚构角色", minorTag: "未成年", kitTag: "占位图", kitTitle: "来自 COF 素材包的占位图（CC0）：此角色没有自己的图片。", 
   tagline: "与角色文件对话", character: "角色", presetLbl: "预设", open: "打开 .cof", settings: "⚙ 设置", saveLived: "保存经历",
@@ -435,6 +455,10 @@ const I18N = { en: {
   "presetHelp": "プリセット：キャラクターの演じ方のひとつ——年齢、言語、スタイル。",
   "illuHintOn": "この成人プリセットで許可するには：設定 →「露骨な記憶」。",
   "illuHintNo": "作者が許可した成人プリセットで、設定の「露骨な記憶」を有効にした場合のみ可能です。このプリセットでは許可されていません。",
+  "why_personal": "{n} 件の個人的な記憶やノードを除外しました（一人のユーザーのものです）。",
+  "why_secret": "{n} 件の秘密を除外しました（キャラクターが決して話さないこと）。",
+  "why_dangerous": "{n} 件の「危険」なノードを除外しました。",
+  "why_settings": "設定で含める",
   // </ux-13nov>
   demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", ageYears: "{n} 歳", fictional: "架空のキャラクター", minorTag: "未成年", kitTag: "仮の画像", kitTitle: "COF キットの仮の画像（CC0）：このキャラクターには自分の画像がありません。", 
   tagline: "キャラクターファイルと話す", character: "キャラクター", presetLbl: "プリセット", open: ".cof を開く", settings: "⚙ 設定", saveLived: "体験を保存",
@@ -1003,6 +1027,13 @@ function itemHtml(s) {
   const pct = Math.max(2, Math.min(100, s.score));
   return `<div class="it" data-id="${esc(s.category + "/" + s.id)}"><div class="l1"><span>${esc(labelOne(s.category, s.id, s.label))}</span><span class="sc">${(s.score / 100).toFixed(2)}</span></div><div class="sbar${s.category === "memories" ? " mm" : ""}"><i style="width:${pct}%"></i></div><div class="why">${chipsFor(s)}</div></div>`;
 }
+/* UX-28: what a setting keeps out says so, with the way to change it (never for a hard rule) */
+function whyLeft(left) {
+  const out = [];
+  for (const [k, flag] of [["personal", "personal"], ["secret", "keepSecrets"], ["dangerous", "dangerous"]])
+    if (left[k] && !P.flags[flag]) out.push(`<p class="hint why">${esc(t("why_" + k, { n: left[k] }))} <button type="button" class="linkbtn" data-open-settings>${esc(t("why_settings"))}</button></p>`);
+  return out.join("");
+}
 function renderPanel() {
   renderSideHead();
   const box = $("#panel");
@@ -1025,7 +1056,8 @@ function renderPanel() {
       ${psy.length ? `<div class="hint" style="margin-top:10px">${esc(t("chosen"))}</div>${psy.map(itemHtml).join("")}` : ""}
     </details>
     <details open id="pMem"><summary>${esc(t("memories"))} <span class="badge">${mem.length}</span></summary>${mem.map(itemHtml).join("") || `<p class="hint">${esc(t("none"))}</p>`}
-      <div class="left">${esc(t("leftOut"))} ${esc(leftTxt || t("none"))}</div></details>`;
+      <div class="left">${esc(t("leftOut"))} ${esc(leftTxt || t("none"))}</div>${whyLeft(left)}</details>`;
+  box.querySelectorAll("[data-open-settings]").forEach(b => b.onclick = () => $("#btnSettings").click());
   renderIllu(secretN);
 }
 async function renderIllu(secretN) {

@@ -197,6 +197,17 @@ async function say(p, text) {
     await p.context().close();
   }
 
+  // ---- UX-28: the side panel says why personal memories are left out and how to include them
+  {
+    const p = await page("/player/", "fr"); await openPlayer(p, path.join(ROOT, "viewer/samples/wren-calloway.cof"));
+    await say(p, "Bonjour Wren, comment vas-tu ?");
+    const why = await p.evaluate(() => [...document.querySelectorAll("#panel .why")].map(e => e.textContent).join(" | "));
+    check(/souvenirs ou nœuds personnels laissés de côté/.test(why) && /Réglages pour les inclure/.test(why), `UX-28: ${why}`);
+    await p.click("#panel [data-open-settings]"); await p.waitForTimeout(200);
+    check(await p.isVisible("#dlgSettings"), "UX-28: the link opens the settings");
+    await p.context().close();
+  }
+
   //@@more@@
 
   check(errors.length === 0, "no page error " + errors.slice(0, 5).join(" | "));
