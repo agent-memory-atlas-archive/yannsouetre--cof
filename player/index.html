@@ -1114,6 +1114,33 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     return null;
   }
 
+  // ---- lived memories and young presets (§ 7 quater point 2.6, 1.2.3) — selection.young_preset / lived_out_of_reach ----
+  const LIVED_AGE_TOLERANCE = 1.0;                      // years: the life age written next to a lived memory's date is a whole number
+  function youngPreset(m, pid) {
+    const sa = presetAge(m, pid), la = presetLifeAge(m, pid);
+    return sa === null || sa < ADULT || (la !== null && la < ADULT);
+  }
+  function startPoint(kind, node) {
+    const w = isObj(get(node, "when")) ? node.when : {};
+    const s = kind === "period" ? get(w, "from") : w;
+    return isObj(s) && (T(get(s, "age")) || T(get(s, "date"))) ? s : null;
+  }
+  function livedOutOfReach(m, memNodes, pid) {
+    if (!T(pid) || !youngPreset(m, pid)) return () => false;
+    const own = resolveNow(m, memNodes, pid, null);
+    const birth = medianBirth(birthYears(m, memNodes));
+    return vid => {
+      const node = get(memNodes, vid);
+      if (!isObj(node) || get(node, "origin") !== "lived") return false;
+      const start = startPoint(get(resolveVariant(m, "memories", vid) || {}, "kind"), node);
+      if (start === null) return false;
+      const b = before(start, own, birth, false);
+      if (b !== null) return b === false;
+      const a = pointAge(start, birth);
+      return a !== null && a >= ADULT;
+    };
+  }
+
   // ---- the items ---------------------------------------------------------------------------------------------------
   function refs(m, cat, vid, node) {
     const K = new Set();
@@ -1402,6 +1429,8 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     const perms = effectivePermissions(manifest, pid);
     const safetyAge = presetAge(manifest, pid);
     const adult = safetyAge !== null && safetyAge >= ADULT;
+    const young = youngPreset(manifest, pid);
+    const outOfReach = livedOutOfReach(manifest, mem, pid);
     const owner = presetOwner(manifest, pid);
     const ownerProblem = consentProblem(manifest, owner, ["conversational-persona"], o.today);
     if (ownerProblem) warnings.push(`hard rule 2: ${ownerProblem} — nothing is selected`);
@@ -1439,12 +1468,19 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
         if (T(get(node, "explicit")) || get(rv, "nudity") === true) {
           if (!(adult && get(perms, "allowSexualUsage") === true && o.allowExplicit)) { excluded.set(key, "explicit"); continue; }
         }
-        if ((nw.age !== null || T(nw.date)) && get(node, "origin") !== "lived") {     // lived in this preset: never after its present (ED-01)
+        const lived = get(node, "origin") === "lived";
+        if (lived && outOfReach(vid)) { excluded.set(key, "after-now"); continue; }  // lived in an adult present, listed by a young preset (1.2.3)
+        if (nw.age !== null || T(nw.date)) {
           const k = get(rv, "kind");
           const w = or(get(node, "when"), {});
           const start = k === "period" ? get(w, "from") : w;
+          let exempt = false;                                                         // lived in this adult preset's present: not after it (ED-01)
+          if (lived && !young && isObj(start)) {
+            const wa = memAge(get(start, "age"));
+            exempt = wa === null || nw.age === null || wa <= nw.age + LIVED_AGE_TOLERANCE;
+          }
           const b = isObj(start) && (T(get(start, "age")) || T(get(start, "date"))) ? before(start, nw, birth, false) : true;
-          if (b === false) { excluded.set(key, "after-now"); continue; }
+          if (b === false && !exempt) { excluded.set(key, "after-now"); continue; }
         }
       } else {
         const risk = or(get(node, "risk"), "none");
@@ -1748,7 +1784,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   }
 
   return { version: "1.2.3", WEIGHTS, select, renderCompact, nodePaths, parseJson, mulberry32, fold, tokens, shortClause,
-    _internal: { resolveVariant, resolvePresetSlots, presetAge, presetLifeAge, presetOwner, effectivePermissions, consentScope, consentExpired,
+    _internal: { resolveVariant, resolvePresetSlots, presetAge, presetLifeAge, youngPreset, livedOutOfReach, presetOwner, effectivePermissions, consentScope, consentExpired,
       consentProblem, ownerRecord, consentDate, clamp100, gistText, presetLanguage, timeline, defaultPresetId, ageValue, labelIn } };
 });
 
