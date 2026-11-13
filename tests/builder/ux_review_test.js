@@ -103,6 +103,27 @@ async function say(p, text) {
     await p.context().close();
   }
 
+  // ---- UX-11 / UX-12: quote marks of each language in the player's popups, no RFC section in them; the Japanese sentence
+  {
+    const QM = { fr: ["«", "»"], en: ["“", "”"], de: ["„", "“"], es: ["«", "»"], zh: ["“", "”"], ja: ["「", "」"] };
+    for (const lang of LANGS) {
+      const p = await page("/player/", lang); await openPlayer(p, clara);
+      await p.click("#btnSettings"); await p.waitForTimeout(200);
+      const texts = [];
+      for (const id of ["togDangerous", "togSecrets", "togPersonal"]) {
+        if (await p.$eval("#" + id, e => e.disabled)) continue;
+        await p.evaluate(id => document.getElementById(id).click(), id); await p.waitForSelector("#dlgConfirm.on");
+        texts.push(await p.textContent("#cfText")); await p.click("#cfNo"); await p.waitForTimeout(100);
+      }
+      texts.push(await p.textContent("label[for], #dlgSettings"));
+      const all = texts.join(" ");
+      const [o, c] = QM[lang], foreign = lang === "fr" || lang === "es" ? /[“”„「」]/ : /[«»]/;
+      check(all.includes(o) && all.includes(c) && !foreign.test(all) && !/RFC \d|§/.test(all), `UX-11 (${lang}): ${o}…${c} in the popups and settings, no RFC section`);
+      if (lang === "ja") check(texts.some(x => x.includes("キャラクターと共にそれを体験した一人のユーザーのもの")), "UX-12: the Japanese sentence says the memories belong to the user who lived them with the character");
+      await p.context().close();
+    }
+  }
+
   //@@more@@
 
   check(errors.length === 0, "no page error " + errors.slice(0, 5).join(" | "));
