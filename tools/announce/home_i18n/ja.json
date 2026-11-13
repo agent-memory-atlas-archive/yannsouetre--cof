@@ -20,7 +20,7 @@
   "kicker": "COF · オープンフォーマット"
  },
  "lede": "AIキャラクターを形づくるすべて、つまり性格、外見、声、3D、モーション、エージェントスキル、記憶、心理を、<b>権利と同意の情報を組み込んだうえで</b>ひとつにまとめるオープンなファイルフォーマットです。同じファイルを、チャットアプリ、画像生成ツール、ComfyUI、ゲームエンジン、エージェントで開けます。",
- "status": "<b>現在：1.2.2</b>（2026年11月15日）。ビルダーは自分が扱わない要素もすべて保持し、<code>cof-cli</code>にエージェントホストを追加（ひとつの記憶、ふたつの居場所）、エクスプローラーで日付のない記憶を表示できるようになりました（<a href=\"https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.2.md\">リリースノート</a>）。これまで：1.2.1（11月8日）Character.AIからのインポート、1.2（11月8日）心理、1.1（10月30日）記憶、1.0（10月17日）。1.xのファイルはすべて有効なまま、1.xのどのツールでも読めます。",
+ "status": "<b>現在：1.2.3</b>、2026年11月29日——<a href=\"player/\">player</a>：ご自身の AI で <code>.cof</code> のキャラクターと話し、体験したことを残せます。builder はご自身の AI でキャラクターの下書きを作れます（シンプルモード／詳細モード）（<a href=\"https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.3.md\">ノート</a>）。それ以前：1.2.2、11月15日——builder がモデル化しないものもすべて保持、<code>cof-cli</code> のエージェントホスト；1.2.1、11月8日——Character.AI インポート；1.2、11月8日——心理；1.1、10月30日——記憶；1.0、10月17日。すべての 1.x ファイルは有効なままで、すべての 1.x ツールで読めます。",
  "cta": {
   "explore": ".cofを見てみる →",
   "build": "ブラウザで作る",
@@ -137,6 +137,13 @@
    "p": "写真、カード、音声サンプルをドロップすると、<code>.cof</code>ができあがります。オフラインで、ブラウザ内で動作します。"
   },
   {
+   "href": "player/",
+   "img": "docs/img/cof-player.jpg",
+   "alt": "COF player：Clara Mercier が答え、パネルに彼女が思い浮かべていることが表示されている",
+   "t": "Player",
+   "p": "ご自身の AI キー（またはオフラインのデモ）で <code>.cof</code> のキャラクターと話し、体験を新しい <code>.cof</code> に残せます。ブラウザの中で。"
+  },
+  {
    "href": "viewer/",
    "img": "docs/img/cof-explorer.jpg",
    "alt": "Clara Mercierのプリセットを表示したCOFエクスプローラー",
@@ -173,7 +180,7 @@
   {
    "href": "https://github.com/yannsouetre/cof/blob/main/docs/roadmap.md",
    "t": "ロードマップ",
-   "p": "次の予定：プレーヤー、作成支援、スターターキャラクターのギャラリー、プロフェッショナル向けプロファイル。"
+   "p": "次は：スターターキャラクターのギャラリー、その後プロフェッショナルプロファイルとエージェント。"
   },
   {
    "href": "https://github.com/yannsouetre/cof/blob/main/CHANGELOG.md",

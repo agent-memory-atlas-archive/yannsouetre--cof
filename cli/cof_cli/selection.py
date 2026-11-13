@@ -12,6 +12,7 @@ Every number below is a default of the spec; change them there first.
 from __future__ import annotations
 
 import copy
+import functools
 import math
 import re
 import unicodedata
@@ -40,6 +41,8 @@ PERIOD_CAP = 2                   # moments per period
 TOKEN_OVERHEAD = 8               # per item, for the marker line the renderers add
 DEFAULT_BUDGET = 12              # items
 MIN_TOKEN_LEN = 3                # code points
+MAX_TEXT = 2000                  # code points of one text read for matching (a gist is a sentence; regression check, PA-15)
+MAX_CANDIDATES = 5000            # per category and preset, in slot order: the rest is excluded `cap` (PA-15)
 STOPWORDS = frozenset("""
 the and for with you your yours about what that this these those tell from have has had are was were will would
 could should there their them they then than when where which who whom why how into onto over under again still
@@ -92,6 +95,13 @@ def _hira(c: str) -> bool:
 
 
 def tokens(text: str) -> set[str]:
+    """The tokens of a text (see _tokens): only its first MAX_TEXT code points are read, and a text already read is not
+    read again (a node file referenced by many variants, PA-15)."""
+    return set(_tokens(str(text or "")[:MAX_TEXT]))
+
+
+@functools.lru_cache(maxsize=4096)
+def _tokens(text: str) -> frozenset:
     """Maximal runs of letters and digits (Unicode categories L* and N*) of the folded text; inside a run, the characters
     of _CJK_RANGES (Chinese and Japanese, written without spaces) give every pair of adjacent CJK characters (bigrams,
     2 code points) — except a pair of two hiragana —, the other characters words of at least three code points; stopwords removed."""
@@ -124,7 +134,7 @@ def tokens(text: str) -> set[str]:
         if cur:
             run(cur)
             cur = []
-    return out
+    return frozenset(out)
 
 
 def _num(v) -> float | None:
@@ -509,11 +519,17 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
     universe: list[tuple[str, str]] = [("psyche", v) for v in slots.get("psyche") or []] + [("memories", v) for v in slots.get("memories") or []]
     seen: set[str] = set()
     eligible: list[tuple[str, str]] = []
+    n_cat = {"psyche": 0, "memories": 0}
     for cat, vid in universe:
         key = f"{cat}/{vid}"
         if key in seen:
             continue
         seen.add(key)
+        n_cat[cat] += 1
+        if n_cat[cat] > MAX_CANDIDATES:                           # bounded work on a hostile or enormous file (PA-15)
+            if n_cat[cat] == MAX_CANDIDATES + 1:
+                warnings.append(f"{cat}: more than {MAX_CANDIDATES} candidates in this preset — the rest are left out (cap)")
+            excluded[key] = "cap"; continue
         node = (psy if cat == "psyche" else mem).get(vid)
         rv = resolve_variant(manifest, cat, vid) or {}
         if node is None:

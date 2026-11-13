@@ -298,6 +298,7 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
             I[k] = v
     if I0.get("gender") in GENDERS:
         I["gender"] = I0["gender"]
+    age_unread = False
     ag = I0.get("age")
     raw = ag.get("value") if isinstance(ag, dict) else ag
     a = _num(raw)
@@ -305,6 +306,7 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
         I["age"] = {"value": _out(_round(a * 10) / 10), "basis": _pick(ag.get("basis") if isinstance(ag, dict) else "", ["canonical", "apparent"], "canonical" if I["morphology"]["class"] in HUMAN_FORM else "apparent")}
     elif raw is not None and raw != "":
         N("ageUnreadable", v=_shown(raw, 40))
+        age_unread = True                                  # written but unreadable: unknown, whatever the apparent age says (BC-02)
     apa = I0.get("apparent_age")
     raw = apa.get("value") if isinstance(apa, dict) else apa
     a = _num(raw)
@@ -669,7 +671,7 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
             N("minorHit", True, True, v=p + " « " + ", ".join(h) + " »")
     else:
         unknown = False
-        if I["morphology"]["class"] in HUMAN_FORM and rule_age(d) is None and audience not in ("adult", "non-human"):
+        if I["morphology"]["class"] in HUMAN_FORM and (rule_age(d) is None or age_unread) and audience not in ("adult", "non-human"):
             flags = [x for x in d["preset"]["content"] if x in ("nudity", "sexual")]
             hits = scan()
             if flags or hits:
@@ -838,6 +840,11 @@ def to_cof(d: dict, *, now: str, id: str, voice: dict | None = None, generator: 
     preset = {"label": d["preset"]["label"], "identity": "id1", "slots": slots, "style": style}
     if age:
         preset["age_override"] = age
+    # the apparent age reaches the file even when no image carries it (= cofdraft.js; regression check, BC-02): the preset's
+    # age, basis « apparent », when there is no canonical age or the apparent one is lower (the hard rules use the lower)
+    shown = I.get("apparent_age") if isinstance(I.get("apparent_age"), (int, float)) else (I["age"]["value"] if I.get("age") and I["age"].get("basis") == "apparent" else None)
+    if shown is not None and (not age or shown < age["value"]):
+        preset["age_override"] = {"value": shown, "unit": "years", "basis": "apparent"}
     prompts = {}
     if d["preset"].get("scene"):
         prompts["scene"] = _T(d["preset"]["language"], d["preset"]["scene"])

@@ -1,0 +1,33 @@
+{
+  "gist": {
+    "en": "One hard winter, half the village worked night shifts at the cannery; I kept the library open until the sun came up, and catalogued their requests by the smell of brine on the slips."
+  },
+  "nature": [
+    "experienced"
+  ],
+  "when": {
+    "label": {
+      "en": "the winter of long nights"
+    }
+  },
+  "where": {
+    "label": {
+      "en": "the mill loft"
+    }
+  },
+  "felt_then": {
+    "category": {
+      "set": "everyday",
+      "value": "interested"
+    },
+    "pad": {
+      "pleasure": 0.5,
+      "arousal": 0.5
+    }
+  },
+  "salience": 65,
+  "fidelity": "clear",
+  "origin": "authored",
+  "visibility": "canon",
+  "disclosure": "open"
+}

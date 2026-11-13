@@ -117,8 +117,12 @@ def preset_language(manifest: dict, pid: str | None) -> str | None:
     """The language of the personality the preset applies, else nothing (RFC 0002 § 3 reading rule, step 1)."""
     if not pid:
         return None
-    p = first(resolved(manifest, pid), "personality")
-    return (p or {}).get("language")
+    from .model import resolve_preset_slots, resolve_variant
+    for vid in resolve_preset_slots(manifest, pid).get("personality") or []:   # = first(resolved(…), "personality"), without
+        v = resolve_variant(manifest, "personality", vid)                        # resolving every memory of the preset (PA-15)
+        if v is not None:
+            return v.get("language")
+    return None
 
 
 def gist_text(manifest: dict, vid: str, node: dict, pid: str | None = None, cat: str = "memories") -> tuple[str, str]:

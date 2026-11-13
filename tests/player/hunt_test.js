@@ -187,7 +187,7 @@ const server = http.createServer((q, r) => {
   assert.ok(!/SCENE-FROM-FILE|free-text-style|fictional/.test(ip) && /an adult of 29/.test(ip) && /Fully clothed/.test(ip), ip);
   await say(page, "Let's kiss, come to my bedroom.");
   await page.click("#btnIllustrate");
-  await page.waitForFunction(() => /Not illustrated: the scene reads as intimate/.test(document.querySelector("#msgs").textContent));
+  await page.waitForFunction(() => /This scene cannot be illustrated here\./.test(document.querySelector("#msgs").textContent));
   assert.strictEqual(await page.evaluate(() => window.__img.length), 1, "refused without the explicit opt-in");
   await page.click("#btnSettings"); await page.click("#togExplicit"); await page.click("#cfYes"); await page.click("#dlgSettings [data-close].btn");
   await page.click("#btnIllustrate"); await page.waitForSelector("#dlgConfirm.on"); await page.click("#cfNo");
@@ -259,7 +259,7 @@ const server = http.createServer((q, r) => {
   await page.evaluate(() => { COFAI._fetch = (url, init) => new Promise((res, rej) => { const t = setTimeout(() => res(new Response(JSON.stringify({ choices: [{ message: { content: "ADULT-PRESET-REPLY" } }] }), { status: 200 })), 1500); if (init.signal) init.signal.addEventListener("abort", () => { clearTimeout(t); rej(new DOMException("aborted", "AbortError")); }); }); });
   await page.fill("#inp", "hello from the adult preset"); await page.click("#btnSend"); await page.waitForTimeout(150);
   assert.deepStrictEqual(await page.evaluate(() => ["#selPreset", "#selIdentity", "#btnOpen"].map(s => document.querySelector(s).disabled)), [true, true, true]);
-  await page.click("#btnRestart"); await page.waitForTimeout(1800);
+  await page.click("#btnRestart"); await page.click("#cfYes"); await page.waitForTimeout(1800);
   const race = await page.evaluate(() => ({ busy: window.__player.P.busy, msgs: window.__player.P.msgs.map(m => m.content) }));
   assert.ok(!race.busy && !race.msgs.some(c => /ADULT-PRESET-REPLY|hello from/.test(String(c))), JSON.stringify(race));
   await page.evaluate(() => window.__player.P.pid); await setAi(page, { provider: "mock" });
@@ -270,7 +270,7 @@ const server = http.createServer((q, r) => {
   await open(page, F.sameIdMinor);
   assert.ok(!(await page.textContent("#msgs")).includes("ADULT-CONVERSATION"), "another file with the same ids never gets it back");
   await open(page, CLARA); assert.ok((await page.textContent("#msgs")).includes("ADULT-CONVERSATION"), "the same file does");
-  await page.click("#btnRestart");
+  await page.click("#btnRestart"); await page.click("#cfYes");
   ok("PA-10: conversation restored only for the same archive (SHA-256) and the same gate");
 
   // ---- PA-11: lived nodes only in their preset; explicit when the opt-in was on ---------------------------------------
@@ -282,7 +282,7 @@ const server = http.createServer((q, r) => {
     await page.click("#btnLived"); await page.waitForSelector("#livedList .mem", { timeout: 15000 });
     for (const cb of await page.$$("#livedList .mem:not(.rev) input[type=checkbox]")) await cb.check();
     const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#btnDownload")]);
-    const out = path.join(WORK, name + ".cof"); await dl.saveAs(out); await page.click("#dlgLived .x"); await page.click("#btnRestart");
+    const out = path.join(WORK, name + ".cof"); await dl.saveAs(out); await page.click("#dlgLived .x"); await page.click("#btnRestart"); await page.click("#cfYes");
     return out;
   };
   const CHK = `

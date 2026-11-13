@@ -29,6 +29,7 @@
   const DEFAULT_SALIENCE = 50, DEFAULT_STRENGTH = 50, HALF_LIFE = 10.0, UNKNOWN_RECENCY = 0.5, FORCED_NEIGHBOUR = 0.5;
   const LINK_TYPES = ["because", "about", "part-of", "supports", "conflicts"];
   const PERIOD_CAP = 2, TOKEN_OVERHEAD = 8, DEFAULT_BUDGET = 12, MIN_TOKEN_LEN = 3, ADULT = 18;
+  const MAX_TEXT = 2000, MAX_CANDIDATES = 5000;   // code points read per text, candidates per category (selection.py, PA-15)
   const STOPWORDS = new Set(("the and for with you your yours about what that this these those tell from have has had are was were will would " +
     "could should there their them they then than when where which who whom why how into onto over under again still " +
     "just very much more most some any all can not but its our ours out off yes " +
@@ -44,8 +45,9 @@
   const isObj = x => x !== null && typeof x === "object" && !Array.isArray(x);
   const has = (o, k) => isObj(o) && Object.prototype.hasOwnProperty.call(o, k);
   const get = (o, k) => (has(o, k) ? o[k] : undefined);
+  const nonEmpty = o => { for (const k in o) if (Object.prototype.hasOwnProperty.call(o, k)) return true; return false; };   // no key list (PA-15: O(1) on big maps)
   const T = x => !(x === undefined || x === null || x === false || x === 0 || x === "" || (Number.isNaN && Number.isNaN(x)) ||
-    (Array.isArray(x) && x.length === 0) || (isObj(x) && Object.keys(x).length === 0));      // Python truthiness
+    (Array.isArray(x) && x.length === 0) || (isObj(x) && !nonEmpty(x)));      // Python truthiness
   const or = (x, d) => (T(x) ? x : d);
   const isNum = x => typeof x === "number";                                                 // int/float, not bool
   const cp = s => [...String(s)];
@@ -92,7 +94,15 @@
   const CJK_RANGES = [[0x3005, 0x3007], [0x3040, 0x30FF], [0x31F0, 0x31FF], [0x3400, 0x4DBF], [0x4E00, 0x9FFF], [0xF900, 0xFAFF], [0x20000, 0x3FFFF]];
   const isCjk = ch => { const o = ch.codePointAt(0); return CJK_RANGES.some(([a, b]) => a <= o && o <= b); };
   const hira = ch => ch >= "\u3040" && ch <= "\u309f";                                 // selection._hira
+  const TOKENS_SEEN = new Map();                       // a text already read is not read again (= functools.lru_cache, PA-15)
   function tokens(text) {
+    let s = String(text == null ? "" : text);
+    if (s.length > MAX_TEXT) s = cp(s.slice(0, 2 * MAX_TEXT)).slice(0, MAX_TEXT).join("");   // the first MAX_TEXT code points
+    let hit = TOKENS_SEEN.get(s);
+    if (!hit) { hit = tokensOf(s); if (TOKENS_SEEN.size >= 4096) TOKENS_SEEN.clear(); TOKENS_SEEN.set(s, hit); }
+    return new Set(hit);
+  }
+  function tokensOf(text) {
     const out = new Set();
     const word = w => { if (cp(w).length >= MIN_TOKEN_LEN && !STOPWORDS.has(w)) out.add(w); };
     for (const run of fold(text).match(/[\p{L}\p{N}]+/gu) || []) {
@@ -110,7 +120,10 @@
   const pyStr = v => (typeof v === "string" ? v : v === null || v === undefined ? "None" : typeof v === "boolean" ? (v ? "True" : "False") : isObj(v) || Array.isArray(v) ? JSON.stringify(v) : String(v));
 
   // ---- the model (mirrors cof_cli/model.py) --------------------------------------------------------------------------
-  const variantsOf = (m, cat) => or(get(or(get(or(get(m, "elements"), {}), cat), {}), "variants"), {});
+  const variantsOf = (m, cat) => {                     // = or(get(or(get(or(get(m, "elements"), {}), cat), {}), "variants"), {}) without a truthiness test of the whole map (PA-15)
+    const e = get(m, "elements"), c = isObj(e) ? get(e, cat) : undefined, v = isObj(c) ? get(c, "variants") : undefined;
+    return isObj(v) ? v : (Array.isArray(v) && v.length ? v : {});
+  };
   function resolveVariant(m, cat, vid, seen) {
     const v = get(variantsOf(m, cat), vid);
     if (v === undefined || v === null) return null;
@@ -293,8 +306,11 @@
   }
   function presetLanguage(m, pid) {
     if (!T(pid)) return null;
-    const p = (resolved(m, pid).personality || [])[0];
-    return get(p || {}, "language") ?? null;
+    for (const vid of resolvePresetSlots(m, pid).personality || []) {   // = resolved(m, pid).personality[0], without resolving every memory (PA-15)
+      const v = resolveVariant(m, "personality", vid);
+      if (v !== null) return get(v, "language") ?? null;
+    }
+    return null;
   }
   function gistText(m, vid, node, pid, cat) {
     const g0 = get(node, "gist"), gist = {};
@@ -659,10 +675,15 @@
     const universe = or(slots.psyche, []).map(v => ["psyche", v]).concat(or(slots.memories, []).map(v => ["memories", v]));
     const seen = new Set();
     let eligible = [];
+    const nCat = { psyche: 0, memories: 0 };
     for (const [cat, vid] of universe) {
       const key = `${cat}/${vid}`;
       if (seen.has(key)) continue;
       seen.add(key);
+      if (++nCat[cat] > MAX_CANDIDATES) {                                             // bounded work on a hostile or enormous file (PA-15)
+        if (nCat[cat] === MAX_CANDIDATES + 1) warnings.push(`${cat}: more than ${MAX_CANDIDATES} candidates in this preset — the rest are left out (cap)`);
+        excluded.set(key, "cap"); continue;
+      }
       const node = get(cat === "psyche" ? psy : mem, vid);
       const rv = resolveVariant(manifest, cat, vid) || {};
       if (node === undefined || node === null || !isObj(node)) {

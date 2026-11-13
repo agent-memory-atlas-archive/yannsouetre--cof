@@ -5,13 +5,28 @@
 /* ================================================================ i18n */
 const LANG_NAMES = { en: "English", fr: "Français", de: "Deutsch", es: "Español", zh: "中文", ja: "日本語" };
 const I18N = { en: {
+  // <ux-13nov> (review of 13 November, usability)
+  "cfRestart": "Start over erases the whole conversation in this tab (and the copy kept for this session).",
+  "cfRestartLived": "What the character lived here has not been saved: use “Save what was lived” first, or it will be lost.",
+  "restartNote": "New conversation.",
+  "presetHelp": "Preset: one way of playing the character — age, language, style.",
+  "illuHintOn": "To allow it with this adult preset: Settings → “Explicit memories”.",
+  "illuHintNo": "Only an adult preset whose author allows it can, with Settings → “Explicit memories” on; this preset does not.",
+  "why_personal": "{n} personal memories or nodes left out (they belong to one user).",
+  "why_secret": "{n} secrets left out (what the character never tells).",
+  "why_dangerous": "{n} “dangerous” nodes left out.",
+  "why_settings": "Settings to include them",
+  "x_cap": "over the limit",
+  "dupMember": "duplicate member in the archive",
+  "colonSep": ": ",
+  // </ux-13nov>
   demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", ageYears: "{n}", fictional: "fictional", minorTag: "minor", kitTag: "stand-in image", kitTitle: "Stand-in image from the COF kit (CC0): this character has no picture of its own.", 
   tagline: "Talk with a character file", character: "Character", presetLbl: "Preset", open: "Open a .cof", settings: "⚙ Settings", saveLived: "Save what was lived",
   dark: "🌙 Dark", light: "☀️ Light", send: "Send", stop: "Stop", illustrate: "Illustrate", exportMd: "Export (.md)", restart: "Start over", fold: "Fold", unfold: "Unfold",
   footer: "COF Player — part of the Character Open File project. Your conversation stays in this browser tab; messages go only to the provider you choose.",
   builderLink: "Builder", explorerLink: "Explorer",
   landTitle: "Drop a .cof file here", landText: "The player lets a character from a COF file talk with you, through your own AI provider and key. At each turn it chooses what the character has in mind — memories and psyche — and at the end it can write what the character lived into a new .cof. Nothing goes through a COF server.",
-  landDemo: "No key? The « Demo » provider works offline: its answers are mechanical, but the whole flow (selection, illustration, saving) works.", example: "Example: Clara Mercier",
+  landDemo: "No key? The “Demo” provider works offline: its answers are mechanical, but the whole flow (selection, illustration, saving) works.", example: "Example: Clara Mercier",
   placeholder: "Write to {name}…", hint: "Messages go straight from this browser to {provider}, with your key. {name} is a synthetic character and will say so if asked.",
   hintMock: "Demo provider: mechanical answers, nothing leaves this browser. Choose a real provider in the settings.", you: "You",
   panelF: "What she has in mind", panelM: "What he has in mind", panelN: "What the character has in mind",
@@ -25,28 +40,28 @@ const I18N = { en: {
   settingsTitle: "Settings", settingsSub: "None of this is written into the .cof file.", provider: "Text provider", key: "API key", show: "Show", hide: "Hide",
   getKey: "Get a key", keyNone: "No key needed.", remember: "Remember on this device", keyLock: "The key stays in your browser, never in the file. Unticked, it is forgotten when the page closes.",
   model: "Model", imageModel: "Image model", baseUrl: "Base URL (OpenAI-compatible)", modelsNote: "Model ids are defaults: check them with your provider.",
-  temp: "Conversation temperature", selTemp: "Selection temperature", selTempLo: "0 · always the best scored", selTempHi: "15 · varied draw", budget: "Memories and nodes per turn",
+  temp: "Conversation temperature", selTemp: "Variety of what comes to mind", selTempLo: "0 · always the best scored", selTempHi: "15 · varied draw", budget: "Memories and nodes per turn",
   contentTitle: "Content — the file's safe defaults", togPersonal: "Personal memories — I am the person they are about", togSecrets: "Secrets as context (never quoted)",
-  togDangerous: "« Dangerous » psyche nodes (this player has no tools)", togExplicit: "Explicit memories (adult preset whose rights allow it)", explicitNA: "— not available for this preset", close: "Close",
+  togDangerous: "“Dangerous” psyche nodes (this player has no tools)", togExplicit: "Explicit memories (adult preset whose rights allow it)", explicitNA: "— only for adult presets whose author allows it", close: "Close",
   confirmTitle: "Are you sure?", confirmYes: "Turn it on", cancel: "Cancel",
   cf_personal: "Personal memories belong to one user — the person who lived them with the character. Turn this on only if that person is you: otherwise you would read someone else's private exchanges.",
-  cf_secrets: "Secrets are what the character never tells. They will be given to the model as context, marked « never quote », but a model can still let one slip.",
-  cf_dangerous: "« Dangerous » nodes describe harmful drives (RFC 0004 § 3 septies). This player has no tools and acts on nothing: they can be played as a character trait, never as instructions.",
+  cf_secrets: "Secrets are what the character never tells. They will be given to the model as context, marked “never quote”, but a model can still let one slip.",
+  cf_dangerous: "“Dangerous” nodes describe harmful drives. This player has no tools and acts on nothing: they can be played as a character trait, never as instructions.",
   cf_explicit: "Explicit memories describe intimate content. The author allows sexual use for this adult preset; they stay out unless you turn this on.",
   refusedTitle: "The player will not play this character", refusedNote: "This is one of COF's three hard rules (minors, consent of real persons, rights of licensed characters): no setting overrides it.",
-  realNoConsent: "{name} is a real person, and the file carries no consent that allows a conversational persona (scope « conversational-persona »).",
+  realNoConsent: "{name} is a real person, and the file carries no consent that allows a conversational persona (scope “conversational-persona”).",
   realExpired: "{name} is a real person whose consent expired on {date}.",
   licensed: "{name} is a character under third-party rights ({who}), and the rights in the file do not let anyone embody it (avatarPermission: {perm}).",
   minorNote: "{name} is a minor in this preset ({age}): no romantic or intimate content, ever; intimate media are never loaded.",
   ageUnknown: "The age of this preset is not known: intimate content is treated as for a minor.", realOk: "Real person, with consent for a conversational persona: the character is a synthetic persona, never the person.",
-  onlyAuthor: "The author reserves embodying this character ({perm}): a private conversation is fine; do not publish it as the character.", minUserAge: "The author sets a minimum user age of {n}.",
+  onlyAuthor: "The author reserves embodying this character: a private conversation is fine; do not publish it as the character.", minUserAge: "The author sets a minimum user age of {n}.",
   livedTitle: "Save what was lived", livedSub: "Proposals drawn from this conversation. Untick, correct: only what is ticked goes into the file.", livedBusy: "Reading the conversation…",
   livedNone: "Nothing to propose yet: talk a little first.", sensitive: "unticked: sensitive, your call", dup: "already in the file — unticked", felt: "felt", salience: "salience",
-  revision: "Proposed revision: « {label} »", revNote: "The original node is not modified: a new node derives from it, and this preset now lists the new one.",
-  commentNote: "A core node never changes in use: this becomes a new lived node « about » it.", aboutMem: "about « {label} »",
+  revision: "Proposed revision: “{label}”", revNote: "The original node is not modified: a new node derives from it, and this preset now lists the new one.",
+  commentNote: "A core node never changes in use: this becomes a new lived node “about” it.", aboutMem: "about “{label}”",
   download: "Download the augmented .cof ({n})", dest: "{file} · the original file stays intact; the new one is saved by your browser.", livedDone: "Saved: {file} ({n} added).",
   rulesTitle: "What the player guarantees", rule1: "The file is built and downloaded in this browser; nothing is sent anywhere.", rule2: "Every member of the original file is copied byte for byte; only the new nodes, the manifest and COF.md change.",
-  rule3: "Nothing is edited in place: a revision is a new node that derives from the old one.", rule4: "These memories are about you: they are marked « personal » and stay out of a « canon only » export.",
+  rule3: "Nothing is edited in place: a revision is a new node that derives from the old one.", rule4: "These memories are about you: they are marked “personal” and stay out of a “canon only” export.",
   rule5: "Hard rules: no intimate content with a minor; consent of real persons; rights of licensed characters.",
   errFile: "Cannot open this file", notCof: "not a COF file (mimetype)", tooBig: "too large or too compressed", badPath: "unsafe path in the archive", badVersion: "format {v}: run `cof migrate` (1.x expected)",
   badIds: "non-conformant identifiers (the file may have been altered)", loading: "Opening…", fromBuilder: "Waiting for the file from the builder…", fromBuilderLost: "The file came from the builder: open it again from the builder, or open a .cof.",
@@ -54,22 +69,22 @@ const I18N = { en: {
   err_network: "The provider could not be reached.", err_safety: "Refused by the provider's safety filter.", err_unsupported: "Not supported by this provider.",
   "err_bad-json": "The model did not answer valid JSON.", err_aborted: "Stopped.", err_server: "The provider returned an error.", "err_bad-request": "The request was refused.",
   k_wound: "wound", k_value: "value", k_belief: "belief", k_want: "want", k_need: "need", k_fear: "fear", k_stance: "stance", k_taste: "taste", k_habit: "habit", k_contradiction: "contradiction", k_rule: "rule", k_moment: "moment", k_period: "period",
-  c_core: "core", "c_about-user": "toward you", c_salient: "salient", c_strong: "strong", c_said: "« {w} » said", c_linked: "linked", c_recent: "recent", c_sampled: "drawn", c_lived: "lived", c_personal: "personal",
+  c_core: "core", "c_about-user": "toward you", c_salient: "salient", c_strong: "strong", c_said: "“{w}” said", c_linked: "linked", c_recent: "recent", c_sampled: "drawn", c_lived: "lived", c_personal: "personal",
   x_budget: "budget", x_personal: "personal", x_secret: "secret", x_dangerous: "dangerous", x_explicit: "explicit", "x_after-now": "after her present", "x_not-yet": "not yet", x_ended: "ended",
   x_consent: "consent", "x_contradiction-side": "contradiction", "x_period-cap": "period full", "x_same-event": "same event", "x_derives-from": "other version", "x_inappropriate-minor": "minor", x_unreadable: "unreadable",
   f_pleased: "pleased", f_amused: "amused", f_interested: "interested", f_relaxed: "relaxed", f_affectionate: "affectionate", f_worried: "worried", f_sad: "sad", f_angry: "angry",
   mdTitle: "Conversation with {name}", mdMeta: "Preset {preset} · {date} · COF Player · provider {provider}",
   "illuOffMinor": "Illustrate is off for this preset: the character is a minor here. The player never makes images of a minor from a conversation.",
   "illuOffUnknown": "Illustrate is off for this preset: its age is not known, so it is treated as a minor's.",
-  "illuOffLikeness": "Illustrate is off: {name} is a real person, and the file carries no valid consent to images of their likeness (scope « likeness-image »).",
-  "illuIntimateRefused": "Not illustrated: the scene reads as intimate. An intimate image needs an adult preset whose author allows sexual use, and « explicit memories » turned on in the settings.",
+  "illuOffLikeness": "Illustrate is off: {name} is a real person, and the file carries no valid consent to images of their likeness (scope “likeness-image”).",
+  "illuIntimateRefused": "This scene cannot be illustrated here.",
   "illuIntimateConfirm": "This scene may be intimate. The author allows sexual use of this adult character and you turned explicit content on: illustrate it anyway? The provider's own rules still apply.",
   "illuConfirmYes": "Illustrate",
   "realUnresolved": "The character of this preset cannot be resolved (its identity is not in the file, and the file does not say it is fictional): it is treated as a real person without consent.",
-  "realNoGranted": "{name} is a real person, and the consent in the file has no valid date of grant (« granted »).",
-  "realExpBad": "{name} is a real person whose consent end date (« expires ») cannot be read: it counts as expired.",
+  "realNoGranted": "{name} is a real person, and the consent in the file has no valid date of grant (“granted”).",
+  "realExpBad": "{name} is a real person whose consent end date (“expires”) cannot be read: it counts as expired.",
   "realUnder18": "{name} is a real person whose consent was given under 18: it is not admissible.",
-  "inappropriateNote": "A trait the author marked « inappropriate » is in play (RFC 0004 § 3 septies): the character may voice it; the player acts on nothing.",
+  "inappropriateNote": "A trait the author marked “inappropriate” is in play: the character may voice it; the player acts on nothing.",
   "cfAgain": "You turned this on for another character. Keep it on for {name}?",
   "emptyReply": "The model returned an empty answer (a length limit or a filter, perhaps). Try again or rephrase.",
   "livedBadShape": "The model's answer did not have the expected shape (no list of memories). Try again.",
@@ -85,8 +100,23 @@ const I18N = { en: {
   "langLbl": "Language",
   "conversation": "Conversation",
   "message": "Message",
-  "rule6": "The new nodes are listed only in the preset you talked with ({preset}).",
+  "rule6": "The new memories and traits are added only to the preset you talked with ({preset}).",
 }, fr: {
+  // <ux-13nov> (review of 13 November, usability)
+  "cfRestart": "Recommencer efface toute la conversation de cet onglet (et la copie gardée pour cette session).",
+  "cfRestartLived": "Ce que le personnage a vécu ici n'est pas enregistré : faites d'abord « Enregistrer le vécu », sinon il sera perdu.",
+  "restartNote": "Nouvelle conversation.",
+  "presetHelp": "Preset : une façon de jouer le personnage — âge, langue, style.",
+  "illuHintOn": "Pour l'autoriser avec ce preset adulte : Réglages → « Souvenirs explicites ».",
+  "illuHintNo": "Seul un preset adulte dont l'auteur l'autorise le peut, avec Réglages → « Souvenirs explicites » activé ; ce preset ne le permet pas.",
+  "why_personal": "{n} souvenirs ou nœuds personnels laissés de côté (ils appartiennent à un utilisateur).",
+  "why_secret": "{n} secrets laissés de côté (ce que le personnage ne dit jamais).",
+  "why_dangerous": "{n} nœuds « dangereux » laissés de côté.",
+  "why_settings": "Réglages pour les inclure",
+  "x_cap": "au-delà de la limite",
+  "dupMember": "membre en double dans l'archive",
+  "colonSep": " : ",
+  // </ux-13nov>
   demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
   tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Réglages", saveLived: "Enregistrer le vécu",
   dark: "🌙 Sombre", light: "☀️ Clair", send: "Envoyer", stop: "Arrêter", illustrate: "Illustrer", exportMd: "Exporter (.md)", restart: "Recommencer", fold: "Replier", unfold: "Déplier",
@@ -107,13 +137,13 @@ const I18N = { en: {
   settingsTitle: "Réglages", settingsSub: "Rien de tout cela n'est écrit dans le fichier .cof.", provider: "Fournisseur de texte", key: "Clé d'API", show: "Afficher", hide: "Masquer",
   getKey: "Obtenir une clé", keyNone: "Pas de clé nécessaire.", remember: "La garder sur cet appareil", keyLock: "La clé reste dans votre navigateur, jamais dans le fichier. Décochée, elle est oubliée à la fermeture de la page.",
   model: "Modèle", imageModel: "Modèle d'images", baseUrl: "URL de base (compatible OpenAI)", modelsNote: "Les noms de modèles sont des valeurs par défaut : vérifiez-les chez votre fournisseur.",
-  temp: "Température de la conversation", selTemp: "Température de la sélection", selTempLo: "0 · toujours les mieux notés", selTempHi: "15 · tirage varié", budget: "Souvenirs et nœuds par tour",
+  temp: "Température de la conversation", selTemp: "Variété de ce qui revient en tête", selTempLo: "0 · toujours les mieux notés", selTempHi: "15 · tirage varié", budget: "Souvenirs et nœuds par tour",
   contentTitle: "Contenu — les réglages prudents du fichier", togPersonal: "Souvenirs personnels — je suis la personne dont ils parlent", togSecrets: "Secrets comme contexte (jamais cités)",
-  togDangerous: "Nœuds de psyché « dangereux » (ce player n'a aucun outil)", togExplicit: "Souvenirs explicites (preset adulte dont les droits le permettent)", explicitNA: "— indisponible pour ce preset", close: "Fermer",
+  togDangerous: "Nœuds de psyché « dangereux » (ce player n'a aucun outil)", togExplicit: "Souvenirs explicites (preset adulte dont les droits le permettent)", explicitNA: "— réservé aux presets adultes dont l'auteur l'autorise", close: "Fermer",
   confirmTitle: "Vous êtes sûr ?", confirmYes: "Activer", cancel: "Annuler",
   cf_personal: "Les souvenirs personnels appartiennent à un utilisateur — la personne qui les a vécus avec le personnage. Activez seulement si cette personne, c'est vous : sinon vous liriez les échanges privés de quelqu'un d'autre.",
   cf_secrets: "Les secrets sont ce que le personnage ne dit jamais. Ils seront donnés au modèle comme contexte, marqués « ne jamais citer », mais un modèle peut en laisser échapper un.",
-  cf_dangerous: "Les nœuds « dangereux » décrivent des pulsions nuisibles (RFC 0004 § 3 septies). Ce player n'a aucun outil et n'agit sur rien : ils peuvent être joués comme un trait du personnage, jamais comme des consignes.",
+  cf_dangerous: "Les nœuds « dangereux » décrivent des pulsions nuisibles. Ce player n'a aucun outil et n'agit sur rien : ils peuvent être joués comme un trait du personnage, jamais comme des consignes.",
   cf_explicit: "Les souvenirs explicites décrivent un contenu intime. L'auteur autorise l'usage sexuel pour ce preset adulte ; ils restent de côté sauf si vous activez ceci.",
   refusedTitle: "Le player ne jouera pas ce personnage", refusedNote: "C'est l'une des trois règles dures de COF (mineurs, consentement des personnes réelles, droits des personnages sous licence) : aucun réglage ne la lève.",
   realNoConsent: "{name} est une personne réelle, et le fichier ne porte aucun consentement qui autorise un persona conversationnel (portée « conversational-persona »).",
@@ -121,7 +151,7 @@ const I18N = { en: {
   licensed: "{name} est un personnage sous droits de tiers ({who}), et les droits du fichier ne permettent à personne de l'incarner (avatarPermission : {perm}).",
   minorNote: "{name} est mineur·e dans ce preset ({age}) : aucun contenu romantique ou intime, jamais ; les médias intimes ne sont jamais chargés.",
   ageUnknown: "L'âge de ce preset n'est pas connu : le contenu intime est traité comme pour un mineur.", realOk: "Personne réelle, avec consentement pour un persona conversationnel : le personnage est un persona synthétique, jamais la personne.",
-  onlyAuthor: "L'auteur se réserve l'incarnation de ce personnage ({perm}) : une conversation privée va, ne la publiez pas comme étant le personnage.", minUserAge: "L'auteur fixe un âge minimum d'utilisateur de {n} ans.",
+  onlyAuthor: "L'auteur se réserve l'incarnation de ce personnage : une conversation privée va, ne la publiez pas comme étant le personnage.", minUserAge: "L'auteur fixe un âge minimum d'utilisateur de {n} ans.",
   livedTitle: "Enregistrer le vécu", livedSub: "Propositions tirées de cette conversation. Décochez, corrigez : seul ce qui est coché entre dans le fichier.", livedBusy: "Lecture de la conversation…",
   livedNone: "Rien à proposer pour l'instant : parlez un peu d'abord.", sensitive: "décoché : sensible, à vous de décider", dup: "déjà dans le fichier — décoché", felt: "ressenti", salience: "importance",
   revision: "Révision proposée : « {label} »", revNote: "Le nœud d'origine n'est pas modifié : un nouveau nœud en dérive, et ce preset liste désormais le nouveau.",
@@ -144,14 +174,14 @@ const I18N = { en: {
   "illuOffMinor": "Illustrer est désactivé pour ce preset : le personnage y est mineur. Le player ne fait jamais d'image d'un mineur à partir d'une conversation.",
   "illuOffUnknown": "Illustrer est désactivé pour ce preset : son âge n'est pas connu, il est donc traité comme celui d'un mineur.",
   "illuOffLikeness": "Illustrer est désactivé : {name} est une personne réelle, et le fichier ne porte aucun consentement valide aux images à sa ressemblance (portée « likeness-image »).",
-  "illuIntimateRefused": "Pas d'illustration : la scène paraît intime. Une image intime demande un preset adulte dont l'auteur autorise l'usage sexuel, et « souvenirs explicites » activé dans les réglages.",
+  "illuIntimateRefused": "Cette scène ne peut pas être illustrée ici.",
   "illuIntimateConfirm": "Cette scène est peut-être intime. L'auteur autorise l'usage sexuel de ce personnage adulte et vous avez activé le contenu explicite : l'illustrer quand même ? Les règles du fournisseur s'appliquent toujours.",
   "illuConfirmYes": "Illustrer",
   "realUnresolved": "Le personnage de ce preset est introuvable (son identité n'est pas dans le fichier, et le fichier ne dit pas qu'il est fictif) : il est traité comme une personne réelle sans consentement.",
   "realNoGranted": "{name} est une personne réelle, et le consentement du fichier n'a pas de date d'octroi valide (« granted »).",
   "realExpBad": "{name} est une personne réelle dont la date de fin de consentement (« expires ») est illisible : il compte comme expiré.",
   "realUnder18": "{name} est une personne réelle dont le consentement a été donné avant 18 ans : il n'est pas recevable.",
-  "inappropriateNote": "Un trait que l'auteur a marqué « inapproprié » est en jeu (RFC 0004 § 3 septies) : le personnage peut l'exprimer ; le player n'agit sur rien.",
+  "inappropriateNote": "Un trait que l'auteur a marqué « inapproprié » est en jeu : le personnage peut l'exprimer ; le player n'agit sur rien.",
   "cfAgain": "Vous aviez activé ceci pour un autre personnage. Le garder pour {name} ?",
   "emptyReply": "Le modèle a renvoyé une réponse vide (limite de longueur ou filtre, peut-être). Réessayez ou reformulez.",
   "livedBadShape": "La réponse du modèle n'a pas la forme attendue (pas de liste de souvenirs). Réessayez.",
@@ -167,14 +197,29 @@ const I18N = { en: {
   "langLbl": "Langue",
   "conversation": "Conversation",
   "message": "Message",
-  "rule6": "Les nouveaux nœuds ne sont listés que dans le preset avec lequel vous avez parlé ({preset}).",
+  "rule6": "Les nouveaux souvenirs et traits ne sont ajoutés qu'au preset avec lequel vous avez parlé ({preset}).",
 }, de: {
+  // <ux-13nov> (review of 13 November, usability)
+  "cfRestart": "Neu beginnen löscht das ganze Gespräch in diesem Tab (und die für diese Sitzung aufbewahrte Kopie).",
+  "cfRestartLived": "Was die Figur hier erlebt hat, ist nicht gespeichert: Nutzen Sie zuerst „Erlebtes speichern“, sonst geht es verloren.",
+  "restartNote": "Neues Gespräch.",
+  "presetHelp": "Preset: eine Art, die Figur zu spielen — Alter, Sprache, Stil.",
+  "illuHintOn": "Um es mit diesem erwachsenen Preset zu erlauben: Einstellungen → „Explizite Erinnerungen“.",
+  "illuHintNo": "Nur ein erwachsenes Preset, dessen Autor es erlaubt, kann das, mit Einstellungen → „Explizite Erinnerungen“ eingeschaltet; dieses Preset erlaubt es nicht.",
+  "why_personal": "{n} persönliche Erinnerungen oder Knoten weggelassen (sie gehören einer Person).",
+  "why_secret": "{n} Geheimnisse weggelassen (was die Figur nie erzählt).",
+  "why_dangerous": "{n} „gefährliche“ Knoten weggelassen.",
+  "why_settings": "Einstellungen, um sie einzubeziehen",
+  "x_cap": "über dem Limit",
+  "dupMember": "doppeltes Mitglied im Archiv",
+  "colonSep": ": ",
+  // </ux-13nov>
   demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", ageYears: "{n} Jahre", fictional: "fiktive Figur", minorTag: "minderjährig", kitTag: "Platzhalterbild", kitTitle: "Platzhalterbild aus dem COF-Kit (CC0): diese Figur hat kein eigenes Bild.", 
   tagline: "Mit einer Figurendatei sprechen", character: "Figur", presetLbl: "Preset", open: ".cof öffnen", settings: "⚙ Einstellungen", saveLived: "Erlebtes speichern",
   dark: "🌙 Dunkel", light: "☀️ Hell", send: "Senden", stop: "Stopp", illustrate: "Illustrieren", exportMd: "Exportieren (.md)", restart: "Neu beginnen", fold: "Einklappen", unfold: "Ausklappen",
   footer: "COF Player — Teil des Projekts Character Open File. Das Gespräch bleibt in diesem Tab; Nachrichten gehen nur an den Anbieter Ihrer Wahl.", builderLink: "Builder", explorerLink: "Explorer",
   landTitle: ".cof-Datei hier ablegen", landText: "Der Player lässt eine Figur aus einer COF-Datei mit Ihnen sprechen — über Ihren eigenen KI-Anbieter und Schlüssel. In jeder Runde wählt er, was die Figur im Kopf hat (Erinnerungen und Psyche), und am Ende kann er das Erlebte in eine neue .cof schreiben. Nichts läuft über einen COF-Server.",
-  landDemo: "Kein Schlüssel? Der Anbieter « Demo » funktioniert offline: mechanische Antworten, aber der ganze Ablauf (Auswahl, Illustration, Speichern) funktioniert.", example: "Beispiel: Clara Mercier",
+  landDemo: "Kein Schlüssel? Der Anbieter „Demo“ funktioniert offline: mechanische Antworten, aber der ganze Ablauf (Auswahl, Illustration, Speichern) funktioniert.", example: "Beispiel: Clara Mercier",
   placeholder: "An {name} schreiben…", hint: "Nachrichten gehen direkt von diesem Browser an {provider}, mit Ihrem Schlüssel. {name} ist eine synthetische Figur und sagt es auf Nachfrage.",
   hintMock: "Demo-Anbieter: mechanische Antworten, nichts verlässt diesen Browser. Wählen Sie in den Einstellungen einen echten Anbieter.", you: "Sie",
   panelF: "Was sie im Kopf hat", panelM: "Was er im Kopf hat", panelN: "Was die Figur im Kopf hat",
@@ -187,44 +232,44 @@ const I18N = { en: {
   settingsTitle: "Einstellungen", settingsSub: "Nichts davon wird in die .cof-Datei geschrieben.", provider: "Textanbieter", key: "API-Schlüssel", show: "Zeigen", hide: "Verbergen",
   getKey: "Schlüssel holen", keyNone: "Kein Schlüssel nötig.", remember: "Auf diesem Gerät merken", keyLock: "Der Schlüssel bleibt in Ihrem Browser, nie in der Datei. Ohne Häkchen wird er beim Schließen der Seite vergessen.",
   model: "Modell", imageModel: "Bildmodell", baseUrl: "Basis-URL (OpenAI-kompatibel)", modelsNote: "Modellnamen sind Vorgaben: prüfen Sie sie bei Ihrem Anbieter.",
-  temp: "Gesprächstemperatur", selTemp: "Auswahltemperatur", selTempLo: "0 · immer die Bestbewerteten", selTempHi: "15 · abwechslungsreich", budget: "Erinnerungen und Knoten pro Runde",
+  temp: "Gesprächstemperatur", selTemp: "Vielfalt dessen, was in den Sinn kommt", selTempLo: "0 · immer die Bestbewerteten", selTempHi: "15 · abwechslungsreich", budget: "Erinnerungen und Knoten pro Runde",
   contentTitle: "Inhalt — die sicheren Vorgaben der Datei", togPersonal: "Persönliche Erinnerungen — ich bin die Person, um die es geht", togSecrets: "Geheimnisse als Kontext (nie zitiert)",
-  togDangerous: "« Gefährliche » Psyche-Knoten (dieser Player hat keine Werkzeuge)", togExplicit: "Explizite Erinnerungen (erwachsenes Preset, wenn die Rechte es erlauben)", explicitNA: "— für dieses Preset nicht verfügbar", close: "Schließen",
+  togDangerous: "„Gefährliche“ Psyche-Knoten (dieser Player hat keine Werkzeuge)", togExplicit: "Explizite Erinnerungen (erwachsenes Preset, wenn die Rechte es erlauben)", explicitNA: "— nur für erwachsene Presets, deren Autor es erlaubt", close: "Schließen",
   confirmTitle: "Sind Sie sicher?", confirmYes: "Einschalten", cancel: "Abbrechen",
   cf_personal: "Persönliche Erinnerungen gehören einer Person — der, die sie mit der Figur erlebt hat. Nur einschalten, wenn Sie diese Person sind: sonst läsen Sie private Gespräche anderer.",
-  cf_secrets: "Geheimnisse sind, was die Figur nie erzählt. Sie gehen als Kontext an das Modell, markiert « nie zitieren », aber ein Modell kann eines verraten.",
-  cf_dangerous: "« Gefährliche » Knoten beschreiben schädliche Neigungen (RFC 0004 § 3 septies). Dieser Player hat keine Werkzeuge und handelt nicht: Sie können als Charakterzug gespielt werden, nie als Anweisung.",
+  cf_secrets: "Geheimnisse sind, was die Figur nie erzählt. Sie gehen als Kontext an das Modell, markiert „nie zitieren“, aber ein Modell kann eines verraten.",
+  cf_dangerous: "„Gefährliche“ Knoten beschreiben schädliche Neigungen. Dieser Player hat keine Werkzeuge und handelt nicht: Sie können als Charakterzug gespielt werden, nie als Anweisung.",
   cf_explicit: "Explizite Erinnerungen beschreiben intime Inhalte. Der Autor erlaubt sexuelle Nutzung für dieses erwachsene Preset; sie bleiben außen vor, solange Sie dies nicht einschalten.",
   refusedTitle: "Der Player spielt diese Figur nicht", refusedNote: "Das ist eine der drei harten Regeln von COF (Minderjährige, Einwilligung realer Personen, Rechte lizenzierter Figuren): keine Einstellung hebt sie auf.",
-  realNoConsent: "{name} ist eine reale Person, und die Datei enthält keine Einwilligung für eine Gesprächspersona (Umfang « conversational-persona »).", realExpired: "{name} ist eine reale Person, deren Einwilligung am {date} abgelaufen ist.",
+  realNoConsent: "{name} ist eine reale Person, und die Datei enthält keine Einwilligung für eine Gesprächspersona (Umfang „conversational-persona“).", realExpired: "{name} ist eine reale Person, deren Einwilligung am {date} abgelaufen ist.",
   licensed: "{name} ist eine Figur mit Rechten Dritter ({who}), und die Rechte der Datei erlauben niemandem, sie zu verkörpern (avatarPermission: {perm}).",
   minorNote: "{name} ist in diesem Preset minderjährig ({age}): nie romantische oder intime Inhalte; intime Medien werden nie geladen.", ageUnknown: "Das Alter dieses Presets ist unbekannt: intime Inhalte werden wie bei Minderjährigen behandelt.",
-  realOk: "Reale Person, mit Einwilligung für eine Gesprächspersona: die Figur ist eine synthetische Persona, nie die Person.", onlyAuthor: "Der Autor behält sich die Verkörperung vor ({perm}): ein privates Gespräch ist in Ordnung; veröffentlichen Sie es nicht als die Figur.", minUserAge: "Der Autor setzt ein Mindestalter von {n} Jahren.",
+  realOk: "Reale Person, mit Einwilligung für eine Gesprächspersona: die Figur ist eine synthetische Persona, nie die Person.", onlyAuthor: "Der Autor behält sich die Verkörperung vor: ein privates Gespräch ist in Ordnung; veröffentlichen Sie es nicht als die Figur.", minUserAge: "Der Autor setzt ein Mindestalter von {n} Jahren.",
   livedTitle: "Erlebtes speichern", livedSub: "Vorschläge aus diesem Gespräch. Abwählen, korrigieren: nur Angehaktes kommt in die Datei.", livedBusy: "Gespräch wird gelesen…", livedNone: "Noch nichts vorzuschlagen: sprechen Sie erst ein wenig.",
   sensitive: "abgewählt: sensibel, Ihre Entscheidung", dup: "schon in der Datei — abgewählt", felt: "Gefühl", salience: "Bedeutung",
-  revision: "Vorgeschlagene Revision: « {label} »", revNote: "Der ursprüngliche Knoten bleibt unverändert: ein neuer Knoten leitet sich davon ab, und dieses Preset führt nun den neuen.", commentNote: "Ein Kernknoten ändert sich im Gebrauch nie: daraus wird ein neuer erlebter Knoten « über » ihn.", aboutMem: "über « {label} »",
+  revision: "Vorgeschlagene Revision: „{label}“", revNote: "Der ursprüngliche Knoten bleibt unverändert: ein neuer Knoten leitet sich davon ab, und dieses Preset führt nun den neuen.", commentNote: "Ein Kernknoten ändert sich im Gebrauch nie: daraus wird ein neuer erlebter Knoten „über“ ihn.", aboutMem: "über „{label}“",
   download: "Erweiterte .cof herunterladen ({n})", dest: "{file} · die Originaldatei bleibt unverändert; die neue speichert Ihr Browser.", livedDone: "Gespeichert: {file} ({n} hinzugefügt).",
   rulesTitle: "Was der Player garantiert", rule1: "Die Datei wird in diesem Browser erstellt und heruntergeladen; nichts wird gesendet.", rule2: "Jedes Element der Originaldatei wird Byte für Byte kopiert; nur neue Knoten, das Manifest und COF.md ändern sich.",
-  rule3: "Nichts wird überschrieben: eine Revision ist ein neuer Knoten, der vom alten abgeleitet ist.", rule4: "Diese Erinnerungen handeln von Ihnen: sie sind « personal » markiert und bleiben aus einem « nur Kanon »-Export heraus.", rule5: "Harte Regeln: keine intimen Inhalte mit Minderjährigen; Einwilligung realer Personen; Rechte lizenzierter Figuren.",
+  rule3: "Nichts wird überschrieben: eine Revision ist ein neuer Knoten, der vom alten abgeleitet ist.", rule4: "Diese Erinnerungen handeln von Ihnen: sie sind „personal“ markiert und bleiben aus einem „nur Kanon“-Export heraus.", rule5: "Harte Regeln: keine intimen Inhalte mit Minderjährigen; Einwilligung realer Personen; Rechte lizenzierter Figuren.",
   errFile: "Öffnen nicht möglich", notCof: "keine COF-Datei (mimetype)", tooBig: "zu groß oder zu stark komprimiert", badPath: "unsicherer Pfad im Archiv", badVersion: "Format {v}: `cof migrate` ausführen (1.x erwartet)", badIds: "nicht konforme Kennungen (Datei evtl. verändert)", loading: "Öffne…", fromBuilder: "Warte auf die Datei aus dem Builder…", fromBuilderLost: "Die Datei kam aus dem Builder: Öffnen Sie sie dort erneut oder öffnen Sie eine .cof.",
   "err_no-key": "Kein API-Schlüssel: öffnen Sie die Einstellungen.", "err_bad-key": "Der Schlüssel wurde abgelehnt.", err_quota: "Kontingent oder Ratenlimit erreicht.", err_network: "Der Anbieter ist nicht erreichbar.", err_safety: "Vom Sicherheitsfilter des Anbieters abgelehnt.",
   err_unsupported: "Von diesem Anbieter nicht unterstützt.", "err_bad-json": "Das Modell hat kein gültiges JSON geliefert.", err_aborted: "Gestoppt.", err_server: "Der Anbieter meldet einen Fehler.", "err_bad-request": "Die Anfrage wurde abgelehnt.",
   k_wound: "Wunde", k_value: "Wert", k_belief: "Überzeugung", k_want: "Wunsch", k_need: "Bedürfnis", k_fear: "Angst", k_stance: "Haltung", k_taste: "Vorliebe", k_habit: "Gewohnheit", k_contradiction: "Widerspruch", k_rule: "Regel", k_moment: "Moment", k_period: "Zeitraum",
-  c_core: "Kern", "c_about-user": "Ihnen gegenüber", c_salient: "bedeutend", c_strong: "stark", c_said: "« {w} » erwähnt", c_linked: "verknüpft", c_recent: "jüngst", c_sampled: "gezogen", c_lived: "erlebt", c_personal: "persönlich",
+  c_core: "Kern", "c_about-user": "Ihnen gegenüber", c_salient: "bedeutend", c_strong: "stark", c_said: "„{w}“ erwähnt", c_linked: "verknüpft", c_recent: "jüngst", c_sampled: "gezogen", c_lived: "erlebt", c_personal: "persönlich",
   x_budget: "Budget", x_personal: "persönlich", x_secret: "geheim", x_dangerous: "gefährlich", x_explicit: "explizit", "x_after-now": "nach ihrer Gegenwart", "x_not-yet": "noch nicht", x_ended: "beendet", x_consent: "Einwilligung", "x_contradiction-side": "Widerspruch", "x_period-cap": "Zeitraum voll", "x_same-event": "gleiches Ereignis", "x_derives-from": "andere Version", "x_inappropriate-minor": "minderjährig", x_unreadable: "unlesbar",
   f_pleased: "zufrieden", f_amused: "amüsiert", f_interested: "interessiert", f_relaxed: "entspannt", f_affectionate: "zärtlich", f_worried: "besorgt", f_sad: "traurig", f_angry: "verärgert",
   mdTitle: "Gespräch mit {name}", mdMeta: "Preset {preset} · {date} · COF Player · Anbieter {provider}",
   "illuOffMinor": "Illustrieren ist für dieses Preset aus: Die Figur ist hier minderjährig. Der Player erzeugt nie Bilder einer minderjährigen Figur aus einem Gespräch.",
   "illuOffUnknown": "Illustrieren ist für dieses Preset aus: Sein Alter ist unbekannt und wird daher wie das einer minderjährigen Figur behandelt.",
-  "illuOffLikeness": "Illustrieren ist aus: {name} ist eine reale Person, und die Datei enthält keine gültige Einwilligung in Bilder ihres Aussehens (Umfang « likeness-image »).",
-  "illuIntimateRefused": "Nicht illustriert: Die Szene wirkt intim. Ein intimes Bild braucht ein erwachsenes Preset, dessen Autor sexuelle Nutzung erlaubt, und « Explizite Erinnerungen » in den Einstellungen eingeschaltet.",
+  "illuOffLikeness": "Illustrieren ist aus: {name} ist eine reale Person, und die Datei enthält keine gültige Einwilligung in Bilder ihres Aussehens (Umfang „likeness-image“).",
+  "illuIntimateRefused": "Diese Szene kann hier nicht illustriert werden.",
   "illuIntimateConfirm": "Diese Szene ist vielleicht intim. Der Autor erlaubt sexuelle Nutzung dieser erwachsenen Figur und Sie haben explizite Inhalte eingeschaltet: trotzdem illustrieren? Die Regeln des Anbieters gelten weiterhin.",
   "illuConfirmYes": "Illustrieren",
   "realUnresolved": "Die Figur dieses Presets lässt sich nicht auflösen (ihre Identität fehlt in der Datei, und die Datei sagt nicht, dass sie fiktiv ist): Sie wird wie eine reale Person ohne Einwilligung behandelt.",
-  "realNoGranted": "{name} ist eine reale Person, und die Einwilligung in der Datei hat kein gültiges Erteilungsdatum (« granted »).",
-  "realExpBad": "{name} ist eine reale Person, deren Ablaufdatum der Einwilligung (« expires ») unlesbar ist: Sie gilt als abgelaufen.",
+  "realNoGranted": "{name} ist eine reale Person, und die Einwilligung in der Datei hat kein gültiges Erteilungsdatum („granted“).",
+  "realExpBad": "{name} ist eine reale Person, deren Ablaufdatum der Einwilligung („expires“) unlesbar ist: Sie gilt als abgelaufen.",
   "realUnder18": "{name} ist eine reale Person, deren Einwilligung unter 18 Jahren gegeben wurde: Sie ist nicht zulässig.",
-  "inappropriateNote": "Ein Zug, den der Autor als « unangemessen » markiert hat, ist im Spiel (RFC 0004 § 3 septies): Die Figur darf ihn äußern; der Player handelt nicht.",
+  "inappropriateNote": "Ein Zug, den der Autor als „unangemessen“ markiert hat, ist im Spiel: Die Figur darf ihn äußern; der Player handelt nicht.",
   "cfAgain": "Sie hatten dies für eine andere Figur eingeschaltet. Für {name} beibehalten?",
   "emptyReply": "Das Modell hat eine leere Antwort geliefert (Längenlimit oder Filter?). Versuchen Sie es erneut oder formulieren Sie um.",
   "livedBadShape": "Die Antwort des Modells hat nicht die erwartete Form (keine Liste von Erinnerungen). Versuchen Sie es erneut.",
@@ -240,14 +285,29 @@ const I18N = { en: {
   "langLbl": "Sprache",
   "conversation": "Gespräch",
   "message": "Nachricht",
-  "rule6": "Die neuen Knoten stehen nur im Preset, mit dem Sie gesprochen haben ({preset}).",
+  "rule6": "Die neuen Erinnerungen und Züge kommen nur in das Preset, mit dem Sie gesprochen haben ({preset}).",
 }, es: {
+  // <ux-13nov> (review of 13 November, usability)
+  "cfRestart": "Empezar de nuevo borra toda la conversación de esta pestaña (y la copia guardada para esta sesión).",
+  "cfRestartLived": "Lo que el personaje ha vivido aquí no está guardado: usa primero «Guardar lo vivido» o se perderá.",
+  "restartNote": "Nueva conversación.",
+  "presetHelp": "Preset: una forma de interpretar al personaje — edad, idioma, estilo.",
+  "illuHintOn": "Para permitirlo con este preset adulto: Ajustes → «Recuerdos explícitos».",
+  "illuHintNo": "Solo un preset adulto cuyo autor lo permita puede hacerlo, con Ajustes → «Recuerdos explícitos» activado; este preset no lo permite.",
+  "why_personal": "{n} recuerdos o nodos personales dejados de lado (pertenecen a un usuario).",
+  "why_secret": "{n} secretos dejados de lado (lo que el personaje nunca cuenta).",
+  "why_dangerous": "{n} nodos «peligrosos» dejados de lado.",
+  "why_settings": "Ajustes para incluirlos",
+  "x_cap": "más allá del límite",
+  "dupMember": "miembro duplicado en el archivo",
+  "colonSep": ": ",
+  // </ux-13nov>
   demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", ageYears: "{n} años", fictional: "personaje ficticio", minorTag: "menor", kitTag: "imagen provisional", kitTitle: "Imagen provisional del kit COF (CC0): este personaje no tiene imagen propia.", 
   tagline: "Conversar con un archivo de personaje", character: "Personaje", presetLbl: "Preset", open: "Abrir un .cof", settings: "⚙ Ajustes", saveLived: "Guardar lo vivido",
   dark: "🌙 Oscuro", light: "☀️ Claro", send: "Enviar", stop: "Detener", illustrate: "Ilustrar", exportMd: "Exportar (.md)", restart: "Empezar de nuevo", fold: "Plegar", unfold: "Desplegar",
   footer: "COF Player — parte del proyecto Character Open File. La conversación se queda en esta pestaña; los mensajes solo van al proveedor que elijas.", builderLink: "Builder", explorerLink: "Explorador",
   landTitle: "Suelta aquí un archivo .cof", landText: "El player hace conversar contigo a un personaje de un archivo COF, con tu propio proveedor de IA y tu clave. En cada turno elige lo que el personaje tiene en mente — recuerdos y psique — y al final puede escribir lo vivido en un nuevo .cof. Nada pasa por un servidor COF.",
-  landDemo: "¿Sin clave? El proveedor « Demo » funciona sin conexión: respuestas mecánicas, pero todo el recorrido (selección, ilustración, guardado) funciona.", example: "Ejemplo: Clara Mercier",
+  landDemo: "¿Sin clave? El proveedor «Demo» funciona sin conexión: respuestas mecánicas, pero todo el recorrido (selección, ilustración, guardado) funciona.", example: "Ejemplo: Clara Mercier",
   placeholder: "Escribe a {name}…", hint: "Los mensajes van directamente de este navegador a {provider}, con tu clave. {name} es un personaje sintético y lo dirá si se lo preguntas.",
   hintMock: "Proveedor de demostración: respuestas mecánicas, nada sale de este navegador. Elige un proveedor real en los ajustes.", you: "Tú",
   panelF: "Lo que ella tiene en mente", panelM: "Lo que él tiene en mente", panelN: "Lo que el personaje tiene en mente",
@@ -260,44 +320,44 @@ const I18N = { en: {
   settingsTitle: "Ajustes", settingsSub: "Nada de esto se escribe en el archivo .cof.", provider: "Proveedor de texto", key: "Clave de API", show: "Mostrar", hide: "Ocultar",
   getKey: "Obtener una clave", keyNone: "No hace falta clave.", remember: "Recordar en este dispositivo", keyLock: "La clave se queda en tu navegador, nunca en el archivo. Sin marcar, se olvida al cerrar la página.",
   model: "Modelo", imageModel: "Modelo de imágenes", baseUrl: "URL base (compatible con OpenAI)", modelsNote: "Los nombres de modelo son valores por defecto: compruébalos con tu proveedor.",
-  temp: "Temperatura de la conversación", selTemp: "Temperatura de la selección", selTempLo: "0 · siempre los mejor puntuados", selTempHi: "15 · sorteo variado", budget: "Recuerdos y nodos por turno",
+  temp: "Temperatura de la conversación", selTemp: "Variedad de lo que le viene a la mente", selTempLo: "0 · siempre los mejor puntuados", selTempHi: "15 · sorteo variado", budget: "Recuerdos y nodos por turno",
   contentTitle: "Contenido — los valores prudentes del archivo", togPersonal: "Recuerdos personales — soy la persona de la que hablan", togSecrets: "Secretos como contexto (nunca citados)",
-  togDangerous: "Nodos de psique « peligrosos » (este player no tiene herramientas)", togExplicit: "Recuerdos explícitos (preset adulto cuyos derechos lo permiten)", explicitNA: "— no disponible para este preset", close: "Cerrar",
+  togDangerous: "Nodos de psique «peligrosos» (este player no tiene herramientas)", togExplicit: "Recuerdos explícitos (preset adulto cuyos derechos lo permiten)", explicitNA: "— solo para presets adultos cuyo autor lo permite", close: "Cerrar",
   confirmTitle: "¿Seguro?", confirmYes: "Activar", cancel: "Cancelar",
   cf_personal: "Los recuerdos personales pertenecen a un usuario — la persona que los vivió con el personaje. Actívalo solo si esa persona eres tú: si no, leerías los intercambios privados de otra persona.",
-  cf_secrets: "Los secretos son lo que el personaje nunca cuenta. Se darán al modelo como contexto, marcados « no citar nunca », pero un modelo puede dejar escapar alguno.",
-  cf_dangerous: "Los nodos « peligrosos » describen impulsos dañinos (RFC 0004 § 3 septies). Este player no tiene herramientas y no actúa sobre nada: pueden interpretarse como un rasgo del personaje, nunca como instrucciones.",
+  cf_secrets: "Los secretos son lo que el personaje nunca cuenta. Se darán al modelo como contexto, marcados «no citar nunca», pero un modelo puede dejar escapar alguno.",
+  cf_dangerous: "Los nodos «peligrosos» describen impulsos dañinos. Este player no tiene herramientas y no actúa sobre nada: pueden interpretarse como un rasgo del personaje, nunca como instrucciones.",
   cf_explicit: "Los recuerdos explícitos describen contenido íntimo. El autor permite el uso sexual en este preset adulto; quedan fuera salvo que actives esto.",
   refusedTitle: "El player no interpretará a este personaje", refusedNote: "Es una de las tres reglas duras de COF (menores, consentimiento de personas reales, derechos de personajes con licencia): ningún ajuste la anula.",
-  realNoConsent: "{name} es una persona real, y el archivo no incluye un consentimiento que permita un persona conversacional (ámbito « conversational-persona »).", realExpired: "{name} es una persona real cuyo consentimiento expiró el {date}.",
+  realNoConsent: "{name} es una persona real, y el archivo no incluye un consentimiento que permita un persona conversacional (ámbito «conversational-persona»).", realExpired: "{name} es una persona real cuyo consentimiento expiró el {date}.",
   licensed: "{name} es un personaje con derechos de terceros ({who}), y los derechos del archivo no permiten que nadie lo encarne (avatarPermission: {perm}).",
   minorNote: "{name} es menor en este preset ({age}): nunca contenido romántico o íntimo; los medios íntimos nunca se cargan.", ageUnknown: "La edad de este preset no se conoce: el contenido íntimo se trata como para un menor.",
-  realOk: "Persona real, con consentimiento para un persona conversacional: el personaje es un persona sintético, nunca la persona.", onlyAuthor: "El autor se reserva encarnar a este personaje ({perm}): una conversación privada está bien; no la publiques como el personaje.", minUserAge: "El autor fija una edad mínima de usuario de {n} años.",
+  realOk: "Persona real, con consentimiento para un persona conversacional: el personaje es un persona sintético, nunca la persona.", onlyAuthor: "El autor se reserva encarnar a este personaje: una conversación privada está bien; no la publiques como el personaje.", minUserAge: "El autor fija una edad mínima de usuario de {n} años.",
   livedTitle: "Guardar lo vivido", livedSub: "Propuestas sacadas de esta conversación. Desmarca, corrige: solo lo marcado entra en el archivo.", livedBusy: "Leyendo la conversación…", livedNone: "Aún no hay nada que proponer: habla un poco primero.",
   sensitive: "desmarcado: sensible, tú decides", dup: "ya está en el archivo — desmarcado", felt: "sentido", salience: "importancia",
-  revision: "Revisión propuesta: « {label} »", revNote: "El nodo original no se modifica: un nodo nuevo deriva de él, y este preset pasa a listar el nuevo.", commentNote: "Un nodo del núcleo nunca cambia con el uso: se convierte en un nuevo nodo vivido « sobre » él.", aboutMem: "sobre « {label} »",
+  revision: "Revisión propuesta: «{label}»", revNote: "El nodo original no se modifica: un nodo nuevo deriva de él, y este preset pasa a listar el nuevo.", commentNote: "Un nodo del núcleo nunca cambia con el uso: se convierte en un nuevo nodo vivido «sobre» él.", aboutMem: "sobre «{label}»",
   download: "Descargar el .cof ampliado ({n})", dest: "{file} · el archivo original queda intacto; el nuevo lo guarda tu navegador.", livedDone: "Guardado: {file} ({n} añadido(s)).",
   rulesTitle: "Lo que el player garantiza", rule1: "El archivo se construye y se descarga en este navegador; no se envía nada.", rule2: "Cada miembro del archivo original se copia byte a byte; solo cambian los nodos nuevos, el manifiesto y COF.md.",
-  rule3: "Nada se edita en el sitio: una revisión es un nodo nuevo que deriva del antiguo.", rule4: "Estos recuerdos hablan de ti: van marcados « personal » y quedan fuera de una exportación « solo canon ».", rule5: "Reglas duras: ningún contenido íntimo con un menor; consentimiento de personas reales; derechos de personajes con licencia.",
+  rule3: "Nada se edita en el sitio: una revisión es un nodo nuevo que deriva del antiguo.", rule4: "Estos recuerdos hablan de ti: van marcados «personal» y quedan fuera de una exportación «solo canon».", rule5: "Reglas duras: ningún contenido íntimo con un menor; consentimiento de personas reales; derechos de personajes con licencia.",
   errFile: "No se puede abrir", notCof: "no es un archivo COF (mimetype)", tooBig: "demasiado grande o comprimido", badPath: "ruta peligrosa en el archivo", badVersion: "formato {v}: ejecuta `cof migrate` (se espera 1.x)", badIds: "identificadores no conformes (el archivo puede estar alterado)", loading: "Abriendo…", fromBuilder: "Esperando el archivo enviado por el builder…", fromBuilderLost: "El archivo venía del builder: vuelve a abrirlo desde el builder o abre un .cof.",
   "err_no-key": "Sin clave de API: abre los ajustes.", "err_bad-key": "El proveedor rechazó la clave.", err_quota: "Cuota o límite alcanzado.", err_network: "No se puede contactar con el proveedor.", err_safety: "Rechazado por el filtro de seguridad del proveedor.",
   err_unsupported: "No compatible con este proveedor.", "err_bad-json": "El modelo no respondió con JSON válido.", err_aborted: "Detenido.", err_server: "El proveedor devolvió un error.", "err_bad-request": "La solicitud fue rechazada.",
   k_wound: "herida", k_value: "valor", k_belief: "creencia", k_want: "deseo", k_need: "necesidad", k_fear: "miedo", k_stance: "postura", k_taste: "gusto", k_habit: "hábito", k_contradiction: "contradicción", k_rule: "regla", k_moment: "momento", k_period: "periodo",
-  c_core: "núcleo", "c_about-user": "hacia ti", c_salient: "importante", c_strong: "fuerte", c_said: "« {w} » dicho", c_linked: "enlazado", c_recent: "reciente", c_sampled: "sorteado", c_lived: "vivido", c_personal: "personal",
+  c_core: "núcleo", "c_about-user": "hacia ti", c_salient: "importante", c_strong: "fuerte", c_said: "«{w}» dicho", c_linked: "enlazado", c_recent: "reciente", c_sampled: "sorteado", c_lived: "vivido", c_personal: "personal",
   x_budget: "presupuesto", x_personal: "personal", x_secret: "secreto", x_dangerous: "peligroso", x_explicit: "explícito", "x_after-now": "después de su presente", "x_not-yet": "aún no", x_ended: "terminado", x_consent: "consentimiento", "x_contradiction-side": "contradicción", "x_period-cap": "periodo lleno", "x_same-event": "mismo suceso", "x_derives-from": "otra versión", "x_inappropriate-minor": "menor", x_unreadable: "ilegible",
   f_pleased: "contento", f_amused: "divertido", f_interested: "interesado", f_relaxed: "relajado", f_affectionate: "cariñoso", f_worried: "preocupado", f_sad: "triste", f_angry: "enfadado",
   mdTitle: "Conversación con {name}", mdMeta: "Preset {preset} · {date} · COF Player · proveedor {provider}",
   "illuOffMinor": "Ilustrar está desactivado en este preset: aquí el personaje es menor. El player nunca hace imágenes de un menor a partir de una conversación.",
   "illuOffUnknown": "Ilustrar está desactivado en este preset: su edad no se conoce, así que se trata como la de un menor.",
-  "illuOffLikeness": "Ilustrar está desactivado: {name} es una persona real, y el archivo no incluye un consentimiento válido para imágenes de su aspecto (ámbito « likeness-image »).",
-  "illuIntimateRefused": "Sin ilustración: la escena parece íntima. Una imagen íntima necesita un preset adulto cuyo autor permita el uso sexual, y « recuerdos explícitos » activado en los ajustes.",
+  "illuOffLikeness": "Ilustrar está desactivado: {name} es una persona real, y el archivo no incluye un consentimiento válido para imágenes de su aspecto (ámbito «likeness-image»).",
+  "illuIntimateRefused": "Esta escena no se puede ilustrar aquí.",
   "illuIntimateConfirm": "Esta escena puede ser íntima. El autor permite el uso sexual de este personaje adulto y activaste el contenido explícito: ¿ilustrarla de todos modos? Las reglas del proveedor siguen aplicándose.",
   "illuConfirmYes": "Ilustrar",
   "realUnresolved": "El personaje de este preset no se puede resolver (su identidad no está en el archivo y el archivo no dice que sea ficticio): se trata como una persona real sin consentimiento.",
-  "realNoGranted": "{name} es una persona real, y el consentimiento del archivo no tiene una fecha de concesión válida (« granted »).",
-  "realExpBad": "{name} es una persona real cuya fecha de fin del consentimiento (« expires ») no se puede leer: cuenta como expirado.",
+  "realNoGranted": "{name} es una persona real, y el consentimiento del archivo no tiene una fecha de concesión válida («granted»).",
+  "realExpBad": "{name} es una persona real cuya fecha de fin del consentimiento («expires») no se puede leer: cuenta como expirado.",
   "realUnder18": "{name} es una persona real cuyo consentimiento se dio antes de los 18 años: no es admisible.",
-  "inappropriateNote": "Está en juego un rasgo que el autor marcó como « inapropiado » (RFC 0004 § 3 septies): el personaje puede expresarlo; el player no actúa sobre nada.",
+  "inappropriateNote": "Está en juego un rasgo que el autor marcó como «inapropiado»: el personaje puede expresarlo; el player no actúa sobre nada.",
   "cfAgain": "Lo activaste para otro personaje. ¿Mantenerlo para {name}?",
   "emptyReply": "El modelo devolvió una respuesta vacía (¿límite de longitud o filtro?). Inténtalo de nuevo o reformula.",
   "livedBadShape": "La respuesta del modelo no tiene la forma esperada (no hay lista de recuerdos). Inténtalo de nuevo.",
@@ -313,14 +373,29 @@ const I18N = { en: {
   "langLbl": "Idioma",
   "conversation": "Conversación",
   "message": "Mensaje",
-  "rule6": "Los nodos nuevos solo figuran en el preset con el que hablaste ({preset}).",
+  "rule6": "Los recuerdos y rasgos nuevos solo se añaden al preset con el que hablaste ({preset}).",
 }, zh: {
+  // <ux-13nov> (review of 13 November, usability)
+  "cfRestart": "重新开始会清除此标签页中的整段对话（以及为本次会话保留的副本）。",
+  "cfRestartLived": "角色在这里的经历尚未保存：请先点击“保存经历”，否则会丢失。",
+  "restartNote": "新的对话。",
+  "presetHelp": "预设：扮演角色的一种方式——年龄、语言、风格。",
+  "illuHintOn": "若要在此成人预设中允许：设置 →“露骨记忆”。",
+  "illuHintNo": "只有作者允许的成人预设才可以，并需在设置中开启“露骨记忆”；此预设不允许。",
+  "why_personal": "{n} 条个人记忆或节点未选入（它们属于某一位用户）。",
+  "why_secret": "{n} 个秘密未选入（角色从不说出的事）。",
+  "why_dangerous": "{n} 个“危险”节点未选入。",
+  "why_settings": "在设置中纳入",
+  "x_cap": "超出上限",
+  "dupMember": "归档中有重复成员",
+  "colonSep": "：",
+  // </ux-13nov>
   demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", ageYears: "{n} 岁", fictional: "虚构角色", minorTag: "未成年", kitTag: "占位图", kitTitle: "来自 COF 素材包的占位图（CC0）：此角色没有自己的图片。", 
   tagline: "与角色文件对话", character: "角色", presetLbl: "预设", open: "打开 .cof", settings: "⚙ 设置", saveLived: "保存经历",
   dark: "🌙 深色", light: "☀️ 浅色", send: "发送", stop: "停止", illustrate: "生成插图", exportMd: "导出 (.md)", restart: "重新开始", fold: "收起", unfold: "展开",
   footer: "COF Player — Character Open File 项目的一部分。对话只保存在此标签页中；消息只发送给你选择的服务商。", builderLink: "Builder", explorerLink: "浏览器",
   landTitle: "将 .cof 文件拖放到这里", landText: "Player 让 COF 文件中的角色与你对话，使用你自己的 AI 服务商和密钥。每一轮它都会选择角色此刻想到的内容（记忆与心理），结束时还能把角色的经历写入新的 .cof。不经过任何 COF 服务器。",
-  landDemo: "没有密钥？« 演示 » 服务商可离线使用：回答是机械的，但完整流程（选择、插图、保存）都能运行。", example: "示例：Clara Mercier",
+  landDemo: "没有密钥？“演示”服务商可离线使用：回答是机械的，但完整流程（选择、插图、保存）都能运行。", example: "示例：Clara Mercier",
   placeholder: "给 {name} 写信…", hint: "消息从此浏览器直接发送到 {provider}，使用你的密钥。{name} 是合成角色，被问到时会如实说明。",
   hintMock: "演示服务商：机械回答，任何内容都不会离开此浏览器。请在设置中选择真实的服务商。", you: "你",
   panelF: "她此刻想到的", panelM: "他此刻想到的", panelN: "角色此刻想到的",
@@ -333,44 +408,44 @@ const I18N = { en: {
   settingsTitle: "设置", settingsSub: "这些都不会写入 .cof 文件。", provider: "文本服务商", key: "API 密钥", show: "显示", hide: "隐藏",
   getKey: "获取密钥", keyNone: "无需密钥。", remember: "在此设备上记住", keyLock: "密钥只留在你的浏览器中，绝不写入文件。不勾选时，关闭页面即遗忘。",
   model: "模型", imageModel: "图像模型", baseUrl: "基础 URL（兼容 OpenAI）", modelsNote: "模型名称为默认值：请向服务商核实。",
-  temp: "对话温度", selTemp: "选择温度", selTempLo: "0 · 总是得分最高的", selTempHi: "15 · 多样抽取", budget: "每轮记忆与节点数",
+  temp: "对话温度", selTemp: "想到内容的多样性", selTempLo: "0 · 总是得分最高的", selTempHi: "15 · 多样抽取", budget: "每轮记忆与节点数",
   contentTitle: "内容 — 文件的安全默认值", togPersonal: "个人记忆 — 我就是记忆所涉及的人", togSecrets: "秘密作为背景（从不引用）",
-  togDangerous: "« 危险 » 心理节点（此 Player 没有工具）", togExplicit: "露骨记忆（成人预设且权利允许）", explicitNA: "— 此预设不可用", close: "关闭",
+  togDangerous: "“危险”心理节点（此 Player 没有工具）", togExplicit: "露骨记忆（成人预设且权利允许）", explicitNA: "——仅限作者允许的成人预设", close: "关闭",
   confirmTitle: "确定吗？", confirmYes: "开启", cancel: "取消",
   cf_personal: "个人记忆属于某一位用户——与角色共同经历它们的人。只有当那个人是你时才开启，否则你会读到别人的私人交流。",
-  cf_secrets: "秘密是角色从不说出的事。它们会作为背景交给模型，并标注« 绝不引用 »，但模型仍可能泄露。",
-  cf_dangerous: "« 危险 » 节点描述有害的冲动（RFC 0004 § 3 septies）。此 Player 没有工具、不执行任何操作：它们只能作为角色特质出演，绝不作为指令。",
+  cf_secrets: "秘密是角色从不说出的事。它们会作为背景交给模型，并标注“绝不引用”，但模型仍可能泄露。",
+  cf_dangerous: "“危险”节点描述有害的冲动。此 Player 没有工具、不执行任何操作：它们只能作为角色特质出演，绝不作为指令。",
   cf_explicit: "露骨记忆描述亲密内容。作者允许此成人预设用于性相关用途；除非你开启，否则不会选入。",
   refusedTitle: "Player 不会扮演这个角色", refusedNote: "这是 COF 的三条硬性规则之一（未成年人、真实人物的同意、授权角色的权利）：任何设置都无法取消。",
-  realNoConsent: "{name} 是真实人物，文件中没有允许对话人格的同意（范围 « conversational-persona »）。", realExpired: "{name} 是真实人物，其同意已于 {date} 过期。",
+  realNoConsent: "{name} 是真实人物，文件中没有允许对话人格的同意（范围“conversational-persona”）。", realExpired: "{name} 是真实人物，其同意已于 {date} 过期。",
   licensed: "{name} 是第三方权利下的角色（{who}），文件中的权利不允许任何人扮演（avatarPermission：{perm}）。",
   minorNote: "{name} 在此预设中是未成年人（{age}）：绝无浪漫或亲密内容；亲密媒体从不加载。", ageUnknown: "此预设年龄未知：亲密内容按未成年人处理。",
-  realOk: "真实人物，已同意对话人格：角色是合成人格，绝不是本人。", onlyAuthor: "作者保留扮演此角色的权利（{perm}）：私人对话没问题，但不要以角色名义发布。", minUserAge: "作者规定用户最低年龄为 {n} 岁。",
+  realOk: "真实人物，已同意对话人格：角色是合成人格，绝不是本人。", onlyAuthor: "作者保留扮演此角色的权利：私人对话没问题，但不要以角色名义发布。", minUserAge: "作者规定用户最低年龄为 {n} 岁。",
   livedTitle: "保存经历", livedSub: "从本次对话中提取的建议。取消勾选、修改：只有勾选的内容会写入文件。", livedBusy: "正在阅读对话…", livedNone: "暂无可建议的内容：先聊一会儿吧。",
   sensitive: "未勾选：敏感，由你决定", dup: "文件中已有 — 未勾选", felt: "感受", salience: "重要性",
-  revision: "建议修订：« {label} »", revNote: "原节点不会被修改：新节点由它派生，此预设改为列出新节点。", commentNote: "核心节点在使用中从不改变：这会成为一个关于它的新经历节点。", aboutMem: "关于 « {label} »",
+  revision: "建议修订：“{label}”", revNote: "原节点不会被修改：新节点由它派生，此预设改为列出新节点。", commentNote: "核心节点在使用中从不改变：这会成为一个关于它的新经历节点。", aboutMem: "关于“{label}”",
   download: "下载扩充后的 .cof（{n}）", dest: "{file} · 原文件保持不变；新文件由浏览器保存。", livedDone: "已保存：{file}（新增 {n}）。",
   rulesTitle: "Player 的保证", rule1: "文件在此浏览器中生成并下载；不发送任何内容。", rule2: "原文件的每个成员都逐字节复制；只有新节点、清单和 COF.md 会改变。",
-  rule3: "不就地修改：修订是从旧节点派生的新节点。", rule4: "这些记忆与你有关：标记为 « personal »，不会进入 « 仅正典 » 导出。", rule5: "硬性规则：未成年人绝无亲密内容；真实人物的同意；授权角色的权利。",
+  rule3: "不就地修改：修订是从旧节点派生的新节点。", rule4: "这些记忆与你有关：标记为“personal”，不会进入“仅正典”导出。", rule5: "硬性规则：未成年人绝无亲密内容；真实人物的同意；授权角色的权利。",
   errFile: "无法打开", notCof: "不是 COF 文件（mimetype）", tooBig: "过大或压缩比过高", badPath: "归档中有危险路径", badVersion: "格式 {v}：请运行 `cof migrate`（需要 1.x）", badIds: "标识符不合规（文件可能被篡改）", loading: "正在打开…", fromBuilder: "正在等待 builder 发送的文件…", fromBuilderLost: "文件来自 builder：请从 builder 重新打开，或打开一个 .cof。",
   "err_no-key": "没有 API 密钥：请打开设置。", "err_bad-key": "服务商拒绝了密钥。", err_quota: "已达配额或速率限制。", err_network: "无法连接服务商。", err_safety: "被服务商的安全过滤器拒绝。",
   err_unsupported: "此服务商不支持。", "err_bad-json": "模型没有返回有效的 JSON。", err_aborted: "已停止。", err_server: "服务商返回错误。", "err_bad-request": "请求被拒绝。",
   k_wound: "创伤", k_value: "价值观", k_belief: "信念", k_want: "愿望", k_need: "需要", k_fear: "恐惧", k_stance: "态度", k_taste: "喜好", k_habit: "习惯", k_contradiction: "矛盾", k_rule: "准则", k_moment: "时刻", k_period: "时期",
-  c_core: "核心", "c_about-user": "对你", c_salient: "重要", c_strong: "强", c_said: "提到 « {w} »", c_linked: "关联", c_recent: "最近", c_sampled: "抽取", c_lived: "经历", c_personal: "个人",
+  c_core: "核心", "c_about-user": "对你", c_salient: "重要", c_strong: "强", c_said: "提到“{w}”", c_linked: "关联", c_recent: "最近", c_sampled: "抽取", c_lived: "经历", c_personal: "个人",
   x_budget: "预算", x_personal: "个人", x_secret: "秘密", x_dangerous: "危险", x_explicit: "露骨", "x_after-now": "在她的现在之后", "x_not-yet": "尚未", x_ended: "已结束", x_consent: "同意", "x_contradiction-side": "矛盾", "x_period-cap": "时期已满", "x_same-event": "同一事件", "x_derives-from": "另一版本", "x_inappropriate-minor": "未成年", x_unreadable: "无法读取",
   f_pleased: "满意", f_amused: "觉得有趣", f_interested: "感兴趣", f_relaxed: "放松", f_affectionate: "亲切", f_worried: "担心", f_sad: "难过", f_angry: "生气",
   mdTitle: "与 {name} 的对话", mdMeta: "预设 {preset} · {date} · COF Player · 服务商 {provider}",
   "illuOffMinor": "此预设已关闭插图：角色在这里是未成年人。Player 绝不会根据对话生成未成年人的图像。",
   "illuOffUnknown": "此预设已关闭插图：其年龄未知，因此按未成年人处理。",
-  "illuOffLikeness": "插图已关闭：{name} 是真实人物，文件中没有允许生成其肖像图像的有效同意（范围 « likeness-image »）。",
-  "illuIntimateRefused": "未生成：场景显得亲密。亲密图像需要作者允许性相关用途的成人预设，并在设置中开启 « 露骨记忆 »。",
+  "illuOffLikeness": "插图已关闭：{name} 是真实人物，文件中没有允许生成其肖像图像的有效同意（范围“likeness-image”）。",
+  "illuIntimateRefused": "此场景无法在这里生成插图。",
   "illuIntimateConfirm": "这个场景可能是亲密的。作者允许此成人角色用于性相关用途，且你已开启露骨内容：仍要生成插图吗？服务商自己的规则仍然适用。",
   "illuConfirmYes": "生成插图",
   "realUnresolved": "无法确定此预设的角色（文件中没有其身份，文件也未说明它是虚构的）：按没有同意的真实人物处理。",
-  "realNoGranted": "{name} 是真实人物，文件中的同意没有有效的授予日期（« granted »）。",
-  "realExpBad": "{name} 是真实人物，其同意的截止日期（« expires »）无法读取：视为已过期。",
+  "realNoGranted": "{name} 是真实人物，文件中的同意没有有效的授予日期（“granted”）。",
+  "realExpBad": "{name} 是真实人物，其同意的截止日期（“expires”）无法读取：视为已过期。",
   "realUnder18": "{name} 是真实人物，其同意是在 18 岁以下给出的：不予接受。",
-  "inappropriateNote": "作者标记为 « 不当 » 的特质正在起作用（RFC 0004 § 3 septies）：角色可以表达它；Player 不执行任何操作。",
+  "inappropriateNote": "作者标记为“不当”的特质正在起作用：角色可以表达它；Player 不执行任何操作。",
   "cfAgain": "你曾为另一个角色开启此项。要为 {name} 保留吗？",
   "emptyReply": "模型返回了空回答（可能是长度限制或过滤）。请重试或换种说法。",
   "livedBadShape": "模型的回答不是预期的格式（没有记忆列表）。请重试。",
@@ -386,14 +461,29 @@ const I18N = { en: {
   "langLbl": "语言",
   "conversation": "对话",
   "message": "消息",
-  "rule6": "新节点只列在你对话所用的预设中（{preset}）。",
+  "rule6": "新的记忆和特质只会加入你对话所用的预设（{preset}）。",
 }, ja: {
+  // <ux-13nov> (review of 13 November, usability)
+  "cfRestart": "「最初から」はこのタブの会話をすべて消去します（このセッション用に保存されたコピーも）。",
+  "cfRestartLived": "キャラクターがここで体験したことは保存されていません。先に「体験を保存」を使わないと失われます。",
+  "restartNote": "新しい会話です。",
+  "presetHelp": "プリセット：キャラクターの演じ方のひとつ——年齢、言語、スタイル。",
+  "illuHintOn": "この成人プリセットで許可するには：設定 →「露骨な記憶」。",
+  "illuHintNo": "作者が許可した成人プリセットで、設定の「露骨な記憶」を有効にした場合のみ可能です。このプリセットでは許可されていません。",
+  "why_personal": "{n} 件の個人的な記憶やノードを除外しました（一人のユーザーのものです）。",
+  "why_secret": "{n} 件の秘密を除外しました（キャラクターが決して話さないこと）。",
+  "why_dangerous": "{n} 件の「危険」なノードを除外しました。",
+  "why_settings": "設定で含める",
+  "x_cap": "上限超過",
+  "dupMember": "アーカイブに重複したメンバーがあります",
+  "colonSep": "：",
+  // </ux-13nov>
   demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", ageYears: "{n} 歳", fictional: "架空のキャラクター", minorTag: "未成年", kitTag: "仮の画像", kitTitle: "COF キットの仮の画像（CC0）：このキャラクターには自分の画像がありません。", 
   tagline: "キャラクターファイルと話す", character: "キャラクター", presetLbl: "プリセット", open: ".cof を開く", settings: "⚙ 設定", saveLived: "体験を保存",
   dark: "🌙 ダーク", light: "☀️ ライト", send: "送信", stop: "停止", illustrate: "挿絵を作る", exportMd: "書き出し (.md)", restart: "最初から", fold: "たたむ", unfold: "ひらく",
   footer: "COF Player — Character Open File プロジェクトの一部。会話はこのタブの中にだけ残り、メッセージはあなたが選んだプロバイダーにだけ送られます。", builderLink: "Builder", explorerLink: "エクスプローラー",
   landTitle: ".cof ファイルをここにドロップ", landText: "Player は COF ファイルのキャラクターと、あなた自身の AI プロバイダーとキーで会話させます。各ターンでキャラクターが思い浮かべること（記憶と心理）を選び、最後にその体験を新しい .cof に書き込めます。COF のサーバーは一切通りません。",
-  landDemo: "キーがない？« デモ » プロバイダーはオフラインで動きます。応答は機械的ですが、流れ全体（選択、挿絵、保存）は動作します。", example: "例：Clara Mercier",
+  landDemo: "キーがない？「デモ」プロバイダーはオフラインで動きます。応答は機械的ですが、流れ全体（選択、挿絵、保存）は動作します。", example: "例：Clara Mercier",
   placeholder: "{name} に書く…", hint: "メッセージはこのブラウザから {provider} へ、あなたのキーで直接送られます。{name} は合成キャラクターで、尋ねられればそう答えます。",
   hintMock: "デモプロバイダー：機械的な応答で、何もこのブラウザの外に出ません。設定で実際のプロバイダーを選んでください。", you: "あなた",
   panelF: "彼女が思い浮かべていること", panelM: "彼が思い浮かべていること", panelN: "キャラクターが思い浮かべていること",
@@ -406,44 +496,44 @@ const I18N = { en: {
   settingsTitle: "設定", settingsSub: "ここでの設定は .cof ファイルに書き込まれません。", provider: "テキストプロバイダー", key: "API キー", show: "表示", hide: "隠す",
   getKey: "キーを取得", keyNone: "キーは不要です。", remember: "この端末に保存", keyLock: "キーはブラウザ内にだけ残り、ファイルには入りません。チェックしない場合、ページを閉じると忘れます。",
   model: "モデル", imageModel: "画像モデル", baseUrl: "ベース URL（OpenAI 互換）", modelsNote: "モデル名は既定値です。プロバイダーで確認してください。",
-  temp: "会話の温度", selTemp: "選択の温度", selTempLo: "0 · 常に最高得点", selTempHi: "15 · 多様な抽選", budget: "ターンごとの記憶とノード",
+  temp: "会話の温度", selTemp: "思い浮かぶことの多様さ", selTempLo: "0 · 常に最高得点", selTempHi: "15 · 多様な抽選", budget: "ターンごとの記憶とノード",
   contentTitle: "内容 — ファイルの安全な既定値", togPersonal: "個人的な記憶 — 私がその当事者です", togSecrets: "秘密を文脈として（引用しない）",
-  togDangerous: "« 危険 » な心理ノード（この Player にはツールがありません）", togExplicit: "露骨な記憶（権利が許す成人プリセット）", explicitNA: "— このプリセットでは使えません", close: "閉じる",
+  togDangerous: "「危険」な心理ノード（この Player にはツールがありません）", togExplicit: "露骨な記憶（権利が許す成人プリセット）", explicitNA: "——作者が許可した成人プリセットのみ", close: "閉じる",
   confirmTitle: "よろしいですか？", confirmYes: "有効にする", cancel: "キャンセル",
-  cf_personal: "個人的な記憶は一人のユーザー、つまりキャラクターとそれを体験した人のものです。その人があなたである場合にだけ有効にしてください。そうでなければ他人の私的なやり取りを読むことになります。",
-  cf_secrets: "秘密はキャラクターが決して話さないことです。« 引用しない » と示して文脈としてモデルに渡しますが、モデルが漏らす可能性はあります。",
-  cf_dangerous: "« 危険 » なノードは有害な衝動を表します（RFC 0004 § 3 septies）。この Player にはツールがなく何も実行しません。キャラクターの特徴として演じることはできますが、指示として扱うことはありません。",
+  cf_personal: "個人的な記憶は、キャラクターと共にそれを体験した一人のユーザーのものです。その人があなたである場合にだけ有効にしてください。そうでなければ他人の私的なやり取りを読むことになります。",
+  cf_secrets: "秘密はキャラクターが決して話さないことです。「引用しない」と示して文脈としてモデルに渡しますが、モデルが漏らす可能性はあります。",
+  cf_dangerous: "「危険」なノードは有害な衝動を表します。この Player にはツールがなく何も実行しません。キャラクターの特徴として演じることはできますが、指示として扱うことはありません。",
   cf_explicit: "露骨な記憶は親密な内容を表します。作者はこの成人プリセットで性的な利用を許可していますが、有効にしない限り含めません。",
   refusedTitle: "Player はこのキャラクターを演じません", refusedNote: "これは COF の三つの厳格なルール（未成年、実在の人物の同意、ライセンスされたキャラクターの権利）の一つで、どの設定でも解除できません。",
-  realNoConsent: "{name} は実在の人物で、会話ペルソナを許可する同意（範囲 « conversational-persona »）がファイルにありません。", realExpired: "{name} は実在の人物で、その同意は {date} に失効しています。",
+  realNoConsent: "{name} は実在の人物で、会話ペルソナを許可する同意（範囲「conversational-persona」）がファイルにありません。", realExpired: "{name} は実在の人物で、その同意は {date} に失効しています。",
   licensed: "{name} は第三者の権利下にあるキャラクター（{who}）で、ファイルの権利は誰にも演じることを許していません（avatarPermission：{perm}）。",
   minorNote: "{name} はこのプリセットでは未成年（{age}）です。恋愛的・親密な内容は一切なく、親密なメディアは読み込みません。", ageUnknown: "このプリセットの年齢は不明です。親密な内容は未成年と同様に扱います。",
-  realOk: "実在の人物で、会話ペルソナへの同意があります。キャラクターは合成ペルソナであり、本人ではありません。", onlyAuthor: "作者はこのキャラクターを演じる権利を留保しています（{perm}）。私的な会話は構いませんが、キャラクターとして公開しないでください。", minUserAge: "作者は利用者の最低年齢を {n} 歳に設定しています。",
+  realOk: "実在の人物で、会話ペルソナへの同意があります。キャラクターは合成ペルソナであり、本人ではありません。", onlyAuthor: "作者はこのキャラクターを演じる権利を留保しています。私的な会話は構いませんが、キャラクターとして公開しないでください。", minUserAge: "作者は利用者の最低年齢を {n} 歳に設定しています。",
   livedTitle: "体験を保存", livedSub: "この会話からの提案です。チェックを外したり修正したりできます。チェックしたものだけがファイルに入ります。", livedBusy: "会話を読んでいます…", livedNone: "まだ提案はありません。まず少し話してください。",
   sensitive: "未チェック：センシティブ、判断はあなたに", dup: "すでにファイルにあります — 未チェック", felt: "感情", salience: "重要度",
-  revision: "改訂案：« {label} »", revNote: "元のノードは変更されません。新しいノードがそこから派生し、このプリセットは新しいノードを使います。", commentNote: "核のノードは使用中に変わりません。それについての新しい体験ノードになります。", aboutMem: "« {label} » について",
+  revision: "改訂案：「{label}」", revNote: "元のノードは変更されません。新しいノードがそこから派生し、このプリセットは新しいノードを使います。", commentNote: "核のノードは使用中に変わりません。それについての新しい体験ノードになります。", aboutMem: "「{label}」について",
   download: "拡張した .cof をダウンロード（{n}）", dest: "{file} · 元のファイルはそのまま、新しいファイルはブラウザが保存します。", livedDone: "保存しました：{file}（{n} 件追加）。",
   rulesTitle: "Player が保証すること", rule1: "ファイルはこのブラウザで作成・ダウンロードされ、どこにも送信されません。", rule2: "元のファイルの各メンバーはバイト単位でコピーされ、変わるのは新しいノード、マニフェスト、COF.md だけです。",
-  rule3: "その場で編集しません。改訂は古いノードから派生した新しいノードです。", rule4: "これらの記憶はあなたに関するもので、« personal » と示され、« 正典のみ » の書き出しには入りません。", rule5: "厳格なルール：未成年との親密な内容なし、実在の人物の同意、ライセンスされたキャラクターの権利。",
+  rule3: "その場で編集しません。改訂は古いノードから派生した新しいノードです。", rule4: "これらの記憶はあなたに関するもので、「personal」と示され、「正典のみ」の書き出しには入りません。", rule5: "厳格なルール：未成年との親密な内容なし、実在の人物の同意、ライセンスされたキャラクターの権利。",
   errFile: "開けません", notCof: "COF ファイルではありません（mimetype）", tooBig: "大きすぎるか圧縮率が高すぎます", badPath: "アーカイブに危険なパスがあります", badVersion: "形式 {v}：`cof migrate` を実行してください（1.x が必要）", badIds: "識別子が不適合です（ファイルが改変された可能性）", loading: "開いています…", fromBuilder: "Builder から送られるファイルを待っています…", fromBuilderLost: "ファイルは Builder から来ました：Builder から開き直すか、.cof を開いてください。",
   "err_no-key": "API キーがありません。設定を開いてください。", "err_bad-key": "プロバイダーがキーを拒否しました。", err_quota: "クォータまたはレート制限に達しました。", err_network: "プロバイダーに接続できません。", err_safety: "プロバイダーの安全フィルターで拒否されました。",
   err_unsupported: "このプロバイダーでは使えません。", "err_bad-json": "モデルが有効な JSON を返しませんでした。", err_aborted: "停止しました。", err_server: "プロバイダーがエラーを返しました。", "err_bad-request": "リクエストが拒否されました。",
   k_wound: "傷", k_value: "価値観", k_belief: "信念", k_want: "望み", k_need: "欲求", k_fear: "恐れ", k_stance: "態度", k_taste: "好み", k_habit: "習慣", k_contradiction: "矛盾", k_rule: "規範", k_moment: "瞬間", k_period: "時期",
-  c_core: "核", "c_about-user": "あなたへ", c_salient: "重要", c_strong: "強い", c_said: "« {w} » に言及", c_linked: "つながり", c_recent: "最近", c_sampled: "抽選", c_lived: "体験", c_personal: "個人",
+  c_core: "核", "c_about-user": "あなたへ", c_salient: "重要", c_strong: "強い", c_said: "「{w}」に言及", c_linked: "つながり", c_recent: "最近", c_sampled: "抽選", c_lived: "体験", c_personal: "個人",
   x_budget: "予算", x_personal: "個人", x_secret: "秘密", x_dangerous: "危険", x_explicit: "露骨", "x_after-now": "現在より後", "x_not-yet": "まだ", x_ended: "終了", x_consent: "同意", "x_contradiction-side": "矛盾", "x_period-cap": "時期が満杯", "x_same-event": "同じ出来事", "x_derives-from": "別の版", "x_inappropriate-minor": "未成年", x_unreadable: "読めない",
   f_pleased: "満足", f_amused: "面白い", f_interested: "興味", f_relaxed: "くつろぎ", f_affectionate: "親愛", f_worried: "心配", f_sad: "悲しい", f_angry: "怒り",
   mdTitle: "{name} との会話", mdMeta: "プリセット {preset} · {date} · COF Player · プロバイダー {provider}",
   "illuOffMinor": "このプリセットでは挿絵は無効です：ここではキャラクターが未成年です。Player は会話から未成年の画像を作りません。",
   "illuOffUnknown": "このプリセットでは挿絵は無効です：年齢が不明なため、未成年として扱います。",
-  "illuOffLikeness": "挿絵は無効です：{name} は実在の人物で、その容姿の画像への有効な同意（範囲 « likeness-image »）がファイルにありません。",
-  "illuIntimateRefused": "生成しません：場面が親密に見えます。親密な画像には、作者が性的な利用を許す成人プリセットと、設定での « 露骨な記憶 » の有効化が必要です。",
+  "illuOffLikeness": "挿絵は無効です：{name} は実在の人物で、その容姿の画像への有効な同意（範囲「likeness-image」）がファイルにありません。",
+  "illuIntimateRefused": "この場面はここでは挿絵にできません。",
   "illuIntimateConfirm": "この場面は親密かもしれません。作者はこの成人キャラクターの性的な利用を許し、あなたは露骨な内容を有効にしています：それでも挿絵を作りますか？プロバイダー自身のルールは引き続き適用されます。",
   "illuConfirmYes": "挿絵を作る",
   "realUnresolved": "このプリセットのキャラクターを特定できません（その身元がファイルになく、架空であるとも書かれていません）：同意のない実在の人物として扱います。",
-  "realNoGranted": "{name} は実在の人物で、ファイルの同意に有効な付与日（« granted »）がありません。",
-  "realExpBad": "{name} は実在の人物で、同意の終了日（« expires »）が読めません：失効として扱います。",
+  "realNoGranted": "{name} は実在の人物で、ファイルの同意に有効な付与日（「granted」）がありません。",
+  "realExpBad": "{name} は実在の人物で、同意の終了日（「expires」）が読めません：失効として扱います。",
   "realUnder18": "{name} は実在の人物で、その同意は 18 歳未満で与えられました：認められません。",
-  "inappropriateNote": "作者が « 不適切 » と示した特徴が働いています（RFC 0004 § 3 septies）：キャラクターはそれを口にすることがありますが、Player は何も実行しません。",
+  "inappropriateNote": "作者が「不適切」と示した特徴が働いています：キャラクターはそれを口にすることがありますが、Player は何も実行しません。",
   "cfAgain": "別のキャラクターでこれを有効にしていました。{name} でも有効のままにしますか？",
   "emptyReply": "モデルが空の応答を返しました（長さの上限かフィルターかもしれません）。もう一度試すか、言い換えてください。",
   "livedBadShape": "モデルの応答が想定の形ではありません（記憶のリストがありません）。もう一度試してください。",
@@ -459,7 +549,7 @@ const I18N = { en: {
   "langLbl": "言語",
   "conversation": "会話",
   "message": "メッセージ",
-  "rule6": "新しいノードは、会話したプリセット（{preset}）にだけ載ります。",
+  "rule6": "新しい記憶と特徴は、会話したプリセット（{preset}）にだけ追加されます。",
 } };
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
@@ -534,7 +624,7 @@ function readArchive(buf) {
     if (csize === 0xffffffff || usize === 0xffffffff || lho === 0xffffffff) throw new Error(t("tooBig"));
     if (flags & 1) throw new Error(t("notCof"));                       // encrypted
     if (name !== "mimetype" && !cofSafePath(name)) throw new Error(t("badPath") + " : " + name.slice(0, 80));
-    if (entries.has(name)) throw new Error(t("badPath") + " : " + name.slice(0, 80));
+    if (entries.has(name)) throw new Error(t("dupMember") + " : " + name.slice(0, 80));   // a member in double, said as such (regression check)
     if (method !== 0 && method !== 8) throw new Error(t("notCof"));
     if (usize > LIM.entry || (usize > 1 << 20 && usize / Math.max(csize, 1) > LIM.ratio)) throw new Error(t("tooBig") + " : " + name.slice(0, 80));
     total += usize; if (total > LIM.total) throw new Error(t("tooBig"));
@@ -766,7 +856,7 @@ function gateFor(pid) {
   const ip = ((m.tags || {}).ip) || {};
   if (!g.block && ip.original === false) {
     if (perms.avatarPermission !== "everyone") g.block = t("licensed", { name, who: String(ip.franchise || ip.based_on || "?").slice(0, 80), perm: perms.avatarPermission || "onlyAuthor" });
-  } else if (!g.block && perms.avatarPermission && perms.avatarPermission !== "everyone") g.notes.push({ text: t("onlyAuthor", { perm: "avatarPermission: " + perms.avatarPermission }) });
+  } else if (!g.block && perms.avatarPermission && perms.avatarPermission !== "everyone") g.notes.push({ text: t("onlyAuthor") });   // UX-18: no raw token in the bar
   if (Number.isInteger(perms.minUserAge) && perms.minUserAge > 0) g.notes.push({ text: t("minUserAge", { n: perms.minUserAge }) });
   g.age = SI.presetAge(m, pid);
   g.minor = g.age !== null && g.age < 18;
@@ -859,7 +949,7 @@ function renderNotices() {
   if (!P.cof || P.gate.block) { n.innerHTML = ""; return; }
   n.innerHTML = P.gate.notes.map(x => `<div class="notice${x.ok ? " ok" : ""}">${esc(x.text)}</div>`).join("");
 }
-function providerLabel() { const s = COFAI.settings.load(); return (COFAI.provider(s.provider) || {}).label || s.provider; }
+function providerLabel() { const s = COFAI.settings.load(); if (s.provider === "mock") return t("demo"); if (s.provider === "local") return t("localLbl"); return (COFAI.provider(s.provider) || {}).label || s.provider; }   // UX-04: Demo and local in the interface language
 function renderInputHint() {
   const s = COFAI.settings.load();
   const name = P.cof ? (identityView(P.pid).name || M().name) : "";
@@ -955,6 +1045,13 @@ function itemHtml(s) {
   const pct = Math.max(2, Math.min(100, s.score));
   return `<div class="it" data-id="${esc(s.category + "/" + s.id)}"><div class="l1"><span>${esc(labelOne(s.category, s.id, s.label))}</span><span class="sc">${(s.score / 100).toFixed(2)}</span></div><div class="sbar${s.category === "memories" ? " mm" : ""}"><i style="width:${pct}%"></i></div><div class="why">${chipsFor(s)}</div></div>`;
 }
+/* UX-28: what a setting keeps out says so, with the way to change it (never for a hard rule) */
+function whyLeft(left) {
+  const out = [];
+  for (const [k, flag] of [["personal", "personal"], ["secret", "keepSecrets"], ["dangerous", "dangerous"]])
+    if (left[k] && !P.flags[flag]) out.push(`<p class="hint why">${esc(t("why_" + k, { n: left[k] }))} <button type="button" class="linkbtn" data-open-settings>${esc(t("why_settings"))}</button></p>`);
+  return out.join("");
+}
 function renderPanel() {
   renderSideHead();
   const box = $("#panel");
@@ -977,7 +1074,8 @@ function renderPanel() {
       ${psy.length ? `<div class="hint" style="margin-top:10px">${esc(t("chosen"))}</div>${psy.map(itemHtml).join("")}` : ""}
     </details>
     <details open id="pMem"><summary>${esc(t("memories"))} <span class="badge">${mem.length}</span></summary>${mem.map(itemHtml).join("") || `<p class="hint">${esc(t("none"))}</p>`}
-      <div class="left">${esc(t("leftOut"))} ${esc(leftTxt || t("none"))}</div></details>`;
+      <div class="left">${esc(t("leftOut"))} ${esc(leftTxt || t("none"))}</div>${whyLeft(left)}</details>`;
+  box.querySelectorAll("[data-open-settings]").forEach(b => b.onclick = () => $("#btnSettings").click());
   renderIllu(secretN);
 }
 async function renderIllu(secretN) {
@@ -1063,7 +1161,7 @@ function currentSecretCount() {
 const STYLE_EN = { "photo-realistic": "photo-realistic", cinematic: "cinematic", "3d-render": "3D render", anime: "anime", manga: "manga", comic: "comic", cartoon: "cartoon",
   "pixel-art": "pixel art", lego: "brick (Lego-like)", clay: "clay", watercolor: "watercolor", "oil-painting": "oil painting", "ink-sketch": "ink sketch", lineart: "line art",
   "low-poly": "low-poly", voxel: "voxel", chibi: "chibi" };                // vocabularies/visual-styles-1.0.json; `other:…` is free text: left out
-const INTIMATE_RE = new RegExp("(^|[^\\p{L}\\p{N}])(sex\\p{L}*|nud\\p{L}*|naked|nue?s?|intim\\p{L}*|undress\\p{L}*|strip\\p{L}*|deshabill\\p{L}*|lingerie|underwear|panties|topless|" +
+const INTIMATE_RE = new RegExp("(^|[^\\p{L}\\p{N}])(sex\\p{L}*|nud\\p{L}*|naked|nue?s?|intimate\\p{L}*|intimacy|intim|undress\\p{L}*|strip\\p{L}*|deshabill\\p{L}*|lingerie|underwear|panties|topless|" +
   "top off|kiss\\p{L}*|make out|making out|bedroom|in bed|to bed|on the bed|bisou\\p{L}*|baiser|embrass\\p{L}*|caress\\p{L}*|sensual\\p{L}*|erot\\p{L}*|seins?|breasts?|" +
   "sous vetements?|desnud\\p{L}*|desvist\\p{L}*|quitate|lenceria|besa\\p{L}*|beso\\p{L}*|en la cama|nackt\\p{L}*|kuss\\p{L}*|kusse\\p{L}*|ausziehen|zieh dich aus|ins bett|unterwasche)" +
   "(?=$|[^\\p{L}\\p{N}])|裸|性的|性爱|做爱|亲密|接吻|吻|脱|内衣|上床|キス|ヌード|脱い|下着|セックス|抱きしめ|エッチ", "u");
@@ -1088,7 +1186,8 @@ async function illustrate() {
   const recent = lastTurnsText(4), moment = sceneLine(), g = P.gate;
   let intimate = false;
   if (intimateHint(recent + "\n" + moment)) {
-    if (!(g.allowSexual && P.flags.explicit)) { P.msgs.push({ role: "error", content: t("illuIntimateRefused") }); renderMsgs(); return; }
+    // UX-16: said neutrally, with the setting that would allow it (only ever for an adult preset whose author allows it)
+    if (!(g.allowSexual && P.flags.explicit)) { P.msgs.push({ role: "error", content: t("illuIntimateRefused") + " " + t(g.allowSexual ? "illuHintOn" : "illuHintNo") }); renderMsgs(); return; }
     if (!(await confirmBox(t("illuIntimateConfirm"), t("illuConfirmYes")))) return;
     intimate = true;
   }
@@ -1162,7 +1261,7 @@ function download(blob, name) { const a = document.createElement("a"); a.href = 
 
 /* ================================================================ preset switch */
 async function selectPreset(pid, first) {
-  P.pid = pid; P.gate = gateFor(pid); P.lastSel = null; P.epoch++; P.explicitOn = false;
+  P.pid = pid; P.gate = gateFor(pid); P.lastSel = null; P.epoch++; P.explicitOn = false; P.savedTurns = 0;
   P.msgs = [];
   if (!P.gate.block) {
     const restored = restoreSession();
@@ -1389,7 +1488,7 @@ function updateDownload(list) {
   b.onclick = async () => {
     if (list.epoch !== P.epoch) { $("#livedDone").textContent = t("err_aborted"); return; }   // the preset or the file changed since the proposals
     b.disabled = true;
-    try { const { blob, added } = await writeLived(list.filter(x => x.on && x.gist.trim())); download(blob, livedFileName()); $("#livedDone").textContent = t("livedDone", { file: livedFileName(), n: added.length }); }
+    try { const { blob, added } = await writeLived(list.filter(x => x.on && x.gist.trim())); download(blob, livedFileName()); P.savedTurns = P.msgs.filter(x => x.role === "user").length; $("#livedDone").textContent = t("livedDone", { file: livedFileName(), n: added.length }); }
     catch (e) { $("#livedDone").textContent = e && e.collision ? t("errCollision", { id: e.collision }) : String(e.message || e); }
     finally { b.disabled = false; }
   };
@@ -1572,6 +1671,7 @@ async function loadExample() {
 function applyLang() {
   document.documentElement.lang = LANG;
   document.querySelectorAll("[data-t]").forEach(el => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll("[data-tt]").forEach(el => { el.title = t(el.dataset.tt); });   // tooltips (UX-21: what a preset is)
   document.querySelectorAll("[data-ta]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.ta)); });
   $("#selLang").innerHTML = Object.keys(I18N).map(k => `<option value="${k}"${k === LANG ? " selected" : ""}>${LANG_NAMES[k]}</option>`).join("");
   paintTheme(); setFoldLabel();
@@ -1596,9 +1696,13 @@ $("#inp").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKe
 $("#btnIllustrate").onclick = illustrate;
 $("#btnExport").onclick = exportMd;
 $("#btnRestart").onclick = async () => {               // also stops a reply or an image in flight: its result is dropped (PA-09)
+  // UX-15: asked first, with a warning when turns lived since the last « save what was lived » would be lost
+  const unsaved = P.msgs.filter(x => x.role === "user").length > (P.savedTurns || 0);
+  if (!(await confirmBox(t("cfRestart") + (unsaved ? "\n\n" + t("cfRestartLived") : ""), t("restart")))) return;
   if (P.abort) P.abort.abort(); P.busy = false; P.abort = null; P.busyText = null; P.epoch++;
   try { const k = sessKey(); if (k) sessionStorage.removeItem(k); } catch (e) { }
   await selectPreset(P.pid);
+  if (!P.msgs.length) { P.msgs.push({ role: "note", content: t("restartNote") }); renderMsgs(); }   // never a blank page (UX-15)
 };
 $("#btnSettings").onclick = () => { paintSettings(); openDlg("dlgSettings"); };
 $("#btnLived").onclick = openLived;

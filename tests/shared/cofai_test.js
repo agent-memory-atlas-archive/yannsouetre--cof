@@ -293,5 +293,14 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.ok(r.text.startsWith("*Clara Mercier nods.*"), r.text);
   });
 
+  await t("mock (RG-04): a very long name is cut, a rules sentence is never taken for a name", async () => {
+    use("mock");
+    const long = "A".repeat(120);
+    let r = await COFAI.complete({ system: "SESSION RULES…\n│ Name: " + long + "\n", messages: [{ role: "user", content: "hi" }] });
+    assert.ok(r.text.startsWith("*" + "A".repeat(80) + " nods.*"), r.text);
+    r = await COFAI.complete({ system: "You are playing the character described in the block below, and you follow these rules", messages: [{ role: "user", content: "hi" }] });
+    assert.ok(r.text.startsWith("*The character nods.*"), r.text);
+  });
+
   console.log(`\n${n} cofai tests passed`);
 })().catch(e => { console.error(e); process.exit(1); });

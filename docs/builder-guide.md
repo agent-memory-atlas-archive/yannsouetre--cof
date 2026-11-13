@@ -15,7 +15,7 @@ Eight steps, in the order of the left column:
 - **5 · Presets** — ready-to-use combinations: a look, an age, a style, a language.
 - **6 · Rights** — what others may do with it.
 - **7 · Checks** — what is missing or does not fit.
-- **8 · Build** — the final .cof file.
+- **8 · Final file** — the final .cof file.
 
 Only the name, fictional or real, the morphology and the rights are required. Simple mode handles only a simple character (one card, photos, one voice): a richer file stays in advanced mode.
 
@@ -55,7 +55,7 @@ The character's past, node by node. A **moment** (green ●, code `ev`) is a poi
 - **📥 Import conversations** (Character.AI, SillyTavern, Oobabooga): CAI Tools files (a chat, a history zip), PersonaText, Character.AI's official export (read as well as possible). Each conversation becomes a **personal** memory (lived, guarded) with its whole transcript, titled by the start of your first message, inside **one period per platform** (“Conversations on Character.AI”); no date is ever invented (the Character.AI period runs from 2022 to the export year, both bounds approximate, and its conversations stay undated); your messages take the name you give. A Character.AI card imported at the Personality step gets conservative rights and the `content-unreviewed` tag; its avatar needs an age (RFC 0006).
 - **Media**: one to three traces — image, sound, a short video, a few lines — or the same media as another memory (two characters, one evening, one photo).
 - **Explicit** (nudity, intimate): only if the memory is lived at 18 or more, someone is declared shown, and every person shown is a known adult. Otherwise the options are greyed out, with the reason.
-- **Presets** pick their memories like a library: a ticked period brings its moments. At build, two purges: all audiences (explicit media leave and their texts stay; an explicit memory without media leaves whole; allowSexualUsage becomes “no”) and without personal memories.
+- **Presets** pick their memories like a library: a ticked period brings its moments. At build, two purges: all audiences (explicit media leave, texts stay) and without personal memories.
 
 ## 5. Psyche
 
@@ -104,5 +104,5 @@ A file can group several characters: a duo, a team. Each variant and each preset
 
 - **Checks**: completeness (what each preset lacks) and coherence (what does not fit). Warnings never block; only errors prevent the build. Under the results come the AI coherence check, the priorities, then one recap per preset (score /100, level, layers, ready targets), all the same size.
 - **AI check** (optional): you choose the AI (address, key, model). It checks that the preset describes one consistent character and that each variant shows one thing. The images are sent to that AI; the key is not saved.
-- **Build**: choose the image size and compression, then download the .cof. Open it in the COF explorer to check the result.
+- **Final file**: choose the image size and compression, then download the .cof. Open it in the COF explorer to check the result.
 - **Opening a file and building it again** (builder 0.14.2): the builder only changes what its forms show. Everything else it read is written back as it was — fields it does not model (`story`, `lorebook`, variant `tags`, `derived`, token `profiles`, a clothing `spec`), unknown keys at every level, the files of a variant it does not regenerate (`story.md`, `outfit.json`, `face.json`…), `rights/` and other root files, the older fields of a `psyche.json` (contradictions, custom traits, goal horizons, fear intensities), and the asset id of a linked LoRA. What you delete in the builder is gone from the file; what you never saw is kept. The declared `cof` minor never goes down. An image that came with the file is kept as it is unless you ask the build step to re-encode it.

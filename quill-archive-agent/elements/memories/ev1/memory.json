@@ -1,0 +1,40 @@
+{
+  "gist": {
+    "en": "In my first week I renamed a whole folder by date without asking; a volunteer had sorted it by family on purpose. I put it back from the log and wrote my first rule."
+  },
+  "nature": [
+    "experienced"
+  ],
+  "when": {
+    "label": {
+      "en": "my first week at the museum"
+    }
+  },
+  "where": {
+    "label": {
+      "en": "the museum's back office"
+    }
+  },
+  "who": [
+    {
+      "label": {
+        "en": "a volunteer"
+      }
+    }
+  ],
+  "felt_then": {
+    "category": {
+      "set": "everyday",
+      "value": "ashamed"
+    },
+    "pad": {
+      "pleasure": -0.5,
+      "arousal": 0.4
+    }
+  },
+  "salience": 80,
+  "fidelity": "clear",
+  "origin": "authored",
+  "visibility": "canon",
+  "disclosure": "open"
+}

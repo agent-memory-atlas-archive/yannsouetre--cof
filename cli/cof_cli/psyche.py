@@ -70,6 +70,18 @@ def prune_contradictions(manifest: dict, nodes: dict[str, dict], kept: list[str]
         keep = [v for v in keep if v not in gone]
 
 
+def drop_inappropriate(manifest: dict, nodes: dict[str, dict], pid: str | None) -> tuple[dict[str, dict], int]:
+    """The nodes an export may carry for preset `pid`: a minor preset — or one whose age is unknown, which counts as a
+    minor here like `cof select` (--unknown-age-minor, the default) and the player — never carries a node its author
+    declared `inappropriate` (§ 3 septies; regression check of 13 Nov., RG-01). Returns (nodes, how many were left out)."""
+    from .model import ADULT, preset_age
+    age = preset_age(manifest, pid)
+    if age is not None and age >= ADULT:
+        return nodes, 0
+    bad = {v for v in preset_nodes(manifest, pid) if (nodes.get(v) or {}).get("risk") == "inappropriate"}
+    return ({k: n for k, n in nodes.items() if k not in bad}, len(bad)) if bad else (nodes, 0)
+
+
 def select_nodes(manifest: dict, nodes: dict[str, dict], pid: str | None, keep_personal: bool = False, keep_dangerous: bool = False) -> tuple[list[str], dict]:
     """The nodes a preset renders for an agent: its list minus personal nodes (a user's data, § 3 ter) unless kept, minus
     `dangerous` nodes (an agent acts, § 3 septies) unless kept, minus the contradictions that lost a side.

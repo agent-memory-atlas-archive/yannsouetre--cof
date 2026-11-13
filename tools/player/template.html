@@ -27,7 +27,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn{display:inline-block;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font:inherit;text-align:center}
 .btn:hover{border-color:var(--accent)}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.btn.small{padding:4px 9px;font-size:13px}
-.btn[disabled]{opacity:.45;cursor:not-allowed}.btn[disabled]:hover{border-color:var(--line)}
+.btn[disabled]{color:var(--muted);background:var(--chip);border-color:var(--line);cursor:not-allowed}.btn[disabled]:hover{border-color:var(--line)}   /* UX-14: readable when disabled (no opacity: 4.5:1 in both themes) */
 .hint{font-size:12.5px;color:var(--muted)}
 input[type=text],input[type=password],input[type=number],select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 textarea{min-height:92px;resize:vertical;line-height:1.45}
@@ -50,6 +50,7 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .bar-top .btn{background:transparent;color:#eef3f1;border-color:#3a4a47;padding:6px 12px;font-size:13.5px}
 .bar-top .btn:hover{border-color:var(--teal)}
 .bar-top .btn.primary{background:var(--teal);border-color:var(--teal);color:#05201b;font-weight:600}
+.bar-top .btn[disabled]{background:transparent;color:#a9b8b3;border-color:#2c3a37}.bar-top .btn.primary[disabled]{background:#16302b;border-color:#2a4a43;color:#b9d9d0}
 .cnt{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:99px;background:#05201b;color:var(--mint);font-size:11.5px;margin-left:6px;padding:0 5px}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:auto}
 .main{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:0;min-height:0}
@@ -100,7 +101,7 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .core .tag::before{content:"📌 ";font-size:10px}
 .sec{display:flex;gap:10px;align-items:center;padding:7px 12px;border:1px dashed var(--muted);border-radius:10px;color:var(--muted);font-size:13.5px}
 .sec b{color:var(--ink)}
-.left{font-size:12.5px;color:var(--muted);margin-top:8px}
+.left{font-size:12.5px;color:var(--muted);margin-top:8px}.why{margin:6px 0 0}.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
 .illu{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);margin-top:10px}
 .refs{display:flex;gap:8px;flex-wrap:wrap}
 .refs figure{margin:0;width:56px}.refs img{width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
@@ -134,7 +135,7 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 input[type=range]{width:100%;accent-color:var(--accent)}
 .rng{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
 .tog{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:13.5px}.tog input{margin-top:3px;accent-color:var(--accent)}
-.tog.na{opacity:.5}
+.tog.na{color:var(--muted)}.tog.na input{opacity:.6}
 fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding:8px 12px}legend{font-size:13px;font-weight:600;padding:0 4px}
 .mem{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--bg)}
 .mem input[type=checkbox]{width:18px;height:18px;margin-top:3px;accent-color:var(--accent)}
@@ -173,7 +174,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <div style="min-width:0"><b id="charName">COF Player</b><small id="charSub" data-t="tagline">Talk with a character file</small></div>
   </div>
   <div class="pre" id="idWrap" hidden><label for="selIdentity" data-t="character">CHARACTER</label><select id="selIdentity"></select></div>
-  <div class="pre" id="preWrap" hidden><label for="selPreset" data-t="presetLbl">PRESET</label><select id="selPreset"></select></div>
+  <div class="pre" id="preWrap" hidden data-tt="presetHelp"><label for="selPreset" data-t="presetLbl">PRESET</label><select id="selPreset"></select></div>
   <div class="tools">
     <button class="btn" type="button" id="btnOpen" data-t="open">Open a .cof</button>
     <button class="btn" type="button" id="btnSettings" data-t="settings">⚙ Settings</button>
@@ -221,14 +222,14 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <div><label class="l" for="setImgModel" data-t="imageModel">Image model</label><input id="setImgModel" type="text" spellcheck="false"></div>
   </div>
   <div class="g2" style="margin-top:12px">
-    <div><label class="l" for="setTemp"><span data-t="temp">Conversation temperature</span> : <b id="tempV"></b></label><input id="setTemp" type="range" min="0" max="1.5" step="0.1"></div>
-    <div><label class="l" for="setSelTemp"><span data-t="selTemp">Selection temperature</span> : <b id="selTempV"></b></label><input id="setSelTemp" type="range" min="0" max="15" step="1"><div class="rng"><span data-t="selTempLo">0 · always the best scored</span><span data-t="selTempHi">15 · varied draw</span></div></div>
+    <div><label class="l" for="setTemp"><span data-t="temp">Conversation temperature</span><span data-t="colonSep">: </span><b id="tempV"></b></label><input id="setTemp" type="range" min="0" max="1.5" step="0.1"></div>
+    <div><label class="l" for="setSelTemp"><span data-t="selTemp">Selection temperature</span><span data-t="colonSep">: </span><b id="selTempV"></b></label><input id="setSelTemp" type="range" min="0" max="15" step="1"><div class="rng"><span data-t="selTempLo">0 · always the best scored</span><span data-t="selTempHi">15 · varied draw</span></div></div>
   </div>
   <div style="margin-top:12px;max-width:260px"><label class="l" for="setBudget" data-t="budget">Memories and nodes per turn</label><input id="setBudget" type="number" min="3" max="60" step="1"></div>
   <fieldset><legend data-t="contentTitle">Content — the file's safe defaults</legend>
     <label class="tog"><input type="checkbox" id="togPersonal"> <span data-t="togPersonal">Personal memories — I am the person they are about</span></label>
     <label class="tog"><input type="checkbox" id="togSecrets"> <span data-t="togSecrets">Secrets as context (never quoted)</span></label>
-    <label class="tog"><input type="checkbox" id="togDangerous"> <span data-t="togDangerous">« Dangerous » psyche nodes (this player has no tools)</span></label>
+    <label class="tog"><input type="checkbox" id="togDangerous"> <span data-t="togDangerous">“Dangerous” psyche nodes (this player has no tools)</span></label>
     <label class="tog" id="togExplicitRow"><input type="checkbox" id="togExplicit"> <span><span data-t="togExplicit">Explicit memories (adult preset whose rights allow it)</span> <span class="hint" id="explicitNA"></span></span></label>
   </fieldset>
   <div class="btns"><button class="btn primary" type="button" data-close data-t="close">Close</button></div>
@@ -236,7 +237,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 
 <!-- confirmation -->
 <div class="dlg" id="dlgConfirm" role="alertdialog" aria-modal="true" aria-labelledby="cfT"><div class="dbox narrow">
-  <h3 id="cfT" data-t="confirmTitle">Are you sure?</h3><p id="cfText" style="margin:8px 0 0"></p>
+  <h3 id="cfT" data-t="confirmTitle">Are you sure?</h3><p id="cfText" style="margin:8px 0 0;white-space:pre-line"></p>
   <div class="btns"><button class="btn" type="button" id="cfNo" data-t="cancel">Cancel</button><button class="btn primary" type="button" id="cfYes" data-t="confirmYes">Turn it on</button></div>
 </div></div>
 
@@ -251,7 +252,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <li data-t="rule1">The file is built and downloaded in this browser; nothing is sent anywhere.</li>
     <li data-t="rule2">Every member of the original file is copied byte for byte; only new nodes and the manifest change.</li>
     <li data-t="rule3">Nothing is edited in place: a revision is a new node that derives from the old one.</li>
-    <li data-t="rule4">These memories are about you: they are marked « personal » and stay out of a « canon only » export.</li>
+    <li data-t="rule4">These memories are about you: they are marked “personal” and stay out of a “canon only” export.</li>
     <li data-t="rule5">Hard rules: no intimate content with a minor; consent of real persons; rights of licensed characters.</li>
     <li id="rule6"></li></ul></div>
   <div id="livedDone" class="done" role="status"></div>

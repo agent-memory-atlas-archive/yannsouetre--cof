@@ -1,0 +1,16 @@
+{
+  "gist": {
+    "fr": "Une réparation doit se voir un peu : cacher l'histoire d'un objet, c'est lui mentir."
+  },
+  "strength": 90,
+  "stability": "core",
+  "origin": "authored",
+  "visibility": "canon",
+  "disclosure": "open",
+  "links": [
+    {
+      "to": "memories/ep1",
+      "type": "because"
+    }
+  ]
+}
