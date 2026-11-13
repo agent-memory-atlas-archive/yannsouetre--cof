@@ -135,6 +135,29 @@ F.livedLate = (() => {
   return d;
 })();
 
+// a lived memory of an adult present listed by every preset (what 1.2.2's `memory add --from-agent` writes) — 1.2.3: never seen by
+// a young preset (en-12, a preset of unknown age); lv1 lived at 29 (age + date), lv2 a 1.2.2 file (date only), lv3 lived at 65 (an
+// adult preset at 29 reads it `after-now`: beyond the one-year tolerance), lv4 lived in en-12 at 12 (named there: kept there)
+F.livedEverywhere = (() => {
+  const d = lightCopy("lived-everywhere");
+  const N = { lv1: { age: { value: 29, unit: "years" }, date: "2026-11-10" }, lv2: { date: "2026-11-10" }, lv3: { age: { value: 65, unit: "years" }, date: "2062-05-01" },
+    lv4: { age: { value: 12, unit: "years" }, date: "2009-06-01" } };
+  editManifest(d, m => {
+    for (const [vid, when] of Object.entries(N)) {
+      m.elements.memories.variants[vid] = { kind: "moment", label: vid + " launch", memory: `elements/memories/${vid}/memory.json`, identity: "id1" };
+      fs.mkdirSync(path.join(d, "elements/memories", vid), { recursive: true });
+      fs.writeFileSync(path.join(d, "elements/memories", vid, "memory.json"), JSON.stringify({ gist: { en: `LIVED ${vid}: we talked late about the launch.` },
+        when, origin: "lived", visibility: "personal", disclosure: "open", fidelity: "clear" }));
+    }
+    for (const p of Object.keys(m.presets)) {
+      const sl = m.presets[p].slots = m.presets[p].slots || {};
+      sl.memories = (sl.memories || []).concat(["lv1", "lv2", "lv3"].concat(p === "en-12" ? ["lv4"] : []));
+    }
+    m.presets.unk = { identity: "id1", label: "no age", slots: { memories: ["ev3", "lv1", "lv2", "lv3"] } };
+  });
+  return d;
+})();
+
 // a lived revision (the player's): val9 derives from val3, personal, origin lived (ED-04) — with the personal flag it supersedes val3 (hab2, core, is never superseded)
 F.livedHeir = (() => {
   const d = lightCopy("lived-heir");
@@ -195,6 +218,7 @@ for (const personal of [false, true]) add("namedRealNoGranted", { preset: "defau
 for (const context of ["火星人在里昂吗？", "火星人", "火", "ノートとリヨン", "Lyon里昂 electric羊", "いつもノートを持っていますか", "してています"]) add("cjk", { preset: "default", context, budget: 10 });
 for (const now of ["2020-13-45", "2026-02-30", -3, "2024-02-29"]) add("clara", { preset: "default", now, budget: 12 });
 for (const now of [null, "2030", 12]) add("livedLate", { preset: "default", now, budget: 40 });
+for (const preset of ["default", "en-12", "fr-12", "en-65", "unk"]) for (const now of [null, 29, "2026-11-12", 70]) add("livedEverywhere", { preset, now, personal: true, context: "launch", budget: 40 });
 for (const personal of [false, true]) { add("livedHeir", { preset: "default", budget: 40, personal }); add("livedHeir", { preset: "default", context: CONTEXT, budget: 8, temperature: 5, seed: 21, personal }); }
 for (const unknown_age_minor of [false, true]) add("unknownAge", { preset: "default", budget: 40, unknown_age_minor });
 add("cast", { budget: 1000, unit: "tokens" }); add("cast", { budget: 20, unit: "tokens" });

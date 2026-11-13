@@ -524,6 +524,88 @@ def _drop_memory_variants(dst: Path, m: dict, hit: list[str]) -> None:
     _prune_assets(dst, m, freed)
 
 
+def unlist_memory(m: dict, vid: str, pid: str) -> bool:
+    """Take memory `vid` out of preset `pid`'s list (an inherited list is copied first, so the parent keeps it); the manifest is
+    edited in place. Returns whether the preset listed it."""
+    from .model import resolve_preset_slots
+    P = m.get("presets") or {}
+    if pid not in P:
+        raise ValueError(f"unknown preset {pid!r}")
+    eff = list(resolve_preset_slots(m, pid).get("memories") or [])
+    if vid not in eff:
+        return False
+    for q in P:                                            # a preset that inherits pid's list keeps what it had
+        if q != pid and "memories" not in (P[q].get("slots") or {}):
+            r, seen = P[q].get("extends"), {q}
+            while r in P and r not in seen and r != pid and "memories" not in (P[r].get("slots") or {}):
+                seen.add(r); r = P[r].get("extends")
+            if r == pid:
+                P[q].setdefault("slots", {})["memories"] = list(resolve_preset_slots(m, q).get("memories") or [])
+    sl = P[pid].setdefault("slots", {})
+    sl["memories"] = [x for x in eff if x != vid]
+    return True
+
+
+def lived_young_listings(m: dict, nodes: dict) -> list[tuple[str, str]]:
+    """(preset, memory) pairs where a young preset (under 18 or of unknown age) lists a `lived` memory lived after its present
+    — a file written by 1.2.2 lists a lived memory in every preset (selection.lived_out_of_reach)."""
+    from .memories import preset_memories
+    from .selection import lived_out_of_reach
+    out = []
+    for pid in m.get("presets") or {}:
+        oor = lived_out_of_reach(m, nodes, pid)
+        out += [(pid, v) for v in preset_memories(m, pid) if v in nodes and oor(v)]
+    return out
+
+
+def unlist_explicit_from_minors(dst: Path) -> list[tuple[str, str]]:
+    """Unlist every explicit (or nude) memory from the presets under 18 or of unknown age (convert.minor_reason); a memory no
+    preset lists any more is removed whole with its media. `cof extract` runs it whatever the flags (hard rule 1, 1.2.3)."""
+    from .convert import minor_reason
+    from .memories import load_nodes, preset_memories
+    from .model import resolve_variant
+    mp = dst / "manifest.json"
+    m = json.loads(mp.read_text("utf-8"))
+    nodes = load_nodes(dst, m)
+    pairs = []
+    for pid in m.get("presets") or {}:
+        if not minor_reason(m, pid):
+            continue
+        pairs += [(pid, v) for v in preset_memories(m, pid)
+                  if (nodes.get(v) or {}).get("explicit") or (resolve_variant(m, "memories", v) or {}).get("nudity") is True]
+    if not pairs:
+        return []
+    for pid, vid in pairs:
+        unlist_memory(m, vid, pid)
+    listed = {v for p in (m.get("presets") or {}) for v in preset_memories(m, p)}
+    gone = sorted({v for _, v in pairs} - listed)
+    if gone:
+        _drop_memory_variants(dst, m, gone)
+    mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    return pairs
+
+
+def unlist_lived_from_young(dst: Path) -> list[tuple[str, str]]:
+    """Unlist every lived memory a young preset must never see (1.2.3); a memory no preset lists any more is removed whole.
+    Used by `cof extract` (always: hard rule 1) and `cof memory unlist --lived-young`. Returns the (preset, memory) pairs."""
+    from .memories import load_nodes
+    mp = dst / "manifest.json"
+    m = json.loads(mp.read_text("utf-8"))
+    nodes = load_nodes(dst, m)
+    pairs = lived_young_listings(m, nodes)
+    if not pairs:
+        return []
+    for pid, vid in pairs:
+        unlist_memory(m, vid, pid)
+    from .memories import preset_memories
+    listed = {v for p in (m.get("presets") or {}) for v in preset_memories(m, p)}
+    gone = sorted({v for _, v in pairs} - listed)
+    if gone:
+        _drop_memory_variants(dst, m, gone)
+    mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    return pairs
+
+
 def extract_tag(src: Path, dst: Path, tids: list[str]) -> dict:
     """Keep the presets carrying ALL the given tags (intersection), and what they reference."""
     m = json.loads((src / "manifest.json").read_text("utf-8"))

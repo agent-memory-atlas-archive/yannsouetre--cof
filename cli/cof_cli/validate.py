@@ -375,6 +375,16 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True) -> dict:
                 (rep.errors if sc in ("intimate", "nudity") else rep.warnings).append(msg + (" — nudity or intimate content of a real person (public or private) is never allowed without their explicit consent" if sc in ("intimate", "nudity") else ""))
             if (perms.get("allowTraining") or "none") != "none" and "training" not in scope:
                 rep.warnings.append(f"{who}: real person — allowTraining is {perms.get('allowTraining')} but the consent scope does not include 'training'")
+            asc = (own or {}).get("age_of_subject_at_consent") if isinstance(own, dict) else None
+            if isinstance(asc, (int, float)) and not isinstance(asc, bool) and asc < 18:     # hard rule 2: never overridable (1.2.3)
+                rep.errors.append(f"{who}: real person — a consent given under 18 (age_of_subject_at_consent {asc:g}) is not admissible")
+            exp_ = (own or {}).get("expires") if isinstance(own, dict) else None
+            if exp_ is not None:                                  # an expired consent is no consent: exports, select, player refuse (1.2.3)
+                from datetime import date as _d
+                from .selection import consent_date
+                cd = consent_date(exp_)
+                if cd is None or cd < _d.today().isoformat()[:len(cd)]:
+                    rep.warnings.append(f"{who}: real person — the consent expired ({exp_}) — every export, `cof select` and the player refuse it until a new consent is recorded")
 
     # asset ids unique, files present
     seen = set()
@@ -1441,6 +1451,16 @@ def _memory_rules(manifest: dict, src: Path, rep: "Report") -> None:
             rep.warnings.append(f"{where}: personal memory (a user's data) — dropped by extract / export unless --keep-personal; do not share this file as is")
         if node.get("origin", "authored") == "authored" and node.get("revisions"):
             rep.warnings.append(f"{where}: revisions on an authored node — tools only rewrite lived nodes")
+
+    # a lived memory of an adult present listed by a preset under 18 or of unknown age (1.2.2's `memory add --from-agent` listed
+    # it everywhere): every reader leaves it out there (§ 7 quater 2.6, 1.2.3); the file should not list it
+    from .ops import lived_young_listings
+    young = lived_young_listings(manifest, nodes)
+    for pid_, vid_ in young[:20]:
+        rep.warnings.append(f"memories.{vid_}: lived with an adult preset, listed in a minor preset ({pid_}, under 18 or of unknown age) — "
+                            f"left out there by select, export and extract; fix: cof memory unlist <file> {vid_} --preset {pid_}")
+    if len(young) > 20:
+        rep.warnings.append(f"memories: {len(young) - 20} more lived memories of an adult present listed in a minor preset — fix them all: cof memory unlist <file> --lived-young")
 
     # timeline (RFC 0002 § 4.3, § 6.1): an `after` link against the dates; ages and dates implying different birth years
     def _pts(vid_):

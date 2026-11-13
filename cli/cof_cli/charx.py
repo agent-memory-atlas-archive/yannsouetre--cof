@@ -429,6 +429,8 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
     if nude_faces and (age is None or age < 18):
         raise PI.ImportStop(f"{len(nude_faces)} image(s) were exported as intimate or nude (x_cof.json) and the age given is under 18 — "
                             "COF hard rule 1: no nudity with a minor. Nothing written.", 2)
+    # a card that reads as sexual with an age under 18 (its lorebook aside: explicit memory entries are left out below, CB-08) — 1.2.3
+    PI.minor_sexual_stop(str(data.get("name") or path.stem), {"data": {k: v for k, v in data.items() if k != "character_book"}}, age, bool(faces))
 
     # the way back: lorebook entries that were memories, the rendered psyche, the export's extension keys
     x_mem = {e["id"]: e for e in _x_list(x, "memories")} if x else {}

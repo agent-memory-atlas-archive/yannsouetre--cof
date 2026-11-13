@@ -1050,6 +1050,34 @@ def fold(t: str) -> str:
     return _INVISIBLE.sub("", unicodedata.normalize("NFKC", t)).lower()
 
 
+NSFW_TAGS = {"nsfw", "nude", "nudity", "naked", "explicit", "sexual", "lewd", "porn", "erotic", "erotica", "hentai", "18+", "smut"}
+
+
+def card_sexual_hint(card: dict) -> list[str]:
+    """Why a card reads as sexual (1.2.3, hard rule 1 at import): its tags (nsfw, nude, explicit…) and the keyword pass over every
+    string of the card. Empty: no hint. With an age under 18 such a card is never imported (cof import stops, nothing written)."""
+    data = card.get("data") if isinstance(card, dict) and isinstance(card.get("data"), dict) else (card if isinstance(card, dict) else {})
+    tags = [str(t).strip().lower() for t in (data.get("tags") or []) if isinstance(t, str)] if isinstance(data.get("tags"), list) else []
+    out = [f"tag {t!r}" for t in tags if t in NSFW_TAGS]
+    if content_pass([("card", x) for x in card_texts({"data": data})])["sexual"]:
+        out.append("sexual words in the card's text")
+    return out
+
+
+def minor_sexual_stop(name: str, card: dict, age, keep_image: bool) -> None:
+    """Hard rule 1 at import: a card that reads as sexual with an age under 18 stops the import; with no age, its image is not
+    kept (ImportStop, nothing written)."""
+    hint = card_sexual_hint(card)
+    if not hint:
+        return
+    if age is not None and age < 18:
+        raise ImportStop(f"{name}: hard rule 1 (minors) — the card reads as sexual ({', '.join(hint[:3])}) and the age is {age:g}, under 18: "
+                         "no intimate content with a minor. Nothing written.", 2)
+    if age is None and keep_image:
+        raise ImportStop(f"{name}: hard rule 1 (minors) — the card reads as sexual ({', '.join(hint[:3])}) and has no age: its image is kept only "
+                         "with an age of 18 or more (--age N), or import it without the image. Nothing written.", 3)
+
+
 def content_pass(texts) -> dict:
     """{'sexual': n, 'violence': n} over (where, text) pairs: a cheap pass, no AI, that only suggests the content tags."""
     found = {"sexual": 0, "violence": 0}
@@ -1363,6 +1391,7 @@ def plan_character(char: Character, chats: list, opts: Options) -> Plan:
     chat_lang = opts.lang or dl or "en"
     card_lang = opts.card_lang or dc or opts.lang or chat_lang
     _UNSURE[id(card)] = (not opts.lang and not dl, not opts.card_lang and not dc)   # « en by default », never « detected » (hunt CLI-14)
+    minor_sexual_stop(name, card, age, bool(avatar))
     if avatar and age is not None and age < 18 and {"sexual", "nudity"} & set(opts.content or []):
         raise ImportStop(f"{name}: a face under 18 cannot be tagged sexual or nudity (COF's age rule). Check the age (--age) or the "
                          "content (--content); nothing was written.", 2)

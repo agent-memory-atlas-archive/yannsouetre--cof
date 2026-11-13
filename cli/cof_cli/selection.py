@@ -253,6 +253,52 @@ def _before(p, now: Now, birth: float | None, strict: bool) -> bool | None:
     return None
 
 
+# ---- lived memories and young presets (§ 7 quater point 2.6, 1.2.3) -------------------------------------------------
+
+LIVED_AGE_TOLERANCE = 1.0        # years: the life age written next to a lived memory's date is a whole number (ED-01)
+
+
+def young_preset(manifest: dict, pid: str | None) -> bool:
+    """A preset a lived memory of an adult present must never reach: its age (SPEC § 2.2, every image counted) is under 18
+    or unknown, or its life age is under 18."""
+    sa, la = preset_age(manifest, pid), preset_life_age(manifest, pid)
+    return sa is None or sa < ADULT or (la is not None and la < ADULT)
+
+
+def _start_point(kind: str | None, node: dict) -> dict | None:
+    """The start of a memory (a moment's point, a period's `from`), or None when it has none."""
+    w = node.get("when") if isinstance(node.get("when"), dict) else {}
+    s = w.get("from") if kind == "period" else w
+    return s if isinstance(s, dict) and (s.get("age") or s.get("date")) else None
+
+
+def lived_out_of_reach(manifest: dict, mem_nodes: dict, pid: str | None):
+    """A predicate vid → bool: True for a `lived` memory that the preset `pid` must never see because it is young
+    (young_preset) and the memory starts after the preset's own present (its life age, whatever a host's « now » says),
+    or — when the two cannot be compared — starts at an age of 18 or more (declared, or its date minus the file's implied
+    birth year). Whatever the preset lists: files written by 1.2.2 list a lived memory in every preset. Used by the
+    selection, every export, `cof extract` and `cof validate`."""
+    if not pid or not young_preset(manifest, pid):
+        return lambda vid: False
+    own = resolve_now(manifest, mem_nodes, pid)
+    by = birth_years(manifest, mem_nodes)
+    birth = sorted(by)[len(by) // 2] if by else None
+
+    def out(vid: str) -> bool:
+        node = mem_nodes.get(vid)
+        if not isinstance(node, dict) or node.get("origin") != "lived":
+            return False
+        start = _start_point((resolve_variant(manifest, "memories", vid) or {}).get("kind"), node)
+        if start is None:
+            return False
+        b = _before(start, own, birth, strict=False)
+        if b is not None:
+            return b is False
+        a = _point_age(start, birth)
+        return a is not None and a >= ADULT
+    return out
+
+
 # ---- the items -------------------------------------------------------------------------------------------------------
 
 def _refs(manifest: dict, cat: str, vid: str, node: dict, rv: dict) -> set[str]:
@@ -510,6 +556,8 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
     perms = effective_permissions(manifest, pid)
     safety_age = preset_age(manifest, pid)                       # the lowest age, every image counted (safety rules)
     adult = safety_age is not None and safety_age >= ADULT
+    young = young_preset(manifest, pid)
+    out_of_reach = lived_out_of_reach(manifest, mem, pid)
     owner = preset_owner(manifest, pid)
     owner_problem = consent_problem(manifest, owner, ["conversational-persona"], today)
     if owner_problem:
@@ -550,12 +598,19 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
             if node.get("explicit") or rv.get("nudity") is True:
                 if not (adult and perms.get("allowSexualUsage") is True and allow_explicit):
                     excluded[key] = "explicit"; continue          # hard rule: never for a minor or unknown-age preset
-            if (nw.age is not None or nw.date) and node.get("origin") != "lived":   # lived in this preset: never after its present (ED-01)
+            lived = node.get("origin") == "lived"
+            if lived and out_of_reach(vid):                       # lived in an adult present, listed by a young preset (1.2.3)
+                excluded[key] = "after-now"; continue
+            if nw.age is not None or nw.date:
                 k = rv.get("kind")
                 w = node.get("when") or {}
                 start = w.get("from") if k == "period" else w        # a period starts at `from`; only `to`: start unknown
+                exempt = False                                       # lived in this adult preset's present: not after it (ED-01)
+                if lived and not young and isinstance(start, dict):
+                    wa = _age(start.get("age"))
+                    exempt = wa is None or nw.age is None or wa <= nw.age + LIVED_AGE_TOLERANCE
                 b = _before(start, nw, birth, strict=False) if isinstance(start, dict) and (start.get("age") or start.get("date")) else True
-                if b is False:
+                if b is False and not exempt:
                     excluded[key] = "after-now"; continue
         else:
             risk = node.get("risk") or "none"

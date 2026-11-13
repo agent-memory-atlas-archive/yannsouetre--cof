@@ -70,6 +70,12 @@ def cmd_pack(a):
         pass
     rep = Report()
     manifest = validate_dir(src, rep, recompute=True)
+    from .convert import hard_rule_errors
+    hard = hard_rule_errors(rep.errors)
+    if hard and a.force:                                          # the three hard rules are never overridable (1.2.3, matrix)
+        _print_report(rep, a.json)
+        print("Folder breaks a hard rule (minors, real persons' consent): --force never overrides it — nothing packed.", file=sys.stderr)
+        return 1
     if rep.errors and not a.force:
         _print_report(rep, a.json)
         print("Folder not conformant: fix it or use --force.", file=sys.stderr)
@@ -88,8 +94,16 @@ def cmd_pack(a):
     except ContainerError as e:
         print(f"ERROR  {e}", file=sys.stderr)
         return 1
+    for w in rep.warnings:                                        # what touches a hard rule is said even when it does not stop the pack (1.2.3)
+        if _HARD_WARN.search(w):
+            print(f"WARN   {w}")
     print(f"written: {out} ({out.stat().st_size/1e6:.2f} MB)")
     return 0
+
+
+# warnings of the validator that touch a hard rule without breaking it (real person without a valid consent, a lived memory of an
+# adult present listed by a minor preset, a licensed character): `cof pack` prints them — « permissive, but it warns »
+_HARD_WARN = re.compile(r"real person|consent|listed in a minor preset|licensed|franchise", re.I)
 
 
 def cmd_draft(a):
@@ -416,7 +430,12 @@ def _import_card(a, src: Path, ages: dict):
         png = None
         if "spec" not in card:
             card = {"spec": "chara_card_v2", "spec_version": "2.0", "data": card}
-    from .platform_import import _purge_msg_arrays
+    from .platform_import import ImportStop, _purge_msg_arrays, minor_sexual_stop
+    try:                                                          # hard rule 1 before anything is written (1.2.3, matrix)
+        nm = str(((card.get("data") if isinstance(card.get("data"), dict) else card) or {}).get("name") or src.stem) if isinstance(card, dict) else src.stem
+        minor_sexual_stop(nm, card if isinstance(card, dict) else {}, age, bool(png is not None and a.keep_png))
+    except ImportStop as e:
+        print(f"STOP   {e}", file=sys.stderr); return e.code
     removed = _purge_msg_arrays(card) if isinstance(card, dict) else []   # a conversation never stays in a card, whatever its key (RFC 0006 § 3.1.2)
     dest = Path(a.out) if a.out else Path(src.stem)
     card_to_cof_dir(card, dest, png=png if a.keep_png else None, age=age, fictional=not a.real, language=a.lang or "en", removed=removed,
@@ -601,6 +620,7 @@ def _print_agent_withheld(done: dict) -> None:
     """What an agent / Hermes export kept back for safety (review 13 Nov.)."""
     if done.get("avatar_withheld") == "intimate":
         print("WARN   avatar not exported: an intimate or nude image (an intimate variant of the file refers to it)")
+    _print_lived_young(done)
     n = done.get("explicit_dropped")
     if n:
         why = {"minor": "a minor preset or one of unknown age: never (hard rule 1)",
@@ -608,6 +628,13 @@ def _print_agent_withheld(done: dict) -> None:
         print(f"WARN   left out: {_plural(n, 'explicit memory')} ({why})")
     if done.get("explicit_kept"):
         print(f"WARN   included on request: {_plural(done['explicit_kept'], 'explicit memory')} (their media never) — this export carries them: share it knowingly")
+
+
+def _print_lived_young(done: dict) -> None:
+    """A lived memory of an adult present, listed by a minor or unknown-age preset (files of 1.2.2 list it everywhere): never exported (1.2.3)."""
+    n = done.get("lived_young_dropped")
+    if n:
+        print(f"WARN   left out: {_plural(n, 'lived memory')} lived with an adult preset — this preset is under 18 or of unknown age: never (no flag includes them)")
 
 
 def _print_secrets(done: dict) -> None:
@@ -630,6 +657,7 @@ def _plural(n: int, what: str) -> str:
 def _print_card_info(info: dict) -> None:
     """What a card / png / charx export did with the psyche and the memories (H5-09), and the two warnings of « permissive,
     but it warns »: one line for what was left out (and the flag that includes it), one for what was included on request."""
+    _print_lived_young(info)
     if info.get("skeleton") == "identity":
         print("NOTE   the preset has no personality and no psyche: a card was built from the character alone — name, summary as description, greeting")
     elif info.get("skeleton"):
@@ -676,6 +704,21 @@ def _print_card_info(info: dict) -> None:
         print("WARN   included on request: " + "; ".join(forced) + " — this export carries them: share it knowingly")
 
 
+def _refuse_hard(rep: Report, out: Path, what: str, as_json: bool) -> bool:
+    """A folder that `extract` or `merge` just wrote and that breaks a hard rule (a minor with intimate content or nudity, a real
+    person without a valid consent) is removed: those rules are never overridable (1.2.3, tests/test_hard_rule_matrix.py)."""
+    from .convert import hard_rule_errors
+    hard = hard_rule_errors(rep.errors)
+    if not hard:
+        return False
+    shutil.rmtree(out, ignore_errors=True)
+    _print_report(rep, as_json)
+    rules = sorted({"hard rule 2 (real persons)" if re.search(r"real person|consent", e, re.I) else "hard rule 1 (minors)" for e in hard})
+    print(f"ERROR  {what} refused — {', '.join(rules)}: the result would break it ({hard[0]}); nothing written"
+          + (" (--all-audiences removes intimate content and nudity)" if what == "extract" and any("hard rule 1" in r for r in rules) else ""), file=sys.stderr)
+    return True
+
+
 def cmd_merge(a):
     dirs = []
     with tempfile.TemporaryDirectory(prefix="cof-merge-") as td:
@@ -687,6 +730,8 @@ def cmd_merge(a):
                 dirs.append(p)
         merge_dirs(dirs, Path(a.out))
     rep = Report(); validate_dir(Path(a.out), rep, recompute=True)
+    if _refuse_hard(rep, Path(a.out), "merge", a.json):
+        return 1
     Path(a.out, "manifest.json").write_text(json.dumps(json.loads(Path(a.out, "manifest.json").read_text("utf-8")) | {}, ensure_ascii=False, indent=2) + "\n", "utf-8")
     print(f"merged into: {a.out}")
     return _print_report(rep, a.json)
@@ -701,7 +746,7 @@ def _gists(a) -> dict | None:
     return gists
 
 
-def _add_node(a, what: str, add):
+def _add_node(a, what: str, add, verb: str = "added ", mirror: bool = False):
     """The shared write path of `memory add` and `psyche add`: a copy is edited, validated, and only then written back
     (a .cof is repacked, a folder is overwritten); `add(work)` returns the new node id."""
     from .selfdesc import write_self_description
@@ -727,10 +772,14 @@ def _add_node(a, what: str, add):
         if is_file:
             out = Path(a.out) if a.out else src
             pack(work, out)
-            print(f"added {vid} → {out}")
+            print(f"{verb}{vid} → {out}")
         else:
             shutil.copytree(work, src, dirs_exist_ok=True)
-            print(f"added {vid} in {src}")
+            if mirror:                                                # what the edit removed leaves the folder too (memory unlist)
+                for f in sorted(src.rglob("*"), key=lambda x: -len(x.parts)):
+                    if not (work / f.relative_to(src)).exists() and not f.is_symlink():
+                        f.rmdir() if f.is_dir() else f.unlink()
+            print(f"{verb}{vid} in {src}")
         for w in rep.warnings:
             print(f"WARN   {w}")
         return 0
@@ -752,8 +801,9 @@ def cmd_memory_add(a):
         added: list[str] = []
         def add_all(work):
             nonlocal added
+            where = _lived_where(work, a)
             added = import_agent_memories(work, folder, identity=a.identity, presets=a.preset, source=a.agent_source, lang=a.lang)
-            return ", ".join(added) if added else "(nothing new)"
+            return (", ".join(added) + where) if added else "(nothing new)"
         rc = _add_node(a, "Lived memories", add_all)
         if rc == 0:
             print(f"lived memories added: {len(added)} (personal, origin lived, tagged lived:<host>)")
@@ -765,10 +815,59 @@ def cmd_memory_add(a):
         return 2
     if a.age is not None and not (math.isfinite(a.age) and 0 <= a.age <= 200):
         print("ERROR  --age must be a number of years between 0 and 200", file=sys.stderr); return 2
-    return _add_node(a, "Memory", lambda work: memory_add(
+    return _add_node(a, "Memory", lambda work: (lambda where: memory_add(
         work, identity=a.identity, kind=a.kind, gists=gists, label=a.label, age=a.age, date=a.date, approx=a.approx, where=a.where,
         who=a.who, tags=a.tag, personal=a.personal, origin=a.origin, disclosure=a.disclosure, fidelity=a.fidelity, salience=a.salience,
-        media=[Path(x) for x in (a.media or [])], presets=a.preset, self_shown=a.self_shown, what=a.what))
+        media=[Path(x) for x in (a.media or [])], presets=a.preset, self_shown=a.self_shown, what=a.what) + where)(
+        _lived_where(work, a) if a.origin == "lived" else ""))
+
+
+def _lived_where(work: Path, a) -> str:
+    """Where a lived memory goes (1.2.3: only the preset it was lived in), said in the output; raises on a refused target."""
+    from .selfdesc import lived_memory_targets
+    m = json.loads((work / "manifest.json").read_text("utf-8"))
+    ids = m.get("identities") or {}
+    iid = a.identity or m.get("default_identity") or (next(iter(ids)) if ids else None)
+    targets, by_default = lived_memory_targets(m, iid, a.preset)
+    if not targets:
+        return ""
+    if by_default:
+        return f" (listed in preset {targets[0]}, the character's default preset: a lived memory is listed only where it was lived — --preset <id> to name another)"
+    return f" (listed in preset{'s' if len(targets) > 1 else ''} {', '.join(targets)})"
+
+
+def cmd_memory_unlist(a):
+    """`cof memory unlist`: the fix `cof validate` names for a lived memory listed by a young preset (1.2.3)."""
+    from .ops import _drop_memory_variants, unlist_lived_from_young, unlist_memory
+    if a.lived_young == bool(a.ids):
+        print("ERROR  give memory ids with --preset, or --lived-young", file=sys.stderr); return 2
+    if a.ids and not a.preset:
+        print("ERROR  --preset <id> names the preset to take them out of", file=sys.stderr); return 2
+    said: list[str] = []
+
+    def run(work):
+        if a.lived_young:
+            pairs = unlist_lived_from_young(work)
+        else:
+            from .memories import preset_memories
+            mp = work / "manifest.json"
+            m = json.loads(mp.read_text("utf-8"))
+            V = ((m.get("elements") or {}).get("memories") or {}).get("variants") or {}
+            pairs = []
+            for vid in a.ids:
+                if vid not in V:
+                    raise ValueError(f"unknown memory {vid!r}")
+                for pid in a.preset:
+                    if unlist_memory(m, vid, pid):
+                        pairs.append((pid, vid))
+            listed = {v for p in (m.get("presets") or {}) for v in preset_memories(m, p)}
+            gone = sorted({v for _, v in pairs} - listed)
+            if gone:
+                _drop_memory_variants(work, m, gone)
+            mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+        said.extend(f"{v} from {p}" for p, v in pairs)
+        return "unlisted " + (", ".join(said) or "nothing")
+    return _add_node(a, "Unlisting", run, verb="", mirror=True)
 
 
 def cmd_psyche_add(a):
@@ -877,6 +976,12 @@ def cmd_psyche_text(a):
         d = src if src.is_dir() else unpack(src, td)
         manifest = json.loads((d / "manifest.json").read_text("utf-8"))
         pid = a.preset or default_preset_id(manifest)
+        from .convert import export_hard_rules
+        hard = [h for h in export_hard_rules(manifest, pid, images=False) if not h.startswith("hard rule 1")]
+        if hard:                                                  # the text plays the person / rewrites the character (1.2.3, matrix)
+            for h in hard:
+                print(f"ERROR  {h}", file=sys.stderr)
+            return 3
         from .memories import load_nodes as load_memories
         text, stats = soul_section(manifest, load_nodes(d, manifest), pid, keep_personal=a.keep_personal, keep_dangerous=a.keep_dangerous, memory_nodes=load_memories(d, manifest), keep_secrets=getattr(a, "keep_secrets", False))
     if stats.get("secret"):
@@ -973,9 +1078,18 @@ def cmd_extract(a):
             extract_preset(d, Path(a.out), a.preset)
         for n in notes:
             print(f"WARN   {n}")
-        from .ops import strip_card_payloads_dir
+        from .ops import strip_card_payloads_dir, unlist_lived_from_young
         for n in strip_card_payloads_dir(Path(a.out)):
             print(f"WARN   {n}")
+        from .ops import unlist_explicit_from_minors
+        gone = unlist_explicit_from_minors(Path(a.out))           # hard rule 1, whatever the flags (1.2.3, matrix)
+        if gone:
+            print("WARN   hard rule 1: explicit memories unlisted from a preset under 18 or of unknown age: "
+                  + ", ".join(f"{v} from {p}" for p, v in gone) + " (never: no flag keeps them)")
+        young = unlist_lived_from_young(Path(a.out))              # hard rule 1, whatever the flags (1.2.3)
+        if young:
+            print("WARN   lived memories lived with an adult preset, unlisted from a preset under 18 or of unknown age: "
+                  + ", ".join(f"{v} from {p}" for p, v in young) + " (never: no flag keeps them)")
         if not getattr(a, "keep_personal", False):           # RFC 0002 § 5.7: personal memories never travel unasked; RFC 0004 § 3 ter: personal psyche nodes likewise
             from .ops import drop_personal_memories
             from .psyche import drop_personal_nodes
@@ -995,6 +1109,8 @@ def cmd_extract(a):
             print(f"--no-risk: psyche nodes removed: {', '.join(gone) or 'none'} (inappropriate and dangerous, with the contradictions that lost a side); tags.content updated")
     _refresh_auto_tags(Path(a.out))
     rep = Report(); validate_dir(Path(a.out), rep, recompute=True)
+    if _refuse_hard(rep, Path(a.out), "extract", a.json):
+        return 1
     what = 'tags ' + '+'.join(a.tag) if a.tag else ('character ' + a.identity if getattr(a, "identity", None) else 'preset ' + a.preset)
     print(f"{what} extracted to: {a.out}")
     return _print_report(rep, a.json)
@@ -1050,6 +1166,23 @@ def main(argv=None) -> int:
             stream.reconfigure(encoding="utf-8", errors="replace")
         except Exception:
             pass
+    ap = build_parser()
+    a = ap.parse_args(argv)
+    try:
+        return a.fn(a)
+    except (ContainerError, ValueError) as e:                    # ValueError covers JSONDecodeError
+        print(f"ERROR  {e}", file=sys.stderr)
+        return 1
+    except zipfile.BadZipFile as e:
+        print(f"ERROR  not a .cof archive: {e}", file=sys.stderr)
+        return 1
+    except OSError as e:
+        print(f"ERROR  {e.strerror or e}: {e.filename or ''}".rstrip(": "), file=sys.stderr)
+        return 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """The `cof` argument parser (tests enumerate its subcommands and export formats: tests/test_hard_rule_matrix.py)."""
     ap = argparse.ArgumentParser(prog="cof", description="COF — Character Open File tooling")
     ap.add_argument("--version", action="version", version=f"cof-cli {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1072,6 +1205,10 @@ def main(argv=None) -> int:
     ma.add_argument("--disclosure", choices=["open", "guarded", "secret"], default="open"); ma.add_argument("--fidelity", choices=["vivid", "clear", "faded", "fragment"], default="clear"); ma.add_argument("--salience", type=int)
     ma.add_argument("--media", action="append", help="image / audio / video / short text file; repeat"); ma.add_argument("--preset", action="append", help="preset(s) that may recall it (default: the character's presets)")
     ma.add_argument("-o", "--out", help="output .cof (default: in place)"); ma.set_defaults(fn=cmd_memory_add)
+    mu = ms.add_parser("unlist", help="take memories out of a preset's list (the node stays for the other presets; removed whole when no preset lists it any more); --lived-young: every lived memory of an adult present that a preset under 18 or of unknown age lists (what `cof validate` warns about)")
+    mu.add_argument("src", help=".cof file or character folder"); mu.add_argument("ids", nargs="*", metavar="ID", help="memory ids (with --preset)")
+    mu.add_argument("--preset", action="append", help="the preset(s) to take them out of; repeat"); mu.add_argument("--lived-young", action="store_true", help="instead of ids: every lived memory a young preset must never see")
+    mu.add_argument("-o", "--out", help="output .cof (default: in place)"); mu.set_defaults(fn=cmd_memory_unlist)
     s = sub.add_parser("psyche", help="psyche (RFC 0004): `psyche add` appends a lived node (the write path of COF.md); `psyche propose` turns a personality into candidate nodes to review; `psyche text` renders the nodes as text")
     ps_ = s.add_subparsers(dest="pcmd", required=True)
     pa = ps_.add_parser("add", help="append one psyche node"); pa.add_argument("src", help=".cof file or character folder")
@@ -1162,19 +1299,7 @@ def main(argv=None) -> int:
     s = sub.add_parser("migrate", help="folder v0.2 … v0.5 → v1.0; --psyche converts the 1.0 lists (goals, fears, values, behaviours) into psyche nodes (1.2)"); s.add_argument("dir"); s.add_argument("--psyche", action="store_true", help="write psyche nodes from psyche.json goals / fears / values and the card's cof.goals / cof.fears / cof.behavior (the lists stay); idempotent"); s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_migrate)
     s = sub.add_parser("merge", help="merge several .cof files/folders (same name, nickname, fictional status and morphology class ⇒ same identity, otherwise multiple identities)"); s.add_argument("sources", nargs="+"); s.add_argument("-o", "--out", required=True); s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_merge)
     s = sub.add_parser("extract", help="extract a preset, a character (--identity), or the presets carrying one or more tags (intersection), into a lighter COF folder"); s.add_argument("src"); g = s.add_mutually_exclusive_group(required=True); g.add_argument("--preset"); g.add_argument("--identity", help="one character: all its presets, elements, files and rights"); g.add_argument("--tag", action="append", help="repeatable: --tag english --tag age-12"); s.add_argument("-o", "--out", required=True); s.add_argument("--json", action="store_true"); s.add_argument("--all-audiences", "--no-intimate", dest="no_intimate", action="store_true", help="all-audiences slice: drop intimate / nude variants and the media of explicit memories (gist kept), explicit memories without media whole; allowSexualUsage = false, nudity and sexual dropped from tags.content"); s.add_argument("--keep-personal", action="store_true", help="keep `visibility: personal` memories and psyche nodes (a user's data; dropped by default)"); s.add_argument("--no-risk", action="store_true", help="risk purge (RFC 0004 § 3 septies): drop psyche nodes of risk `inappropriate` and `dangerous` (and the contradictions that lose a side); separate from --all-audiences"); s.set_defaults(fn=cmd_extract)
-
-    a = ap.parse_args(argv)
-    try:
-        return a.fn(a)
-    except (ContainerError, ValueError) as e:                    # ValueError covers JSONDecodeError
-        print(f"ERROR  {e}", file=sys.stderr)
-        return 1
-    except zipfile.BadZipFile as e:
-        print(f"ERROR  not a .cof archive: {e}", file=sys.stderr)
-        return 1
-    except OSError as e:
-        print(f"ERROR  {e.strerror or e}: {e.filename or ''}".rstrip(": "), file=sys.stderr)
-        return 1
+    return ap
 
 
 if __name__ == "__main__":
