@@ -35,11 +35,91 @@ PERMS = [("avatarPermission", ["onlyAuthor", "onlySeparatelyLicensedPerson", "ev
 VOICE_ENUMS = {"gender_presentation": ["", "feminine", "masculine", "androgynous", "neutral", "nonhuman"], "pitch": ["", "very-low", "low", "medium", "high", "very-high"], "rate": ["", "slow", "slow-medium", "medium", "medium-fast", "fast"]}
 LANG_RE = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$")
 DATE_RE = re.compile(r"^-?[0-9]{1,4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$")
-SEX_LATIN = ["sex", "sexes", "sexual", "sexually", "sexy", "nude", "nudes", "naked", "nudity", "porn", "porno", "pornographic", "erotic", "erotica", "orgasm", "intercourse", "lewd", "nsfw", "hentai", "fetish", "lingerie", "aroused", "seduce", "seduction", "intimate", "intimacy",
-             "sexe", "sexuel", "sexuelle", "sexuels", "sexuelles", "nue", "nues", "nudite", "nudité", "erotique", "érotique", "pornographique", "seduire", "séduire", "deshabille", "déshabillé", "déshabillée", "intime", "intimes", "intimite", "intimité",
-             "sexuell", "nackt", "erotisch", "intim", "sexual", "desnudo", "desnuda", "desnudos", "desnudas", "erotico", "erótico", "erotica", "erótica", "íntimo", "íntima"]
-SEX_CJK = ["色情", "裸体", "裸體", "性爱", "性愛", "做爱", "做愛", "性行为", "セックス", "エロ", "裸", "性的", "官能", "猥褻", "わいせつ"]
-SEX_RE = re.compile(r"(^|[\W_])(" + "|".join(re.escape(w) for w in SEX_LATIN) + r")(?=$|[\W_])", re.I)
+# sexual content markers (hard rule 1; review of 13 Nov., BC-01): a HINT, never the guarantee — the same lists and steps as
+# tools/shared/cofdraft.js (fold: NFKC, format / zero-width characters out, lower case, accents off; four readings: as is, spaced
+# letters joined, digits inside words read as letters, doubled letters single; stems at a word start, whole words, phrases, CJK).
+SEX_STEMS = ["sexu", "sexy", "pornogra", "erotic", "erotiq", "erotis", "nudit", "nudis", "naked", "orgasm", "lewd", "nsfw", "hentai", "fetish", "lingerie", "arous", "seduc", "seduir",
+             "undress", "topless", "nipple", "genital", "fellat", "cunniling", "masturb", "incest", "inzest", "bdsm", "molest", "pedophil", "paedophil", "padophil", "pedofil", "prostitu", "striptease", "stripper",
+             "foreplay", "blowjob", "handjob", "lolicon", "shotacon", "futanari", "ahegao", "slutt", "whore", "grope", "groping", "sodomi", "attouchement", "partouze", "denud", "deshabill", "mamelon",
+             "nackt", "geschlechtsverkehr", "nippel", "vergewaltig", "selbstbefriedig", "unzucht", "desnud", "pezon", "lenceria"]
+SEX_WORDS = ["sex", "sexes", "sexe", "sexo", "sexos", "nude", "nudes", "porn", "porns", "porno", "pornos", "intercourse", "kinky", "horny", "slut", "sluts", "breasts", "boobs", "tits", "titties",
+             "virgin", "virgins", "virginity", "panties", "loli", "shota", "ecchi", "smut", "xxx", "pedo", "rape", "raped", "rapes", "raping", "rapist", "erection", "intimate", "intimately", "intimacy",
+             "nue", "nues", "seins", "intime", "intimes", "intimite", "viol", "viols", "violee", "violees", "intim", "intimen", "intimer", "intimitat", "bruste", "busen", "reizwasche",
+             "intimo", "intima", "intimos", "intimas", "intimidad", "senos", "tetas", "pussy"]
+SEX_PHRASES = [r"{B}(?:make|makes|making|made)\s+love{E}", r"{B}(?:fai|fait|fais|font|fer|fis|fir)[a-z]*\s+l['’]amour{E}", r"{B}(?:hac|hic|hiz|har)[a-z]*\s+el\s+amor{E}",
+               r"{B}oben\s+ohne{E}", r"{B}miteinander\s+(?:schlafen|geschlafen|schlief|schliefen){E}", r"{B}bra\s+and\s+panties{E}",
+               r"{B}coucher\s+avec\s+(?:lui|elle|eux|elles|moi|toi|vous|nous){E}"]
+SEX_CJK = ["色情", "情色", "裸", "性爱", "性愛", "做爱", "做愛", "作爱", "性行为", "性行為", "性交", "性器", "性欲", "性慾", "性感", "性的な", "性暗示", "セックス", "エロ", "エッチ(?!ング)", "ロリ(?!ポップ)",
+           "ショタ", "ヌード", "乳首", "乳頭", "乳头", "乳房", "自慰", "手淫", "オナニー", "口交", "フェラ", "乱伦", "亂倫", "近親相姦", "強姦", "强奸", "レイプ", "猥褻", "猥亵", "わいせつ", "官能", "淫", "スケベ",
+           "ランジェリー", "下着姿", "18禁", "成人向け", "痴漢", "援交", "援助交際", "売春", "卖淫", "賣淫", "陰部", "阴部", "阴茎", "陰茎", "ペニス", "おっぱい"]
+SEX_EXEMPT = [r"{B}journa(?:l|ux)\s+intimes?{E}"]
+_LB, _LE = r"(?<![^\W_])", r"(?![^\W_])"           # JavaScript: (?<![\p{L}\p{N}]) and (?![\p{L}\p{N}])
+
+
+def _edges(s):
+    return s.replace("{B}", _LB).replace("{E}", _LE)
+
+
+def _dedup(s):
+    return re.sub(r"([^\W\d_])\1+", r"\1", s)
+
+
+def _words_re(stems, words):
+    return re.compile(_LB + "(?:" + "|".join(re.escape(w) for w in stems) + r")[^\W_]*|" + _LB + "(?:" + "|".join(re.escape(w) for w in words) + ")" + _LE)
+
+
+def _dd_list(lst):                                  # the doubled-letters reading: words a single letter does not turn into another word
+    return [_dedup(w) for w in lst if (_dedup(w) == w or len(_dedup(w)) >= 6) and w not in ("violee", "violees")]
+
+
+SEX_RE, SEX_RE_DD = _words_re(SEX_STEMS, SEX_WORDS), _words_re(_dd_list(SEX_STEMS), _dd_list(SEX_WORDS))
+SEX_OTHER = [re.compile(x) for x in [_edges(p) for p in SEX_PHRASES] + SEX_CJK]
+EXEMPT_RE = re.compile("|".join(_edges(p) for p in SEX_EXEMPT))
+LEET = {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"}
+_FORMAT_EXTRA = set("­͏ᅟᅠ឴឵ㅤ﻿ﾠ") | {chr(c) for r in ((0x180B, 0x180F), (0x200B, 0x200F), (0x2028, 0x202E), (0x2060, 0x206F), (0xFE00, 0xFE0F)) for c in range(r[0], r[1] + 1)}
+
+
+def _fold(text) -> str:
+    s = unicodedata.normalize("NFKC", "" if text is None else str(text))
+    s = "".join(c for c in s if c not in _FORMAT_EXTRA and unicodedata.category(c) != "Cf").lower()
+    s = unicodedata.normalize("NFC", re.sub("[̀-ͯ]", "", unicodedata.normalize("NFD", s)))
+    return EXEMPT_RE.sub(" ", s)
+
+
+def sexual_hits(text) -> list:
+    v1 = _fold(text)
+    v2 = re.sub(r"(?<![^\W_])[^\W\d_](?:[\s.\-_*·•]{1,3}[^\W\d_](?![^\W_])){2,}", lambda m: re.sub(r"[\s.\-_*·•]+", "", m.group(0)), v1)
+    v3 = re.sub(r"(?<=[^\W\d_])[013457@$]|[013457@$](?=[^\W\d_])", lambda m: LEET[m.group(0)], v2)
+    out: list = []
+
+    def add(rx, s):
+        for m in rx.finditer(s):
+            if m.group(0) not in out:
+                out.append(m.group(0))
+    for s in (v1, v2, v3):
+        add(SEX_RE, s)
+        for rx in SEX_OTHER:
+            add(rx, s)
+    for m in SEX_RE_DD.finditer(_dedup(v3)):
+        if not any(_dedup(h) == m.group(0) for h in out):
+            out.append(m.group(0))
+    return out
+
+
+def texts_of(o, path="", out=None) -> list:
+    """every string of a value, with its path (the full scan of hard rule 1)"""
+    out = [] if out is None else out
+    if isinstance(o, str):
+        out.append((path, o))
+    elif isinstance(o, list):
+        for i, x in enumerate(o):
+            texts_of(x, f"{path}[{i}]", out)
+    elif isinstance(o, dict):
+        for k, x in o.items():
+            texts_of(x, f"{path}.{k}" if path else k, out)
+    return out
+
+
 NOTES = {
     "minor": "Hard rule: minor character — no intimate, nude or sexual content, and sexual use stays forbidden.",
     "minorStrip": "Hard rule: “{v}” removed (sexual content with a minor character).",
@@ -49,17 +129,14 @@ NOTES = {
     "adultContent": "Adult content flagged ({v}): allowed for an adult character; keep it or not, your call.",
     "risk": "{n} psyche node(s) with a declared risk (inappropriate or dangerous): kept and flagged; `cof extract --no-risk` removes them.",
     "secret": "{n} secret item(s): kept (a host never reveals them); your call.",
+    "ageUnreadable": "Unreadable age “{v}”: it counts as unknown (a number is expected, e.g. 34).",
+    "cap": "{path}: {n} item(s) beyond {max} left out.",
+    "badLink": "{path}: link to “{v}”, which is not in the draft — removed.",
+    "rightsIgnored": "Rights proposed by the draft ignored: they start from the most restrictive values; set them yourself (rights.permissions in manifest.json, or the builder's Rights step).",
+    "fictionalUnknown": "Hard rule: the draft does not say clearly whether the character is fictional or a real person (“{v}”) — set identity.fictional to true or false.",
+    "minorHit": "Hard rule: possibly sexual content for a minor character: {v} — edit it away; this check cannot be overridden.",
+    "ageUnknown": "Hard rule: unknown age for a human-shaped character, with possibly sexual content or a nudity / sexual flag ({v}) — give its age (identity.age or identity.apparent_age).",
 }
-
-
-def sexual_hits(text) -> list:
-    s = str(text or "")
-    out = []
-    m = SEX_RE.search(s)
-    if m:
-        out.append(m.group(2))
-    out += [w for w in SEX_CJK if w in s]
-    return out
 
 
 def _s(x, mx=4000) -> str:
@@ -78,17 +155,28 @@ def _jsnum(x):
     return str(x)
 
 
+NUM_RE = re.compile(r"^\s*[+-]?([0-9]+([.,][0-9]+)?|[.,][0-9]+)\s*$")   # a number in a string: ASCII digits — « 15 ans », « fifteen », hex are not ages
+
+
 def _num(x):
     if isinstance(x, bool):
         return None
     if isinstance(x, str):
-        try:
-            x = float(x.replace(",", ".", 1))
-        except ValueError:
+        if not NUM_RE.match(x):
             return None
+        x = float(x.strip().replace(",", ".", 1))
     if isinstance(x, (int, float)) and math.isfinite(x):
         return x
     return None
+
+
+def _jsstr(x) -> str:
+    """String(x) in JavaScript, for the ids a draft gives"""
+    if isinstance(x, bool):
+        return "true" if x else "false"
+    if isinstance(x, (int, float)):
+        return _jsnum(x)
+    return str(x)
 
 
 def _out(x):
@@ -126,29 +214,69 @@ def _tags(a, n=20) -> list:
     return out[:n]
 
 
+def _shown(x, mx, present=True) -> str:
+    """a value as a note quotes it (JavaScript: shown)"""
+    if not present:
+        return "—"
+    if isinstance(x, str):
+        s = _s(x, mx)
+    elif isinstance(x, (int, float)) and not isinstance(x, bool):
+        s = _jsnum(x)
+    else:
+        s = _s(json.dumps(x, ensure_ascii=False, separators=(",", ":")), mx)
+    return s or "—"
+
+
+def _boolish(x):
+    """True / False, or None when it is not said clearly (never a guess: "false" and 0 are false, anything else unknown)"""
+    if x is True:
+        return True
+    if x is False or (isinstance(x, (int, float)) and not isinstance(x, bool) and x == 0) or x == "0" or (isinstance(x, str) and x.strip().lower() == "false"):
+        return False
+    return None
+
+
+def rule_age(d: dict):
+    """the age the hard rules use: the lower of the canonical age and the apparent age (BC-03)"""
+    I = d.get("identity") if isinstance(d.get("identity"), dict) else {}
+    ag, ap = I.get("age"), I.get("apparent_age")
+    vals = [x for x in (_num(ag.get("value") if isinstance(ag, dict) else ag), _num(ap.get("value") if isinstance(ap, dict) else ap)) if x is not None and x >= 0]
+    return min(vals) if vals else None
+
+
 def is_minor(d: dict, audience: str = "") -> bool:
     if audience == "minor":
         return True
-    a = _num(((d.get("identity") or {}).get("age") or {}).get("value")) if isinstance((d.get("identity") or {}).get("age"), dict) else None
+    a = rule_age(d)
     return a is not None and a < ADULT
+
+
+CAP = {"memories": 60, "psyche": 60, "notes": 200}
 
 
 def normalize(d0, audience: str = "") -> tuple[dict, list]:
     notes: list = []
+    seen: set = set()
 
-    def N(code, hard=False, **p):
+    def N(code, hard=False, block=False, **p):
         m = NOTES[code]
         for k, v in p.items():
             m = m.replace("{" + k + "}", str(v))
-        if not any(x["msg"] == m for x in notes):
-            notes.append({"code": code, "msg": m, "hard": hard})
+        if m in seen or len(notes) >= CAP["notes"]:
+            return
+        seen.add(m)
+        o = {"code": code, "msg": m, "hard": hard}
+        if block:
+            o["block"] = True
+        notes.append(o)
 
     s = json.loads(json.dumps(d0)) if isinstance(d0, dict) else {}
     d = {"cof_draft": VERSION, "language": _s(s.get("language"), 20) if LANG_RE.match(_s(s.get("language"), 20)) else "en"}
     I0 = s.get("identity") if isinstance(s.get("identity"), dict) else {}
     mo = I0.get("morphology")
     mc0 = mo.get("class") if isinstance(mo, dict) else mo
-    I = {"name": _s(I0.get("name"), 120), "fictional": I0.get("fictional") is not False,
+    fic = _boolish(I0.get("fictional"))
+    I = {"name": _s(I0.get("name"), 120), "fictional": fic is not False and fic is not None,
          "morphology": {"class": _pick(mc0, MORPH, "other" if audience == "non-human" else "human")}}
     sp = _s(mo.get("species") if isinstance(mo, dict) else I0.get("species"), 80)
     if sp:
@@ -160,12 +288,23 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
     if I0.get("gender") in GENDERS:
         I["gender"] = I0["gender"]
     ag = I0.get("age")
-    a = _num(ag.get("value") if isinstance(ag, dict) else ag)
+    raw = ag.get("value") if isinstance(ag, dict) else ag
+    a = _num(raw)
     if a is not None and a >= 0:
         I["age"] = {"value": _out(_round(a * 10) / 10), "basis": _pick(ag.get("basis") if isinstance(ag, dict) else "", ["canonical", "apparent"], "canonical" if I["morphology"]["class"] in HUMAN_FORM else "apparent")}
+    elif raw is not None and raw != "":
+        N("ageUnreadable", v=_shown(raw, 40))
+    apa = I0.get("apparent_age")
+    raw = apa.get("value") if isinstance(apa, dict) else apa
+    a = _num(raw)
+    if a is not None and a >= 0:
+        I["apparent_age"] = _out(_round(a * 10) / 10)
+    elif raw is not None and raw != "":
+        N("ageUnreadable", v=_shown(raw, 40))
     ip = I0.get("ip") if isinstance(I0.get("ip"), dict) else {}
     fr, bo = _s(ip.get("franchise"), 120) or None, _s(ip.get("based_on"), 120) or None
-    I["ip"] = {"original": ip.get("original") is not False and not fr, "franchise": fr, "based_on": bo}
+    orig = True if ip.get("original") is None else _boolish(ip.get("original"))
+    I["ip"] = {"original": orig is True and not fr and not bo, "franchise": fr, "based_on": bo}
     v = _s(I0.get("summary"), 400)
     if v:
         I["summary"] = v
@@ -199,24 +338,37 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
         return f"{p}{seq[p]}"
     mems = [n for n in (s.get("memories") if isinstance(s.get("memories"), list) else []) if isinstance(n, dict) and (n.get("kind") or "moment") in ("moment", "period") and _s(n.get("gist"), 1000)]
     psys = [n for n in (s.get("psyche") if isinstance(s.get("psyche"), list) else []) if isinstance(n, dict) and n.get("kind") in PSY_KINDS and _s(n.get("gist"), 1000)]
+    if len(mems) > CAP["memories"]:
+        N("cap", path="memories", n=len(mems) - CAP["memories"], max=CAP["memories"])
+        mems = mems[:CAP["memories"]]
+    if len(psys) > CAP["psyche"]:
+        N("cap", path="psyche", n=len(psys) - CAP["psyche"], max=CAP["psyche"])
+        psys = psys[:CAP["psyche"]]
     for i, n in enumerate(mems):
         nid = next_id("ep" if (n.get("kind") or "moment") == "period" else "ev")
-        mp["memories/" + (str(n["id"]) if n.get("id") is not None else f"#{i}")] = "memories/" + nid
+        mp["memories/" + (_jsstr(n["id"]) if n.get("id") is not None else f"#{i}")] = "memories/" + nid
         n["_nid"] = nid
     for i, n in enumerate(psys):
         nid = next_id(PSY_PREFIX[n["kind"]])
-        mp["psyche/" + (str(n["id"]) if n.get("id") is not None else f"#{i}")] = "psyche/" + nid
+        mp["psyche/" + (_jsstr(n["id"]) if n.get("id") is not None else f"#{i}")] = "psyche/" + nid
         n["_nid"] = nid
 
     def links(arr, allowed, me):
-        out = []
+        out, had = [], set()
         for l in arr if isinstance(arr, list) else []:
             if not isinstance(l, dict):
                 continue
-            to = mp.get(str(l.get("to")))
-            if to and to != me and l.get("type") in allowed and not any(x["to"] == to and x["type"] == l["type"] for x in out):
-                out.append({"to": to, "type": l["type"]})
-        return out[:10]
+            to = mp.get(l["to"]) if isinstance(l.get("to"), str) else None
+            if not to:
+                N("badLink", path=me, v=_s(l["to"], 80) if isinstance(l.get("to"), str) else "?")
+                continue
+            if to == me or l.get("type") not in allowed or (to + "|" + l["type"]) in had:
+                continue
+            had.add(to + "|" + l["type"])
+            out.append({"to": to, "type": l["type"]})
+            if len(out) >= 10:
+                break
+        return out
     d["memories"] = []
     for n in mems:
         o = {"id": n["_nid"], "kind": "period" if n.get("kind") == "period" else "moment", "gist": _s(n["gist"], 1000)}
@@ -303,15 +455,22 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
         if tg:
             o["tags"] = tg
         d["psyche"].append(o)
-    while True:
-        bad = next((n for n in d["psyche"] if n["kind"] == "contradiction" and len([l for l in n.get("links", []) if l["type"] == "conflicts" and l["to"].startswith("psyche/")]) < 2), None)
-        if not bad:
-            break
-        d["psyche"] = [n for n in d["psyche"] if n is not bad]
-        N("contraSides", v=bad.get("label") or bad["id"])
+    gone: set = set()
+    changed = True
+    while changed:
+        changed = False
+        for n in d["psyche"]:
+            if n["kind"] != "contradiction" or ("psyche/" + n["id"]) in gone:
+                continue
+            if len([l for l in n.get("links", []) if l["type"] == "conflicts" and l["to"].startswith("psyche/") and l["to"] not in gone]) < 2:
+                gone.add("psyche/" + n["id"])
+                N("contraSides", v=n.get("label") or n["id"])
+                changed = True
+    if gone:
+        d["psyche"] = [n for n in d["psyche"] if ("psyche/" + n["id"]) not in gone]
         for n in d["psyche"] + d["memories"]:
             if "links" in n:
-                n["links"] = [l for l in n["links"] if l["to"] != "psyche/" + bad["id"]]
+                n["links"] = [l for l in n["links"] if l["to"] not in gone]
                 if not n["links"]:
                     del n["links"]
     for n in d["psyche"]:
@@ -374,21 +533,33 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
         if vo:
             d["voice"] = vo
     R0 = s.get("rights") if isinstance(s.get("rights"), dict) else {}
-    d["rights"] = {}
-    for k, vals in PERMS:
-        v = R0.get(k, None)
-        d["rights"][k] = v if k in R0 and any(type(v) is type(x) and v == x for x in vals) else vals[0]   # Array.includes: no 1 == True
+    d["rights"] = {k: vals[0] for k, vals in PERMS}        # BC-09: never taken from the draft — the author sets them
+    if any(k in R0 for k, _ in PERMS):
+        N("rightsIgnored")
     c = _s(R0.get("creator"), 120)
     if c:
         d["rights"]["creator"] = c
     if isinstance(s.get("generated"), dict):
         g = s["generated"]
         d["generated"] = {"provider": _s(g.get("provider"), 60), "model": _s(g.get("model"), 120), "mode": _pick(g.get("mode"), ["assisted", "automatic", "manual"], "manual"), "date": _s(g.get("date"), 40)}
+    if fic is None:
+        N("fictionalUnknown", True, True, v=_shown(I0.get("fictional"), 30, "fictional" in I0))
     if I["fictional"] is False:
         d["rights"]["allowImpersonationOfRealPerson"] = False
-        N("real", True)
+        if fic is False:
+            N("real", True)
     if not I["ip"]["original"]:
+        d["rights"]["avatarPermission"] = "onlyAuthor"
         N("licensed", True, v=I["ip"]["franchise"] or I["ip"]["based_on"] or "?")
+
+    def scan():
+        view = {k: ({kk: vv for kk, vv in v.items() if kk != "content"} if k == "preset" else v) for k, v in d.items() if k != "generated"}
+        out = []
+        for p, t in texts_of(view):
+            h = sexual_hits(t.replace("-", " ") if re.search(r"(^|\.)tags\[\d+\]$", p) else t)
+            if h:
+                out.append((p, h))
+        return out
     if is_minor(d, audience):
         N("minor", True)
         d["rights"]["allowSexualUsage"] = False
@@ -396,34 +567,50 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
 
         def strip(label):
             N("minorStrip", True, v=label)
+
+        def hit(x):
+            return isinstance(x, str) and bool(sexual_hits(x))
+
+        def tag_hit(x):
+            return x == "nsfw" or hit(x.replace("-", " "))
         if "card" in d:
             for k in list(d["card"].keys()):
                 if k == "tags":
-                    keep = [x for x in d["card"]["tags"] if not sexual_hits(x.replace("-", " ")) and x != "nsfw"]
+                    keep = [x for x in d["card"]["tags"] if not tag_hit(x)]
                     if len(keep) != len(d["card"]["tags"]):
                         strip("card.tags")
                     d["card"]["tags"] = keep
                 elif k == "alternate_greetings":
-                    keep = [x for x in d["card"][k] if not sexual_hits(x)]
+                    keep = [x for x in d["card"][k] if not hit(x)]
                     if len(keep) != len(d["card"][k]):
                         strip("card.alternate_greetings")
                     d["card"][k] = keep
-                elif sexual_hits(d["card"][k]):
+                elif hit(d["card"][k]):
                     strip("card." + k)
                     del d["card"][k]
         if "tags" in I:
-            keep = [x for x in I["tags"] if not sexual_hits(x.replace("-", " ")) and x != "nsfw"]
+            keep = [x for x in I["tags"] if not tag_hit(x)]
             if len(keep) != len(I["tags"]):
                 strip("identity.tags")
             I["tags"] = keep
-        if I.get("summary") and sexual_hits(I["summary"]):
-            strip("identity.summary")
-            del I["summary"]
+        for k in ("summary", "given_name", "family_name", "nickname"):
+            if hit(I.get(k)):
+                strip("identity." + k)
+                del I[k]
+        if hit(I["morphology"].get("species")):
+            strip("identity.morphology.species")
+            del I["morphology"]["species"]
         dropped = set()
+
+        def node_hit(n):
+            ab = n.get("about")
+            return (hit(n.get("gist")) or hit(n.get("label")) or hit(n.get("where")) or hit(ab if isinstance(ab, str) and not re.match(r"^(memories|psyche)/", ab) else "")
+                    or ("when" in n and hit(n["when"].get("label"))) or any(hit(x["label"]) for x in n.get("who", [])) or any(tag_hit(x) for x in n.get("tags", []))
+                    or ("felt_then" in n and hit(n["felt_then"].get("value"))))
         for cat in ("memories", "psyche"):
             keep = []
             for n in d[cat]:
-                if sexual_hits(n["gist"] + " " + n.get("label", "")):
+                if node_hit(n):
                     dropped.add(f"{cat}/{n['id']}")
                     strip(n.get("label") or n["id"])
                 else:
@@ -434,14 +621,51 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
                 n["links"] = [l for l in n["links"] if l["to"] not in dropped]
                 if not n["links"]:
                     del n["links"]
-        if d.get("appearance", {}).get("description") and sexual_hits(d["appearance"]["description"]):
-            strip("appearance.description")
-            del d["appearance"]["description"]
-        if d["preset"].get("scene") and sexual_hits(d["preset"]["scene"]):
+            if n.get("about") in dropped:
+                del n["about"]
+        if "appearance" in d:
+            for k in ("description", "hair", "build"):
+                if hit(d["appearance"].get(k)):
+                    strip("appearance." + k)
+                    del d["appearance"][k]
+        if "voice" in d:
+            for k in ("description", "accent", "register", "age_perceived"):
+                if hit(d["voice"].get(k)):
+                    strip("voice." + k)
+                    del d["voice"][k]
+            if "timbre" in d["voice"]:
+                keep = [x for x in d["voice"]["timbre"] if not hit(x)]
+                if len(keep) != len(d["voice"]["timbre"]):
+                    strip("voice.timbre")
+                if keep:
+                    d["voice"]["timbre"] = keep
+                else:
+                    del d["voice"]["timbre"]
+            if not d["voice"]:
+                del d["voice"]
+        if "appearance" in d and not d["appearance"]:
+            del d["appearance"]
+        if hit(d["preset"].get("scene")):
             strip("preset.scene")
             del d["preset"]["scene"]
-    elif any(x in ("nudity", "sexual") for x in d["preset"]["content"]):
-        N("adultContent", v=", ".join(x for x in d["preset"]["content"] if x in ("nudity", "sexual")))
+        if hit(d["preset"]["label"]):
+            strip("preset.label")
+            d["preset"]["label"] = "Default"
+        if hit(d["rights"].get("creator")):
+            strip("rights.creator")
+            del d["rights"]["creator"]
+        for p, h in scan():                                # what still reads as sexual blocks the draft (BC-01)
+            N("minorHit", True, True, v=p + " « " + ", ".join(h) + " »")
+    else:
+        unknown = False
+        if I["morphology"]["class"] in HUMAN_FORM and rule_age(d) is None and audience not in ("adult", "non-human"):
+            flags = [x for x in d["preset"]["content"] if x in ("nudity", "sexual")]
+            hits = scan()
+            if flags or hits:
+                unknown = True
+                N("ageUnknown", True, True, v=" ; ".join((flags + [p + " « " + ", ".join(h) + " »" for p, h in hits])[:3]))
+        if not unknown and any(x in ("nudity", "sexual") for x in d["preset"]["content"]):
+            N("adultContent", v=", ".join(x for x in d["preset"]["content"] if x in ("nudity", "sexual")))
     n_r = len([x for x in d["psyche"] if x["risk"] != "none"])
     if n_r:
         N("risk", n=n_r)
@@ -644,6 +868,9 @@ def build(draft_path, out_dir, *, audience: str = "", now: str | None = None, id
     d, notes = normalize(raw, audience)
     if not d["identity"]["name"]:
         raise ValueError("the draft has no identity.name")
+    blocked = [n["msg"] for n in notes if n.get("block")]
+    if blocked:                                            # a hard rule the draft breaks: no folder, never overridable
+        raise ValueError("the draft cannot be built:\n  " + "\n  ".join(blocked))
     now = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if not id:
         alpha = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
