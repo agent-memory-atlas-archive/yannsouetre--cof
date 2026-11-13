@@ -1286,7 +1286,7 @@ async function replyTurn(text) {
   } finally {
     if (ep === P.epoch) {
       P.busy = false; P.abort = null; P.busyText = null;
-      renderMsgs(); updateButtons(); saveSession(); renderIllu(currentSecretCount());
+      renderMsgs(); updateButtons(); saveSession(); renderIllu(currentSecretCount()); renderModelState();
       $("#inp").focus();
     }
   }

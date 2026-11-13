@@ -424,6 +424,84 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
   }
   ok("BC-10: the file from the builder clears #from-builder (window.history no longer shadowed); a reload or a tab without the builder says so at once");
 
+  // ==== owner's review of 13 Nov. (1): nobody said a model was needed ===================================================
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });   // no demo chosen, nothing stored
+    const pg = await ctx.newPage(); pg.on("pageerror", e => errors.push(e.message)); pg.on("dialog", d => { dialogs.push(d.message()); d.dismiss(); });
+    await pg.goto(URL_);
+    await pg.waitForSelector("#dlgSetup.on", { timeout: 3000 });
+    assert.strictEqual(await pg.textContent("#suT"), "Pour converser, il faut un modèle");
+    assert.ok(!(await pg.$$eval("#suChips .chip", c => c.map(x => x.dataset.p))).includes("mock"), "the demonstration is its own button, not a provider chip");
+    assert.ok(/mécaniques/.test(await pg.textContent("#dlgSetup .demobox")), "the demonstration is described as mechanical replies");
+    assert.ok(await pg.$eval("#btnSuGo", b => b.disabled), "« Converser » waits for a test that worked");
+    await pg.click("#btnSuTest"); assert.ok(/Collez d'abord la clé/.test(await pg.textContent("#suState")));
+    await pg.evaluate(() => { window.__tests = 0; COFAI._fetch = async (url, init) => { window.__tests++; return { ok: true, status: 200, text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: "OK" }] } }] }) }; }; });
+    await pg.fill("#suKey", "AIzaTEST-not-a-real-key-0001"); await pg.click("#btnSuTest");
+    await pg.waitForFunction(() => /fonctionne/.test(document.querySelector("#suState").textContent));
+    assert.strictEqual(await pg.evaluate(() => window.__tests), 1, "one tiny real call");
+    assert.ok(!(await pg.$eval("#btnSuGo", b => b.disabled))); await pg.click("#btnSuGo");
+    assert.ok(!(await pg.isVisible("#dlgSetup"))); assert.ok(/^Google Gemini · gemini-2\.5-flash$/.test(await pg.textContent("#modelState")), await pg.textContent("#modelState"));
+    await pg.reload(); await pg.waitForTimeout(400);
+    assert.ok(!(await pg.isVisible("#dlgSetup")), "a model set and its last test worked: no dialog on the next opening");
+    // a timeout said in the conversation with « Réessayer », then the retry works
+    await open(pg, CLARA);
+    await pg.evaluate(() => { window.__player.P.ps.timeout = 1; COFAI._fetch = () => new Promise(() => { }); });
+    await say(pg, "Bonjour Clara");
+    const err = await pg.$eval(".m.err", e => ({ code: e.dataset.code, text: e.textContent, retry: !!e.querySelector("[data-retry]"), set: !!e.querySelector("[data-open-settings]") }));
+    assert.ok(err.code === "timeout" && /Pas de réponse du fournisseur après 1 s/.test(err.text) && err.retry && err.set, JSON.stringify(err));
+    await pg.evaluate(() => { COFAI._fetch = async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: "Me revoilà." }] } }] }) }); });
+    await pg.click("[data-retry]"); await pg.waitForFunction(() => !window.__player.P.busy && document.querySelectorAll(".m.err").length === 0);
+    assert.strictEqual(await pg.evaluate(() => window.__player.P.msgs.filter(x => x.role === "user").length), 1, "the turn is asked again, not doubled");
+    assert.ok((await pg.textContent("#msgs")).includes("Me revoilà."));
+    // a refused key: said at once, with the way to the settings
+    await pg.evaluate(() => { COFAI._fetch = async () => ({ ok: false, status: 401, text: async () => JSON.stringify({ error: { message: "API_KEY_INVALID" } }) }); });
+    await say(pg, "Encore ?");
+    assert.ok(/La clé a été refusée/.test(await pg.textContent(".m.err")) && await pg.isVisible(".m.err [data-open-settings]"));
+    assert.ok(/non testé/.test(await pg.textContent("#modelState")), "a refused key clears the test: the header says so");
+    await pg.screenshot({ path: path.join(WORK, "hunt-review-timeout-fr.png") });
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR", colorScheme: "dark" });
+    const pg = await ctx.newPage(); pg.on("pageerror", e => errors.push(e.message));
+    await pg.goto(URL_); await pg.waitForSelector("#dlgSetup.on", { timeout: 3000 });
+    assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "setup dialog: no horizontal scroll at 390 px");
+    await pg.click("#btnSuDemo");
+    assert.ok(!(await pg.isVisible("#dlgSetup")));
+    assert.ok(await pg.$eval("#modelState", b => b.classList.contains("demo") && /Démonstration/.test(b.textContent)), "the demonstration, in a warning colour, next to ⚙");
+    await open(pg, CLARA); await say(pg, "Bonjour"); await say(pg, "Encore");
+    assert.strictEqual(await pg.$$eval("#demoNote", x => x.length), 1, "one line per conversation");
+    assert.ok(/pas de vraies réponses/.test(await pg.textContent("#demoNote")) && await pg.isVisible("#demoNote [data-open-settings]"));
+    assert.ok(await pg.evaluate(() => { const m = [...document.querySelectorAll("#msgs > .m")]; const i = m.findIndex(x => x.id === "demoNote"); return m[i + 1] && m[i + 1].classList.contains("cl"); }), "said before the first reply");
+    await pg.reload(); await pg.waitForTimeout(400);
+    assert.ok(!(await pg.isVisible("#dlgSetup")), "the demonstration chosen in this tab: not asked again on reload");
+    await ctx.close();
+  }
+  ok("review (1): setup dialog first without a model (test, Converser, not asked again), demonstration in the header and its one-line note, timeout with « Réessayer », a refused key with the settings");
+
+  // ==== owner's review of 13 Nov. (4): the explorer opens the player, which inherits the AI settings ====================
+  {
+    const ctx = await browser.newContext({ locale: "fr-FR" });
+    const v = await ctx.newPage(); v.on("pageerror", e => errors.push(e.message));
+    await v.goto(URL_.replace(/player\/$/, "viewer/"));
+    assert.ok(await v.$eval("#btnPlayer", b => b.hidden), "no file, no button");
+    await v.evaluate(() => { sessionStorage.setItem("cof-ai-session", JSON.stringify({ v: 2, keys: { gemini: "AIzaINHERITED-0001", openai: "sk-other-provider-key-0001" } }));
+      localStorage.setItem("cof-ai-settings", JSON.stringify({ v: 2, provider: "gemini", temperature: 0.8, remember: false, providers: {} })); });
+    await v.click("#btnClara"); await v.waitForFunction(() => !document.getElementById("btnPlayer").hidden);
+    assert.strictEqual((await v.textContent("#btnPlayer")).trim(), "▶ Ouvrir dans le player");
+    const [c] = await Promise.all([ctx.waitForEvent("page"), v.click("#btnPlayer")]); c.on("pageerror", e => errors.push(e.message));
+    await c.waitForFunction(() => window.__player && window.__player.P.cof, null, { timeout: 30000 });
+    assert.strictEqual(await c.textContent("#charName"), "Clara Mercier");
+    assert.strictEqual(await c.evaluate(() => location.hash), "", "#from-explorer cleared");
+    assert.ok(!(await c.isVisible("#dlgSetup")), "settings inherited from the explorer: no setup dialog");
+    assert.strictEqual(await c.textContent("#modelState"), "Google Gemini · gemini-2.5-flash");
+    assert.deepStrictEqual(await c.evaluate(() => JSON.parse(sessionStorage.getItem("cof-ai-session")).keys), { gemini: "AIzaINHERITED-0001" }, "only the key in use follows (BC-07)");
+    const emb = await ctx.newPage(); await emb.goto(URL_.replace(/player\/$/, "viewer/") + "?embed=graph");
+    assert.ok(await emb.$eval("#btnPlayer", b => b.hidden), "never in the builder's frame");
+    await ctx.close();
+  }
+  ok("review (4): the explorer's « ▶ Ouvrir dans le player » hands the file over (same handshake as the builder) and the player inherits the AI settings");
+
   // ---- PA-24: long unbroken names at 390 px ------------------------------------------------------------------------
   for (const scheme of ["light", "dark"]) {
     const ph = await newPage({ width: 390, height: 844 }, scheme);
