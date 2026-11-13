@@ -113,6 +113,9 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .expopt{margin:8px 0}.expopt .hint{margin:4px 0 0}.resit{display:block;width:100%;text-align:left;margin:4px 0;white-space:normal;overflow-wrap:anywhere}
 .pmark{display:inline-flex;align-items:center;color:var(--mint);flex:none}.pmark svg{width:20px;height:20px}
 .main.folded #sideBody,.main.folded .side .sub{display:none}
+.main.folded #sideTitle,.main.folded #modeNote,.main.folded .modebar label{display:none}   /* the folded panel is a slim rail: « Déplier » and the mode selector only (owner's reviewer, 13 Nov.) */
+.main.folded .side-head{justify-content:flex-end}.main.folded .side-head>div{display:none}.main.folded .modebar{flex-direction:column;align-items:stretch}.main.folded .modebar select{width:100%}
+body.immersive .msgs .mm{display:none}   /* Immersif: the memory images already shown in the conversation are hidden; they come back in Transparent */
 .notice{border-radius:10px;padding:8px 12px;font-size:13px;margin:0 0 6px;overflow-wrap:anywhere;border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));background:color-mix(in srgb,var(--warn) 8%,var(--panel))}
 .notice.ok{border-color:color-mix(in srgb,var(--ok) 40%,var(--line));background:color-mix(in srgb,var(--ok) 8%,var(--panel))}
 .notice.public{font-weight:600;border-width:2px;border-color:var(--warn);position:sticky;top:0;z-index:2}
@@ -190,6 +193,14 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
  .tools .btn{flex:1 1 auto}
  .m{max-width:96%}
  .dbox{padding:16px 14px}
+}
+@media (max-width:600px){   /* UX-19: at 390 px the header is about a third of its former height */
+ header.bar-top{padding:6px 10px;gap:6px 8px;row-gap:6px}
+ .bar-top .who .ph,.bar-top .phwrap .ph{width:34px;height:34px;font-size:15px}
+ .bar-top #charSub,.bar-top .pmark{display:none}
+ .bar-top .pre label{display:none}.bar-top .pre select{max-width:44vw;padding:3px 6px;font-size:13px}
+ .bar-top .tools{gap:4px;flex-wrap:wrap}
+ .bar-top .tools .btn,.bar-top .tools .mstate,.bar-top .themebtn,.bar-top #selLang{padding:3px 8px;font-size:12px;min-height:0;flex:0 0 auto;line-height:1.3}
 }
 </style>
 </head>
@@ -2124,7 +2135,7 @@ const I18N = { en: {
   "dupMember": "duplicate member in the archive",
   "colonSep": ": ",
   // </ux-13nov>
-  demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", agelessAdult: "adult (age not stated)", ageYears: "{n}", fictional: "fictional", minorTag: "minor", kitTag: "stand-in image", kitTitle: "Stand-in image from the COF kit (CC0): this character has no picture of its own.", 
+  demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", revUp: "the view grows stronger: strength {from} → {to} (+{d} out of 100)", revDown: "the view weakens: strength {from} → {to} (−{d} out of 100)", revSame: "same strength ({from} out of 100), new wording", agelessAdult: "adult (age not stated)", ageYears: "{n}", fictional: "fictional", minorTag: "minor", kitTag: "stand-in image", kitTitle: "Stand-in image from the COF kit (CC0): this character has no picture of its own.", 
   tagline: "Talk with a character file", character: "Character", presetLbl: "Preset", open: "Open a .cof", settings: "⚙ Settings", saveLived: "Save what was lived",
   dark: "🌙 Dark", light: "☀️ Light", send: "Send", stop: "Stop", illustrate: "Illustrate", exportMd: "Export (.md)", restart: "Start over", fold: "Fold", unfold: "Unfold",
   footer: "COF Player — part of the Character Open File project. Your conversation stays in this browser tab; messages go only to the provider you choose.",
@@ -2221,7 +2232,7 @@ const I18N = { en: {
   "dupMember": "membre en double dans l'archive",
   "colonSep": " : ",
   // </ux-13nov>
-  demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", agelessAdult: "adulte (âge non précisé)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
+  demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", revUp: "le point de vue se renforce : force {from} → {to} (+{d} sur 100)", revDown: "le point de vue s'affaiblit : force {from} → {to} (−{d} sur 100)", revSame: "même force ({from} sur 100), nouvelle formulation", agelessAdult: "adulte (âge non précisé)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
   tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Réglages", saveLived: "Enregistrer le vécu",
   dark: "🌙 Sombre", light: "☀️ Clair", send: "Envoyer", stop: "Arrêter", illustrate: "Illustrer", exportMd: "Exporter (.md)", restart: "Recommencer", fold: "Replier", unfold: "Déplier",
   footer: "COF Player — un outil du projet Character Open File. La conversation reste dans cet onglet ; les messages ne partent que chez le fournisseur que vous choisissez.",
@@ -2318,7 +2329,7 @@ const I18N = { en: {
   "dupMember": "doppeltes Mitglied im Archiv",
   "colonSep": ": ",
   // </ux-13nov>
-  demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", agelessAdult: "erwachsen (Alter nicht angegeben)", ageYears: "{n} Jahre", fictional: "fiktive Figur", minorTag: "minderjährig", kitTag: "Platzhalterbild", kitTitle: "Platzhalterbild aus dem COF-Kit (CC0): diese Figur hat kein eigenes Bild.", 
+  demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", revUp: "die Sicht wird stärker: Stärke {from} → {to} (+{d} von 100)", revDown: "die Sicht wird schwächer: Stärke {from} → {to} (−{d} von 100)", revSame: "gleiche Stärke ({from} von 100), neue Formulierung", agelessAdult: "erwachsen (Alter nicht angegeben)", ageYears: "{n} Jahre", fictional: "fiktive Figur", minorTag: "minderjährig", kitTag: "Platzhalterbild", kitTitle: "Platzhalterbild aus dem COF-Kit (CC0): diese Figur hat kein eigenes Bild.", 
   tagline: "Mit einer Figurendatei sprechen", character: "Figur", presetLbl: "Preset", open: ".cof öffnen", settings: "⚙ Einstellungen", saveLived: "Erlebtes speichern",
   dark: "🌙 Dunkel", light: "☀️ Hell", send: "Senden", stop: "Stopp", illustrate: "Illustrieren", exportMd: "Exportieren (.md)", restart: "Neu beginnen", fold: "Einklappen", unfold: "Ausklappen",
   footer: "COF Player — Teil des Projekts Character Open File. Das Gespräch bleibt in diesem Tab; Nachrichten gehen nur an den Anbieter Ihrer Wahl.", builderLink: "Builder", explorerLink: "Explorer",
@@ -2406,7 +2417,7 @@ const I18N = { en: {
   "dupMember": "miembro duplicado en el archivo",
   "colonSep": ": ",
   // </ux-13nov>
-  demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", agelessAdult: "adulto (edad no indicada)", ageYears: "{n} años", fictional: "personaje ficticio", minorTag: "menor", kitTag: "imagen provisional", kitTitle: "Imagen provisional del kit COF (CC0): este personaje no tiene imagen propia.", 
+  demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", revUp: "el punto de vista se refuerza: fuerza {from} → {to} (+{d} sobre 100)", revDown: "el punto de vista se debilita: fuerza {from} → {to} (−{d} sobre 100)", revSame: "misma fuerza ({from} sobre 100), nueva formulación", agelessAdult: "adulto (edad no indicada)", ageYears: "{n} años", fictional: "personaje ficticio", minorTag: "menor", kitTag: "imagen provisional", kitTitle: "Imagen provisional del kit COF (CC0): este personaje no tiene imagen propia.", 
   tagline: "Conversar con un archivo de personaje", character: "Personaje", presetLbl: "Preset", open: "Abrir un .cof", settings: "⚙ Ajustes", saveLived: "Guardar lo vivido",
   dark: "🌙 Oscuro", light: "☀️ Claro", send: "Enviar", stop: "Detener", illustrate: "Ilustrar", exportMd: "Exportar (.md)", restart: "Empezar de nuevo", fold: "Plegar", unfold: "Desplegar",
   footer: "COF Player — parte del proyecto Character Open File. La conversación se queda en esta pestaña; los mensajes solo van al proveedor que elijas.", builderLink: "Builder", explorerLink: "Explorador",
@@ -2494,7 +2505,7 @@ const I18N = { en: {
   "dupMember": "归档中有重复成员",
   "colonSep": "：",
   // </ux-13nov>
-  demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", agelessAdult: "成年（未注明年龄）", ageYears: "{n} 岁", fictional: "虚构角色", minorTag: "未成年", kitTag: "占位图", kitTitle: "来自 COF 素材包的占位图（CC0）：此角色没有自己的图片。", 
+  demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", revUp: "这一看法增强：强度 {from} → {to}（+{d}，满分 100）", revDown: "这一看法减弱：强度 {from} → {to}（−{d}，满分 100）", revSame: "强度不变（{from}/100），措辞更新", agelessAdult: "成年（未注明年龄）", ageYears: "{n} 岁", fictional: "虚构角色", minorTag: "未成年", kitTag: "占位图", kitTitle: "来自 COF 素材包的占位图（CC0）：此角色没有自己的图片。", 
   tagline: "与角色文件对话", character: "角色", presetLbl: "预设", open: "打开 .cof", settings: "⚙ 设置", saveLived: "保存经历",
   dark: "🌙 深色", light: "☀️ 浅色", send: "发送", stop: "停止", illustrate: "生成插图", exportMd: "导出 (.md)", restart: "重新开始", fold: "收起", unfold: "展开",
   footer: "COF Player — Character Open File 项目的一部分。对话只保存在此标签页中；消息只发送给你选择的服务商。", builderLink: "Builder", explorerLink: "浏览器",
@@ -2582,7 +2593,7 @@ const I18N = { en: {
   "dupMember": "アーカイブに重複したメンバーがあります",
   "colonSep": "：",
   // </ux-13nov>
-  demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", agelessAdult: "成人（年齢未記載）", ageYears: "{n} 歳", fictional: "架空のキャラクター", minorTag: "未成年", kitTag: "仮の画像", kitTitle: "COF キットの仮の画像（CC0）：このキャラクターには自分の画像がありません。", 
+  demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", revUp: "見方が強まります：強さ {from} → {to}（+{d}／100）", revDown: "見方が弱まります：強さ {from} → {to}（−{d}／100）", revSame: "強さは同じ（{from}／100）、表現を更新", agelessAdult: "成人（年齢未記載）", ageYears: "{n} 歳", fictional: "架空のキャラクター", minorTag: "未成年", kitTag: "仮の画像", kitTitle: "COF キットの仮の画像（CC0）：このキャラクターには自分の画像がありません。", 
   tagline: "キャラクターファイルと話す", character: "キャラクター", presetLbl: "プリセット", open: ".cof を開く", settings: "⚙ 設定", saveLived: "体験を保存",
   dark: "🌙 ダーク", light: "☀️ ライト", send: "送信", stop: "停止", illustrate: "挿絵を作る", exportMd: "書き出し (.md)", restart: "最初から", fold: "たたむ", unfold: "ひらく",
   footer: "COF Player — Character Open File プロジェクトの一部。会話はこのタブの中にだけ残り、メッセージはあなたが選んだプロバイダーにだけ送られます。", builderLink: "Builder", explorerLink: "エクスプローラー",
@@ -4001,7 +4012,8 @@ async function illustrate() {
     if (ep !== P.epoch) return;
     P.msgs.push({ role: "image", src: `data:${img.mime};base64,${img.base64}`, alt: moment, caption: t("illuCaption", { model: img.model || "" }) });
   } catch (e) { if (ep !== P.epoch) return; P.msgs.push(errMsg(e)); }
-  finally { if (ep === P.epoch) { P.busy = false; P.busyText = null; P.abort = null; renderMsgs(); updateButtons(); saveSession(); } }
+  finally { if (ep === P.epoch) { P.busy = false; P.busyText = null; P.abort = null; renderMsgs(); updateButtons(); saveSession();
+    const last = [...document.querySelectorAll("#msgs .m")].pop(); if (last && last.scrollIntoView) last.scrollIntoView({ block: "center", behavior: "smooth" }); } }   /* UX-19: the result is in view, on a phone too */
 }
 
 /* ================================================================ memories with their media (owner's review of 13 Nov.)
@@ -4620,7 +4632,7 @@ function normaliseProposals(j, nodes, memIds, pidArg) {
     const core = (node.n.stability || "settled") === "core";
     const delta = Math.round(Math.min(20, Math.max(-20, Number(x.strength_delta) || 0)));
     const g = x.gist.trim().slice(0, 1000);
-    out.push({ type: core ? "comment" : "revision", of: x.of, label: String(node.v.label || x.of), gist: g, gist0: g, primary: primaryLang(pid), gistPrimary: typeof x.gist_primary === "string" ? x.gist_primary.trim().slice(0, 1000) : "", lang, delta, on: false, kind: node.v.kind });
+    out.push({ type: core ? "comment" : "revision", of: x.of, label: String(node.v.label || x.of), gist: g, gist0: g, primary: primaryLang(pid), gistPrimary: typeof x.gist_primary === "string" ? x.gist_primary.trim().slice(0, 1000) : "", lang, delta, st0: Number.isInteger(node.n.strength) ? node.n.strength : (Number.isInteger(node.v.strength) ? node.v.strength : 50), on: false, kind: node.v.kind });
   }
   return out;
 }
@@ -4636,7 +4648,7 @@ function renderLived(list) {
       ${x.dup ? `<span>${esc(t("dup"))}</span>` : x.sensitive ? `<span>${esc(t("sensitive"))}</span>` : ""}</div></div></div>`;
     return `<div class="mem rev" data-i="${i}"><input type="checkbox" ${x.on ? "checked" : ""} aria-label="${esc(t("ariaKeep", { n: i + 1 }))}"><div>${x.pid && P.group ? `<span class="tag k who">${esc(speakerName(x.pid))}</span> ` : ""}<b style="font-size:13.5px">${esc(t("revision", { label: labelOne("psyche", x.of, x.label) }))}</b>
       <textarea aria-label="${esc(t("ariaRev", { n: i + 1 }))}">${esc(x.gist)}</textarea>
-      <div class="meta"><span class="tag p">${esc(t("c_personal"))}</span><span class="tag">${esc(t("c_lived"))}</span>${x.type === "revision" ? `<span>${esc(x.delta > 0 ? "+" + x.delta : String(x.delta))}</span>` : ""}</div>
+      <div class="meta"><span class="tag p">${esc(t("c_personal"))}</span><span class="tag">${esc(t("c_lived"))}</span>${x.type === "revision" ? `<span class="rdelta">${esc(t(x.delta > 0 ? "revUp" : x.delta < 0 ? "revDown" : "revSame", { from: x.st0, to: Math.min(100, Math.max(0, x.st0 + x.delta)), d: Math.abs(x.delta) }))}</span>` : ""}</div>
       <p class="hint" style="margin:6px 0 0">${esc(x.type === "comment" ? t("commentNote") : t("revNote"))}</p></div></div>`;
   }).join("");
   box.querySelectorAll(".mem").forEach(el => {
@@ -5042,6 +5054,7 @@ function paintMode() {
   for (const id of ["#selMode", "#setMode"]) $(id).value = cur;
   $("#modeNote").textContent = note; $("#setModeNote").textContent = note; $("#setMemMedia").value = P.ps.memMedia;
   P.ps.mode = cur; if (!isPhone()) P.ps.fold = $("#main").classList.contains("folded"); savePs();
+  document.body.classList.toggle("immersive", cur === "immersive");
 }
 function applyMode(mode) {
   if (mode !== "transparent" && mode !== "immersive") { paintMode(); return; }

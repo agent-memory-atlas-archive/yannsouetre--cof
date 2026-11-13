@@ -100,9 +100,27 @@ const server = http.createServer((q, r) => {
     ok("explorer: ageless + a face of 15 shows age 15 (the lowest wins)");
     await ctx.close();
   }
+  // the owner's reviewer (13 Nov.), B5–B7: the folded rail, Immersif hides the memory images shown, the revision change in words
+  {
+    const pg = await newPage("fr-FR"); await open(pg, F.ageless);
+    await pg.evaluate(() => { document.querySelector("#msgs").insertAdjacentHTML("beforeend", '<div class="m cl"><div class="mm"><figure class="mmf">x</figure></div></div>'); });
+    await pg.selectOption("#selMode", "immersive"); await pg.waitForTimeout(300);
+    const r = await pg.evaluate(() => { const vis = el => !!el && getComputedStyle(el).display !== "none" && el.offsetParent !== null;
+      return { folded: document.querySelector("#main").classList.contains("folded"), fold: vis(document.querySelector("#btnFold")), mode: vis(document.querySelector("#selMode")),
+        title: vis(document.querySelector("#sideTitle")), label: vis(document.querySelector(".modebar label")), mm: vis(document.querySelector("#msgs .mm")) }; });
+    assert.ok(r.folded && r.fold && r.mode && !r.title && !r.label && !r.mm, JSON.stringify(r));
+    ok("Immersif: the folded panel is a rail (Déplier and the mode selector only); memory images shown in the conversation are hidden");
+    await pg.selectOption("#selMode", "transparent"); await pg.waitForTimeout(300);
+    assert.ok(await pg.evaluate(() => getComputedStyle(document.querySelector("#msgs .mm")).display !== "none"));
+    ok("Transparent: they come back");
+    await pg.context().close();
+  }
   const js = fs.readFileSync(path.join(ROOT, "tools", "player", "player.js"), "utf8");
   const got = (js.match(/agelessAdult: "[^"]+"/g) || []).map(x => x.slice(15, -1));
   assert.ok(got.length === 6 && new Set(got).size === 6, got.join(" | "));
+  const rev = (js.match(/revDown: "[^"]+"/g) || []);
+  assert.ok(rev.length === 6 && rev.every(x => /\{from\}.*\{to\}/.test(x)), rev.join(" | "));
+  ok("« Intégrer en souvenir »: a revision's change is said in words (strength from → to), six languages");
   ok("the label in six languages: " + got.join(" | "));
   assert.deepStrictEqual(errors, []);
   ok("no page errors");
