@@ -146,6 +146,8 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 .mem.rev{border-style:dashed;border-color:var(--offer)}
 .mem.sens{border-color:color-mix(in srgb,var(--warn) 50%,var(--line))}
 .rules{background:color-mix(in srgb,var(--warn) 8%,var(--panel));border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));border-radius:12px;padding:10px 14px;font-size:13px;margin-top:10px}
+.lsum{border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 7%,var(--panel));border-radius:12px;padding:10px 14px;font-size:13.5px;margin-top:10px;overflow-wrap:anywhere}
+.lsum b{display:block;margin-bottom:4px}.lsum ul{margin:0;padding-left:18px}.lsum li{margin:3px 0}.lsum p{margin:0}.lsum .warnli{color:var(--warn);font-weight:600}
 .rules b{display:block;margin-bottom:4px}.rules ul{margin:0;padding-left:18px}.rules li{margin:3px 0}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;justify-content:flex-end}
 .dbox .btns{position:sticky;bottom:-20px;background:var(--panel);padding:10px 0 4px;border-top:1px solid var(--line)}
@@ -278,6 +280,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <p class="hint" style="margin:0 0 6px" data-t="livedSub">Proposals drawn from this conversation. Untick, correct: only what is ticked goes into the file.</p>
   <div id="livedList"></div>
   <p class="hint" id="livedDest"></p>
+  <div class="lsum" id="livedSum" role="status"></div>
   <div class="rules"><b data-t="rulesTitle">What the player guarantees</b><ul>
     <li data-t="rule1">The file is built and downloaded in this browser; nothing is sent anywhere.</li>
     <li data-t="rule2">Every member of the original file is copied byte for byte; only new nodes and the manifest change.</li>
@@ -2563,6 +2566,49 @@ Object.assign(I18N.ja, {
   do_timeout: "もう一度試すか、設定で待ち時間を延ばしてください。", do_unsupported: "設定で別のモデルを選んでください。",
   fromExplorer: "エクスプローラーからのファイルを待っています…", fromExplorerLost: "このファイルはエクスプローラーから来ました。エクスプローラーから開き直すか、.cof を開いてください。",
 });
+/* owner's review of 13 Nov. (5) — decision C: « Save what was lived » says, before writing, what it adds and what it does not write */
+Object.assign(I18N.en, {
+  sumTitle: "Before saving", sumAdd: "Will be added to the preset {preset}: {m} lived memory(ies) and {r} psyche revision(s).", sumAddWho: "{name} (preset {preset}): {m} lived memory(ies), {r} psyche revision(s).",
+  sumPersonal: "{m} personal memory(ies) and {p} personal psyche node(s) will be included (a user's data): the file you get holds your personal data — do not share it as is.",
+  sumExplicit: "They will be marked “explicit” (explicit content was on during this conversation).",
+  sumNot: "Not written: the text of the conversation itself, the character's secrets, the unticked proposals, the illustrations, your key and your settings.",
+  sumNone: "Nothing is ticked: nothing will be written.", downloadOk: "Confirm and download the .cof ({n})",
+});
+Object.assign(I18N.fr, {
+  sumTitle: "Avant d'enregistrer", sumAdd: "Seront ajoutés au preset {preset} : {m} souvenir(s) vécu(s) et {r} révision(s) de psyché.", sumAddWho: "{name} (preset {preset}) : {m} souvenir(s) vécu(s), {r} révision(s) de psyché.",
+  sumPersonal: "{m} souvenir(s) et {p} nœud(s) de psyché personnels seront inclus (données d'un utilisateur) : le fichier obtenu contient vos données personnelles — ne le partagez pas tel quel.",
+  sumExplicit: "Ils seront marqués « explicites » (le contenu explicite était activé pendant cette conversation).",
+  sumNot: "Ne sont pas écrits : le texte de la conversation lui-même, les secrets du personnage, les propositions décochées, les illustrations, votre clé et vos réglages.",
+  sumNone: "Rien n'est coché : rien ne sera écrit.", downloadOk: "Confirmer et télécharger le .cof ({n})",
+});
+Object.assign(I18N.de, {
+  sumTitle: "Vor dem Speichern", sumAdd: "Werden dem Preset {preset} hinzugefügt: {m} erlebte Erinnerung(en) und {r} Psyche-Revision(en).", sumAddWho: "{name} (Preset {preset}): {m} erlebte Erinnerung(en), {r} Psyche-Revision(en).",
+  sumPersonal: "{m} persönliche Erinnerung(en) und {p} persönliche(r) Psyche-Knoten werden aufgenommen (Daten eines Nutzers): Die erhaltene Datei enthält Ihre persönlichen Daten — teilen Sie sie nicht so, wie sie ist.",
+  sumExplicit: "Sie werden als „explizit“ markiert (explizite Inhalte waren während dieses Gesprächs eingeschaltet).",
+  sumNot: "Nicht geschrieben: der Text des Gesprächs selbst, die Geheimnisse der Figur, die abgewählten Vorschläge, die Illustrationen, Ihr Schlüssel und Ihre Einstellungen.",
+  sumNone: "Nichts ist angehakt: nichts wird geschrieben.", downloadOk: "Bestätigen und .cof herunterladen ({n})",
+});
+Object.assign(I18N.es, {
+  sumTitle: "Antes de guardar", sumAdd: "Se añadirán al preset {preset}: {m} recuerdo(s) vivido(s) y {r} revisión(es) de psique.", sumAddWho: "{name} (preset {preset}): {m} recuerdo(s) vivido(s), {r} revisión(es) de psique.",
+  sumPersonal: "{m} recuerdo(s) y {p} nodo(s) de psique personales se incluirán (datos de un usuario): el archivo obtenido contiene tus datos personales; no lo compartas tal cual.",
+  sumExplicit: "Se marcarán como «explícitos» (el contenido explícito estaba activado durante esta conversación).",
+  sumNot: "No se escribe: el texto de la conversación en sí, los secretos del personaje, las propuestas desmarcadas, las ilustraciones, tu clave y tus ajustes.",
+  sumNone: "No hay nada marcado: no se escribirá nada.", downloadOk: "Confirmar y descargar el .cof ({n})",
+});
+Object.assign(I18N.zh, {
+  sumTitle: "保存之前", sumAdd: "将添加到预设 {preset}：{m} 段亲历记忆和 {r} 处心理修订。", sumAddWho: "{name}（预设 {preset}）：{m} 段亲历记忆，{r} 处心理修订。",
+  sumPersonal: "{m} 段个人记忆和 {p} 个个人心理节点将被包含（用户数据）：生成的文件含有你的个人数据——请不要原样分享。",
+  sumExplicit: "它们将被标记为「露骨」（本次对话期间开启了露骨内容）。",
+  sumNot: "不会写入：对话文本本身、角色的秘密、未勾选的提议、插图、你的密钥和设置。",
+  sumNone: "没有勾选任何内容：不会写入任何东西。", downloadOk: "确认并下载 .cof（{n}）",
+});
+Object.assign(I18N.ja, {
+  sumTitle: "保存の前に", sumAdd: "プリセット {preset} に追加されます：体験した記憶 {m} 件と心理の改訂 {r} 件。", sumAddWho: "{name}（プリセット {preset}）：体験した記憶 {m} 件、心理の改訂 {r} 件。",
+  sumPersonal: "個人的な記憶 {m} 件と個人的な心理ノード {p} 件を含めます（ユーザーのデータ）：できあがるファイルにはあなたの個人データが入ります——そのまま共有しないでください。",
+  sumExplicit: "これらは「露骨」と記されます（この会話中に露骨な内容がオンでした）。",
+  sumNot: "書き込まれないもの：会話の本文そのもの、キャラクターの秘密、チェックを外した提案、イラスト、あなたのキーと設定。",
+  sumNone: "何もチェックされていません：何も書き込まれません。", downloadOk: "確認して .cof をダウンロード（{n}）",
+});
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
@@ -3578,9 +3624,23 @@ function renderLived(list) {
   updateDownload(list);
 }
 function livedFileName() { return `${slug(identityView(P.pid).name || M().name)}-lived-${todayISO()}.cof`; }
+function livedSummary(list) {                         // decision C: what will be added, the personal-data warning, what is not written
+  const on = list.filter(x => x.on && x.gist.trim());
+  if (!on.length) return `<b>${esc(t("sumTitle"))}</b><p>${esc(t("sumNone"))}</p>`;
+  const by = new Map();
+  for (const x of on) { const pid = x.pid || P.pid; const o = by.get(pid) || { m: 0, r: 0 }; if (x.type === "memory") o.m++; else o.r++; by.set(pid, o); }
+  const lines = [];
+  const plabel = pid => (M().presets[pid] || {}).label || pid;
+  if (by.size === 1 && !P.group) { const [pid, o] = [...by][0]; lines.push(t("sumAdd", { preset: plabel(pid), m: o.m, r: o.r })); }
+  else for (const [pid, o] of by) lines.push(t("sumAddWho", { name: identityView(pid).name || pid, preset: plabel(pid), m: o.m, r: o.r }));
+  const m = on.filter(x => x.type === "memory").length, p = on.length - m;
+  const explicit = P.explicitOn && on.some(x => x.type === "memory" && livedExplicit(x.pid || P.pid));
+  return `<b>${esc(t("sumTitle"))}</b><ul>${lines.map(l => `<li>${esc(l)}</li>`).join("")}<li class="warnli">${esc(t("sumPersonal", { m, p }))}</li>${explicit ? `<li>${esc(t("sumExplicit"))}</li>` : ""}<li>${esc(t("sumNot"))}</li></ul>`;
+}
 function updateDownload(list) {
   const n = list.filter(x => x.on && x.gist.trim()).length;
-  const b = $("#btnDownload"); b.textContent = t("download", { n }); b.disabled = n === 0;
+  const b = $("#btnDownload"); b.textContent = t("downloadOk", { n }); b.disabled = n === 0;
+  $("#livedSum").innerHTML = livedSummary(list);
   $("#livedDest").textContent = t("dest", { file: livedFileName() });
   $("#rule6").textContent = t("rule6", { preset: (M().presets[P.pid] || {}).label || P.pid });
   b.onclick = async () => {
@@ -3601,6 +3661,9 @@ async function openLived() {
   finally { P.livedBusy = false; updateButtons(); }
 }
 
+function livedExplicit(pid) {                        // the explicit choice was on, for an adult preset whose author allows it, never in a scene with a minor
+  return !!(P.explicitOn && gateFor(pid).allowSexual && !(P.group && P.group.minorScene));
+}
 /* ---- the augmented .cof: the original archive, untouched members copied byte for byte, new members appended */
 function nextId(variants, prefix, cat) {             // a free id: not a variant, and no member of the archive under elements/<cat>/<id>/ (PA-19)
   let n = 0; const re = new RegExp("^" + prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(\\d+)$");
@@ -3633,7 +3696,7 @@ async function writeLived(items) {
   // a lived node is listed only in the preset it was lived in (PA-11): the presets that inherit that list through `extends` keep the
   // list they had (pinned below), so a node lived on an adult preset never reaches a minor one
   const before = {}; for (const pid of Object.keys(m.presets || {})) { const sl = SI.resolvePresetSlots(m, pid); before[pid] = { memories: [...(sl.memories || [])], psyche: [...(sl.psyche || [])] }; }
-  const explicit = !!(P.explicitOn && P.gate.allowSexual), lifeAge = SI.presetLifeAge(m, pid0);
+  const explicit = livedExplicit(pid0), lifeAge = SI.presetLifeAge(m, pid0);
   let hasMem = false, hasPsy = false, hasExplicit = false;
   for (const x of items) {
     const lang = x.lang;

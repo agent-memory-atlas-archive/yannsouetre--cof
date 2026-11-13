@@ -146,6 +146,8 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 .mem.rev{border-style:dashed;border-color:var(--offer)}
 .mem.sens{border-color:color-mix(in srgb,var(--warn) 50%,var(--line))}
 .rules{background:color-mix(in srgb,var(--warn) 8%,var(--panel));border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));border-radius:12px;padding:10px 14px;font-size:13px;margin-top:10px}
+.lsum{border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 7%,var(--panel));border-radius:12px;padding:10px 14px;font-size:13.5px;margin-top:10px;overflow-wrap:anywhere}
+.lsum b{display:block;margin-bottom:4px}.lsum ul{margin:0;padding-left:18px}.lsum li{margin:3px 0}.lsum p{margin:0}.lsum .warnli{color:var(--warn);font-weight:600}
 .rules b{display:block;margin-bottom:4px}.rules ul{margin:0;padding-left:18px}.rules li{margin:3px 0}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;justify-content:flex-end}
 .dbox .btns{position:sticky;bottom:-20px;background:var(--panel);padding:10px 0 4px;border-top:1px solid var(--line)}
@@ -278,6 +280,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <p class="hint" style="margin:0 0 6px" data-t="livedSub">Proposals drawn from this conversation. Untick, correct: only what is ticked goes into the file.</p>
   <div id="livedList"></div>
   <p class="hint" id="livedDest"></p>
+  <div class="lsum" id="livedSum" role="status"></div>
   <div class="rules"><b data-t="rulesTitle">What the player guarantees</b><ul>
     <li data-t="rule1">The file is built and downloaded in this browser; nothing is sent anywhere.</li>
     <li data-t="rule2">Every member of the original file is copied byte for byte; only new nodes and the manifest change.</li>
