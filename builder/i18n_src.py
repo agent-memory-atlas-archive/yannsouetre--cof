@@ -1044,10 +1044,10 @@ if __name__ == "__main__":
     if pat.search(html):
         new = pat.sub(lambda m: blk, html, count=1)
     else:
-        anchor = "/* ============================ welcome SCREEN"
+        anchor = "\nfunction applyI18n(){"   # before the first translation pass of the page (its static texts are translated at init)
         if anchor not in html:
-            sys.exit("builder/index.html: anchor of the welcome screen not found")
-        new = html.replace(anchor, blk + "\n" + anchor, 1)
+            sys.exit("builder/index.html: applyI18n not found")
+        new = html.replace(anchor, "\n" + blk + anchor, 1)
     if "--check" in sys.argv:
         sys.exit(0 if new == html else "builder/index.html: the W2 strings are out of date — run python3 builder/i18n_src.py")
     page.write_text(new, "utf-8")

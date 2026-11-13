@@ -141,6 +141,9 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(t[0] === e && t[1] === i && !/Exporter|Importer/.test(t[2]) && d.h === h && !/Le fichier contiendra/.test(d.contains), `${l}: « ${e} » / « ${i} », the buttons and the popup translated`);
   }
   await p.context().close();
+  p = await open({ lang: "en" });
+  check(await p.evaluate(() => document.getElementById("bExportL").textContent === "Export:" && document.getElementById("btnExportPng").textContent === "Export the character card (PNG)" && document.getElementById("btnAiSet").textContent === "⚙ Settings"), "opened in English from the start (not switched): the new lines and the header's ⚙ are translated at the first pass");
+  await p.context().close();
   p = await open({ vp: { width: 390, height: 844 }, scheme: "dark" });
   const sc = await p.evaluate(() => ({ page: document.documentElement.scrollWidth, w: innerWidth, lines: ["bExport", "bImport"].map(id => document.getElementById(id).scrollWidth <= document.getElementById(id).clientWidth + 1) }));
   check(sc.page <= sc.w && sc.lines.every(Boolean), "390 px: no horizontal scroll, the Exporter / Importer lines wrap (" + JSON.stringify(sc) + ")");
