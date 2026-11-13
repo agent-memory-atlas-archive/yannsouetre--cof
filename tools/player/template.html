@@ -14,7 +14,7 @@
 <meta property="og:title" content="COF Player — talk with a character file">
 <meta property="og:description" content="A character from a .cof talks with you through your own AI key, chooses what it has in mind each turn, and leaves with what it lived.">
 <meta property="og:url" content="https://yannsouetre.github.io/cof/player/">
-<link rel="icon" href="../builder/icon/cof-icon-light.svg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='16' height='16' fill='none' stroke='%230f6b5c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'%3E%3Ccircle cx='8' cy='10' r='3.2'/%3E%3Cpath d='M2.5 20.5c0-3.3 2.4-5.5 5.5-5.5s5.5 2.2 5.5 5.5'/%3E%3Cpath d='M13.5 3.5h7a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 1-1.5 1.5h-3.2l-2.6 2.3V11h-1.2a1.5 1.5 0 0 1-1.5-1.5V5a1.5 1.5 0 0 1 1.5-1.5z'/%3E%3C/svg%3E">
 <style>
 /*@fonts@*/
 :root{--bg:#f3f4f2;--panel:#fff;--ink:#1a1e1d;--muted:#5f6764;--line:#dde1de;--accent:#0f6b5c;--accent-ink:#fff;--warn:#9a5b00;--major:#c2410c;--err:#a8231d;--ok:#2d7a3a;--chip:#e8ecea;--offer:#6a45b8;--radius:10px;--night:#070b12;--mint:#bfeee2;--teal:#4cc2a8;
@@ -108,6 +108,10 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .refs figcaption{font-size:11px;color:var(--muted);line-height:1.25;margin-top:2px}
 .scene{font-size:12.5px;color:var(--muted);margin:2px 0 6px;overflow-wrap:anywhere}
 .side-head{display:flex;align-items:flex-start;gap:8px}.side-head .btn{margin-left:auto;flex:none}
+.modebar{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:6px 0 4px;font-size:12.5px}.modebar label{font-weight:600;color:var(--muted)}.modebar select{width:auto;max-width:100%;font-size:12.5px;padding:3px 6px}.modebar .hint{flex-basis:100%;margin:0}
+.intpart{border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;margin:8px 0}.intpart>.tog{margin:0}.intpart .hint{margin:4px 0}
+.expopt{margin:8px 0}.expopt .hint{margin:4px 0 0}.resit{display:block;width:100%;text-align:left;margin:4px 0;white-space:normal;overflow-wrap:anywhere}
+.pmark{display:inline-flex;align-items:center;color:var(--mint);flex:none}.pmark svg{width:20px;height:20px}
 .main.folded #sideBody,.main.folded .side .sub{display:none}
 .notice{border-radius:10px;padding:8px 12px;font-size:13px;margin:0 0 6px;overflow-wrap:anywhere;border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));background:color-mix(in srgb,var(--warn) 8%,var(--panel))}
 .notice.ok{border-color:color-mix(in srgb,var(--ok) 40%,var(--line));background:color-mix(in srgb,var(--ok) 8%,var(--panel))}
@@ -192,7 +196,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 <header class="night bar-top">
   <div class="who">
     <div class="phwrap"><div class="ph" id="portrait" aria-hidden="true">C</div><span class="phtag" id="portraitTag" hidden></span></div>
-    <div style="min-width:0"><b id="charName">COF Player</b><small id="charSub" data-t="tagline">Talk with a character file</small></div>
+    <span class="pmark" title="COF Player"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="10" r="3.2"/><path d="M2.5 20.5c0-3.3 2.4-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><path d="M13.5 3.5h7a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 1-1.5 1.5h-3.2l-2.6 2.3V11h-1.2a1.5 1.5 0 0 1-1.5-1.5V5a1.5 1.5 0 0 1 1.5-1.5z"/></svg></span><div style="min-width:0"><b id="charName">COF Player</b><small id="charSub" data-t="tagline">Talk with a character file</small></div>
   </div>
   <div class="pre" id="idWrap" hidden><label for="selIdentity" data-t="character">CHARACTER</label><select id="selIdentity"></select></div>
   <div class="pre" id="preWrap" hidden data-tt="presetHelp"><label for="selPreset" data-t="presetLbl">PRESET</label><select id="selPreset"></select></div>
@@ -200,7 +204,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <button class="btn" type="button" id="btnOpen" data-t="open">Open a .cof</button>
     <button class="mstate" type="button" id="modelState"></button>
     <button class="btn" type="button" id="btnSettings" data-t="settings">⚙ Settings</button>
-    <button class="btn primary" type="button" id="btnLived" disabled><span data-t="saveLived">Save what was lived</span><span class="cnt" id="livedCnt">0</span></button>
+    <button class="btn primary" type="button" id="btnLived" disabled><span data-t="saveLived">Integrate as a memory</span><span class="cnt" id="livedCnt">0</span></button>
     <button class="themebtn" id="btnTheme" type="button">Theme</button>
     <select id="selLang" aria-label="Language" data-ta="langLbl" style="width:auto"></select>
   </div>
@@ -216,7 +220,8 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
       <div class="row"><textarea id="inp" rows="1" aria-label="Message" data-ta="message" disabled></textarea><button class="btn primary" type="button" id="btnSend" disabled data-t="send">Send</button></div>
       <div class="acts">
         <button class="btn small" type="button" id="btnIllustrate" disabled data-t="illustrate">Illustrate</button>
-        <button class="btn small" type="button" id="btnExport" disabled data-t="exportMd">Export (.md)</button>
+        <button class="btn small" type="button" id="btnExport" disabled data-t="exportConv">Export the conversation</button>
+        <button class="btn small" type="button" id="btnResume" disabled data-t="resume">Resume a conversation</button>
         <button class="btn small" type="button" id="btnRestart" disabled data-t="restart">Start over</button>
       </div>
       <p class="hint" id="inputHint"></p>
@@ -224,6 +229,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   </section>
   <aside class="side" id="side" aria-labelledby="sideTitle">
     <div class="side-head"><div><h2 id="sideTitle">What she has in mind</h2><p class="hint sub" id="sideSub"></p></div><button class="btn small" type="button" id="btnFold" aria-expanded="true" data-t="fold">Fold</button></div>
+    <div class="modebar"><label for="selMode" data-t="modeLbl">Mode</label><select id="selMode"><option value="transparent" data-t="mode_transparent">Transparent</option><option value="immersive" data-t="mode_immersive">Immersive</option><option value="custom" data-t="mode_custom" disabled>Custom</option></select><span class="hint" id="modeNote"></span></div>
     <div id="sideBody"><div class="sscroll" id="panel"></div><div class="illuwrap" id="illuWrap"></div></div>
   </aside>
 </div>
@@ -258,6 +264,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <label class="tog"><input type="checkbox" id="togSecrets"> <span data-t="togSecrets">Secrets as context (never quoted)</span></label>
     <label class="tog"><input type="checkbox" id="togDangerous"> <span data-t="togDangerous">“Dangerous” psyche nodes (this player has no tools)</span></label>
     <label class="tog" id="togExplicitRow"><input type="checkbox" id="togExplicit"> <span><span data-t="togExplicit">Explicit memories (adult preset whose rights allow it)</span> <span class="hint" id="explicitNA"></span></span></label>
+    <div class="mmrow"><label class="l" for="setMode" data-t="modeLbl">Mode</label><select id="setMode"><option value="transparent" data-t="mode_transparent">Transparent</option><option value="immersive" data-t="mode_immersive">Immersive</option><option value="custom" data-t="mode_custom" disabled>Custom</option></select><div class="hint" data-t="modeHint"></div><div class="hint" id="setModeNote"></div></div>
     <div class="mmrow"><label class="l" for="setMemMedia" data-t="mmLbl">Memories in pictures</label><select id="setMemMedia"><option value="off" data-t="mm_off">Off</option><option value="shown" data-t="mm_shown">Shown</option><option value="inner" data-t="mm_inner">Inner</option></select><div class="hint" data-t="mmHint"></div></div>
   </fieldset>
   <div class="btns"><button class="btn primary" type="button" data-close data-t="close">Close</button></div>
@@ -289,6 +296,26 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <div class="btns"><button class="btn" type="button" data-close data-t="cancel">Cancel</button><button class="btn primary" type="button" id="btnGrpStart" data-t="grpStart">Start</button></div>
 </div></div>
 
+<!-- export the conversation (owner's review of 13 Nov. (6)) -->
+<div class="dlg" id="dlgExport" role="dialog" aria-modal="true" aria-labelledby="exT"><div class="dbox narrow">
+  <button class="x" type="button" data-close aria-label="Close" data-ta="close">×</button>
+  <h3 id="exT" data-t="expTitle">Export the conversation</h3><p class="hint" style="margin:4px 0 10px" data-t="expSub"></p>
+  <div class="expopt"><button class="btn primary" type="button" id="btnExpMd" data-t="expMd">COF transcript (.md)</button><p class="hint" data-t="expMdNote"></p></div>
+  <div class="expopt"><button class="btn" type="button" id="btnExpJsonl" data-t="expJsonl">JSONL (SillyTavern type)</button><p class="hint" data-t="expJsonlNote"></p></div>
+  <div class="btns"><button class="btn" type="button" data-close data-t="cancel">Cancel</button></div>
+</div></div>
+
+<!-- resume a conversation -->
+<div class="dlg" id="dlgResume" role="dialog" aria-modal="true" aria-labelledby="rsT"><div class="dbox narrow">
+  <button class="x" type="button" data-close aria-label="Close" data-ta="close">×</button>
+  <h3 id="rsT" data-t="resTitle">Resume a conversation</h3><p class="hint" style="margin:4px 0 10px" data-t="resSub"></p>
+  <button class="btn primary" type="button" id="btnResFile" data-t="resLoad">Load a file…</button>
+  <input type="file" id="resFile" accept=".md,.jsonl,text/markdown,application/x-ndjson,application/jsonl,text/plain" hidden>
+  <div id="resList"></div>
+  <p class="done" id="resMsg" role="status"></p>
+  <div class="btns"><button class="btn" type="button" data-close data-t="cancel">Cancel</button></div>
+</div></div>
+
 <!-- confirmation -->
 <div class="dlg" id="dlgConfirm" role="alertdialog" aria-modal="true" aria-labelledby="cfT"><div class="dbox narrow">
   <h3 id="cfT" data-t="confirmTitle">Are you sure?</h3><p id="cfText" style="margin:8px 0 0;white-space:pre-line"></p>
@@ -299,8 +326,12 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 <div class="dlg" id="dlgLived" role="dialog" aria-modal="true" aria-labelledby="lvT"><div class="dbox">
   <button class="x" type="button" data-close aria-label="Close" data-ta="close">×</button>
   <h3 id="lvT" data-t="livedTitle">Save what was lived</h3>
-  <p class="hint" style="margin:0 0 6px" data-t="livedSub">Proposals drawn from this conversation. Untick, correct: only what is ticked goes into the file.</p>
-  <div id="livedList"></div>
+  <p class="hint" style="margin:0 0 6px" data-t="livedSub">Two parts: tick what goes into the file.</p>
+  <div class="intpart" id="intA"><label class="tog"><input type="checkbox" id="intAOn" checked> <b data-t="intA">The conversation itself, as a memory</b></label>
+    <p class="hint" data-t="intANote"></p><p class="hint" id="intAState"></p>
+    <label class="tog" id="intSumRow"><input type="checkbox" id="intSumOn"> <span><span data-t="intSum">Gist written by the model</span> <span class="hint" id="intSumNo"></span></span></label></div>
+  <div class="intpart" id="intB"><label class="tog"><input type="checkbox" id="intBOn" checked> <b data-t="intB">What the character keeps from it</b></label>
+    <div id="livedList"></div></div>
   <p class="hint" id="livedDest"></p>
   <div class="lsum" id="livedSum" role="status"></div>
   <div class="rules"><b data-t="rulesTitle">What the player guarantees</b><ul>
