@@ -8,9 +8,12 @@ Writes:
   maren-icon.charx  the same card with its icon only (fits the simple mode);
   nocard.charx    no card.json at the root;
   bomb.charx      card.json + 5 000 empty members (over the member limit);
-  badjson.charx   card.json that is not JSON.
+  badjson.charx   card.json that is not JSON;
+  amp.charx       one 1 MB member named by the icon and by 120 emotions (imported once per role, BC-08);
+  twobig.charx    two distinct 1 MB images (the total image bytes cap, lowered by the test).
 Stdlib only (PNG written by hand); a fictional character (no real person, no franchise)."""
 import json
+import random
 import struct
 import sys
 import zipfile
@@ -71,6 +74,17 @@ def main(out: Path) -> None:
             z.writestr(f"assets/other/x{i}.bin", b"")
     with zipfile.ZipFile(out / "badjson.charx", "w") as z:
         z.writestr("card.json", "{not json")
+    # review of 13 Nov. (BC-08): one incompressible 1 MB member named by the icon and 120 emotions; two distinct 1 MB images
+    rnd = random.Random(13)
+    big = lambda: b"\x89PNG\r\n\x1a\n" + rnd.randbytes(2**20)
+    b1, b2 = big(), big()
+    with zipfile.ZipFile(out / "amp.charx", "w", zipfile.ZIP_STORED) as z:
+        z.writestr("card.json", json.dumps(card([{"type": "icon", "uri": "embeded://b.png", "name": "main", "ext": "png"}] + [{"type": "emotion", "uri": "embeded://b.png", "name": f"e{i}", "ext": "png"} for i in range(120)])))
+        z.writestr("b.png", b1)
+    with zipfile.ZipFile(out / "twobig.charx", "w", zipfile.ZIP_STORED) as z:
+        z.writestr("card.json", json.dumps(card([{"type": "icon", "uri": "embeded://a.png", "name": "main", "ext": "png"}, {"type": "emotion", "uri": "embeded://c.png", "name": "joy", "ext": "png"}])))
+        z.writestr("a.png", b1)
+        z.writestr("c.png", b2)
     print("written:", ", ".join(sorted(p.name for p in out.glob("*.charx"))))
 
 

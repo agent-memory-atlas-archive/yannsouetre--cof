@@ -10,6 +10,7 @@
     "morphology": { "class": "human", "species": "human" },
     "gender": "female",
     "age": { "value": 34, "basis": "canonical" },
+    "apparent_age": 34,
     "ip": { "original": true, "franchise": null, "based_on": null },
     "summary": "Restauratrice de meubles de 34 ans, installée à Nantes dans l'atelier hérité de son oncle ; patiente, un peu bougonne, amoureuse des outils anciens.",
     "tags": ["artisane", "nantes", "slice-of-life"],

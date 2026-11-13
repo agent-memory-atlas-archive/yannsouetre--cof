@@ -26,17 +26,28 @@ CRAFTED = {
                       "psyche": [{"kind": "contradiction", "gist": "un seul côté", "links": [{"to": "psyche/x", "type": "conflicts"}]}, {"id": "x", "kind": "stance", "gist": "envers vous", "about": "user", "valence": 250},
                                  {"id": "r", "kind": "rule", "gist": "jamais", "risk": "dangerous", "disclosure": "secret"}],
                       "voice": {"timbre": "Warm, Dry", "pitch": "low"}, "preset": {"style": "anime", "language": "en", "scene": "une scène"}},
+    # review of 13 November (BC-01…BC-14): the same normalisation in both languages
+    "minor_scan": {"language": "en", "identity": {"name": "Sexy Lou", "nickname": "nude", "fictional": True, "morphology": {"class": "human"}, "age": {"value": 900}, "apparent_age": "14"},
+                   "card": {"first_mes": "*kisses {{user}}, t o p l e s s*", "description": "Lou plays the cello and keeps a journal intime."}, "voice": {"description": "a s3xy whisper", "timbre": ["warm"]},
+                   "memories": [{"id": "m", "kind": "moment", "gist": "fine", "where": "ｎｕｄｅ beach"}, {"id": "n", "kind": "moment", "gist": "ok", "links": [{"to": "memories/m", "type": "after"}, {"to": "constructor", "type": "after"}, {"to": 5, "type": "after"}]}],
+                   "psyche": [{"id": "s", "kind": "stance", "gist": "g", "about": "__proto__", "tags": ["nsfw"]}], "preset": {"label": "x", "content": ["sexual"]}, "rights": {"creator": "Lewd\u200bStudio", "allowTraining": "any"}},
+    "unknown_age": {"language": "fr", "identity": {"name": "Ann", "fictional": "false", "morphology": {"class": "humanoid"}, "age": {"value": "quinze ans"}, "ip": {"original": "maybe", "based_on": "Une saga"}},
+                    "card": {"description": "Elle fait l’amour."}, "psyche": [{"id": i, "kind": "contradiction", "gist": "g", "links": [{"to": f"psyche/{i + 1}", "type": "conflicts"}, {"to": f"psyche/{i + 2}", "type": "conflicts"}]} for i in range(70)],
+                    "memories": [{"id": i, "kind": "moment", "gist": f"g{i}"} for i in range(65)]},
+    "fictional_unknown": {"language": "en", "identity": {"name": "Q", "fictional": "yes", "morphology": {"class": "human"}, "age": 40}, "rights": {"avatarPermission": "everyone"}},
 }
 
 NODE = shutil.which("node")
+TEXTS = ["She is sexualized", "s e x", "\uff53\uff45\uff58", "s\u200bex", "seexy", "p0rn", "Lou tient un journal intime", "Virginia", "ロリポップ", "ロリ", "faire l'amour", "hacer el amor",
+         "oben ohne", "nackte", "她的性格很开朗", "性感", "breaststroke", "Essex", "therapist", "x", "Bobs", "seexy", "xxx", "Straße", "İstanbul", "ΣΟΦΟΣ", "coucher avec elle"]
 
 
 def js(draft, audience=""):
     script = """
 const D=require(process.argv[1]);let s="";process.stdin.on("data",c=>s+=c).on("end",async()=>{const o=JSON.parse(s);
 const n=D.normalize(o.draft,{audience:o.audience});const r=await D.toCof(n.draft,{now:o.now,id:o.id,generator:"cof-cli (cof draft build)"});
-const files={};for(const [k,v] of r.files)files[k]=Buffer.from(v).toString("utf8");process.stdout.write(JSON.stringify({draft:n.draft,notes:n.notes.map(x=>[x.code,!!x.hard]),manifest:r.manifest,files}))});"""
-    p = subprocess.run([NODE, "-e", script, str(ROOT / "tools/shared/cofdraft.js")], input=json.dumps({"draft": draft, "audience": audience, "now": NOW, "id": ID}),
+const files={};for(const [k,v] of r.files)files[k]=Buffer.from(v).toString("utf8");process.stdout.write(JSON.stringify({draft:n.draft,notes:n.notes.map(x=>[x.code,!!x.hard,!!x.block]),manifest:r.manifest,files,hits:o.texts.map(t=>D.sexualHits(t))}))});"""
+    p = subprocess.run([NODE, "-e", script, str(ROOT / "tools/shared/cofdraft.js")], input=json.dumps({"draft": draft, "audience": audience, "now": NOW, "id": ID, "texts": TEXTS}),
                        capture_output=True, text=True, check=True)
     return json.loads(p.stdout)
 
@@ -49,7 +60,8 @@ def test_python_equals_javascript(name):
     j = js(raw, audience)
     d, notes = D.normalize(raw, audience)
     assert d == j["draft"]
-    assert [[n["code"], n["hard"]] for n in notes] == j["notes"]
+    assert [[n["code"], n["hard"], bool(n.get("block"))] for n in notes] == j["notes"]
+    assert [D.sexual_hits(t) for t in TEXTS] == j["hits"]                   # the same filter (BC-01)
     m, files = D.to_cof(d, now=NOW, id=ID, generator="cof-cli (cof draft build)")
     assert m == j["manifest"]
     assert {k: v.decode("utf-8") for k, v in files.items()} == j["files"]
@@ -66,6 +78,33 @@ def test_hard_rules():
     assert d["identity"]["ip"] == {"original": False, "franchise": "Saga", "based_on": None}
     assert [n["kind"] for n in d["psyche"]] == ["stance", "rule"] and d["psyche"][0]["valence"] == 100 and d["psyche"][1]["stability"] == "core"
     assert {n["code"] for n in notes} >= {"real", "licensed", "contraSides", "risk", "secret"}
+
+
+def test_review_13_november():
+    """BC-01…BC-14 on the Python side (the JavaScript side: tests/shared/cofdraft_test.js)"""
+    d, notes = D.normalize(CRAFTED["minor_scan"])
+    assert D.is_minor(d) and d["identity"]["apparent_age"] == 14 and "nickname" not in d["identity"] and "first_mes" not in d["card"] and d["voice"] == {"timbre": ["warm"]}
+    assert d["card"]["description"].startswith("Lou plays") and d["memories"][0]["id"] == "ev2" and d["preset"]["label"] == "x" and "links" not in d["memories"][0] and "creator" not in d["rights"]
+    assert [n["code"] for n in notes if n.get("block")] == ["minorHit"] and "identity.name" in [n for n in notes if n.get("block")][0]["msg"]
+    assert {n["code"] for n in notes} >= {"badLink", "rightsIgnored", "minorStrip"}
+    d, notes = D.normalize(CRAFTED["unknown_age"])
+    assert "age" not in d["identity"] and d["identity"]["fictional"] is False and d["identity"]["ip"]["original"] is False and d["rights"]["avatarPermission"] == "onlyAuthor"
+    assert len(d["memories"]) == 60 and len(d["psyche"]) <= 60 and {"ageUnreadable", "ageUnknown", "cap", "licensed", "real"} <= {n["code"] for n in notes}
+    assert [n["code"] for n in notes if n.get("block")] == ["ageUnknown"]
+    d, notes = D.normalize(CRAFTED["fictional_unknown"])
+    assert [n["code"] for n in notes if n.get("block")] == ["fictionalUnknown"] and d["rights"]["avatarPermission"] == "onlyAuthor"
+    for bad in ("15 ans", "fifteen", "0x0F", "\u0661\u0665", True, [15]):
+        assert D._num(bad) is None
+    assert D.sexual_hits("bra and panties") and not D.sexual_hits("Pornic, near Nantes")
+
+
+def test_build_refuses_a_blocked_draft(tmp_path, capsys):
+    for name in ("minor_scan", "unknown_age", "fictional_unknown"):
+        src = tmp_path / f"{name}.json"
+        src.write_text(json.dumps(CRAFTED[name]), "utf-8")
+        assert main(["draft", "build", str(src), "-o", str(tmp_path / name)]) == 1
+        assert not (tmp_path / name / "manifest.json").exists()
+        assert "cannot be built" in capsys.readouterr().err
 
 
 def test_build_validates(tmp_path, capsys):

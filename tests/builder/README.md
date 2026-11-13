@@ -186,7 +186,9 @@ environment, the « written by COF, the original `.cof` keeps more » notice fro
 The third-party one: two emotions as expressions of the icon's face (`role: expression`, `emotion`), the background as an
 environment, a remote icon never fetched (its link and `ccdefault:` stay in the card), a `user_icon` and a missing emotion not
 read, two `../` paths ignored, no COF notice; built and valid. Then the simple mode (an icon-only card stays simple; a card with
-expressions switches to advanced and says so) and three refusals (no `card.json`, 5 000 members, `card.json` not JSON).
+expressions switches to advanced and says so) and three refusals (no `card.json`, 5 000 members, `card.json` not JSON). Review of
+13 November (BC-08): one 1 MB member named by the icon and 120 emotions is read once and imported once per role (duplicates said);
+over the total image-bytes cap (lowered by the test) the card is refused, said plainly.
 
 ## Assisted and automatic creation, the kit, builder → player (COF 1.2.3)
 
@@ -204,3 +206,8 @@ generated images; the hard rules (a minor with an intimate request — and the b
 named, a namesake, a franchise named); the errors (no key, HTTP 429, network refusal, invalid JSON); Stop; « Ouvrir dans le player » (the
 built file in the player tab, the unremembered key carried over); `file://` (the handoff refused with the download offered, the kit not
 reachable); six languages; screenshots desktop / mobile, light / dark, fr / en in `<work-dir>/shots`; no horizontal scroll at 390 px.
+Review of 13 November (BC-01…BC-14, BC-10 being the player's): a minor's name and labels block in the Checks until edited, a sexual
+text typed later blocks too; validate errors said, unknown age + nudity blocked until an age is given, an unclear `fictional` asked; no
+image age from a canonical 900; no kit portrait for « mineur »; prototype-key links; a failed apply back to its step and « Réessayer »
+asking again (assisted and automatic); the confirmation before Assisté / Automatique; a key kept with its provider on a switch and only
+the selected provider's key reaching the player; no « Passer » on the identity step; the focus on the next card's heading.

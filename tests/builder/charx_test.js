@@ -115,6 +115,15 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(dialogs.some(m => /^Fichier \.charx refusé : /.test(m) && re.test(m)) && st.pers.length === 0 && st.app.length === 0, `refused: ${what} (${dialogs.join(" | ")})`);
   }
 
+  /* 4 bis. review of 13 November, BC-08: a member named many times is read once and imported once per role; the image bytes really read are capped */
+  await fresh("fr", "advanced"); dialogs.length = 0;
+  await page.evaluate(() => welcomeOpen()); await page.setInputFiles("#welcome [data-wcardfile]", X("amp.charx")); txt = await dlgText(); await dlgOk(); st = await state();
+  const nImg = st.app.reduce((n, v) => n + v.imgs.length, 0), nAssets = await page.evaluate(() => S.assets.length);
+  check(nImg === 2 && nAssets === 2 && /119 image\(s\) en double, importée\(s\) une fois/.test(txt), `BC-08: one 1 MB member named by the icon and 120 emotions → 2 images (icon, one expression), 119 duplicates said (${nImg} images, ${nAssets} assets)`);
+  await fresh("fr", "advanced"); dialogs.length = 0;
+  await page.evaluate(() => { CHARX_LIM.imageBytes = 1.5 * 2 ** 20; welcomeOpen(); }); await page.setInputFiles("#welcome [data-wcardfile]", X("twobig.charx")); await page.waitForTimeout(1200); st = await state();
+  check(dialogs.some(m => /^Fichier \.charx refusé : images de la carte trop volumineuses au total/.test(m)) && st.app.length === 0, `BC-08: over the total image bytes cap (lowered to 1.5 MB here, 256 MB in use) → refused, said plainly (${dialogs.join(" | ")})`);
+
   /* 5. dictionary: the same keys, non-empty, in the five languages */
   const html = fs.readFileSync(path.join(ROOT, "builder", "index.html"), "utf8");
   const line = html.split("\n").find(l => l.startsWith("/* welcome window and .charx import (COF 1.2.3) */")) || "";
