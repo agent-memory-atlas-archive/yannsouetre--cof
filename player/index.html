@@ -236,7 +236,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 
 <!-- confirmation -->
 <div class="dlg" id="dlgConfirm" role="alertdialog" aria-modal="true" aria-labelledby="cfT"><div class="dbox narrow">
-  <h3 id="cfT" data-t="confirmTitle">Are you sure?</h3><p id="cfText" style="margin:8px 0 0"></p>
+  <h3 id="cfT" data-t="confirmTitle">Are you sure?</h3><p id="cfText" style="margin:8px 0 0;white-space:pre-line"></p>
   <div class="btns"><button class="btn" type="button" id="cfNo" data-t="cancel">Cancel</button><button class="btn primary" type="button" id="cfYes" data-t="confirmYes">Turn it on</button></div>
 </div></div>
 
@@ -1797,6 +1797,11 @@ const KIT_PORTRAITS = {"human-feminine":{"entry":"human-feminine-slim","src":"da
 /* ================================================================ i18n */
 const LANG_NAMES = { en: "English", fr: "Français", de: "Deutsch", es: "Español", zh: "中文", ja: "日本語" };
 const I18N = { en: {
+  // <ux-13nov> (review of 13 November, usability)
+  "cfRestart": "Start over erases the whole conversation in this tab (and the copy kept for this session).",
+  "cfRestartLived": "What the character lived here has not been saved: use “Save what was lived” first, or it will be lost.",
+  "restartNote": "New conversation.",
+  // </ux-13nov>
   demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", ageYears: "{n}", fictional: "fictional", minorTag: "minor", kitTag: "stand-in image", kitTitle: "Stand-in image from the COF kit (CC0): this character has no picture of its own.", 
   tagline: "Talk with a character file", character: "Character", presetLbl: "Preset", open: "Open a .cof", settings: "⚙ Settings", saveLived: "Save what was lived",
   dark: "🌙 Dark", light: "☀️ Light", send: "Send", stop: "Stop", illustrate: "Illustrate", exportMd: "Export (.md)", restart: "Start over", fold: "Fold", unfold: "Unfold",
@@ -1879,6 +1884,11 @@ const I18N = { en: {
   "message": "Message",
   "rule6": "The new nodes are listed only in the preset you talked with ({preset}).",
 }, fr: {
+  // <ux-13nov> (review of 13 November, usability)
+  "cfRestart": "Recommencer efface toute la conversation de cet onglet (et la copie gardée pour cette session).",
+  "cfRestartLived": "Ce que le personnage a vécu ici n'est pas enregistré : faites d'abord « Enregistrer le vécu », sinon il sera perdu.",
+  "restartNote": "Nouvelle conversation.",
+  // </ux-13nov>
   demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
   tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Réglages", saveLived: "Enregistrer le vécu",
   dark: "🌙 Sombre", light: "☀️ Clair", send: "Envoyer", stop: "Arrêter", illustrate: "Illustrer", exportMd: "Exporter (.md)", restart: "Recommencer", fold: "Replier", unfold: "Déplier",
@@ -1961,6 +1971,11 @@ const I18N = { en: {
   "message": "Message",
   "rule6": "Les nouveaux nœuds ne sont listés que dans le preset avec lequel vous avez parlé ({preset}).",
 }, de: {
+  // <ux-13nov> (review of 13 November, usability)
+  "cfRestart": "Neu beginnen löscht das ganze Gespräch in diesem Tab (und die für diese Sitzung aufbewahrte Kopie).",
+  "cfRestartLived": "Was die Figur hier erlebt hat, ist nicht gespeichert: Nutzen Sie zuerst „Erlebtes speichern“, sonst geht es verloren.",
+  "restartNote": "Neues Gespräch.",
+  // </ux-13nov>
   demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", ageYears: "{n} Jahre", fictional: "fiktive Figur", minorTag: "minderjährig", kitTag: "Platzhalterbild", kitTitle: "Platzhalterbild aus dem COF-Kit (CC0): diese Figur hat kein eigenes Bild.", 
   tagline: "Mit einer Figurendatei sprechen", character: "Figur", presetLbl: "Preset", open: ".cof öffnen", settings: "⚙ Einstellungen", saveLived: "Erlebtes speichern",
   dark: "🌙 Dunkel", light: "☀️ Hell", send: "Senden", stop: "Stopp", illustrate: "Illustrieren", exportMd: "Exportieren (.md)", restart: "Neu beginnen", fold: "Einklappen", unfold: "Ausklappen",
@@ -2034,6 +2049,11 @@ const I18N = { en: {
   "message": "Nachricht",
   "rule6": "Die neuen Knoten stehen nur im Preset, mit dem Sie gesprochen haben ({preset}).",
 }, es: {
+  // <ux-13nov> (review of 13 November, usability)
+  "cfRestart": "Empezar de nuevo borra toda la conversación de esta pestaña (y la copia guardada para esta sesión).",
+  "cfRestartLived": "Lo que el personaje ha vivido aquí no está guardado: usa primero «Guardar lo vivido» o se perderá.",
+  "restartNote": "Nueva conversación.",
+  // </ux-13nov>
   demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", ageYears: "{n} años", fictional: "personaje ficticio", minorTag: "menor", kitTag: "imagen provisional", kitTitle: "Imagen provisional del kit COF (CC0): este personaje no tiene imagen propia.", 
   tagline: "Conversar con un archivo de personaje", character: "Personaje", presetLbl: "Preset", open: "Abrir un .cof", settings: "⚙ Ajustes", saveLived: "Guardar lo vivido",
   dark: "🌙 Oscuro", light: "☀️ Claro", send: "Enviar", stop: "Detener", illustrate: "Ilustrar", exportMd: "Exportar (.md)", restart: "Empezar de nuevo", fold: "Plegar", unfold: "Desplegar",
@@ -2107,6 +2127,11 @@ const I18N = { en: {
   "message": "Mensaje",
   "rule6": "Los nodos nuevos solo figuran en el preset con el que hablaste ({preset}).",
 }, zh: {
+  // <ux-13nov> (review of 13 November, usability)
+  "cfRestart": "重新开始会清除此标签页中的整段对话（以及为本次会话保留的副本）。",
+  "cfRestartLived": "角色在这里的经历尚未保存：请先点击“保存经历”，否则会丢失。",
+  "restartNote": "新的对话。",
+  // </ux-13nov>
   demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", ageYears: "{n} 岁", fictional: "虚构角色", minorTag: "未成年", kitTag: "占位图", kitTitle: "来自 COF 素材包的占位图（CC0）：此角色没有自己的图片。", 
   tagline: "与角色文件对话", character: "角色", presetLbl: "预设", open: "打开 .cof", settings: "⚙ 设置", saveLived: "保存经历",
   dark: "🌙 深色", light: "☀️ 浅色", send: "发送", stop: "停止", illustrate: "生成插图", exportMd: "导出 (.md)", restart: "重新开始", fold: "收起", unfold: "展开",
@@ -2180,6 +2205,11 @@ const I18N = { en: {
   "message": "消息",
   "rule6": "新节点只列在你对话所用的预设中（{preset}）。",
 }, ja: {
+  // <ux-13nov> (review of 13 November, usability)
+  "cfRestart": "「最初から」はこのタブの会話をすべて消去します（このセッション用に保存されたコピーも）。",
+  "cfRestartLived": "キャラクターがここで体験したことは保存されていません。先に「体験を保存」を使わないと失われます。",
+  "restartNote": "新しい会話です。",
+  // </ux-13nov>
   demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", ageYears: "{n} 歳", fictional: "架空のキャラクター", minorTag: "未成年", kitTag: "仮の画像", kitTitle: "COF キットの仮の画像（CC0）：このキャラクターには自分の画像がありません。", 
   tagline: "キャラクターファイルと話す", character: "キャラクター", presetLbl: "プリセット", open: ".cof を開く", settings: "⚙ 設定", saveLived: "体験を保存",
   dark: "🌙 ダーク", light: "☀️ ライト", send: "送信", stop: "停止", illustrate: "挿絵を作る", exportMd: "書き出し (.md)", restart: "最初から", fold: "たたむ", unfold: "ひらく",
@@ -2954,7 +2984,7 @@ function download(blob, name) { const a = document.createElement("a"); a.href = 
 
 /* ================================================================ preset switch */
 async function selectPreset(pid, first) {
-  P.pid = pid; P.gate = gateFor(pid); P.lastSel = null; P.epoch++; P.explicitOn = false;
+  P.pid = pid; P.gate = gateFor(pid); P.lastSel = null; P.epoch++; P.explicitOn = false; P.savedTurns = 0;
   P.msgs = [];
   if (!P.gate.block) {
     const restored = restoreSession();
@@ -3181,7 +3211,7 @@ function updateDownload(list) {
   b.onclick = async () => {
     if (list.epoch !== P.epoch) { $("#livedDone").textContent = t("err_aborted"); return; }   // the preset or the file changed since the proposals
     b.disabled = true;
-    try { const { blob, added } = await writeLived(list.filter(x => x.on && x.gist.trim())); download(blob, livedFileName()); $("#livedDone").textContent = t("livedDone", { file: livedFileName(), n: added.length }); }
+    try { const { blob, added } = await writeLived(list.filter(x => x.on && x.gist.trim())); download(blob, livedFileName()); P.savedTurns = P.msgs.filter(x => x.role === "user").length; $("#livedDone").textContent = t("livedDone", { file: livedFileName(), n: added.length }); }
     catch (e) { $("#livedDone").textContent = e && e.collision ? t("errCollision", { id: e.collision }) : String(e.message || e); }
     finally { b.disabled = false; }
   };
@@ -3388,9 +3418,13 @@ $("#inp").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKe
 $("#btnIllustrate").onclick = illustrate;
 $("#btnExport").onclick = exportMd;
 $("#btnRestart").onclick = async () => {               // also stops a reply or an image in flight: its result is dropped (PA-09)
+  // UX-15: asked first, with a warning when turns lived since the last « save what was lived » would be lost
+  const unsaved = P.msgs.filter(x => x.role === "user").length > (P.savedTurns || 0);
+  if (!(await confirmBox(t("cfRestart") + (unsaved ? "\n\n" + t("cfRestartLived") : ""), t("restart")))) return;
   if (P.abort) P.abort.abort(); P.busy = false; P.abort = null; P.busyText = null; P.epoch++;
   try { const k = sessKey(); if (k) sessionStorage.removeItem(k); } catch (e) { }
   await selectPreset(P.pid);
+  if (!P.msgs.length) { P.msgs.push({ role: "note", content: t("restartNote") }); renderMsgs(); }   // never a blank page (UX-15)
 };
 $("#btnSettings").onclick = () => { paintSettings(); openDlg("dlgSettings"); };
 $("#btnLived").onclick = openLived;

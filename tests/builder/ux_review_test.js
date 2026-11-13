@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+/* Builder and player — review of 13 November 2026, usability (UX-01…UX-30): one check per finding that a page can show.
+   Usage: node tests/builder/ux_review_test.js [repo-root] [work-dir]. Exit code 1 on any failure. Needs python with
+   cof-cli importable from cli/ (it packs a copy of example 10, never the example itself). */
+"use strict";
+const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(require("os").tmpdir(), "cof-ux-")));
+fs.mkdirSync(WORK, { recursive: true });
+let ok = true;
+const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok = ok && !!cond; };
+const py = (args, cwd) => spawnSync(process.env.PYTHON || "python3", args, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli"), maxBuffer: 1 << 26 });
+const CLARA = path.join(ROOT, "spec", "examples", "10-clara-mercier");
+const rj = p => JSON.parse(fs.readFileSync(p, "utf8")), wj = (p, o) => fs.writeFileSync(p, JSON.stringify(o, null, 1));
+function fixture(name, fn) {
+  const d = path.join(WORK, name); fs.rmSync(d, { recursive: true, force: true }); fs.cpSync(CLARA, d, { recursive: true });
+  const m = rj(path.join(d, "manifest.json")); fn && fn(d, m); wj(path.join(d, "manifest.json"), m);
+  const out = path.join(WORK, name + ".cof"); const r = py(["-m", "cof_cli.cli", "pack", d, "-o", out]); if (r.status !== 0) throw new Error(r.stdout + r.stderr);
+  fs.rmSync(d, { recursive: true, force: true }); return out;
+}
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
+const LANGS = ["fr", "en", "de", "es", "zh", "ja"];
+let browser, BASE;
+const errors = [];
+async function page(url, lang, vp, theme) {
+  const ctx = await browser.newContext({ viewport: vp || { width: 1440, height: 900 }, acceptDownloads: true });
+  const p = await ctx.newPage(); p.on("pageerror", e => errors.push(url + " " + e.message)); p.on("dialog", d => d.dismiss().catch(() => {}));
+  await p.addInitScript(([l, t]) => { try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.clear(); localStorage.setItem("cof-lang", l); localStorage.setItem("cof-theme", t); localStorage.setItem("cof-mode", "advanced"); } } catch (e) {} }, [lang || "en", theme || "light"]);
+  await p.goto(BASE + url); await p.waitForTimeout(500); return p;
+}
+const hscroll = p => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+async function openBuilderCof(p, file) {
+  await p.setInputFiles("#fileOpen", file); await p.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await p.waitForTimeout(800);
+  for (let k = 0; k < 5 && await p.$("#dlg.on"); k++) { const bs = await p.$$("#dlg.on .dbtns button"); await bs[0].click(); await p.waitForTimeout(200); }
+}
+async function openPlayer(p, file) {
+  await p.setInputFiles("#fileOpen", file);
+  await p.waitForFunction(() => window.__player.P.cof || document.querySelector("#land .err"), null, { timeout: 60000 }); await p.waitForTimeout(300);
+}
+async function say(p, text) {
+  const before = await p.$$eval(".m.cl:not(.typing), .m.err", x => x.length);
+  await p.fill("#inp", text); await p.click("#btnSend");
+  await p.waitForFunction(b => document.querySelectorAll(".m.cl:not(.typing), .m.err").length > b && !window.__player.P.busy, before, { timeout: 15000 });
+}
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); BASE = `http://localhost:${server.address().port}`; browser = await chromium.launch();
+  const clara = fixture("clara", null);
+
+  // ---- UX-01 / UX-02: no page-level horizontal scroll at 390 px on the builder's steps, six languages
+  for (const lang of LANGS) {
+    const p = await page("/builder/?nowelcome", lang, { width: 390, height: 844 });
+    await openBuilderCof(p, clara);
+    const bad = [];
+    for (const s of ["identity", "elements", "memories", "psyche", "presets", "rights", "checks", "build"]) {
+      await p.evaluate(s => go(s), s); if (s === "checks") await p.click("#btnRunChecks"); await p.waitForTimeout(250);
+      const h = await hscroll(p); if (h > 0) bad.push(s + " " + h);
+    }
+    await p.evaluate(() => setMode("easy")); await p.waitForTimeout(300); { const h = await hscroll(p); if (h > 0) bad.push("easy " + h); }
+    check(!bad.length, `UX-01 (${lang}): no horizontal scroll at 390 px on any step or Mode simple ${bad.join(", ")}`);
+    if (lang === "fr" || lang === "ja") {
+      await p.evaluate(() => { setMode("advanced"); go("checks"); }); await p.waitForTimeout(250);
+      const kl = await p.$eval("#kpiBox .kl", e => ({ t: e.textContent, clip: e.scrollWidth > e.clientWidth + 2 }));
+      check(!kl.clip && !/\biden \d|\bpers \d/.test(kl.t) && await p.isVisible("#kpiLegend"), `UX-02 (${lang}): the score layers are spelled out, not clipped, with a legend: ${kl.t}`);
+    }
+    await p.context().close();
+  }
+
+  // ---- UX-15: « start over » asks, and warns about lived turns not saved
+  {
+    const p = await page("/player/", "fr");
+    await openPlayer(p, clara); await say(p, "Bonjour, parle-moi de ton atelier.");
+    await p.click("#btnRestart"); await p.waitForSelector("#dlgConfirm.on");
+    const txt = await p.textContent("#cfText");
+    check(/Recommencer efface/.test(txt) && /Enregistrer le vécu/.test(txt), "UX-15: the confirmation names what is lost and the unsaved lived turns");
+    await p.click("#cfNo"); await p.waitForTimeout(200);
+    check((await p.textContent("#msgs")).includes("parle-moi de ton atelier"), "UX-15: Cancel keeps the conversation");
+    await p.click("#btnRestart"); await p.click("#cfYes"); await p.waitForTimeout(400);
+    const msgs = await p.textContent("#msgs");
+    check(!msgs.includes("parle-moi de ton atelier") && msgs.trim().length > 0, "UX-15: confirmed, the conversation is cleared and the page is not blank");
+    await say(p, "Encore un mot."); await p.evaluate(() => { window.__player.P.savedTurns = window.__player.P.msgs.filter(x => x.role === "user").length; });
+    await p.click("#btnRestart"); await p.waitForSelector("#dlgConfirm.on");
+    check(!/Enregistrer le vécu/.test(await p.textContent("#cfText")), "UX-15: no lived warning once what was lived is saved");
+    await p.click("#cfNo"); await p.context().close();
+  }
+
+  //@@more@@
+
+  check(errors.length === 0, "no page error " + errors.slice(0, 5).join(" | "));
+  await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });

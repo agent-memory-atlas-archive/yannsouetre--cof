@@ -272,7 +272,7 @@ print(json.dumps(out))
   // session restore (this tab only)
   await open(page, F.clara);
   assert.ok(await page.isVisible(".m.note"), "restored note"); assert.ok((await page.textContent("#msgs")).includes("Do you still keep your recycled-paper notebook?"));
-  await page.click("#btnRestart"); assert.ok(!(await page.textContent("#msgs")).includes("notebook?"));
+  await page.click("#btnRestart"); await page.click("#cfYes"); await page.waitForTimeout(300); assert.ok(!(await page.textContent("#msgs")).includes("notebook?"));
   ok("conversation restored from the session storage of the tab; « start over » clears it");
 
   // ---- 7. hard rules -------------------------------------------------------------------------------------------------
