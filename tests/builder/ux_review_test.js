@@ -232,6 +232,30 @@ async function say(p, text) {
     await p.context().close();
   }
 
+  // ---- regression check (cosmetic): a member in double is called so, not « unsafe path »
+  {
+    const dupCof = path.join(WORK, "dup.cof"), dupCharx = path.join(WORK, "dup.charx");
+    const r = py(["-c", `import sys, zipfile, warnings
+warnings.simplefilter("ignore")
+src = zipfile.ZipFile(sys.argv[1]); out = zipfile.ZipFile(sys.argv[2], "w")
+for i in src.infolist(): out.writestr(i, src.read(i.filename))
+out.writestr("manifest.json", src.read("manifest.json")); out.close()
+c = zipfile.ZipFile(sys.argv[3], "w")
+for _ in range(2): c.writestr("card.json", '{"spec":"chara_card_v3","data":{"name":"Twice"}}')
+c.close()`, clara, dupCof, dupCharx]);
+    check(r.status === 0, "fixtures with members in double " + r.stderr);
+    const p = await page("/player/", "en"); const msgs = []; p.on("dialog", d => msgs.push(d.message()));
+    await p.setInputFiles("#fileOpen", dupCof); await p.waitForTimeout(1500);
+    const shown = msgs.join(" ") + " " + (await p.innerText("body"));
+    check(/duplicate member in the archive/.test(shown) && !/unsafe path/.test(shown), "player: « duplicate member in the archive » " + shown.slice(0, 300));
+    await p.context().close();
+    const b = await page("/builder/?nowelcome", "fr"); const bm = []; b.on("dialog", d => bm.push(d.message()));
+    await b.evaluate(() => welcomeOpen()); await b.setInputFiles("#welcome [data-wcardfile]", dupCharx); await b.waitForTimeout(1500);
+    const bshown = bm.join(" ") + " " + (await b.innerText("body"));
+    check(/membre en double/.test(bshown) && !/chemin dangereux/.test(bshown), "builder: a .charx with card.json twice is refused as « membre en double » " + bshown.slice(0, 300));
+    await b.context().close();
+  }
+
   //@@more@@
 
   check(errors.length === 0, "no page error " + errors.slice(0, 5).join(" | "));
