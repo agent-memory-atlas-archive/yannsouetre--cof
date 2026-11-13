@@ -37,20 +37,25 @@ for c in spec["cases"]:
     soul, ident = export_soul(src, c["pid"], c["kp"], c["kd"], c["ks"], stats=st)
     try:
         card, info = preset_card(src, m, c["pid"], c["kp"], c["kd"], keep_secrets=c["ks"])
-        cc = {"personality": card["data"].get("personality"), "cof": {k: card["data"]["extensions"]["cof"].get(k) for k in ("psyche_rendered", "psyche_nodes", "psyche_left_out", "preset", "rights")}}
+        cc = {"personality": card["data"].get("personality"), "cof": {k: card["data"]["extensions"]["cof"].get(k) for k in ("psyche_rendered", "psyche_nodes", "psyche_left_out", "preset", "rights")}, "card": card}
     except ValueError as e:
         cc = {"error": str(e)}
     out.append({"soul": soul, "identity": ident, "card": cc})
 print(json.dumps(out, ensure_ascii=False))`;
 const spec = path.join(WORK, "cases.json"); fs.writeFileSync(spec, JSON.stringify({ files, cases }));
 const py = JSON.parse(execFileSync("python3", ["-c", PY, spec], { cwd: path.join(ROOT, "cli"), encoding: "utf-8", maxBuffer: 1 << 26 }));
-let n = 0, withWho = 0;
+let n = 0, withWho = 0, nCards = 0;
 cases.forEach((c, i) => {
   const dir = files[c.f], read = reader(dir), m = read("manifest.json");
   const js = S.exportSoul(m, read, c.pid, { keepPersonal: c.kp, keepDangerous: c.kd, keepSecrets: c.ks });
   const tag = `${c.f}/${c.pid} kp=${c.kp} kd=${c.kd} ks=${c.ks}`;
   assert.strictEqual(js.soul, py[i].soul, tag + ": SOUL.md differs");
   assert.strictEqual(js.identity, py[i].identity, tag + ": IDENTITY.md differs");
+  if (!py[i].card.error) {                                     // the whole card, skeletons included (convert.preset_card)
+    const { card } = S.presetCard(m, read, c.pid, { keepPersonal: c.kp, keepDangerous: c.kd, keepSecrets: c.ks });
+    assert.deepStrictEqual(card, py[i].card.card, tag + ": the whole card differs");
+    nCards++;
+  }
   if (!py[i].card.error) {
     const p = S.resolved(m, c.pid).personality?.[0] || {};
     const card = p.card ? JSON.parse(JSON.stringify(read(p.card))) : { data: { personality: "" } };
@@ -64,5 +69,5 @@ cases.forEach((c, i) => {
   n++;
 });
 fs.rmSync(WORK, { recursive: true, force: true });
-console.log(`ok   ${cases.length} cases: SOUL.md, IDENTITY.md identical; ${n} cards compared, ${withWho} with « Who she is » identical to cof-cli`);
+console.log(`ok   ${cases.length} cases: SOUL.md, IDENTITY.md identical; ${nCards} whole cards and ${n} card psyches compared, ${withWho} with « Who she is » identical to cof-cli`);
 console.log("cofsoul parity: all passed");

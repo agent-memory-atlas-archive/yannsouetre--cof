@@ -229,6 +229,59 @@ const COFSOUL = (() => {
     ext.cof = cof;
     return info;
   }
+  const pyStr = x => (x === undefined || x === null ? "None" : x === true ? "True" : x === false ? "False" : String(x));
+  function presetIdentity(m, pid) { const iid = SI.presetOwner(m, pid), ids = m.identities || {}; if (iid && ids[iid]) return ids[iid]; const o = {}; for (const k of ["name", "nickname", "summary", "fictional", "public_figure", "morphology"]) o[k] = m[k]; return o; }
+  function rightsLine(m, pid) {                                                    // convert._rights_line
+    const ident = presetIdentity(m, pid) || {}, ip = (m.tags || {}).ip || {};
+    const real = ident.fictional === false, licensed = ip.original === false || !!ip.franchise || !!ip.based_on;
+    if (!(real || licensed)) return "";
+    const p = SI.effectivePermissions(m, pid);
+    const bits = ["commercial use: " + pyStr(p.commercialUsage), "redistribution: " + (p.allowRedistribution ? "yes" : "no"), "modification: " + pyStr(p.modification), "credit: " + pyStr(p.creditNotation), "AI training: " + pyStr(p.allowTraining)];
+    const who = [];
+    if (real) who.push((SI.personLine(SI.personStatus(m, SI.presetOwner(m, pid), true, SI.presetAge(m, pid))) || "Real person") + ": impersonation " + (p.allowImpersonationOfRealPerson ? "allowed by consent" : "not allowed") + ", voice cloning " + (p.allowVoiceCloning ? "allowed" : "not allowed"));
+    if (licensed && (ip.franchise || ip.based_on)) who.push("licensed or derived character" + (ip.franchise ? ` (${ip.franchise})` : "") + (ip.based_on ? `, based on ${ip.based_on}` : "") + ": the rights holder's terms apply");
+    else if (licensed) who.push("character of unknown origin (not declared original): check who holds the rights");
+    return "Rights (COF): " + who.concat(bits).join("; ") + ".";
+  }
+  /* the whole Character Card V3 of a preset, as `cof export --format card / png` write it (convert.preset_card): the personality's card.json
+     without its payloads (chat_history, avatar_data_url), or a skeleton; « Who she is »; extensions.cof; the rights line in creator_notes.
+     Returns {card, info} or throws when the preset has nothing to make a card from. */
+  function presetCard(m, read, pid, opts) {
+    opts = opts || {}; pid = pid || defaultPreset(m);
+    const p = first(resolved(m, pid), "personality") || {};
+    const ident = identityView(m, pid), lang = p.language || ident.language || (m.languages || ["en"])[0] || "en";
+    const [nodes0] = dropInappropriate(m, loadNodes(m, "psyche", "node", read), pid);
+    const [who] = soulSection(m, nodes0, pid, !!opts.keepPersonal, !!opts.keepDangerous, loadNodes(m, "memories", "memory", read), !!opts.keepSecrets);
+    let card, removed = [], skeleton = false;
+    const cj = p.card ? read(p.card) : null;
+    if (p.card && cj !== null) {
+      if (!isObj(cj) || !isObj(cj.data)) throw new Error(p.card + ": not a character card");
+      card = JSON.parse(JSON.stringify(cj));
+      const ext0 = card.data.extensions; if (isObj(ext0)) for (const k of ["chat_history", "avatar_data_url"]) if (k in ext0) { delete ext0[k]; removed.push(k); }
+    } else {
+      skeleton = (p.kind === "description" && String(p.text || "").trim()) || who ? true : "identity";
+      const greeting = String(textIn(presetPrompts(m, pid).greeting, lang)).trim();
+      const creator = ((m.metadata || {})["dc:creator"] || [""]);
+      card = { spec: "chara_card_v3", spec_version: "3.0", data: {
+        name: ident.name || m.name || "Unnamed",
+        description: skeleton === true && p.kind === "description" ? String(p.text || "").trim() : String(ident.summary || m.summary || "").trim(),
+        personality: "", scenario: "", first_mes: greeting, mes_example: "", creator_notes: "", system_prompt: "", post_history_instructions: "", alternate_greetings: [],
+        tags: (((m.tags || {}).manual) || []).filter(t => typeof t === "string"),
+        creator: Array.isArray(creator) && creator.length && typeof creator[0] === "string" ? creator[0] : "",
+        character_version: "", extensions: {}, group_only_greetings: [] } };
+      const nick = skeleton === true ? (ident.nickname || (ident.nicknames || [])[0] || "") : "";
+      if (nick) card.data.nickname = nick;
+    }
+    card.spec = "chara_card_v3"; card.spec_version = "3.0";
+    const data = card.data, g = data.group_only_greetings;
+    data.group_only_greetings = Array.isArray(g) ? g.filter(x => typeof x === "string") : [];
+    const info = cardPsyche(m, read, pid, card, opts);
+    info.payloads_removed = removed; info.skeleton = skeleton;
+    const line = rightsLine(m, pid);
+    if (line && !String(data.creator_notes || "").includes(line)) data.creator_notes = (String(data.creator_notes || "").replace(/\s+$/, "") + "\n\n" + line).trim();
+    const age = SI.presetAge(m, pid); info.minor = age !== null && age < 18;
+    return { card, info };
+  }
   /* what an export would drop or could keep, for the confirmation (counts only) */
   function psycheCounts(m, read, pid) {
     pid = pid || defaultPreset(m);
@@ -237,6 +290,6 @@ const COFSOUL = (() => {
     return { nodes: list.length, personal: list.filter(v => nodes[v].visibility === "personal").length, dangerous: list.filter(v => nodes[v].risk === "dangerous").length,
       secret: list.filter(v => nodes[v].disclosure === "secret").length, inappropriate: nInap };
   }
-  return { W, textIn, identityView, identityLines, psycheLines, soulSection, selectNodes, dropInappropriate, shortClause, exportSoul, cardPsyche, psycheCounts, resolved };
+  return { W, textIn, identityView, identityLines, psycheLines, soulSection, selectNodes, dropInappropriate, shortClause, exportSoul, cardPsyche, presetCard, rightsLine, psycheCounts, resolved };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = COFSOUL;
