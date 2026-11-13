@@ -5,7 +5,7 @@
  * nothing goes through a COF server (there is none).
  *
  *   COFAI.providers                      list of {id, label, needsKey, supportsImages, defaultModel, defaultImageModel, docsUrl}
- *   COFAI.settings.load() / .save(s, {remember}) / .clear()
+ *   COFAI.settings.load() / .save(s, {remember}) / .clear() / .keepOnly(provider)
  *                                        the view of the current provider: {provider, model, imageModel, baseUrl (local only),
  *                                        temperature, key, remember}; stored per provider (see « settings » below)
  *   await COFAI.complete({system, messages:[{role, content}], temperature, maxTokens, json, signal})
@@ -180,6 +180,14 @@
       current = cleanAll({});
       try { const st = ls(); if (st) st.removeItem(STORE); } catch (e) { }
       try { const st = ss(); if (st) st.removeItem(SESSION); } catch (e) { }
+      return view(current);
+    },
+    /* the builder → player handoff (review of 13 Nov., BC-07): a tab opened by window.open gets a copy of the opener's
+       sessionStorage, every unremembered key with it; the player keeps only the key of the provider in use and drops the others.
+       Remembered keys live in localStorage, shared by the site's tabs anyway: nothing to narrow then. */
+    keepOnly(id) {
+      if (!current) settings.load();
+      if (!current.remember) { for (const p of PROVIDERS) if (p.id !== id && current.providers[p.id]) current.providers[p.id].key = ""; persist(); }
       return view(current);
     },
     _reset() { current = null; },                 // tests: forget the memory copy, read storage again

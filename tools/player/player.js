@@ -1595,6 +1595,7 @@ applyLang();
    file once this page says it is ready. Same origin only (both pages of one site, or one local server); never from file://. */
 (function fromBuilder() {
   if (!/(^|[#&])from-builder\b/.test(location.hash.slice(1))) return;
+  try { COFAI.settings.keepOnly(COFAI.settings.load().provider); } catch (x) { }   // BC-07: of the keys copied from the builder's tab, only the one in use stays
   const clearHash = () => { try { window.history.replaceState(null, "", location.pathname + location.search); } catch (x) { } };
   const box = $("#msgs");
   let nav = ""; try { nav = (performance.getEntriesByType("navigation")[0] || {}).type || ""; } catch (x) { }
