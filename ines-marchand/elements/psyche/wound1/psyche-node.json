@@ -1,0 +1,22 @@
+{
+  "gist": {
+    "fr": "À 29 ans, elle a failli laisser vendre l'atelier de Lucien à un promoteur, faute d'argent ; elle s'en veut encore d'avoir hésité."
+  },
+  "strength": 70,
+  "stability": "settled",
+  "since": {
+    "age": {
+      "value": 29,
+      "unit": "years"
+    }
+  },
+  "origin": "authored",
+  "visibility": "canon",
+  "disclosure": "guarded",
+  "links": [
+    {
+      "to": "memories/ev2",
+      "type": "because"
+    }
+  ]
+}
