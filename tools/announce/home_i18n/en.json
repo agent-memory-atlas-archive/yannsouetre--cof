@@ -20,7 +20,7 @@
   "kicker": "COF · AN OPEN FORMAT"
  },
  "lede": "An open file format that bundles everything that defines an AI character — personality, looks, voice, 3D, motion, agent skills, memories and a psyche — <b>with its rights and consent built in</b>. The same file opens in a chat app, an image generator, ComfyUI, a game engine or an agent.",
- "status": "<b>Now: 1.2.2</b>, 15 November 2026 — the builder keeps everything it does not model, agent hosts in <code>cof-cli</code> (one memory, two homes), undated memories in the explorer (<a href=\"https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.2.md\">notes</a>). Before: 1.2.1, 8 November — Character.AI import; 1.2, 8 November — a psyche; 1.1, 30 October — memories; 1.0, 17 October. Every 1.x file stays valid and readable by every 1.x tool.",
+ "status": "<b>Now: 1.2.3</b>, 29 November 2026 — the <a href=\"player/\">player</a>: talk with a character from a <code>.cof</code> through your own AI, then keep what was lived; the builder drafts a character with your AI, in Simple mode or Advanced mode (<a href=\"https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.3.md\">notes</a>). Before: 1.2.2, 15 November — the builder keeps everything it does not model, agent hosts in <code>cof-cli</code>; 1.2.1, 8 November — Character.AI import; 1.2, 8 November — a psyche; 1.1, 30 October — memories; 1.0, 17 October. Every 1.x file stays valid and readable by every 1.x tool.",
  "cta": {
   "explore": "Explore a .cof →",
   "build": "Build one in your browser",
@@ -137,6 +137,13 @@
    "p": "Drop photos, a card and a voice sample; get a <code>.cof</code>. Offline, in your browser."
   },
   {
+   "href": "player/",
+   "img": "docs/img/cof-player.jpg",
+   "alt": "The COF player: Clara Mercier answers, and the panel shows what she has in mind",
+   "t": "Player",
+   "p": "Talk with the character of a <code>.cof</code> through your own AI key (or the offline Demo); keep what was lived in a new <code>.cof</code>. In your browser."
+  },
+  {
    "href": "viewer/",
    "img": "docs/img/cof-explorer.jpg",
    "alt": "The COF explorer showing Clara Mercier's presets",
@@ -173,7 +180,7 @@
   {
    "href": "https://github.com/yannsouetre/cof/blob/main/docs/roadmap.md",
    "t": "Roadmap",
-   "p": "Next: a player, assisted creation, a gallery of starter characters, a professional profile."
+   "p": "Next: a gallery of starter characters, then a professional profile and agents."
   },
   {
    "href": "https://github.com/yannsouetre/cof/blob/main/CHANGELOG.md",

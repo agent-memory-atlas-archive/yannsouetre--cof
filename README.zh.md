@@ -27,7 +27,7 @@
 
 COF 是一种开放文件格式（`.cof`，一个 ZIP 容器），它把定义一个 AI 角色的一切打包在一起：性格、外貌（照片、矢量代码、描述）、声音、3D 身体、动作——**以及**它的权利、同意与来源。同一个文件可以在聊天应用、图像或视频生成器、游戏引擎、Blender 中打开，也可以充当智能体的“灵魂”。
 
-> 状态：**1.2，发布于 2026 年 11 月 8 日**——[AI 角色如今有了内心世界](https://yannsouetre.github.io/cof/psyche/index.zh.html)：一张与记忆相连的心理图谱（RFC 0004），以及由记忆和心理共享的人物、地点和物品（RFC 0005），两者均开放征求意见至 2026 年 11 月 22 日；所有 1.0 和 1.1 文件依然有效，且可被所有 1.x 工具读取。参考工具：`cof-cli` 1.2.0（`pip install cof-cli`）、builder 0.14.0、浏览器 1.2.0、ComfyUI 节点 0.7（[发布说明](docs/release-notes-1.2.0.md)）；工具 1.2.2 于 2026 年 11 月 15 日发布——builder 保留它未建模的一切、磁贴视图、浏览器时间轴上的“无日期”条带、`cof-cli` 的智能体宿主（[发布说明](docs/release-notes-1.2.2.md)）。此前：1.1 于 2026 年 10 月 30 日发布——[记忆](https://yannsouetre.github.io/cof/memories/index.zh.html)（RFC 0002）、性别、关系、原型与角色定位（RFC 0003）、每个文件中的 `COF.md`；工具 1.1.1 于 2026 年 11 月 2 日发布——记忆图谱可容纳完整的一生（[发布说明](docs/release-notes-1.1.1.md)）；格式 1.0 于 2026 年 10 月 17 日发布。欢迎通过 [issues](https://github.com/yannsouetre/cof/issues) 提供反馈。
+> 状态：**1.2，发布于 2026 年 11 月 8 日**——[AI 角色如今有了内心世界](https://yannsouetre.github.io/cof/psyche/index.zh.html)：一张与记忆相连的心理图谱（RFC 0004），以及由记忆和心理共享的人物、地点和物品（RFC 0005），两者均开放征求意见至 2026 年 11 月 22 日；所有 1.0 和 1.1 文件依然有效，且可被所有 1.x 工具读取。参考工具：`cof-cli` 1.2.0（`pip install cof-cli`）、builder 0.14.0、浏览器 1.2.0、ComfyUI 节点 0.7（[发布说明](docs/release-notes-1.2.0.md)）；工具 1.2.2 于 2026 年 11 月 15 日发布——builder 保留它未建模的一切、磁贴视图、浏览器时间轴上的“无日期”条带、`cof-cli` 的智能体宿主（[发布说明](docs/release-notes-1.2.2.md)）。接下来：工具 1.2.3，2026 年 11 月 29 日——[player](https://yannsouetre.github.io/cof/player/)、在 builder 中用你自己的 AI 创建角色、简易模式 / 高级模式（[发布说明](docs/release-notes-1.2.3.md)）。此前：1.1 于 2026 年 10 月 30 日发布——[记忆](https://yannsouetre.github.io/cof/memories/index.zh.html)（RFC 0002）、性别、关系、原型与角色定位（RFC 0003）、每个文件中的 `COF.md`；工具 1.1.1 于 2026 年 11 月 2 日发布——记忆图谱可容纳完整的一生（[发布说明](docs/release-notes-1.1.1.md)）；格式 1.0 于 2026 年 10 月 17 日发布。欢迎通过 [issues](https://github.com/yannsouetre/cof/issues) 提供反馈。
 
 > **从 Character.AI 过来？**[保存您的角色 →](https://yannsouetre.github.io/cof/import/) 拖入您用 CAI Tools 或 PersonaText 导出的文件，核对三项，下载一个 `.cof` 文件：您的角色，以及成为其记忆、保持私密的对话。然后不止于备份：外观、声音、预设、带图片和声音的记忆、以图呈现的心理——在 [builder](https://yannsouetre.github.io/cof/builder/) 中添加，在 [explorer](https://yannsouetre.github.io/cof/viewer/character-ai/) 中浏览。一切都在您的浏览器中完成。COF 1.2.1（2026 年 11 月 8 日）新增 `cof import`、导入页面、builder 0.14.1 和 explorer 1.2.1（[版本说明](docs/release-notes-1.2.1.md)，[RFC 0006](rfcs/0006-platform-import.md)，征求意见至 2026 年 11 月 22 日）。
 
@@ -88,6 +88,8 @@ COF 是一种开放文件格式（`.cof`，一个 ZIP 容器），它把定义�
 <td width="50%"><a href="https://yannsouetre.github.io/cof/viewer/"><img src="docs/img/cof-explorer.jpg" alt="COF 浏览器按语言、年龄和风格展示 Clara Mercier 的预设"></a><br><b>浏览器</b>——打开任意 <code>.cof</code>：预设、外貌、声音、姿势、权利。只读。</td>
 </tr>
 </table>
+
+**Player**（1.2.3）——通过你自己的 AI 服务商和密钥（或离线演示）与 `.cof` 中的角色对话。每一轮它都会显示角色心里在想什么（记忆、心理）；结束时可以把经历写入一个新的 `.cof`。全部在你的网页浏览器中进行，不经过任何 COF 服务器：<https://yannsouetre.github.io/cof/player/>。builder 现在以**简易模式**或**高级模式**打开，并可借助你的 AI 起草一个角色（辅助或自动）。
 
 ## 快速上手
 **浏览一个文件**——打开一个 `.cof`（或 Clara 示例），浏览它的预设、外貌、声音和权利：

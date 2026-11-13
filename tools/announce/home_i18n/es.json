@@ -20,7 +20,7 @@
   "kicker": "COF · UN FORMATO ABIERTO"
  },
  "lede": "Un formato de archivo abierto que reúne todo lo que define a un personaje de IA — personalidad, apariencia, voz, 3D, movimiento, skills de agente, recuerdos y una psique — <b>con sus derechos y su consentimiento integrados</b>. El mismo archivo se abre en una aplicación de chat, un generador de imágenes, ComfyUI, un motor de juego o un agente.",
- "status": "<b>Ahora: 1.2.2</b>, 15 de noviembre de 2026 — el builder conserva todo lo que no modela, los anfitriones de agentes en <code>cof-cli</code> (una memoria, dos hogares), los recuerdos sin fecha en el explorador (<a href=\"https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.2.md\">notas</a>). Antes: 1.2.1, 8 de noviembre — importación desde Character.AI; 1.2, 8 de noviembre — una psique; 1.1, 30 de octubre — recuerdos; 1.0, 17 de octubre. Todo archivo 1.x sigue siendo válido y legible por toda herramienta 1.x.",
+ "status": "<b>Ahora: 1.2.3</b>, 29 de noviembre de 2026 — el <a href=\"player/\">player</a>: habla con el personaje de un <code>.cof</code> con tu propia IA y guarda lo vivido; el builder esboza un personaje con tu IA, en Modo simple o Modo avanzado (<a href=\"https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.3.md\">notas</a>). Antes: 1.2.2, 15 de noviembre — el builder conserva todo lo que no modela, hosts de agentes en <code>cof-cli</code>; 1.2.1, 8 de noviembre — importación de Character.AI; 1.2, 8 de noviembre — una psique; 1.1, 30 de octubre — recuerdos; 1.0, 17 de octubre. Todo archivo 1.x sigue siendo válido y legible por toda herramienta 1.x.",
  "cta": {
   "explore": "Explorar un .cof →",
   "build": "Crear uno en su navegador",
@@ -137,6 +137,13 @@
    "p": "Deposite fotos, una tarjeta y una muestra de voz; obtenga un <code>.cof</code>. Sin conexión, en su navegador."
   },
   {
+   "href": "player/",
+   "img": "docs/img/cof-player.jpg",
+   "alt": "El player de COF: Clara Mercier responde y el panel muestra lo que tiene en mente",
+   "t": "Player",
+   "p": "Habla con el personaje de un <code>.cof</code> con tu propia clave de IA (o la Demo sin conexión); guarda lo vivido en un nuevo <code>.cof</code>. En tu navegador."
+  },
+  {
    "href": "viewer/",
    "img": "docs/img/cof-explorer.jpg",
    "alt": "El explorador de COF mostrando los presets de Clara Mercier",
@@ -173,7 +180,7 @@
   {
    "href": "https://github.com/yannsouetre/cof/blob/main/docs/roadmap.md",
    "t": "Hoja de ruta",
-   "p": "Próximamente: un reproductor, la creación asistida, una galería de personajes de partida, un perfil profesional."
+   "p": "Próximamente: una galería de personajes de partida, luego un perfil profesional y los agentes."
   },
   {
    "href": "https://github.com/yannsouetre/cof/blob/main/CHANGELOG.md",
