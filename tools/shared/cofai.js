@@ -357,8 +357,13 @@
       const today = (o.system.match(/TODAY:\s*(\d{4}-\d{2}-\d{2})/) || [])[1] || "";
       const lang = (o.system.match(/LANGUAGE:\s*([A-Za-z-]+)/) || [])[1] || "en";
       const rev = (o.system.match(/REVISABLE:\s*([a-z0-9.-]+)/) || [])[1] || null;
-      const memories = users.slice(-3).map((u, i) => ({
-        gist: (lang.startsWith("fr") ? "Pendant notre conversation, on m'a dit : « " : "During our conversation, I was told: “") + u.slice(0, 160) + (lang.startsWith("fr") ? " »" : "”"),
+      // UX-17: a template in the memory's language (the preset's), and a greeting alone (« Bonjour ») is no memory
+      const TPL = { fr: ["Pendant notre conversation, on m'a dit : « ", " »"], de: ["In unserem Gespräch hat man mir gesagt: „", "“"], es: ["Durante nuestra conversación me dijeron: «", "»"],
+        zh: ["在我们的对话中，有人对我说：“", "”"], ja: ["会話の中で、こう言われた：「", "」"], en: ["During our conversation, I was told: “", "”"] };
+      const tpl = TPL[lang.slice(0, 2).toLowerCase()] || TPL.en;
+      const worth = users.filter(u => u.length >= 12 || /[\u3040-\u30ff\u3400-\u9fff]{4,}/.test(u));
+      const memories = worth.slice(-3).map((u, i) => ({
+        gist: tpl[0] + u.slice(0, 160) + tpl[1],
         label: u.slice(0, 50), when: today, salience: 40 + 10 * i,
         felt_then: { set: "everyday", value: i % 2 ? "amused" : "curious", pleasure: 0.3, arousal: 0.4 },
         people: [], places: [], sensitive: /secret|private|privé|intime/i.test(u),

@@ -256,6 +256,27 @@ c.close()`, clara, dupCof, dupCharx]);
     await b.context().close();
   }
 
+  // ---- UX-18 / UX-05 / UX-04 / UX-03 / UX-17 (polish): no raw token in the bar, colons of each language, the Demo named, plain lived texts
+  {
+    const p = await page("/player/", "en"); await openPlayer(p, path.join(ROOT, "viewer/samples/wren-calloway.cof"));
+    check(!/avatarPermission/.test(await p.innerText("body")), "UX-18: no « avatarPermission: onlyAuthor » shown to the user");
+    await p.click("#btnSettings"); await p.waitForTimeout(150);
+    const lab = await p.innerText('label[for="setTemp"]');
+    check(/temperature: /.test(lab) && !/ : /.test(lab), `UX-05 (en): « ${lab} »`);
+    await p.context().close();
+    const f = await page("/player/", "fr"); await openPlayer(f, clara);
+    await say(f, "Bonjour"); await say(f, "J'ai visité la vieille papeterie aujourd'hui.");
+    const md = await f.evaluate(() => { let out = ""; const o = URL.createObjectURL; URL.createObjectURL = b => { b.text().then(x => window.__md = x); return o(b); }; document.querySelector("#btnExport").click(); return true; });
+    await f.waitForTimeout(400); const mdText = await f.evaluate(() => window.__md || "");
+    check(/fournisseur Démo/.test(mdText) && !/offline, no key/.test(mdText), "UX-04: the Markdown export names the Demo provider in French");
+    await f.click("#btnLived"); await f.waitForSelector("#livedList .mem", { timeout: 15000 });
+    const lived = await f.innerText("#dlgLived");
+    const r6 = await f.innerText("#rule6");
+    check(!/nœuds/.test(r6) && /souvenirs et traits/.test(r6), `UX-03: « ${r6} »`);
+    check(!/“Bonjour”|« Bonjour »/.test(lived), "UX-17: a greeting alone is not proposed as a memory");
+    await f.context().close();
+  }
+
   //@@more@@
 
   check(errors.length === 0, "no page error " + errors.slice(0, 5).join(" | "));
