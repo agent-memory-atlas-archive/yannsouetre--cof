@@ -177,6 +177,17 @@ on a builder that holds work, the header order (Guide, mode, 🏠, language, the
 changes, no key field anywhere in the page but the panel's; the six languages, 390 px (steps 1 and 2), and 24 screenshots (step 1,
 step 2 Manuel, step 2 Assisté without API; 1440×900 and 390×844, light and dark, fr and en) in `<work-dir>/shots`.
 
+## Adding a character to the open file (COF 1.2.3)
+
+```
+node tests/builder/add_character_test.js [repo-root] [work-dir]
+```
+
+On a copy of example 10 with the offline demo answering the Inès draft: welcome step 2 says its choices set the first character;
+« + Ajouter un personnage » opens Manuel · Assisté · Automatique (the step-2 cards); Manuel adds an empty identity; Assisté then « Retour »
+leaves the file unchanged; Automatique adds Inès as a new identity beside Clara (her presets, memories, psyche; Clara, the default
+identity and preset unchanged), no loss confirmation; the two-character file passes `cof validate`; the chooser in six languages.
+
 ## The « Fichier final » step and the confirmation before every write (COF 1.2.3, decision C of 13 November)
 
 ```

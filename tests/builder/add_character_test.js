@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+/* Builder (COF 1.2.3) — « + Ajouter un personnage » (Identity step) offers Manuel · Assisté · Automatique (owner's request of 13 Nov.):
+   the chooser is built from the same cards as welcome step 2; Manuel adds an empty identity as before; Assisté / Automatique run their
+   screens and the result is ADDED to the open file as a new identity through the merge path of « Importer un personnage (.cof) » (ids
+   renumbered, the open character untouched), with no loss confirmation; « Retour » comes back to the open file unchanged. Welcome step 2
+   says its choices set the first character only. On a copy of example 10 (Clara) with the offline demo answering the Inès draft;
+   the built file passes `cof validate`. Usage: node tests/builder/add_character_test.js [repo-root] [work-dir]. Exit code 1 on failure. */
+const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(require("os").tmpdir(), "cof-addchar-")));
+let ok = true;
+const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok = ok && !!cond; };
+const py = (args, cwd) => spawnSync(process.env.PYTHON || "python3", args, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });
+const src = path.join(WORK, "src10"); fs.rmSync(src, { recursive: true, force: true });
+fs.cpSync(path.join(ROOT, "spec", "examples", "10-clara-mercier"), src, { recursive: true });   /* cof pack rewrites the folder it packs: never the repo's copy */
+const clara = path.join(WORK, "clara.cof");
+let r = py(["-m", "cof_cli.cli", "pack", src, "-o", clara]); if (r.status !== 0) throw new Error(r.stdout + r.stderr);
+const DRAFT = JSON.parse(fs.readFileSync(path.join(ROOT, "tools/shared/drafts/ines-marchand.json"), "utf8"));
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); const BASE = `http://localhost:${server.address().port}/builder/`;
+  const browser = await chromium.launch(); const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+  await ctx.addInitScript(() => { try { if (!sessionStorage.getItem("s")) { sessionStorage.setItem("s", "1"); localStorage.clear(); localStorage.setItem("cof-lang", "fr"); localStorage.setItem("cof-mode", "advanced"); } } catch (e) {} window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });
+  const p = await ctx.newPage(); const dialogs = []; p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => { dialogs.push(d.message()); d.accept().catch(() => {}); });
+  /* welcome step 2 says its choices set the first character only */
+  await p.goto(BASE); await p.waitForTimeout(500); await p.click("#welcome [data-wtype=character]");
+  check(/premier personnage du fichier : d'autres personnages pourront être ajoutés ensuite/.test(await p.textContent("#welcome .wscreen .lead")), "welcome step 2: « d'autres personnages pourront être ajoutés ensuite »");
+  await p.goto(BASE + "?nowelcome"); await p.waitForTimeout(500);
+  await p.setInputFiles("#fileOpen", clara); await p.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await p.waitForTimeout(800);
+  await p.evaluate(d => { go("identity"); COFAI.settings.save({ provider: "mock" }); COFAI.mock.respond = o => { const st = (((o.messages[0] || {}).content || "").match(/STEP: (\w+)/) || [])[1]; return st ? COFDRAFT.part(d, st) : null; }; }, DRAFT);
+  const state = () => p.evaluate(() => JSON.stringify({ ids: Object.keys(S.identities).sort(), names: Object.values(S.identities).map(I => I.name).sort(), presets: Object.keys(S.presets).length, mem: Object.keys(S.memories).length, psy: Object.keys(S.psyche).length, def: S.defaultIdentity, dp: S.defaultPreset, loaded: S.loadedManifest && S.loadedManifest.name }));
+  const s0 = await state();
+  /* the chooser */
+  await p.click("#btnAddIdentity"); await p.waitForSelector("#dlg.on .wpick");
+  const ch = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, picks: [...document.querySelectorAll("#dlg .wpick")].map(b => b.dataset.whow), cls: !!document.querySelector("#dlg .wpicks.three") }));
+  check(ch.h === "Ajouter un personnage" && ch.picks.join() === "manual,assisted,automatic" && ch.cls, "« + Ajouter un personnage »: a chooser Manuel · Assisté · Automatique, the cards of welcome step 2 (" + ch.picks.join() + ")");
+  await p.click("#dlg [data-whow=manual]"); await p.waitForTimeout(200);
+  const s1 = JSON.parse(await state());
+  check(s1.ids.length === JSON.parse(s0).ids.length + 1 && dialogs.length === 0, "Manuel: an empty identity added, as before, no confirmation");
+  await p.evaluate(() => { const k = Object.keys(S.identities).find(k => !S.identities[k].name); delete S.identities[k]; renderIdentities(); });
+  /* Assisté, then Retour: unchanged */
+  await p.click("#btnAddIdentity"); await p.click("#dlg [data-whow=assisted]"); await p.waitForSelector("#welcome.on #aDesc");
+  check(dialogs.length === 0 && /ajouté au fichier ouvert/.test(await p.textContent("#welcome .wscreen .lead")) && /Création assistée/.test(await p.textContent("#wcTitle")), "Assisté: its screen, says the result is added to the open file; no loss confirmation");
+  await p.click("#welcome [data-aback]"); await p.waitForTimeout(200);
+  check(!(await p.evaluate(() => welcomeIsOn())) && await state() === s0 && await p.evaluate(() => S._step === "identity"), "« Retour »: back to the open file, unchanged");
+  /* Automatique: added, nothing of Clara lost */
+  await p.click("#btnAddIdentity"); await p.click("#dlg [data-whow=automatic]"); await p.waitForSelector("#welcome.on #aDesc");
+  await p.fill("#aDesc", "Une restauratrice de meubles à Nantes."); await p.click("#welcome [data-astart]");
+  await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
+  const rd = await p.evaluate(() => ({ btn: document.querySelector("#welcome [data-afinish]").textContent, line: (document.querySelector("#welcome [data-aaddline]") || {}).textContent || "", modes: document.querySelectorAll("#welcome [data-aopen]").length, unchanged: Object.values(S.identities).every(I => I.name !== "Inès Marchand") }));
+  check(rd.btn === "Ajouter au fichier" && /rien du personnage ouvert n'est modifié/.test(rd.line) && rd.modes === 0 && rd.unchanged, "the summary: « Ajouter au fichier », the open file not touched yet");
+  check(await state() === s0, "while the screens run, the open file is the same");
+  await p.click("#welcome [data-afinish]"); await p.waitForTimeout(800);
+  const s2 = JSON.parse(await state()), a = JSON.parse(s0);
+  check(s2.names.includes("Inès Marchand") && a.names.every(n => s2.names.includes(n)) && s2.ids.length === a.ids.length + 1 && s2.def === a.def && s2.dp === a.dp && s2.loaded === a.loaded, "Ajouter: Inès is a new identity of the file; Clara, the default identity and preset stay (" + JSON.stringify(s2.names) + ")");
+  check(s2.presets > a.presets && s2.mem > a.mem && s2.psy > a.psy && dialogs.length === 0, "her presets, memories and psyche nodes added beside Clara's (" + [a.presets, s2.presets, a.mem, s2.mem, a.psy, s2.psy].join("/") + ")");
+  check(await p.evaluate(() => MODE === "advanced" && S._step === "identity" && !welcomeIsOn()), "back on the Identity step, advanced mode");
+  /* the file builds and validates */
+  await p.evaluate(() => { window.__dl.length = 0; go("build"); }); await p.click("#btnBuild"); await p.waitForSelector("#dlg.on .dbtns .primary", { timeout: 15000 }); await p.click("#dlg.on .dbtns .primary");
+  await p.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 60000 }).catch(() => {});
+  const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); if (!b) return ""; const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
+  const out = path.join(WORK, "two.cof"); if (b64) fs.writeFileSync(out, Buffer.from(b64, "base64"));
+  const v = b64 ? py(["-m", "cof_cli.cli", "validate", out]) : { stdout: "no file" };
+  check(/^OK/m.test(v.stdout), "the file with two characters builds and passes cof validate " + ((v.stdout || "").match(/ERROR.*$/m) || [""])[0]);
+  /* six languages: the chooser */
+  for (const [l, h] of [["en", "Add a character"], ["de", "Eine Figur hinzufügen"], ["es", "Añadir un personaje"], ["zh", "添加角色"], ["ja", "キャラクターを追加"]]) {
+    await p.evaluate(x => { setLang(x); go("identity"); }, l); await p.click("#btnAddIdentity"); await p.waitForSelector("#dlg.on .wpick");
+    const t = await p.evaluate(() => [document.querySelector("#dlg.on h3").textContent, document.querySelector("#dlg [data-whow=manual] b").textContent]);
+    check(t[0] === h && t[1] !== "Manuel", `${l}: « ${t[0]} », « ${t[1]} »`); await p.evaluate(() => document.querySelector("#dlg.on .dx").click());
+  }
+  check(errors.length === 0, "no page errors " + errors.join(" | "));
+  await browser.close(); server.close();
+  console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });
