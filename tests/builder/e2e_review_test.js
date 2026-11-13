@@ -142,5 +142,16 @@ function explicitText(d, m) {
     }
   }
 
+  // ---- ED-16: the « Who she is » scaffolding in Japanese, the builder's copy = psyche.py (cof psyche text)
+  {
+    const input = fixture("ed16", (d, m) => { for (const v of Object.values(m.elements.personality.variants)) v.language = "ja"; });
+    const r = py(["-m", "cof_cli.cli", "psyche", "text", input, "--preset", "default"]);
+    const page = await newPage("ja"); await openCof(page, input);
+    const got = await page.evaluate(() => psypSoul("default", false, false)[0]);
+    check(r.status === 0 && /^## 彼女という人/.test(r.stdout) && !/Rendered from/.test(r.stdout), "ED-16: cof psyche text writes the Japanese scaffolding");
+    check(got.trim() === r.stdout.trim(), "ED-16: the builder renders the same Japanese text as psyche.py");
+    await page.close();
+  }
+
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });
