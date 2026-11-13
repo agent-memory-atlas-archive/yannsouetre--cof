@@ -96,3 +96,14 @@ def test_cb28_non_utf8_name_and_card_lists(tmp_path, capsys):
     cards = [json.loads(f.read_text("utf-8")) for f in (tmp_path / "l").rglob("card.json")]
     assert cards and all(c["data"]["tags"] == ["kept"] and c["data"]["alternate_greetings"] == [] for c in cards)
     assert cof(capsys, "validate", tmp_path / "l")[0] == 0
+
+
+def test_rg02_rights_line_says_licensed_only_when_a_work_is_named():
+    from cof_cli.convert import _rights_line
+    m = json.loads((TEXT_ONLY / "manifest.json").read_text("utf-8"))
+    pid = m.get("default_preset") or next(iter(m["presets"]))
+    m.setdefault("tags", {})["ip"] = {"original": False}
+    line = _rights_line(m, pid)
+    assert "unknown origin" in line and "licensed" not in line
+    m["tags"]["ip"] = {"original": False, "franchise": "Saga"}
+    assert "licensed or derived character (Saga)" in _rights_line(m, pid)

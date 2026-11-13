@@ -749,8 +749,10 @@ def _rights_line(manifest: dict, pid: str | None) -> str:
     who = []
     if real:
         who.append("a real person: impersonation " + ("allowed by consent" if p.get("allowImpersonationOfRealPerson") else "not allowed") + ", voice cloning " + ("allowed" if p.get("allowVoiceCloning") else "not allowed"))
-    if licensed:
+    if licensed and (ip.get("franchise") or ip.get("based_on")):
         who.append("licensed or derived character" + (f" ({ip.get('franchise')})" if ip.get("franchise") else "") + (f", based on {ip.get('based_on')}" if ip.get("based_on") else "") + ": the rights holder's terms apply")
+    elif licensed:                                 # `original: false` alone (an imported card…): the origin is not known (RG-02)
+        who.append("character of unknown origin (not declared original): check who holds the rights")
     return "Rights (COF): " + "; ".join(who + bits) + "."
 
 
