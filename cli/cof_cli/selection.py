@@ -18,6 +18,7 @@ import unicodedata
 from pathlib import Path
 
 from .memories import FIDELITY_WEIGHT, _age, birth_years, node_point, timeline
+from .memories import gist_text as memory_gist_text
 from .memories import load_nodes as load_memory_nodes
 from .model import (ADULT, default_preset_id, effective_permissions, preset_age, preset_life_age, preset_owner,
                     resolve_preset_slots, resolve_variant)
@@ -76,20 +77,69 @@ def fold(text: str) -> str:
     return " ".join(s.split())
 
 
+_CJK_RANGES = ((0x3005, 0x3007), (0x3040, 0x30FF), (0x31F0, 0x31FF), (0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF),
+               (0x20000, 0x3FFFF))      # Han, kana, iteration marks: scripts written without spaces (§ 7 quater, CJK bigrams)
+
+
+def is_cjk(c: str) -> bool:
+    o = ord(c)
+    return any(a <= o <= b for a, b in _CJK_RANGES)
+
+
 def tokens(text: str) -> set[str]:
-    """Maximal runs of letters and digits (Unicode categories L* and N*) of the folded text, at least three code points
-    long, stopwords removed."""
-    out, cur = set(), []
+    """Maximal runs of letters and digits (Unicode categories L* and N*) of the folded text; inside a run, the characters
+    of _CJK_RANGES (Chinese and Japanese, written without spaces) give every pair of adjacent CJK characters (bigrams,
+    2 code points), the other characters words of at least three code points; stopwords removed."""
+    out = set()
+
+    def word(w: str) -> None:
+        if len(w) >= MIN_TOKEN_LEN and w not in STOPWORDS:
+            out.add(w)
+
+    def run(r: list[str]) -> None:
+        cur, cjk = [], []
+        for c in r + [" "]:
+            if c != " " and is_cjk(c):
+                if cur:
+                    word("".join(cur)); cur = []
+                cjk.append(c)
+                continue
+            if cjk:
+                out.update(cjk[i] + cjk[i + 1] for i in range(len(cjk) - 1)); cjk = []
+            if c != " ":
+                cur.append(c)
+        if cur:
+            word("".join(cur))
+
+    cur: list[str] = []
     for c in fold(text) + " ":
         if unicodedata.category(c)[0] in "LN":
             cur.append(c)
             continue
         if cur:
-            w = "".join(cur)
-            if len(w) >= MIN_TOKEN_LEN and w not in STOPWORDS:
-                out.add(w)
+            run(cur)
             cur = []
     return out
+
+
+def _num(v) -> float | None:
+    """A finite JSON number (never a bool), else None — 1e400 (inf) and huge integers included (§ 7 quater, loading)."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    try:
+        f = float(v)
+    except OverflowError:
+        return None
+    return f if math.isfinite(f) else None
+
+
+def _clamp100(v, default: float) -> float:
+    """salience / strength read as points: a number clamped to [0, 100] (huge or infinite values → 100), else `default`."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v:
+        return float(default)
+    if isinstance(v, int):
+        return float(min(100, max(0, v)))
+    return min(100.0, max(0.0, v))
 
 
 def _label_values(lab) -> list[str]:
@@ -139,11 +189,13 @@ def parse_now(value) -> tuple[float | None, str | None]:
     if value is None or value == "":
         return None, None
     if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if _num(value) is None or value < 0:
+            raise ValueError(f"--now: {value!r} is not a finite age")
         return float(value), None
     s = str(value).strip()
     if re.fullmatch(r"\d{1,3}(\.\d+)?", s):
         return float(s), None
-    if _date_parts(s) is not None and len(s) >= 4:
+    if _date_parts(s) is not None and len(s) >= 4 and consent_date(s) == s:      # a real calendar date (CB-24: not 2020-13-45)
         return None, s
     raise ValueError(f"--now: {value!r} is neither an age (29) nor a date (YYYY, YYYY-MM, YYYY-MM-DD)")
 
@@ -306,27 +358,104 @@ def _period_members(manifest: dict, mem: dict, vids: list[str]) -> dict[str, set
     return out
 
 
-def _consent_scope(manifest: dict, iid: str | None) -> list[str] | None:
-    """Scope of a real person's consent record; None when the identity is fictional (or unknown and not declared real)."""
+UNRESOLVED = "unresolved"
+
+
+def owner_record(manifest: dict, iid: str | None, *, fallback_root: bool = True):
+    """The record that rules consent for character `iid`: {"fictional", "consent"} from identities[iid] (a single-character
+    file's consent may sit in rights.consent); a file without identities: the root (manifest.fictional, rights.consent).
+    An id the file does not hold (or none, without default_identity): the root record when the root says `fictional`
+    (a bool), else UNRESOLVED — hard rule 2 takes the safe side and refuses (PA-06). `fallback_root=False` (a person named
+    in a memory's who[]): an unknown id is no record at all (None)."""
     ids = manifest.get("identities") or {}
-    ident = ids.get(iid or "") if ids else {"fictional": manifest.get("fictional"), "consent": (manifest.get("rights") or {}).get("consent")}
-    if (ident or {}).get("fictional") is not False:
+    root_consent = (manifest.get("rights") or {}).get("consent") if isinstance(manifest.get("rights"), dict) else None
+    if not isinstance(ids, dict) or not ids:
+        return {"fictional": manifest.get("fictional"), "consent": root_consent}
+    ident = ids.get(iid) if isinstance(iid, str) else None
+    if isinstance(ident, dict):
+        own = ident.get("consent")
+        if own is None and len(ids) == 1:
+            own = root_consent
+        return {"fictional": ident.get("fictional"), "consent": own}
+    if not fallback_root:
         return None
-    own = (ident or {}).get("consent")
-    if own is None and (not ids or len(ids) == 1):
-        own = (manifest.get("rights") or {}).get("consent")
-    return list((own or {}).get("scope") or [])
+    if isinstance(manifest.get("fictional"), bool):
+        return {"fictional": manifest["fictional"], "consent": root_consent}
+    return UNRESOLVED
+
+
+def _consent_scope(manifest: dict, iid: str | None) -> list[str] | None:
+    """Scope of a real person's consent record; None when the character is fictional; [] when unresolved (PA-06)."""
+    rec = owner_record(manifest, iid)
+    if rec == UNRESOLVED:
+        return []
+    if rec.get("fictional") is not False:
+        return None
+    own = rec.get("consent")
+    sc = own.get("scope") if isinstance(own, dict) else None
+    return [s for s in sc if isinstance(s, str)] if isinstance(sc, list) else []
+
+
+_ISO_DATE = re.compile(r"^(\d{4})(?:-(\d{2})(?:-(\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?)?)?$")
+
+
+def consent_date(v) -> str | None:
+    """A consent date (`granted`, `expires`) as YYYY[-MM[-DD]], or None when it does not parse: exactly an ISO date, a
+    partial one, or a date-time (its date part); a real calendar day; no leading or trailing space (PA-06)."""
+    if not isinstance(v, str):
+        return None
+    m = _ISO_DATE.match(v)
+    if not m:
+        return None
+    y, mo, d = m.group(1), m.group(2), m.group(3)
+    import datetime as _dt
+    try:
+        _dt.date(int(y), int(mo or 1), int(d or 1))
+    except ValueError:
+        return None
+    return y + (f"-{mo}" if mo else "") + (f"-{d}" if d else "")
+
+
+def consent_problem(manifest: dict, iid: str | None, need, today: str | None = None, *, fallback_root: bool = True) -> str | None:
+    """Why character `iid` may not be used for `need` (scopes) — hard rule 2 (CB-05) — or None when it may (fictional, or a
+    valid consent). A consent is valid only when: its scope holds every needed use; it has a `granted` date that parses;
+    `expires`, when present (not null), parses and is not before today (an unparseable date counts as expired);
+    `age_of_subject_at_consent`, when present, is a number ≥ 18. An unresolved character (PA-06) is refused."""
+    import datetime as _dt
+    rec = owner_record(manifest, iid, fallback_root=fallback_root)
+    if rec is None:
+        return None
+    if rec == UNRESOLVED:
+        return "the preset's character cannot be resolved (its identity is not in the file and the root does not say `fictional`)"
+    if rec.get("fictional") is not False:
+        return None
+    c = rec.get("consent")
+    if not isinstance(c, dict):
+        return "a real person without a consent record (no scope: lacks " + ", ".join(repr(n) for n in need) + ")" if need else "a real person without a consent record"
+    sc = c.get("scope") if isinstance(c.get("scope"), list) else []
+    miss = [n for n in need if n not in sc]
+    if miss:
+        return "a real person, and the consent scope lacks " + ", ".join(repr(m) for m in miss)
+    if consent_date(c.get("granted")) is None:
+        return "a real person whose consent has no valid `granted` date"
+    if c.get("expires") is not None:
+        exp = consent_date(c.get("expires"))
+        today = today or _dt.date.today().isoformat()
+        if exp is None:
+            return f"a real person whose consent `expires` ({str(c.get('expires'))[:30]!r}) is not a date — counted as expired"
+        if _date_cmp(exp, today) < 0:
+            return "a real person whose consent has expired"
+    if "age_of_subject_at_consent" in c and c["age_of_subject_at_consent"] is not None:
+        a = _num(c["age_of_subject_at_consent"])
+        if a is None or a < ADULT:
+            return "a real person whose consent was given under 18 (age_of_subject_at_consent) — not admissible"
+    return None
 
 
 def _consent_expired(manifest: dict, iid: str | None, today: str | None) -> bool:
-    ids = manifest.get("identities") or {}
-    ident = ids.get(iid or "") if ids else {}
-    own = (ident or {}).get("consent") or (manifest.get("rights") or {}).get("consent") or {}
-    exp = own.get("expires") if isinstance(own, dict) else None
-    if not exp or not today:
-        return False
-    c = _date_cmp(str(exp)[:10], today)
-    return c is not None and c < 0
+    """Kept for callers of 1.2.3 before the review: the consent is expired or its `expires` does not parse."""
+    p = consent_problem(manifest, iid, [], today)
+    return bool(p) and ("expired" in p)
 
 
 def _q(x: float) -> float:
@@ -349,8 +478,11 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
         raise ValueError(f"unknown preset: {pid}")
     if budget_unit not in ("items", "tokens"):
         raise ValueError("budget_unit is 'items' or 'tokens'")
-    if temperature < 0:
-        raise ValueError("temperature must be ≥ 0")
+    if isinstance(temperature, bool) or not isinstance(temperature, (int, float)) or not math.isfinite(temperature) or temperature < 0:
+        raise ValueError("temperature must be a finite number ≥ 0")
+    if today is None:                                             # a library call without `today` still checks expiry (CB-19)
+        from datetime import date as _date
+        today = _date.today().isoformat()
     mem = load_memory_nodes(src, manifest)
     psy = load_psyche_nodes(src, manifest)
     slots = resolve_preset_slots(manifest, pid)
@@ -364,7 +496,9 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
     safety_age = preset_age(manifest, pid)                       # the lowest age, every image counted (safety rules)
     adult = safety_age is not None and safety_age >= ADULT
     owner = preset_owner(manifest, pid)
-    owner_scope = _consent_scope(manifest, owner)
+    owner_problem = consent_problem(manifest, owner, ["conversational-persona"], today)
+    if owner_problem:
+        warnings.append(f"hard rule 2: {owner_problem} — nothing is selected")
 
     # 1. eligibility: the preset's lists, filtered by rules that are never weighted away ----------------------------
     universe: list[tuple[str, str]] = [("psyche", v) for v in slots.get("psyche") or []] + [("memories", v) for v in slots.get("memories") or []]
@@ -378,9 +512,15 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
         node = (psy if cat == "psyche" else mem).get(vid)
         rv = resolve_variant(manifest, cat, vid) or {}
         if node is None:
-            excluded[key] = "unreadable"; continue
-        if owner_scope is not None and ("conversational-persona" not in owner_scope or _consent_expired(manifest, owner, today)):
+            excluded[key] = "unreadable"
+            warnings.append(f"{key}: node file missing or unreadable (not JSON, NaN / Infinity, nested too deep) — left out")
+            continue
+        if owner_problem:
             excluded[key] = "consent"; continue                   # a real person played without (valid) consent: nothing
+        if cat == "memories":                                     # another real person named in the memory (filter 2, CB-23)
+            named_real = [w.get("identity") for w in node.get("who") or [] if isinstance(w, dict) and w.get("identity") not in (None, "self", owner)]
+            if any(consent_problem(manifest, i, ["conversational-persona"], today, fallback_root=False) for i in named_real if isinstance(i, str)):
+                excluded[key] = "consent"; continue
         if node.get("visibility") == "personal" and not personal:
             excluded[key] = "personal"; continue
         if node.get("disclosure") == "secret" and not keep_secrets:
@@ -389,9 +529,6 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
             if node.get("explicit") or rv.get("nudity") is True:
                 if not (adult and perms.get("allowSexualUsage") is True and allow_explicit):
                     excluded[key] = "explicit"; continue          # hard rule: never for a minor or unknown-age preset
-            named_real = [w.get("identity") for w in node.get("who") or [] if isinstance(w, dict) and w.get("identity") not in (None, "self", owner)]
-            if any(_consent_scope(manifest, i) is not None and "conversational-persona" not in (_consent_scope(manifest, i) or []) for i in named_real):
-                excluded[key] = "consent"; continue
             if nw.age is not None or nw.date:
                 k = rv.get("kind")
                 w = node.get("when") or {}
@@ -435,12 +572,10 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
         kind = rv.get("kind")
         it = {"category": cat, "id": vid, "kind": kind, "label": rv.get("label") or vid, "features": {}}
         fx = it["features"]
-        if cat == "memories":
-            sal = node.get("salience")
-            fx["base"] = (sal if isinstance(sal, (int, float)) and not isinstance(sal, bool) else DEFAULT_SALIENCE) / 100
+        if cat == "memories":                    # clamped to 0–100: a huge or infinite value is 100 (PA-17, CB-20)
+            fx["base"] = _clamp100(node.get("salience"), DEFAULT_SALIENCE) / 100
         else:
-            st = node.get("strength")
-            fx["base"] = (st if isinstance(st, (int, float)) and not isinstance(st, bool) else DEFAULT_STRENGTH) / 100
+            fx["base"] = _clamp100(node.get("strength"), DEFAULT_STRENGTH) / 100
         fh = len(_refs(manifest, cat, vid, node, rv) & F)
         lh = len(_bag(cat, node, rv) & Q)
         fx["focus"] = 1 - 0.5 ** fh
@@ -483,7 +618,7 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
     derived = _derivation_pairs(manifest, items)
     lang_pid = pid
     for it in items.values():
-        _, text = gist_text(manifest, it["id"], (psy if it["category"] == "psyche" else mem)[it["id"]], lang_pid)
+        _, text = memory_gist_text(manifest, it["id"], (psy if it["category"] == "psyche" else mem)[it["id"]], lang_pid, cat=it["category"])     # PA-16
         it["cost"] = 1 if budget_unit == "items" else TOKEN_OVERHEAD + math.ceil(len(text) / 4)
 
     chosen: list[str] = []
@@ -662,6 +797,8 @@ def render(src: Path, manifest: dict, result: dict) -> str:
     p["slots"] = {**(p.get("slots") or {}), "psyche": list(result["psyche"]), "memories": list(result["memories"])}
     flt = result["filters"]
     mem = load_memory_nodes(src, m)
-    who, _ = soul_section(m, load_psyche_nodes(src, m), pid, keep_personal=flt["personal"], keep_dangerous=not flt["host_acts"], memory_nodes=mem)
-    mems, _, _ = memory_section(src, m, pid, keep_personal=flt["personal"], keep_secrets=flt["keep_secrets"])
+    psy = load_psyche_nodes(src, m)
+    who, _ = soul_section(m, psy, pid, keep_personal=flt["personal"], keep_dangerous=not flt["host_acts"], memory_nodes=mem)
+    shown = {v for v in result["psyche"] if (psy.get(v) or {}).get("disclosure") != "secret"}     # a `links:` line names only these (CB-10)
+    mems, _, _ = memory_section(src, m, pid, keep_personal=flt["personal"], keep_secrets=flt["keep_secrets"], shown_psyche=shown)
     return "\n".join(x.rstrip() + "\n" for x in (who, mems) if x)

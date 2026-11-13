@@ -848,6 +848,7 @@ def _read_file(path: Path, rep: Report, depth: int, b: Bundle) -> Bundle:
     if fmt == "charx":
         from .charx import character_from_charx
         b.characters.append(character_from_charx(path))
+        rep.alerts.append(f"{where}: a CHARX among several inputs — its x_cof.json (memories, psyche, rights of a COF export) is not read; import it on its own to restore them")
         return b
     if fmt in ("caitools-card-png", "card-png"):
         ch = _card_from_png(path.read_bytes(), fmt, where)

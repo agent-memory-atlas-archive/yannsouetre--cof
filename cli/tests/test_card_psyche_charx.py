@@ -297,6 +297,9 @@ def test_keep_intimate_images_and_explicit_memories(tmp_path):
     (mem / m["elements"]["memories"]["variants"]["m3"]["memory"]).write_text(json.dumps(n), "utf-8")
     done = export_charx(mem, tmp_path / "m.charx", "default")
     assert done["explicit_dropped"] == 1 and not any(e["extensions"]["cof"].get("memory") == "m3" for e in json.loads(zipfile.ZipFile(tmp_path / "m.charx").read("card.json"))["data"].get("character_book", {}).get("entries", []))
+    done = export_charx(mem, tmp_path / "m2.charx", "default", keep_intimate=True)          # the author's rights forbid sexual usage (CB-16)
+    assert done["explicit_dropped"] == 1 and done["explicit_rights"] == 1 and "explicit_memories" not in done["kept_on_request"]
+    m = load(mem); m["rights"]["permissions"]["allowSexualUsage"] = True; save(mem, m)
     done = export_charx(mem, tmp_path / "m2.charx", "default", keep_intimate=True)
     assert done["explicit_dropped"] == 0 and done["kept_on_request"] == {"explicit_memories": 1}
 

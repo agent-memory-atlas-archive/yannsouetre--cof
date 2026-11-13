@@ -155,6 +155,8 @@ def test_real_person_without_consent_gives_nothing(tmp_path):
     res = run(d, context=CONTEXT)
     assert res["selected"] == [] and set(res["excluded"].values()) == {"consent"}
     edit_manifest(d, lambda m: m["identities"]["id1"].update({"consent": {"scope": ["conversational-persona"]}}))
+    assert run(d, context=CONTEXT)["selected"] == []                    # no `granted` date: not a valid consent (review 13 Nov., CB-05)
+    edit_manifest(d, lambda m: m["identities"]["id1"].update({"consent": {"scope": ["conversational-persona"], "granted": "2026-01-01"}}))
     assert run(d, context=CONTEXT)["selected"]
 
 

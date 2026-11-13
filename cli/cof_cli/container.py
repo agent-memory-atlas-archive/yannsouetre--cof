@@ -7,7 +7,7 @@ import os
 import re
 import shutil
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from . import MIMETYPE
 
@@ -174,9 +174,27 @@ def safe_rel(rel) -> str:
     return rel
 
 
+def inside_file(src: Path, rel) -> Path | None:
+    """src/rel when it is a regular file reached inside `src` without any symbolic link on the way (a folder given to
+    `cof export` may hold links to files outside it: they are never read, as `cof pack` refuses them — review 13 Nov.,
+    CB-06); None otherwise (unsafe path, missing, a link, not a file)."""
+    try:
+        rel = safe_rel(rel)
+    except ContainerError:
+        return None
+    p = Path(src)
+    for part in PurePosixPath(rel).parts:
+        p = p / part
+        if p.is_symlink():
+            return None
+    return p if p.is_file() else None
+
+
 def copy_rel(src: Path, rel: str, dst: Path, newrel: str | None = None) -> Path:
-    """Copies src/rel to dst/newrel (default: same path), both paths checked by safe_rel."""
+    """Copies src/rel to dst/newrel (default: same path), both paths checked by safe_rel; a symbolic link is refused."""
     safe_rel(rel); newrel = safe_rel(newrel or rel)
+    if inside_file(src, rel) is None:
+        raise ContainerError(f"not a regular file inside the folder (symbolic link or missing): {rel}")
     (dst / newrel).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(src / rel, dst / newrel)
     return dst / newrel

@@ -8,6 +8,8 @@ import json
 import re
 from pathlib import Path
 
+from .safejson import load_path
+
 from .model import asset_index, first, resolve_preset_slots, resolve_variant, resolved, variant_owner
 
 FIDELITY_WEIGHT = {"vivid": 1.0, "clear": 0.7, "faded": 0.4, "fragment": 0.15}     # RFC 0002 § 4.2, normative table
@@ -22,7 +24,7 @@ def load_nodes(src: Path, manifest: dict) -> dict[str, dict]:
         if not rel:
             continue
         try:
-            node = json.loads((src / rel).read_text("utf-8"))
+            node = load_path(src / rel)          # BOM stripped, NaN / Infinity and deep nesting refused (safejson): unreadable
         except Exception:
             continue
         if isinstance(node, dict):
@@ -31,9 +33,16 @@ def load_nodes(src: Path, manifest: dict) -> dict[str, dict]:
 
 
 def _age(a) -> float | None:
-    if not isinstance(a, dict) or not isinstance(a.get("value"), (int, float)):
+    """An age point in years; None unless `value` is a finite number (not a bool, not 1e400 read as infinity) — PA-17."""
+    if not isinstance(a, dict) or isinstance(a.get("value"), bool) or not isinstance(a.get("value"), (int, float)):
         return None
-    return a["value"] / 12 if a.get("unit") == "months" else float(a["value"])
+    try:
+        v = float(a["value"])
+    except OverflowError:
+        return None
+    if v != v or v in (float("inf"), float("-inf")):
+        return None
+    return v / 12 if a.get("unit") == "months" else v
 
 
 def _year(d) -> float | None:
@@ -115,8 +124,9 @@ def preset_language(manifest: dict, pid: str | None) -> str | None:
 def gist_text(manifest: dict, vid: str, node: dict, pid: str | None = None, cat: str = "memories") -> tuple[str, str]:
     """(language, text): the preset's personality language → the identity's primary language → the only / first entry.
     The same reading rule serves psyche nodes (`cat="psyche"`, RFC 0004 § 3 bis)."""
-    gist = node.get("gist") or {}
-    if not gist:
+    gist = node.get("gist") if isinstance(node, dict) else None
+    gist = {k: v for k, v in gist.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(gist, dict) else {}
+    if not gist:                                 # a gist that is no object, or values that are no text, are ignored (PA-17)
         return "", ""
     want = []
     pl = preset_language(manifest, pid)
@@ -172,21 +182,24 @@ def media_source(manifest: dict, vid: str) -> str | None:
 
 
 def when_label(kind: str | None, node: dict, lang: str) -> str:
-    """A short, human marker for the timeline: '8 ans', 'age 24–28', '2026-03', or the author's label."""
-    w = node.get("when") or {}
+    """A short, human marker for the timeline: '8 ans', 'age 24–28', '2026-03', or the author's label. A field of the
+    wrong type is read as absent (a node file is untrusted: PA-17)."""
+    w = node.get("when") if isinstance(node.get("when"), dict) else {}
     lab = text_in(w.get("label"), lang)
+    D = lambda p: p.get("date") if isinstance(p.get("date"), str) else ""
     if kind == "period":
-        f, t = w.get("from") or {}, w.get("to") or {}
+        f = w.get("from") if isinstance(w.get("from"), dict) else {}
+        t = w.get("to") if isinstance(w.get("to"), dict) else {}
         fa, ta = _age(f.get("age")), _age(t.get("age"))
         if fa is not None or ta is not None:
             fig = f"age {fa:g}" if ta is None else (f"until age {ta:g}" if fa is None else f"age {fa:g}–{ta:g}")
         else:
-            fig = " – ".join(x for x in (f.get("date"), t.get("date")) if x)
+            fig = " – ".join(x for x in (D(f), D(t)) if x)
     else:
         a = _age(w.get("age"))
         fig = (("~" if w.get("approx") else "") + f"age {a:g}") if a is not None else ""
-        if w.get("date"):
-            fig = f"{fig}, {w['date']}" if fig else w["date"]
+        if D(w):
+            fig = f"{fig}, {D(w)}" if fig else D(w)
     if lab and fig:
         return f"{lab} ({fig})"
     return lab or fig

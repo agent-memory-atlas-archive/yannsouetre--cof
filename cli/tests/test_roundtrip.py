@@ -1010,10 +1010,13 @@ def test_export_agent_writes_memory_md(tmp_path):
     assert (out / "memories/m3/meeting.jpg").is_file() and (out / "memories/m4/meeting.jpg").is_file()   # m4 borrows m3's media
     out2 = tmp_path / "ws2"; export_agent(d, out2, "default", keep_personal=True)
     assert "grand" in (out2 / "MEMORY.md").read_text("utf-8").lower() or "m1  ·" in (out2 / "MEMORY.md").read_text("utf-8")
-    # explicit node: gist exported, media withheld
+    # explicit node: left out by default; gist only with --keep-intimate AND allowSexualUsage, media withheld (review 13 Nov.)
     m["elements"]["memories"]["variants"]["m3"]["nudity"] = True; m["tags"]["content"] = ["nudity"]; _write(d, m)
     n = _node(d, "m3"); n["explicit"] = "nudity"; _write(d, vid="m3", node=n)
-    out3 = tmp_path / "ws3"; export_agent(d, out3, "default")
+    out3 = tmp_path / "ws3"; done = export_agent(d, out3, "default")
+    assert done["explicit_dropped"] == 1 and done["explicit_why"] == "flag" and "m3  ·" not in (out3 / "MEMORY.md").read_text("utf-8")
+    m.setdefault("rights", {}).setdefault("permissions", {})["allowSexualUsage"] = True; _write(d, m)
+    out3 = tmp_path / "ws3b"; export_agent(d, out3, "default", keep_intimate=True)
     assert "media withheld" in (out3 / "MEMORY.md").read_text("utf-8") and not (out3 / "memories/m3").exists()
     # example 10 (the first 1.1 file) exports its five memories in French for the fr-agent preset
     out4 = tmp_path / "ws4"; done = export_agent(ROOT / "spec/examples/10-clara-mercier", out4, "fr-agent")
