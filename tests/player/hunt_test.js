@@ -442,6 +442,44 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
   }
   ok("BC-10: the file from the builder clears #from-builder (window.history no longer shadowed); a reload or a tab without the builder says so at once");
 
+  // ==== Yann, 13 Nov. 18:04: « ⚙ Paramétrage » as in the builder; OpenRouter hint; « Autre service en ligne (compatible OpenAI) » ====
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
+    const pg = await ctx.newPage(); pg.on("pageerror", e => errors.push(e.message)); pg.on("dialog", d => { dialogs.push(d.message()); d.dismiss(); });
+    await pg.goto(URL_); await pg.waitForSelector("#dlgSetup.on", { timeout: 3000 });
+    await pg.click("#btnSuMore"); await pg.waitForSelector("#dlgSettings.on");
+    assert.strictEqual((await pg.textContent("#btnSettings")).trim(), "⚙ Paramétrage", "the header button says « Paramétrage », like the builder");
+    assert.strictEqual((await pg.textContent("#setT")).trim(), "Paramétrage");
+    assert.strictEqual(await pg.textContent("#provChips [data-p=openai]"), "OpenAI ChatGPT");
+    assert.strictEqual(await pg.textContent("#provChips [data-p=custom]"), "Autre service en ligne (compatible OpenAI)");
+    assert.strictEqual(((await pg.textContent("#dlgSettings .dbox")).match(/Fournisseur/g) || []).length, 1, "one provider label");
+    await pg.click("#provChips [data-p=openrouter]");
+    assert.ok(await pg.isVisible("#provHint") && /Mistral, DeepSeek, Qwen, Llama/.test(await pg.textContent("#provHint")), "OpenRouter: the hint under the list");
+    await pg.click("#provChips [data-p=openai]"); await pg.fill("#setKey", "sk-openai-only-0123456789");
+    await pg.click("#provChips [data-p=custom]");
+    assert.ok(/proxy LiteLLM/.test(await pg.textContent("#provHint")) && !/Mistral|DeepSeek/.test(await pg.textContent("#provHint")), "custom: what it is for, no Mistral / DeepSeek named");
+    assert.ok(await pg.isVisible("#setBase") && await pg.isVisible("#setKey") && (await pg.inputValue("#setKey")) === "", "custom: an address and a key field; the OpenAI key does not follow");
+    assert.strictEqual(await pg.textContent("#baseLbl"), "Adresse du service (obligatoire)");
+    await pg.fill("#setBase", "http://gw.example.com/v1"); await pg.press("#setBase", "Tab");
+    assert.ok(/https:\/\/.*Modèle local/.test(await pg.textContent("#baseNote [data-urlprob=http-url]")), "custom: http:// to another computer refused, « Modèle local » named");
+    await pg.fill("#setBase", "https://a.example.com/v1/"); await pg.press("#setBase", "Tab");
+    await pg.fill("#setModel", "team-model"); await pg.fill("#setKey", "ck-for-A-0123456789");
+    await pg.evaluate(() => { window.__sent = []; COFAI._fetch = async (url, init) => { window.__sent.push({ url, auth: init.headers.authorization || "" }); throw new TypeError("Failed to fetch"); }; });
+    await pg.click("#btnSetTest"); await pg.waitForFunction(() => /OpenRouter/.test(document.querySelector("#setTestState").textContent));
+    let sent = await pg.evaluate(() => window.__sent);
+    assert.ok(sent.length === 1 && sent[0].url === "https://a.example.com/v1/chat/completions" && sent[0].auth === "Bearer ck-for-A-0123456789", JSON.stringify(sent));
+    assert.ok(/OpenRouter, qui relaie/.test(await pg.textContent("#setTestState")), "custom: a network / CORS refusal gets its own hint (try OpenRouter)");
+    await pg.fill("#setBase", "https://b.example.net/v1"); await pg.press("#setBase", "Tab");
+    assert.ok((await pg.inputValue("#setKey")) === "" && await pg.isVisible("#baseNote [data-keydropped]"), "custom: another address drops the key, and the dialog says so");
+    await pg.click("#btnSetTest"); await pg.waitForTimeout(150);
+    sent = await pg.evaluate(() => window.__sent);
+    assert.strictEqual(sent.length, 1, "nothing sent to address B with the key of A");
+    assert.strictEqual(await pg.evaluate(() => COFAI.settings.load().key), "");
+    await pg.click("#provChips [data-p=openai]"); assert.strictEqual(await pg.inputValue("#setKey"), "sk-openai-only-0123456789", "OpenAI kept its own key");
+    await ctx.close();
+  }
+  ok("13 Nov. 18:04: « ⚙ Paramétrage » in the player, OpenAI first, OpenRouter hint, « Autre service en ligne »: https only, its key bound to its address, its own network hint");
+
   // ==== owner's review of 13 Nov. (1): nobody said a model was needed ===================================================
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });   // no demo chosen, nothing stored
@@ -449,7 +487,9 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     await pg.goto(URL_);
     await pg.waitForSelector("#dlgSetup.on", { timeout: 3000 });
     assert.strictEqual(await pg.textContent("#suT"), "Pour converser, il faut un modèle");
-    assert.ok(!(await pg.$$eval("#suChips .chip", c => c.map(x => x.dataset.p))).includes("mock"), "the demonstration is its own button, not a provider chip");
+    assert.deepStrictEqual(await pg.$$eval("#suChips .chip", c => c.map(x => x.dataset.p)), ["openai", "gemini", "anthropic", "openrouter", "custom", "local"], "the demonstration is its own button, not a provider chip; OpenAI first (Yann, 13 Nov.)");
+    assert.strictEqual(await pg.getAttribute("#suChips [data-p=openai]", "aria-pressed"), "true", "the first provider of the list is preselected");
+    await pg.click("#suChips [data-p=gemini]");
     assert.ok(/mécaniques/.test(await pg.textContent("#dlgSetup .demobox")), "the demonstration is described as mechanical replies");
     assert.ok(await pg.$eval("#btnSuGo", b => b.disabled), "« Converser » waits for a test that worked");
     await pg.click("#btnSuTest"); assert.ok(/Collez d'abord la clé/.test(await pg.textContent("#suState")));

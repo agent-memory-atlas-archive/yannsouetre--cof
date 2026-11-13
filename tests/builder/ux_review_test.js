@@ -202,7 +202,7 @@ async function say(p, text) {
     const p = await page("/player/", "fr"); await openPlayer(p, path.join(ROOT, "viewer/samples/wren-calloway.cof"));
     await say(p, "Bonjour Wren, comment vas-tu ?");
     const why = await p.evaluate(() => [...document.querySelectorAll("#panel .why")].map(e => e.textContent).join(" | "));
-    check(/souvenirs ou nœuds personnels laissés de côté/.test(why) && /Réglages pour les inclure/.test(why), `UX-28: ${why}`);
+    check(/souvenirs ou nœuds personnels laissés de côté/.test(why) && /Paramétrage pour les inclure/.test(why), `UX-28: ${why}`);
     await p.click("#panel [data-open-settings]"); await p.waitForTimeout(200);
     check(await p.isVisible("#dlgSettings"), "UX-28: the link opens the settings");
     await p.context().close();
