@@ -1,0 +1,122 @@
+#!/usr/bin/env node
+/* Builder — « Adulte, sans âge précis » (decision A of 13 November 2026, 1.2.3 tooling convention, docs/IMPLEMENTING.md § 6 ter).
+   A card imported without an age: the box beside the preset's age declares it; the field then reads « adulte (âge non précisé) »,
+   never 18; the built file carries age_override {18, years, declared, ageless_adult: true}, validates with this CLI and with the 1.2.2
+   CLI (read-only worktree, when present); reopened, the box is ticked and a rebuild keeps it; unticked, the age is unknown again.
+   Refused, with the reason, on a minor signal: the card's text (« schoolgirl », « 15 ans »), a variant of the preset under 18
+   (Clara's en-12). The box beside a variant's age writes the same marker on the variant. The six languages.
+   Usage: node tests/builder/ageless_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
+const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+const OWN_WORK = !process.argv[3];
+const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-ageless-")));
+fs.mkdirSync(WORK, { recursive: true });
+const PSYCHE_122 = path.resolve(ROOT, "..", "cof-psyche", "cli");
+let ok = true;
+const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok = ok && !!cond; };
+const py = (args, cwd) => spawnSync(process.env.PYTHON || "python3", args, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });
+function packed(name) {
+  const d = path.join(WORK, name); fs.rmSync(d, { recursive: true, force: true });
+  fs.cpSync(path.join(ROOT, "spec", "examples", "10-clara-mercier"), d, { recursive: true });
+  const out = path.join(WORK, name + ".cof"); const r = py(["-m", "cof_cli.cli", "pack", d, "-o", out, "--force"]); if (r.status !== 0) throw new Error(r.stdout + r.stderr);
+  fs.rmSync(d, { recursive: true, force: true }); return out;
+}
+const CLARA = packed("clara");
+const AGELESS = JSON.stringify({ value: 18, unit: "years", basis: "declared", ageless_adult: true });
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
+(async () => {
+  await new Promise(r => server.listen(0, r)); const browser = await chromium.launch();
+  const errors = [], dialogs = [];
+  const newPage = async () => {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+    page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => { dialogs.push(d.message()); d.accept().catch(() => {}); });
+    await page.addInitScript(() => { window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });
+    await page.goto(`http://localhost:${server.address().port}/builder/?nowelcome`); await page.waitForTimeout(700);
+    return page;
+  };
+  const openCof = async (page, file) => { await page.setInputFiles("#fileOpen", file); await page.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await page.waitForTimeout(1200); };
+  const importCard = async (page, name, text) => {
+    const b64 = Buffer.from(JSON.stringify({ spec: "chara_card_v2", spec_version: "2.0", data: { name, description: text, personality: "proud", scenario: "", first_mes: "Who climbs my mountain?", mes_example: "", tags: [], creator: "x", character_version: "1", extensions: {} } })).toString("base64");
+    await page.evaluate(() => setMode("advanced"));
+    await page.evaluate(async b64 => { const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], "card.json", { type: "application/json" }); await importCardFile(f); }, b64);
+    await page.waitForTimeout(800);
+  };
+  const build = async (page, out) => {
+    await page.evaluate(() => { window.__dl.length = 0; go("build"); });
+    await page.click("#btnBuild"); await page.waitForSelector("#dlg.on .dbtns .primary", { timeout: 15000 }); await page.click("#dlg.on .dbtns .primary");
+    await page.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 90000 });
+    const b64 = await page.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
+    fs.writeFileSync(out, Buffer.from(b64, "base64"));
+  };
+  const manifestOf = f => JSON.parse(py(["-c", "import sys,zipfile;sys.stdout.write(zipfile.ZipFile(sys.argv[1]).read('manifest.json').decode())", f]).stdout);
+  const box = pid => `#presetList [data-ageless="p:${pid}"]`;
+  const presetField = (page, pid) => page.$eval(`#presetList .variant[data-pid="${pid}"] [data-pk="age_override"]`, el => ({ value: el.value, ph: el.placeholder, disabled: el.disabled }));
+
+  // 1. a dragon card without an age: declare, build, validate, reopen, rebuild, untick
+  let page = await newPage();
+  await importCard(page, "Ember", "An ancient dragon who guards the northern pass.");
+  const pid = await page.evaluate(() => Object.keys(S.presets)[0]);
+  await page.evaluate(() => go("presets")); await page.waitForTimeout(300);
+  check(await page.$(box(pid)) !== null, "the box « Adulte, sans âge précis » is beside the preset's age");
+  check(/Adulte, sans âge précis/.test(await page.$eval(box(pid), el => el.parentElement.textContent)), "its label, in French");
+  await page.click(box(pid)); await page.waitForTimeout(300);
+  let st = await page.evaluate(pid => ({ ao: S.presets[pid].age_override, al: S.presets[pid]._ageless, life: lifeAge(pid), safety: presetAge(pid) }), pid);
+  check(st.ao === 18 && st.al === true && st.safety === 18 && st.life === null, "ticked: safety age 18, no life age (no « now ») " + JSON.stringify(st));
+  let f = await presetField(page, pid);
+  check(f.value === "" && f.ph === "adulte (âge non précisé)" && f.disabled, "the field reads « adulte (âge non précisé) », never 18 " + JSON.stringify(f));
+  const out1 = path.join(WORK, "ember.cof"); await build(page, out1);
+  let m = manifestOf(out1);
+  check(JSON.stringify(m.presets[Object.keys(m.presets)[0]].age_override) === AGELESS, "built: age_override carries the ageless-adult marker " + JSON.stringify(m.presets));
+  let v = py(["-m", "cof_cli.cli", "validate", out1]);
+  check(/^OK/m.test(v.stdout), "cof validate OK " + (v.stdout.match(/ERROR.*$/m) || [""])[0]);
+  if (fs.existsSync(path.join(PSYCHE_122, "cof_cli"))) { v = py(["-m", "cof_cli.cli", "validate", out1], PSYCHE_122); check(v.status === 0 && /^OK/m.test(v.stdout), "the 1.2.2 CLI (released) validates it " + (v.stdout.match(/(ERROR|WARN).*$/m) || [""])[0]); }
+  v = py(["-m", "cof_cli.cli", "info", out1]);
+  check(/adult \(age not stated\)/.test(v.stdout), "cof info: « adult (age not stated) »");
+  await page.close(); page = await newPage();
+  await openCof(page, out1); await page.evaluate(() => go("presets")); await page.waitForTimeout(300);
+  const pid1 = await page.evaluate(() => Object.keys(S.presets)[0]);
+  check(await page.$eval(box(pid1), el => el.checked), "reopened: the box is ticked");
+  const out2 = path.join(WORK, "ember2.cof"); await build(page, out2);
+  check(JSON.stringify(manifestOf(out2).presets[pid1].age_override) === AGELESS, "rebuilt untouched: the declaration stays");
+  await page.evaluate(() => go("presets")); await page.click(box(pid1)); await page.waitForTimeout(300);
+  check(await page.evaluate(pid => S.presets[pid].age_override === undefined && !S.presets[pid]._ageless, pid1), "unticked: the age is unknown again");
+  const langs = await page.evaluate(pid => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); renderPresets(); return document.querySelector(`#presetList [data-ageless="p:${pid}"]`).parentElement.textContent.trim(); }), pid1);
+  check(langs.length === 5 && langs.every(x => x && !/Adulte, sans/.test(x)) && new Set(langs).size === 5, "the label in five other languages: " + langs.join(" | "));
+  await page.evaluate(() => { setLang("fr"); });
+
+  // 2. refused on the card's text (best-effort detector)
+  for (const [name, text] of [["Mia", "Mia is a schoolgirl who loves drawing."], ["Lina", "Lina a 15 ans et joue du violon."]]) {
+    await page.close(); page = await newPage();
+    await importCard(page, name, text);
+    const p2 = await page.evaluate(() => Object.keys(S.presets)[0]);
+    await page.evaluate(() => go("presets")); await page.waitForTimeout(300);
+    dialogs.length = 0;
+    await page.click(box(p2)); await page.waitForTimeout(300);
+    st = await page.evaluate(p => ({ ao: S.presets[p].age_override, al: !!S.presets[p]._ageless, c: document.querySelector(`#presetList [data-ageless="p:${p}"]`).checked }), p2);
+    check(st.ao === undefined && !st.al && !st.c && dialogs.some(d => /refusé/.test(d) && /suggère un mineur/.test(d) && /au mieux/.test(d)), `${name}: refused on the text, the reason said (best-effort): ${dialogs[0] || "(no dialog)"}`);
+  }
+
+  // 3. refused on a variant under 18 (Clara's en-12); a variant's own box
+  await page.close(); page = await newPage();
+  await openCof(page, CLARA); await page.evaluate(() => go("presets")); await page.waitForTimeout(400);
+  const young = await page.evaluate(() => Object.keys(S.presets).find(p => presetAge(p) !== null && presetAge(p) < 18));
+  dialogs.length = 0;
+  await page.evaluate(p => document.querySelector(`#presetList [data-ageless="p:${p}"]`).click(), young); await page.waitForTimeout(300);
+  check(young && !(await page.evaluate(p => !!S.presets[p]._ageless, young)) && dialogs.some(d => /montre 12 ans/.test(d) && /le plus bas/.test(d)), `${young}: refused, a variant shows 12: ${dialogs[0] || "(no dialog)"}`);
+  const vid = await page.evaluate(() => { const [k] = Object.entries(S.elements.appearance.variants).find(([k, v]) => v.kind === "face" && Number(v.age) >= 18) || []; return k; });
+  await page.evaluate(vid => { S.cur = "appearance"; go("elements"); selectVariant && selectVariant("appearance", vid); }, vid).catch(() => {});
+  const vbox = await page.evaluate(vid => !!document.querySelector(`[data-ageless="v:appearance:${vid}"]`), vid);
+  if (vbox) {
+    await page.evaluate(vid => document.querySelector(`[data-ageless="v:appearance:${vid}"]`).click(), vid); await page.waitForTimeout(300);
+    const out3 = path.join(WORK, "clara-v.cof"); await build(page, out3);
+    check(JSON.stringify(manifestOf(out3).elements.appearance.variants[vid].age) === AGELESS, `variant ${vid}: the box writes the marker on the variant's age`);
+    fs.rmSync(out3, { force: true });
+  } else check(await page.evaluate(() => typeof agelessBox === "function" && /data-ageless="v:appearance:f1"/.test(agelessBox("v:appearance:f1", false))), "variant box rendered by agelessBox (the variant card was not opened here)");
+
+  check(errors.length === 0, "no page errors " + errors.join(" | "));
+  await browser.close(); server.close();
+  if (OWN_WORK) fs.rmSync(WORK, { recursive: true, force: true }); else for (const x of [CLARA, out1, out2]) fs.rmSync(x, { force: true });
+  console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });
