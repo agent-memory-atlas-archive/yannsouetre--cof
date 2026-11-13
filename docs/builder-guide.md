@@ -55,7 +55,7 @@ The character's past, node by node. A **moment** (green ●, code `ev`) is a poi
 - **📥 Import conversations** (Character.AI, SillyTavern, Oobabooga): CAI Tools files (a chat, a history zip), PersonaText, Character.AI's official export (read as well as possible). Each conversation becomes a **personal** memory (lived, guarded) with its whole transcript, titled by the start of your first message, inside **one period per platform** (“Conversations on Character.AI”); no date is ever invented (the Character.AI period runs from 2022 to the export year, both bounds approximate, and its conversations stay undated); your messages take the name you give. A Character.AI card imported at the Personality step gets conservative rights and the `content-unreviewed` tag; its avatar needs an age (RFC 0006).
 - **Media**: one to three traces — image, sound, a short video, a few lines — or the same media as another memory (two characters, one evening, one photo).
 - **Explicit** (nudity, intimate): only if the memory is lived at 18 or more, someone is declared shown, and every person shown is a known adult. Otherwise the options are greyed out, with the reason.
-- **Presets** pick their memories like a library: a ticked period brings its moments. At build, two purges: all audiences (explicit media leave, texts stay) and without personal memories.
+- **Presets** pick their memories like a library: a ticked period brings its moments. At build, two purges: all audiences (explicit media leave and their texts stay; an explicit memory without media leaves whole; allowSexualUsage becomes “no”) and without personal memories.
 
 ## 5. Psyche
 

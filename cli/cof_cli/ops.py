@@ -410,19 +410,33 @@ def _memory_media_off(dst: Path, m: dict, vid: str) -> set[str]:
     return freed
 
 
-def strip_explicit_memory_media(dst: Path) -> list[str]:
-    """All-audiences purge of the memories (RFC 0002 § 5.8): explicit nodes keep their gist and lose their media."""
-    m = json.loads((dst / "manifest.json").read_text("utf-8"))
+def explicit_memory_split(m: dict, nodes: dict | None = None) -> tuple[list[str], list[str]]:
+    """The explicit memories of a manifest (variant `nudity: true` or node `explicit`), as (with media, without media).
+    The all-audiences purge takes the media off the first (RFC 0002 § 5.8: the gist stays) and removes the second whole:
+    without a media, what is explicit is the text itself (review of 13 Nov., ED-02)."""
     V = _memory_variants(m)
-    hit = [vid for vid, v in V.items() if v.get("nudity") is True]
-    if not hit:
+    nodes = nodes or {}
+    hit = [vid for vid, v in V.items() if v.get("nudity") is True or (nodes.get(vid) or {}).get("explicit")]
+    with_media = [vid for vid in hit if V[vid].get("media") or V[vid].get("media_from")]
+    return with_media, [vid for vid in hit if vid not in with_media]
+
+
+def strip_explicit_memory_media(dst: Path) -> list[str]:
+    """All-audiences purge of the memories: an explicit memory with media keeps its gist and loses its media (RFC 0002
+    § 5.8); one without media is removed whole (ED-02). Returns "vid (media only)" / "vid" per memory touched."""
+    from .memories import load_nodes
+    m = json.loads((dst / "manifest.json").read_text("utf-8"))
+    with_media, whole = explicit_memory_split(m, load_nodes(dst, m))
+    if not with_media and not whole:
         return []
     freed = set()
-    for vid in hit:
+    for vid in with_media:
         freed |= _memory_media_off(dst, m, vid)
     _prune_assets(dst, m, freed)
+    if whole:
+        _drop_memory_variants(dst, m, _with_heirs(m, "memories", "memory", whole))
     (dst / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
-    return hit
+    return [f"{vid} (media only)" for vid in with_media] + whole
 
 
 def strip_foreign_real_media(dst: Path, kept_identities: set[str], identities: dict | None = None) -> list[str]:
@@ -460,15 +474,22 @@ def _with_heirs(m: dict, cat: str, fld: str, hit: list[str]) -> list[str]:
 def drop_personal_memories(dst: Path) -> list[str]:
     """RFC 0002 § 5.7: `visibility: personal` nodes are a user's data — removed with their files, unlisted from presets."""
     from .memories import load_nodes
-    from .model import variant_asset_ids
     m = json.loads((dst / "manifest.json").read_text("utf-8"))
-    V = _memory_variants(m)
     nodes = load_nodes(dst, m)
     hit = [vid for vid, node in nodes.items() if node.get("visibility") == "personal"]
     if not hit:
         return []
-    from .model import resolve_variant
     hit = _with_heirs(m, "memories", "memory", hit)
+    _drop_memory_variants(dst, m, hit)
+    (dst / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    return hit
+
+
+def _drop_memory_variants(dst: Path, m: dict, hit: list[str]) -> None:
+    """Remove the memories `hit` whole (variant, folder, preset lists, links to them, the assets only they used); the
+    manifest `m` is edited in place, not written."""
+    from .model import resolve_variant, variant_asset_ids
+    V = _memory_variants(m)
     for vid in list(V):                     # a kept memory derived from a personal one keeps its words, not the user's files (hunt H1-18)
         if vid not in hit and V[vid].get("derives_from") in hit:
             own = V[vid]
@@ -501,8 +522,6 @@ def drop_personal_memories(dst: Path) -> list[str]:
             md.rmdir()
     drop_dangling_memory_links(dst, m)
     _prune_assets(dst, m, freed)
-    (dst / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
-    return hit
 
 
 def extract_tag(src: Path, dst: Path, tids: list[str]) -> dict:
@@ -679,7 +698,7 @@ def strip_intimate(dst: Path) -> list[str]:
     m = json.loads((dst / "manifest.json").read_text("utf-8"))
     V = ((m.get("elements") or {}).get("appearance") or {}).get("variants") or {}
     gone = [vid for vid, v in V.items() if v.get("kind") == "intimate" or v.get("nudity") is True]
-    extra_freed, extra_gone = set(), [f"memories.{x} (media only)" for x in mem_hit] + [f"psyche.{x} (images only)" for x in psy_hit]
+    extra_freed, extra_gone = set(), [f"memories.{x}" for x in mem_hit] + [f"psyche.{x} (images only)" for x in psy_hit]
     for cat, e in (m.get("elements") or {}).items():          # nude variants of other categories (posture photos…)
         if cat in ("appearance", "memories", "psyche"):
             continue
@@ -725,10 +744,8 @@ def strip_intimate(dst: Path) -> list[str]:
         if "permissions" in r:
             r["permissions"]["allowSexualUsage"] = False
     tc = (m.get("tags") or {}).get("content")
-    if (gone or extra_gone) and isinstance(tc, list) and "nudity" in tc:     # images gone; `sexual` stays when set (texts may still be concerned)
-        tc.remove("nudity")
-        if not tc:
-            tc.append("none")
+    if isinstance(tc, list) and ({"nudity", "sexual"} & set(tc)):   # for all audiences: neither nudity nor sexual content is declared any more (ED-02, ED-13)
+        tc[:] = [c for c in tc if c not in ("nudity", "sexual")] or ["none"]
     (dst / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
     # RFC 0004 § 3 septies: the risk purge is a separate switch (`--no-risk`); the all-audiences slice touches explicit memories and media only
     return gone + extra_gone

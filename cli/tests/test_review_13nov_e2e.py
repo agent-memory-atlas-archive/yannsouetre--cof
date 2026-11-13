@@ -76,3 +76,31 @@ def test_ed01_lived_memory_is_never_after_now_in_its_preset(tmp_path):
     node["origin"] = "authored"
     (p / "memory.json").write_text(json.dumps(node), "utf-8")
     assert select(d, load(d), budget=60)["excluded"].get("memories/ev99") == "after-now"
+
+
+# ---- ED-02 / ED-13: the all-audiences purge removes an explicit memory without media whole ---------------------------
+
+def _explicit_text_memory(d: Path, vid: str = "ev99") -> None:
+    m = load(d)
+    m["elements"]["memories"]["variants"][vid] = {"kind": "moment", "label": "intimate night", "memory": f"elements/memories/{vid}/memory.json",
+                                                  "nudity": True, "age": {"value": 29, "unit": "years"}}
+    m["presets"]["default"]["slots"]["memories"].append(vid)
+    m["presets"]["default"].setdefault("permissions_override", {})["allowSexualUsage"] = True
+    m["tags"]["content"] = ["nudity", "sexual"]
+    save(d, m)
+    p = d / "elements" / "memories" / vid; p.mkdir(parents=True)
+    (p / "memory.json").write_text(json.dumps({"gist": {"en": "An intimate night."}, "explicit": "intimate", "when": {"age": {"value": 29, "unit": "years"}},
+                                               "who": [{"identity": "self", "shown": True}], "origin": "lived", "visibility": "canon", "disclosure": "open"}), "utf-8")
+
+
+def test_ed02_all_audiences_removes_an_explicit_text_memory_whole(tmp_path, capsys):
+    d = shutil.copytree(CLARA, tmp_path / "c")
+    _explicit_text_memory(d)
+    rc, out, err = cof(capsys, "extract", d, "--preset", "default", "--all-audiences", "-o", tmp_path / "x")
+    assert rc == 0, out + err
+    assert "memories.ev99" in out and "(media only)" not in out.split("memories.ev99")[1][:14]
+    x = load(tmp_path / "x")
+    assert "ev99" not in x["elements"]["memories"]["variants"] and "ev99" not in x["presets"]["default"]["slots"]["memories"]
+    assert not (tmp_path / "x" / "elements" / "memories" / "ev99").exists()
+    assert x["presets"]["default"]["permissions_override"]["allowSexualUsage"] is False   # ED-13
+    assert not {"nudity", "sexual"} & set(x["tags"]["content"])

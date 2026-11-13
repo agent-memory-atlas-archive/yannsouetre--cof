@@ -9,7 +9,7 @@ cof info clara.cof                                  # presets, déclinaisons, â
 cof unpack clara.cof -o clara/
 cof tokens clara.cof
 cof extract clara.cof --preset fr-65 -o clara-65/   # une tranche plus légère : un preset, un personnage (--identity) ou des tags (--tag fr --tag age-65) ; les lieux et objets que nomment ses souvenirs et nœuds suivent
-cof extract clara.cof --identity clara-mercier --all-audiences -o clara-sfw/   # sans nudité ni intime, médias des souvenirs explicites retirés (gist conservé)
+cof extract clara.cof --identity clara-mercier --all-audiences -o clara-sfw/   # sans nudité ni intime, médias des souvenirs explicites retirés (gist conservé), souvenirs explicites sans média retirés en entier, allowSexualUsage à false
 cof extract clara.cof --preset default --keep-personal -o clara-perso/         # garde les souvenirs et nœuds de psyché `visibility: personal` (retirés par défaut)
 cof extract clara.cof --preset default --no-risk -o clara-sans-risque/         # purge de risque (RFC 0004) : retire les nœuds `inappropriate` et `dangerous` (et les contradictions amputées), tags.content corrigés ; --all-audiences les retire aussi
 cof merge clara.cof martien.cof -o duo/             # un casting : même nom + surnom + statut fictif + morphologie ⇒ même personnage, sinon plusieurs

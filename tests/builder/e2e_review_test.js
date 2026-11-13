@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+/* Builder — review of 13 November 2026, end to end across tools (ED-01…ED-16): the builder side of the findings.
+   Usage: node tests/builder/e2e_review_test.js [repo-root] [work-dir]. Exit code 1 on any failure. Needs python with
+   cof-cli importable from cli/ (it packs copies of example 10, never the example itself). */
+const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(require("os").tmpdir(), "cof-e2e-")));
+fs.mkdirSync(WORK, { recursive: true });
+let ok = true;
+const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok = ok && !!cond; };
+const py = (args, cwd) => spawnSync(process.env.PYTHON || "python3", args, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli"), maxBuffer: 1 << 26 });
+const CLARA = path.join(ROOT, "spec", "examples", "10-clara-mercier");
+const rj = p => JSON.parse(fs.readFileSync(p, "utf8")), wj = (p, o) => fs.writeFileSync(p, JSON.stringify(o, null, 1));
+/* a copy of example 10, edited by `fn(dir, manifest)`, packed into WORK/<name>.cof */
+function fixture(name, fn) {
+  const d = path.join(WORK, name); fs.rmSync(d, { recursive: true, force: true }); fs.cpSync(CLARA, d, { recursive: true });
+  const m = rj(path.join(d, "manifest.json")); fn && fn(d, m); wj(path.join(d, "manifest.json"), m);
+  const out = path.join(WORK, name + ".cof"); const r = py(["-m", "cof_cli.cli", "pack", d, "-o", out]); if (r.status !== 0) throw new Error(r.stdout + r.stderr);
+  fs.rmSync(d, { recursive: true, force: true }); return out;
+}
+const zipJson = (file, member) => JSON.parse(py(["-c", "import sys,zipfile;sys.stdout.write(zipfile.ZipFile(sys.argv[1]).read(sys.argv[2]).decode('utf-8'))", file, member]).stdout);
+const zipNames = file => JSON.parse(py(["-c", "import sys,json,zipfile;print(json.dumps(zipfile.ZipFile(sys.argv[1]).namelist()))", file]).stdout);
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
+let browser, BASE;
+async function newPage(lang) {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  page.errors = []; page.on("pageerror", e => page.errors.push(e.message)); page.on("dialog", d => d.accept().catch(() => {}));
+  await page.addInitScript(l => { try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.clear(); localStorage.setItem("cof-lang", l); localStorage.setItem("cof-mode", "advanced"); } } catch (e) {}
+    window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; }, lang || "en");
+  await page.goto(`${BASE}/builder/?nowelcome`); await page.waitForTimeout(600);
+  return page;
+}
+async function openCof(page, file) {
+  await page.setInputFiles("#fileOpen", file); await page.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await page.waitForTimeout(1200);
+  for (let k = 0; k < 5 && await page.$("#dlg.on"); k++) { const bs = await page.$$("#dlg.on .dbtns button"); await bs[0].click(); await page.waitForTimeout(200); }
+}
+/* build with the purge `purge` (none / allaud / norisk / both); returns {file, confirm} */
+async function build(page, out, purge) {
+  await page.evaluate(() => { window.__dl.length = 0; go("build"); }); await page.waitForTimeout(200);
+  if (purge) await page.selectOption("#b_purge", purge);
+  await page.click("#btnBuild"); await page.waitForSelector("#dlg.on .dbtns .primary", { timeout: 10000 });
+  const confirm = await page.textContent("#dlg.on"); await page.click("#dlg.on .dbtns .primary");
+  await page.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 90000 });
+  const b64 = await page.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
+  fs.writeFileSync(out, Buffer.from(b64, "base64")); return { file: out, confirm };
+}
+const validate = file => py(["-m", "cof_cli.cli", "validate", file]);
+
+/* ED-02 fixture: an explicit lived memory with no media (the player's), adult default preset, sexual usage allowed */
+function explicitText(d, m) {
+  m.elements.memories.variants.ev99 = { kind: "moment", label: "intimate night", memory: "elements/memories/ev99/memory.json", nudity: true, age: { value: 29, unit: "years" } };
+  m.presets.default.slots.memories.push("ev99"); m.presets.default.permissions_override = Object.assign(m.presets.default.permissions_override || {}, { allowSexualUsage: true }); m.tags.content = ["nudity", "sexual"];
+  fs.mkdirSync(path.join(d, "elements/memories/ev99"), { recursive: true });
+  wj(path.join(d, "elements/memories/ev99/memory.json"), { gist: { en: "An intimate night." }, explicit: "intimate", when: { age: { value: 29, unit: "years" } }, who: [{ identity: "self", shown: true }], origin: "lived", visibility: "canon", disclosure: "open" });
+}
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); BASE = `http://localhost:${server.address().port}`; browser = await chromium.launch();
+
+  // ---- ED-02 / ED-13: « all audiences » removes an explicit memory without media whole, says so, and clears the rights and tags
+  {
+    const input = fixture("ed02", explicitText);
+    const page = await newPage("en"); await openCof(page, input);
+    const { file, confirm } = await build(page, path.join(WORK, "ed02-out.cof"), "allaud");
+    check(/1 explicit memory\(ies\) without media removed whole/.test(confirm) && /allowSexualUsage becomes “no”/.test(confirm), "ED-02: the confirmation says exactly what the purge removes");
+    const m = zipJson(file, "manifest.json");
+    check(!m.elements.memories.variants.ev99 && !m.presets.default.slots.memories.includes("ev99") && !zipNames(file).some(n => n.startsWith("elements/memories/ev99/")), "ED-02: the explicit memory without media left whole");
+    check(m.presets.default.permissions_override.allowSexualUsage === false && !m.tags.content.some(c => c === "nudity" || c === "sexual"), "ED-13: allowSexualUsage false, nudity and sexual dropped (= cof extract --all-audiences)");
+    check(/^OK/m.test(validate(file).stdout), "ED-02: the purged build validates");
+    check(page.errors.length === 0, "ED-02: no page error " + page.errors.join(" | "));
+    await page.close();
+  }
+
+  await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });
