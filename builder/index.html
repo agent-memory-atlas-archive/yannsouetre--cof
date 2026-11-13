@@ -4368,11 +4368,13 @@ WSTEPS.push({id:"assist",html:()=>assistHtml(),bind:o=>assistBind(o)});
    « mineur » chosen) — any text that may read as sexual is an error; an unknown age on a human shape with anything sexual — an error
    until an age is given. The word list is a hint (COFDRAFT.sexualHits); these errors cannot be overridden: the author edits the text. */
 const _draftHitCache=new Map();
+const RAW_OVER=new Set(["name","description","personality","scenario","first_mes","mes_example","system_prompt","creator_notes"]);
 function draftStateHits(){const out=[];let budget=2e6;const SKIP=new Set(["content","sha256","mediaType","path","images","media","derived","samples","assets","files"]);
   const hitsOf=x=>{let h=_draftHitCache.get(x);if(!h){h=COFDRAFT.sexualHits(x);if(_draftHitCache.size>4000)_draftHitCache.clear();_draftHitCache.set(x,h)}return h};
   const walk=(o,p,depth)=>{if(budget<=0||depth>8||o==null)return;if(typeof o==="string"){budget-=o.length;const h=hitsOf(/(^|\.)tags(\[\d+\])?$/.test(p)?o.replace(/-/g," "):o);if(h.length)out.push([p,h]);return}
     if(Array.isArray(o)){o.forEach((x,i)=>walk(x,p+"["+i+"]",depth+1));return}if(typeof o!=="object"||(Object.getPrototypeOf(o)!==Object.prototype&&Object.getPrototypeOf(o)!==null))return;
-    for(const k of Object.keys(o))if(!SKIP.has(k)&&!(k.startsWith("_")&&k!=="_raw"&&k!=="_prof"))walk(o[k],p?p+"."+k:k,depth+1)};
+    const over=/\._raw\.data$/.test(p);   /* a card's fields the form rewrites at the build (buildCard): its stale copy is not read */
+    for(const k of Object.keys(o))if(!SKIP.has(k)&&!(k.startsWith("_")&&k!=="_raw"&&k!=="_prof")&&!(over&&RAW_OVER.has(k)))walk(o[k],p?p+"."+k:k,depth+1)};
   walk(S.identities,"identities",0);for(const [cat,e] of Object.entries(S.elements))walk(e.variants,cat,0);walk(S.memories,"memories",0);walk(S.psyche,"psyche",0);walk(S.presets,"presets",0);walk(S.tags,"tags",0);
   return out}
 function draftHardChecks(add){const R=S._draftReview;if(!R)return;

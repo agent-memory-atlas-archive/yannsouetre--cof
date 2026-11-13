@@ -263,12 +263,14 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   p = await open({ mode: "advanced" });
   await mock(p, DRAFTS["quill-archive-agent"]);
   await automatic(p, "An archive agent");
-  await p.evaluate(() => { COFAI.settings.save({ provider: "openai" }); COFAI.settings.save({ provider: "openai", key: "sk-test-hop-0123456789" }, { remember: false }); go("build"); });
+  await p.evaluate(() => { COFAI.settings.save({ provider: "anthropic" }); COFAI.settings.save({ provider: "anthropic", key: "sk-ant-other-provider" }, { remember: false });
+    COFAI.settings.save({ provider: "openai" }); COFAI.settings.save({ provider: "openai", key: "sk-test-hop-0123456789" }, { remember: false }); go("build"); });
   const popP = p.ctx.waitForEvent("page");
   await p.click("#btnToPlayer"); await p.waitForSelector("#dlg.on .dbtns .primary"); await p.click("#dlg.on .dbtns .primary");
   const pop = await popP; pop.on("pageerror", e => errors.push("player: " + e.message));
   await pop.waitForFunction(() => window.__player && window.__player.P && window.__player.P.cof, null, { timeout: 30000 });
-  const pl = await pop.evaluate(() => ({ name: window.__player.P.cof.manifest.name, file: window.__player.P.arc.fileName, key: COFAI.settings.load().key, prov: COFAI.settings.load().provider, hash: location.hash, stored: localStorage.getItem("cof-ai-settings") || "" }));
+  const pl = await pop.evaluate(() => ({ name: window.__player.P.cof.manifest.name, file: window.__player.P.arc.fileName, key: COFAI.settings.load().key, prov: COFAI.settings.load().provider, hash: location.hash, stored: localStorage.getItem("cof-ai-settings") || "", sess: sessionStorage.getItem("cof-ai-session") || "" }));
+  check(!pl.sess.includes("sk-ant-other-provider") && pl.sess.includes("sk-test-hop") && await p.evaluate(() => (sessionStorage.getItem("cof-ai-session") || "").includes("sk-ant-other-provider")), "BC-07: the player keeps only the selected provider's session key (the other provider's key dropped on arrival; the builder's tab keeps its own)");
   check(pl.name === "Quill" && /\.cof$/.test(pl.file), "« Ouvrir dans le player »: the player tab opens the built character (postMessage, same origin)");
   check(pl.prov === "openai" && pl.key === "sk-test-hop-0123456789" && !pl.stored.includes("sk-test-hop"), "the unremembered key survives the hop (sessionStorage copied into the new tab), never in localStorage");
   check(/passé au player/.test(await p.textContent("#buildLog")), "the builder says the character was handed over");
@@ -287,6 +289,98 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   iss = await issues(p);
   check(await p.evaluate(() => S.assets.length === 0) && iss.some(i => /kit d'images n'est pas accessible/.test(i)) && !iss.some(i => i.startsWith("error")), "file://: the kit is not reachable — said in the Checks, no image, no error");
   await p.close(); await p.ctx.close();
+
+  /* ---------- 7 bis. review of 13 November — builder (BC-01…BC-14, but BC-10: player) ---------- */
+  const human = (o) => Object.assign({ cof_draft: "0.1", language: "en", psyche: [], memories: [], appearance: { description: "plain clothes" } }, o, { identity: Object.assign({ name: "Lou", fictional: true, morphology: { class: "human" } }, o.identity || {}) });
+  { /* BC-01: a minor — the name cannot be removed: a blocking error in the Checks, gone once edited; the filter said best-effort */
+    p = await open({ mode: "advanced" });
+    await mock(p, human({ identity: { name: "Sexy Lou", age: { value: 15 } }, card: { description: "Lou plays the cello.", first_mes: "*kisses {{user}} in her bedroom, t\u200bopless*" }, voice: { description: "a s3xy whisper" }, preset: { label: "nude pose", style: "cartoon", content: ["sexual"] } }));
+    await automatic(p, "x");
+    iss = await issues(p);
+    const blocking = iss.filter(i => i.startsWith("error") && /contenu possiblement sexuel pour un personnage mineur/.test(i));
+    check(blocking.some(i => /identities\.id1\.name « sexy »/.test(i)) && blocking.every(i => /« sexy »/.test(i)) && await p.evaluate(() => !Object.values(variants("personality")).some(v => JSON.stringify(v).includes("bedroom"))), "BC-01: minor — the zero-width « topless » greeting removed; the name left (and the labels made from it): blocking errors in the Checks");
+    await p.evaluate(() => { S.identities[S.defaultIdentity].name = "Lou"; for (const e of Object.values(S.elements)) for (const v of Object.values(e.variants || {})) if (typeof v.label === "string") v.label = v.label.replace(/Sexy /g, ""); S.presets[S.defaultPreset].label = "nude pose"; });
+    iss = await issues(p);
+    check(!iss.some(i => /name « sexy »/.test(i)) && iss.some(i => i.startsWith("error") && /presets\..*label « nude »/.test(i)), "BC-01: the name edited → its error gone; a sexual preset label typed afterwards → an error (the live state is scanned, not the draft)");
+    await p.evaluate(() => { S.presets[S.defaultPreset].label = "Lou"; welcomeOpen(); AS.mode = "automatic"; AS.phase = "setup"; welcomeGo("assist"); });
+    check(!(await issues(p)).some(i => /personnage mineur/.test(i) && i.startsWith("error")) && /une aide, pas une garantie/.test(await p.textContent("#welcome .arules")), "BC-01: no error left once edited; the rules list says the filter is an aid, not a guarantee");
+    await p.close(); await p.ctx.close();
+  }
+  { /* BC-02: validate runs first; an unreadable age is unknown; unknown age + nudity flag → blocked until an age is set; « fictional » unclear → asked */
+    p = await open({ mode: "advanced" });
+    await mock(p, human({ identity: { fictional: "yes", age: { value: "quinze" } }, card: { description: "Lou." }, preset: { style: "cartoon", content: ["nudity"] } }));
+    const o = await automatic(p, "x", { answer: [/Non, personnage fictif/] });
+    iss = await issues(p);
+    check(iss.some(i => i.startsWith("major") && /L'âge doit être un nombre positif/.test(i)) && iss.some(i => i.startsWith("error") && /Âge inconnu pour un personnage de forme humaine/.test(i)), "BC-02: the validator's error said (age « quinze »); unknown age + nudity flag → a blocking error");
+    check(await p.evaluate(() => S.identities[S.defaultIdentity].fictional === true) && p.dialogs.length === 0, "BC-02: « fictional: \"yes\" » was asked (answered: fictional), never guessed");
+    await p.evaluate(() => { S.presets[S.defaultPreset].age_override = 30; });
+    check(!(await issues(p)).some(i => /Âge inconnu/.test(i)), "BC-02: an age given → the error goes");
+    await p.close(); await p.ctx.close();
+  }
+  { /* BC-03: a 900-year-old who looks… nothing said: the kit portrait gets no age, the Checks ask; BC-04: « mineur » chosen → no kit portrait */
+    p = await open({ mode: "advanced" });
+    await mock(p, human({ identity: { name: "Vesna", morphology: { class: "humanoid" }, gender: "female", age: { value: 900 } }, card: { description: "An old vampire." }, preset: { style: "cartoon" }, appearance: { description: "pale, tall" } }));
+    await automatic(p, "x");
+    iss = await issues(p);
+    const faces = await p.evaluate(() => Object.values(variants("appearance")).filter(v => v.kind === "face" || v.kind === "body").map(v => v.age));
+    check(faces.length >= 1 && faces.every(a => a === undefined || a === "") && iss.some(i => i.startsWith("error") && /doit déclarer un âge représenté/.test(i)), "BC-03: canonical age 900 is not written as the images' apparent age; the Checks ask for it");
+    await p.close(); await p.ctx.close();
+    p = await open({ mode: "advanced" });
+    await mock(p, human({ identity: { name: "Ana", gender: "female", age: { value: 30 } }, card: { description: "A pupil." }, preset: { style: "cartoon" } }));
+    await automatic(p, "x", { audience: "minor" });
+    check(await p.evaluate(() => !S.assets.some(a => (a.labels || []).includes("placeholder") && /portrait/.test(a.path || "") || /head|body/.test(a.path || ""))), "BC-04: « mineur » chosen, age 30 written by the model → no kit portrait");
+    await p.close(); await p.ctx.close();
+  }
+  { /* BC-05: prototype keys as links; a failed apply goes back to the step, « Réessayer » asks the model again */
+    p = await open({ mode: "advanced" });
+    await mock(p, Object.assign({}, DRAFTS["ines-marchand"], { memories: [{ id: "a", kind: "moment", gist: "g", links: [{ to: "constructor", type: "after" }, { to: "__proto__", type: "after" }] }] }));
+    await automatic(p, "x");
+    check(await p.evaluate(() => Object.keys(S.memories || {}).length === 1) && (await issues(p)).some(i => /lien vers « constructor »/.test(i)), "BC-05: links to « constructor » / « __proto__ » dropped and said, no crash");
+    await p.close(); await p.ctx.close();
+    p = await open({ mode: "advanced" });
+    await mock(p, DRAFTS["ines-marchand"]);
+    await p.click("#welcome [data-wcreate=assisted]"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aaccept]");
+    check(!(await p.$("#welcome [data-askip]")), "BC-13: no « Passer » on the identity step");
+    await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome .asteps li.cur:nth-child(2)"); await p.waitForSelector("#welcome [data-aaccept]");
+    check(await p.$("#welcome [data-askip]") !== null && await p.evaluate(() => { const a = document.activeElement; return !!a && a !== document.body && a.matches("#welcome [data-afocus]"); }), "BC-14: after « Accepter », the focus is on the next card's heading (not on the page); « Passer » is back from the card step");
+    await p.evaluate(() => { window.__lm = loadManifest; window.loadManifest = async () => { window.loadManifest = window.__lm; throw new Error("boom"); }; });
+    await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome [data-aretrystep]");
+    const st5 = await p.evaluate(() => ({ step: AS.step, card: !!AS.draft.card, err: document.querySelector("#welcome .aerr").textContent, name: S.identities[S.defaultIdentity].name, calls: window.__calls.filter(c => c.step === "card").length, focus: document.activeElement.matches("#welcome [data-afocus]") }));
+    check(st5.step === 1 && !st5.card && /n'a pas pu être appliqué/.test(st5.err) && st5.name === "Inès Marchand" && st5.focus, "BC-05: a failed apply → back to the card step, the card not kept, a plain error, the accepted identity still in the forms");
+    await p.click("#welcome [data-aretrystep]"); await p.waitForSelector("#welcome [data-aaccept]");
+    await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome .asteps li.cur:nth-child(3)");
+    check(await p.evaluate(() => window.__calls.filter(c => c.step === "card").length === 2 && !!AS.draft.card), "BC-05: « Réessayer » asks the model again for that step, then it goes on");
+    await p.close(); await p.ctx.close();
+    p = await open({ mode: "advanced" });
+    await mock(p, DRAFTS["ines-marchand"]);
+    await p.evaluate(() => { const tc = COFDRAFT.toCof; let n = 0; COFDRAFT.toCof = (d, o) => { if (d.psyche && d.psyche.length && !n++) throw new Error("boom"); return tc(d, o); }; });
+    await p.click("#welcome [data-wcreate=automatic]"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aretry]", { timeout: 20000 });
+    check(await p.evaluate(() => AS.prog.psyche.st === "err" && /n'a pas pu être appliqué/.test(document.querySelector("#welcome .aerr").textContent)), "BC-05: automatic — the failing step is the one marked, said plainly");
+    await p.click("#welcome [data-aretry]"); await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
+    check(await p.evaluate(() => window.__calls.filter(c => c.step === "psyche").length === 2 && window.__calls.filter(c => c.step === "identity").length === 1), "BC-05: automatic « Réessayer » asks again for that step only");
+    await p.close(); await p.ctx.close();
+  }
+  { /* BC-06: Assisté / Automatique ask before replacing the character in progress */
+    p = await open({ mode: "advanced" });
+    await p.evaluate(() => { welcomeClose(true); S.identities[S.defaultIdentity].name = "Someone in progress"; welcomeOpen(); });
+    p.removeAllListeners("dialog"); const seen6 = []; p.on("dialog", d => { seen6.push(d.message()); d.dismiss().catch(() => { }); });
+    await p.click("#welcome [data-wcreate=assisted]"); await p.waitForTimeout(200);
+    check(seen6.length === 1 && /personnage en cours n'est pas gardé/.test(seen6[0]) && !(await p.$("#aDesc")) && await p.evaluate(() => S.identities[S.defaultIdentity].name === "Someone in progress"), "BC-06: a character in progress → « Assisté » asks first; cancelled, nothing changes");
+    p.removeAllListeners("dialog"); p.on("dialog", d => { seen6.push(d.message()); d.accept().catch(() => { }); });
+    await p.click("#welcome [data-wcreate=automatic]"); await p.waitForSelector("#aDesc");
+    check(seen6.length === 2, "BC-06: confirmed → the panel opens");
+    await p.close(); await p.ctx.close();
+  }
+  { /* BC-07: a late event of the key field drawn for the previous provider never writes into the new one */
+    p = await open({ mode: "advanced" });
+    await p.click("#welcome [data-wcreate=assisted]");
+    await p.selectOption("#welcome [data-ai=provider]", "openai"); await p.fill("#welcome [data-ai=key]", "KEY-OPENAI-ONLY");
+    await p.selectOption("#welcome [data-ai=provider]", "anthropic");
+    await p.evaluate(() => { const s = document.querySelector("[data-ai=provider]"); s.value = "gemini"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    const keys7 = await p.evaluate(() => JSON.parse(sessionStorage.getItem("cof-ai-session") || "{}").keys || {});
+    check(keys7.openai === "KEY-OPENAI-ONLY" && !keys7.anthropic && !keys7.gemini && await p.evaluate(() => COFAI.settings.load().provider === "gemini" && COFAI.settings.load().key === ""), "BC-07: switching provider keeps the key with its provider (" + JSON.stringify(Object.keys(keys7)) + ")");
+    await p.close(); await p.ctx.close();
+  }
 
   /* ---------- 8. six languages, screenshots (desktop / mobile, light / dark, fr / en), 390 px ---------- */
   const TITLE = { fr: "Automatique", en: "Automatic", de: "Automatisch", es: "Automático", zh: "自动", ja: "自動" };
