@@ -29,6 +29,7 @@ fs.mkdirSync(WORK, { recursive: true }); if (SHOTS) fs.mkdirSync(SHOTS, { recurs
 const CLI = path.join(ROOT, "cli");
 const py = (args, opts) => spawnSync("python3", ["-m", "cof_cli.cli", ...args], Object.assign({ cwd: CLI, encoding: "utf-8" }, opts || {}));
 const pyc = (code, ...args) => spawnSync("python3", ["-c", code, ...args], { cwd: CLI, encoding: "utf-8", env: Object.assign({}, process.env, { PYTHONPATH: CLI }) });
+const OUTS = {};
 let n = 0; const ok = (msg) => { n++; console.log("ok  ", msg); };
 
 // ---- fixtures ----------------------------------------------------------------------------------------------------------
@@ -248,7 +249,7 @@ print(json.dumps([f, len(c.messages), c.character, c.dated, [m.is_user for m in 
     assert.ok(/Already in this file: it will be updated/.test(await page.textContent("#intAState")));
     assert.ok(/the memory of this conversation is updated \(7 messages\)/.test(await page.textContent("#livedSum")));
     await page.click("#dlgLived .x");
-    const A2 = await integrate(page, { a: true, b: false, name: "a2.cof" });
+    const A2 = await integrate(page, { a: true, b: false, name: "a2.cof" }); OUTS.single = A2.file;
     validate(A2.file);
     const i2 = inspect(A2.file);
     assert.deepStrictEqual(Object.keys(i2.moments), [ev], "never a second moment for the same conversation"); assert.deepStrictEqual(Object.keys(i2.periods), [ep]);
@@ -348,7 +349,7 @@ print(json.dumps([f, len(c.messages), c.character, c.dated, [m.is_user for m in 
     const gsum = await pg.textContent("#livedSum");
     assert.ok(/Clara Mercier: the conversation/.test(gsum) && /Martien: the conversation/.test(gsum) && /stored with each character's memory/.test(gsum), gsum);
     await pg.click("#dlgLived .x");
-    const G = await integrate(pg, { a: true, b: true, name: "group.cof" });
+    const G = await integrate(pg, { a: true, b: true, name: "group.cof" }); OUTS.group = G.file;
     validate(G.file); const ig = inspect(G.file);
     const mo = Object.entries(ig.moments); assert.strictEqual(mo.length, 2, JSON.stringify(ig));
     const ids = Object.fromEntries(mo.map(([k, v]) => [v.identity, k]));
@@ -390,6 +391,29 @@ print(json.dumps([f, len(c.messages), c.character, c.dated, [m.is_user for m in 
     ok("explorer: an integrated conversation shows like an imported chat (transcript preview, « + »), « Conversation in the COF player »; the player button has the silhouette icon");
     await v.context().close();
   }
+
+  // ==== the builder's round trip: open the integrated file, build without touching anything — the conversation survives ======
+  for (const [label, f] of Object.entries(OUTS)) {
+    const pg = await newPage({ url: BASE + "/builder/?nowelcome" });
+    await pg.evaluate(() => { window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () { }; });
+    await pg.setInputFiles("#fileOpen", f); await pg.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await pg.waitForTimeout(1500);
+    await pg.evaluate(() => go("build")); await pg.waitForTimeout(300);
+    assert.ok(await pg.evaluate(() => !document.querySelector("#b_mem_droppers")?.checked), "the builder keeps personal memories of an opened file by default");
+    await pg.click("#btnBuild"); await pg.waitForSelector("#dlg.on .dbtns .primary", { timeout: 10000 }); await pg.click("#dlg.on .dbtns .primary");
+    await pg.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 60000 });
+    const b64 = await pg.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
+    const out = path.join(WORK, "builder-" + label + ".cof"); fs.writeFileSync(out, Buffer.from(b64, "base64"));
+    validate(out);
+    const a = inspect(f), b = inspect(out);
+    assert.deepStrictEqual(Object.keys(b.moments).sort(), Object.keys(a.moments).sort(), label + ": the conversation moments survive");
+    assert.deepStrictEqual(Object.keys(b.periods).sort(), Object.keys(a.periods).sort(), label + ": the periods survive");
+    for (const k of Object.keys(a.moments)) {
+      assert.strictEqual(b.moments[k].transcript, a.moments[k].transcript, label + ": the transcript is byte-identical");
+      assert.deepStrictEqual([b.moments[k].links, b.moments[k].vis, b.moments[k].presets], [a.moments[k].links, a.moments[k].vis, a.moments[k].presets], label + ": links, policy and preset kept");
+    }
+    await pg.context().close();
+  }
+  ok("builder round trip (open, build untouched): the conversation's periods, moments (links, lived / personal / guarded, preset) and transcripts survive byte for byte, cof validate OK — single and group");
 
   // ==== 3. the conversation mode =========================================================================================
   {
