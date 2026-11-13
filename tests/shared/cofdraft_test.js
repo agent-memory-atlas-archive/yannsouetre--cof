@@ -8,7 +8,14 @@
 const fs = require("fs"), path = require("path"), os = require("os"), { spawnSync } = require("child_process");
 const D = require("../../tools/shared/cofdraft.js");
 const ROOT = path.resolve(__dirname, "..", "..");
-const WORK = path.resolve(process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), "cofdraft-")));
+/* the work folder: the one given, unless it is the repository or lies inside it (a run as `node tests/shared/cofdraft_test.js .`
+   once wrote its draft folders into the repository root, and they were committed); then a fresh temp folder, removed at the end */
+const inRepo = d => { const r = path.relative(ROOT, d); return r === "" || (!r.startsWith("..") && !path.isAbsolute(r)); };
+const ASKED = process.argv[2] ? path.resolve(process.argv[2]) : "";
+const OWN = !ASKED || inRepo(ASKED);
+const WORK = OWN ? fs.mkdtempSync(path.join(os.tmpdir(), "cofdraft-")) : ASKED;
+if (ASKED && OWN) console.log("note: " + ASKED + " is inside the repository; working in " + WORK + " instead");
+const cleanup = () => { if (OWN) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } };
 let ok = true;
 const check = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); ok = ok && !!c; };
 const KIT = D.kitCompact(JSON.parse(fs.readFileSync(path.join(ROOT, "kit/index.json"), "utf8")), JSON.parse(fs.readFileSync(path.join(ROOT, "kit/voices.json"), "utf8")));
@@ -162,5 +169,6 @@ const py = args => spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cl
     const nt = n.notes.find(x => x.code === "tagsDropped");
     check(JSON.stringify(n.draft.identity.tags) === '["alps"]' && nt && /^2 件のタグを保持しませんでした（« 魔法 », « 工房 »）/.test(nt.msg), "ED-09: CJK tags dropped with a note, never silently (" + (nt && nt.msg.slice(0, 40)) + ")"); }
   console.log(ok ? "\nALL OK" : "\nSOME CHECKS FAILED");
+  cleanup();
   process.exit(ok ? 0 : 1);
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(e => { console.error(e); cleanup(); process.exit(1); });

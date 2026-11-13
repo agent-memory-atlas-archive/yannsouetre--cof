@@ -50,7 +50,7 @@ const cliSoul = (dir, flags) => { const out = path.join(WORK, "cli-soul"); fs.rm
     await page.evaluate(() => { window.__dl.length = 0; go("build"); });
     await page.evaluate(b => document.querySelector(b).click(), btn);
     await page.waitForSelector("#dlg.on .dbtns .primary", { timeout: 30000 });
-    const plan = await page.evaluate(() => ({ text: document.querySelector("#dlg.on .dbody").innerText, items: [...document.querySelectorAll("#dlg.on [data-wkeep]")].map(c => [c.dataset.wkeep, c.checked, c.disabled]) }));
+    const plan = await page.evaluate(() => ({ text: document.querySelector("#dlg.on .dbody").innerText, tech: (() => { const d = document.querySelector("#dlg.on [data-wtech]"); return d && !d.open && d.querySelector("summary").textContent === "Détails techniques" ? d.textContent : ""; })(), items: [...document.querySelectorAll("#dlg.on [data-wkeep]")].map(c => [c.dataset.wkeep, c.checked, c.disabled]) }));
     if (tickAll) await page.evaluate(() => document.querySelectorAll("#dlg.on [data-wkeep]").forEach(c => { if (!c.disabled && !c.checked && c.dataset.wkeep !== "intimate") c.click(); }));
     await page.click("#dlg.on .dbtns .primary");
     await page.waitForFunction(() => window.__dl.length > 0, null, { timeout: 60000 }); await page.waitForTimeout(400);
@@ -69,7 +69,7 @@ const cliSoul = (dir, flags) => { const out = path.join(WORK, "cli-soul"); fs.rm
       const same = JSON.stringify(bc) === JSON.stringify(cc);
       if (!same) { const keys = [...new Set([...Object.keys(bc.data || {}), ...Object.keys(cc.data || {})])].filter(k => JSON.stringify((bc.data || {})[k]) !== JSON.stringify((cc.data || {})[k])); console.log("   differing keys:", keys.join(", "), keys.slice(0, 2).map(k => "\n   B " + JSON.stringify((bc.data || {})[k]).slice(0, 300) + "\n   C " + JSON.stringify((cc.data || {})[k]).slice(0, 300)).join("")); }
       check(same, `${name}${all ? " (all kept)" : ""}: the builder's PNG card = cof export --format png ${flags.join(" ")}`);
-      if (!all) check(/Qui elle est/.test(r.plan.text) && /comme cof export --format png/.test(r.plan.text), `${name}: the PNG confirmation says the psyche is added, as cof export does`);
+      if (!all) check(/Qui elle est/.test(r.plan.text) && !/cof export|--keep-/.test(r.plan.text) && /cof export --format png/.test(r.plan.tech), `${name}: the PNG confirmation says the psyche is added; the command is named only in the folded « Détails techniques » line (${r.plan.tech.slice(0, 80)})`);
       if (name !== "example 10" && !all) check(["personal", "dangerous", "secret"].every(k => r.plan.items.some(([id, c, d]) => id === k && !c && !d)), `${name}: personal, dangerous and secret nodes are boxes, unticked ` + JSON.stringify(r.plan.items));
       r = await exportVia("#btnExportSoul", all);
       const txt = r.blobs.map(b => b.buf.toString("utf8")); const cs = cliSoul(F.dir, flags);
@@ -81,6 +81,6 @@ const cliSoul = (dir, flags) => { const out = path.join(WORK, "cli-soul"); fs.rm
   }
   check(errors.length === 0, "no page errors " + errors.join(" | "));
   await browser.close(); server.close();
-  fs.rmSync(WORK, { recursive: true, force: true });
+  if (OWN_WORK) fs.rmSync(WORK, { recursive: true, force: true });
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

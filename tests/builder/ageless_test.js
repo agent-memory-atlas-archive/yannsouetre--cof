@@ -115,6 +115,58 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     fs.rmSync(out3, { force: true });
   } else check(await page.evaluate(() => typeof agelessBox === "function" && /data-ageless="v:appearance:f1"/.test(agelessBox("v:appearance:f1", false))), "variant box rendered by agelessBox (the variant card was not opened here)");
 
+  // 4. Mode simple: the « Âge apparent sur les photos » area has the same box (same rules, same storage as the advanced variant box)
+  const easyImage = async (page, name) => {
+    await page.evaluate(async name => { const c = document.createElement("canvas"); c.width = 256; c.height = 320; const g = c.getContext("2d"); g.fillStyle = "#c96"; g.fillRect(0, 0, 256, 320); g.fillStyle = "#333"; g.beginPath(); g.arc(128, 140, 60, 0, 7); g.fill();
+      const b = await new Promise(r => c.toBlob(r, "image/png")); setMode("easy"); await easyFiles([new File([b], name, { type: "image/png" })]); }, name);
+    await page.waitForTimeout(800);
+  };
+  const easyState = page => page.evaluate(() => { const vs = Object.values(S.elements.appearance?.variants || {}).filter(v => ["reference-set", "face", "body", "character-sheet"].includes(v.kind) && (v.images || []).length);
+    const cb = document.getElementById("e_ageless"), a = document.getElementById("e_age");
+    return { n: vs.length, box: !!cb && getComputedStyle(document.getElementById("e_ageBox")).visibility === "visible", on: !!(cb && cb.checked), label: cb ? cb.parentElement.textContent.trim() : "", ages: vs.map(v => [v.age, v.age_basis, !!v._ageless]), field: { v: a.value, ph: a.placeholder, dis: a.disabled } }; });
+  await page.close(); page = await newPage();
+  await importCard(page, "Ember", "An ancient dragon who guards the northern pass.");
+  await easyImage(page, "ember-face.png");
+  let es = await easyState(page);
+  check(es.n >= 1 && es.box && !es.on && es.label === "Adulte, sans âge précis", "Mode simple: the box sits in « Âge apparent sur les photos » (" + JSON.stringify(es) + ")");
+  await page.click("#e_build"); await page.waitForTimeout(300);
+  let eb = await page.evaluate(() => ({ log: document.getElementById("e_log").textContent, focus: document.activeElement && document.activeElement.id }));
+  check(eb.log === "Indiquez l'âge apparent sur les photos, ou cochez « Adulte, sans âge précis »." && eb.focus === "e_age", "Mode simple, a photo without an age: « Construire » says it plainly (no variant id) and puts the focus on the age field " + JSON.stringify(eb));
+  const adv = await page.evaluate(() => runChecks().filter(i => i.code === "age-missing").map(i => i.msg));
+  check(adv.length && adv.every(m => /doit déclarer un âge représenté/.test(m)), "Mode avancé keeps the precise message: " + adv[0]);
+  await page.evaluate(() => setLang("en")); await page.evaluate(() => setMode("easy")); await page.click("#e_build"); await page.waitForTimeout(200);
+  eb = await page.evaluate(() => document.getElementById("e_log").textContent);
+  check(eb === "Give the apparent age in the photos, or tick “Adult, no specific age”.", "Mode simple (en): " + eb);
+  await page.evaluate(() => { setLang("fr"); setMode("easy"); });
+  dialogs.length = 0; await page.click("#e_ageless"); await page.waitForTimeout(300); es = await easyState(page);
+  check(es.on && es.field.dis && es.field.v === "" && es.field.ph === "adulte (âge non précisé)" && es.ages.every(([a, b, l]) => a === 18 && b === "declared" && l) && !dialogs.length,
+    "Mode simple, ticked: the photos' variants get the advanced mode's marker (18, declared, ageless); the field reads « adulte (âge non précisé) », never 18 (" + JSON.stringify(es) + ")");
+  const out4 = path.join(WORK, "ember-easy.cof"); await page.evaluate(() => setMode("advanced")); await build(page, out4);
+  const mv = Object.values(manifestOf(out4).elements.appearance.variants).filter(v => ["reference-set", "face", "body", "character-sheet"].includes(v.kind));
+  check(mv.length >= 1 && mv.every(v => JSON.stringify(v.age) === AGELESS), "Mode simple: the built file carries the same age marker as the advanced mode " + JSON.stringify(mv.map(v => v.age)));
+  let r4 = py(["-m", "cof_cli.cli", "validate", out4]); check(r4.status === 0, "Mode simple: cof validate OK" + (r4.status ? " — " + (r4.stdout + r4.stderr).slice(-300) : ""));
+  fs.rmSync(out4, { force: true });
+  await page.evaluate(() => { setMode("easy"); }); await page.click("#e_ageless"); await page.waitForTimeout(300); es = await easyState(page);
+  check(!es.on && !es.field.dis && es.ages.every(([a, b, l]) => a === undefined && !l), "Mode simple, unticked: the age is unknown again (" + JSON.stringify(es) + ")");
+  // refused on the card's text
+  await page.close(); page = await newPage();
+  await importCard(page, "Lily", "Lily is a schoolgirl, 15 ans, who loves drawing.");
+  await easyImage(page, "lily-face.png");
+  dialogs.length = 0; await page.click("#e_ageless"); await page.waitForTimeout(300); es = await easyState(page);
+  check(!es.on && es.ages.every(([a, b, l]) => !l) && dialogs.some(d => /refusé/.test(d) && /mineur/.test(d)), "Mode simple: refused on a minor signal in the card's text: " + (dialogs[0] || "(no dialog)"));
+  // refused on a lower age elsewhere (Clara: a preset with en-12)
+  await page.close(); page = await newPage();
+  await openCof(page, CLARA); await page.evaluate(() => setMode("easy")); await page.waitForTimeout(300);
+  dialogs.length = 0; await page.click("#e_ageless"); await page.waitForTimeout(300); es = await easyState(page);
+  check(!es.on && dialogs.some(d => /12 ans/.test(d) && /le plus bas/.test(d)), "Mode simple: refused when a variant elsewhere is under 18 (Clara's en-12): " + (dialogs[0] || "(no dialog)"));
+  // six languages: the box label
+  for (const [l, w] of Object.entries({ en: "Adult, no specific age", de: "Erwachsen, ohne genaues Alter", es: "Adulto, sin edad precisa", zh: "成年，无具体年龄", ja: "成人・年齢指定なし" })) {
+    await page.evaluate(l => { setLang(l); setMode("easy"); }, l).catch(() => {}); await page.waitForTimeout(150);
+    const lab = await page.evaluate(() => (document.getElementById("e_ageless") || {}).parentElement?.textContent.trim() || "");
+    check(lab === w, `Mode simple (${l}): « ${lab} »`);
+  }
+  await page.evaluate(() => { setLang("fr"); }).catch(() => {});
+
   check(errors.length === 0, "no page errors " + errors.join(" | "));
   await browser.close(); server.close();
   if (OWN_WORK) fs.rmSync(WORK, { recursive: true, force: true }); else for (const x of [CLARA, out1, out2]) fs.rmSync(x, { force: true });

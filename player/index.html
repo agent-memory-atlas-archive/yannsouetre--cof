@@ -135,6 +135,7 @@ body.immersive .msgs .mm{display:none}   /* Immersif: the memory images already 
 .dbox h3{margin:0 0 4px;font:700 19px var(--display);padding-right:34px}
 .dbox .x{position:absolute;top:12px;right:14px;width:30px;height:30px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:18px;line-height:1}
 .prov{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.provhint{margin:-6px 0 12px}#baseNote .bad,#suBaseNote .bad{color:var(--err)}
 .chip{border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:var(--bg);font-size:13.5px;cursor:pointer}
 .chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .lock{display:flex;gap:8px;align-items:flex-start;margin:8px 0 12px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--ok) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--ok) 40%,var(--line));font-size:13px}
@@ -254,13 +255,14 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <h3 id="setT" data-t="settingsTitle">Settings</h3><p class="hint" style="margin:0 0 12px" data-t="settingsSub">None of this is written into the .cof file.</p>
   <span style="font-size:13px;font-weight:600;display:block;margin-bottom:4px" id="pvT" data-t="provider">Text provider</span>
   <div class="prov" role="group" aria-labelledby="pvT" id="provChips"></div>
+  <p class="hint provhint" id="provHint" hidden></p>
   <div class="g2">
     <div id="keyBox"><label class="l" for="setKey" data-t="key">API key</label><div class="keyrow"><input id="setKey" type="password" autocomplete="off" spellcheck="false"><button class="btn small" type="button" id="btnShowKey" data-t="show">Show</button></div><div class="hint" id="keyHelp"></div></div>
     <div><label class="l" for="setModel" data-t="model">Model</label><input id="setModel" type="text" spellcheck="false"><div class="hint" data-t="modelsNote">Model ids are defaults: check them with your provider.</div></div>
   </div>
   <div class="lock" id="lockBox"><span aria-hidden="true">🔒</span><span><span data-t="keyLock">The key stays in your browser, never in the file. Unticked, it is forgotten when the page closes.</span><label><input type="checkbox" id="setRemember"> <span data-t="remember">Remember on this device</span></label><span class="hint" id="rememberNote" style="display:block;margin-top:4px"></span></span></div>
   <div class="g2">
-    <div id="baseBox"><label class="l" for="setBase" data-t="baseUrl">Base URL (OpenAI-compatible)</label><input id="setBase" type="text" spellcheck="false" placeholder="http://localhost:11434/v1"></div>
+    <div id="baseBox"><label class="l" for="setBase" id="baseLbl">Base URL (OpenAI-compatible)</label><input id="setBase" type="text" spellcheck="false" autocomplete="off" placeholder="http://localhost:11434/v1"><div class="hint" id="baseNote" role="status" hidden></div></div>
     <div><label class="l" for="setImgModel" data-t="imageModel">Image model</label><input id="setImgModel" type="text" spellcheck="false"></div>
   </div>
   <div class="g2" style="margin-top:12px">
@@ -290,9 +292,10 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <p style="margin:6px 0 12px" data-t="setupText">…</p>
   <span style="font-size:13px;font-weight:600;display:block;margin-bottom:4px" id="suPvT" data-t="provider">Text provider</span>
   <div class="prov" role="group" aria-labelledby="suPvT" id="suChips"></div>
+  <p class="hint provhint" id="suProvHint" hidden></p>
   <div class="g2">
     <div id="suKeyBox"><label class="l" for="suKey" data-t="key">API key</label><input id="suKey" type="password" autocomplete="off" spellcheck="false"><div class="hint" id="suKeyHelp"></div></div>
-    <div><label class="l" for="suModel" data-t="model">Model</label><input id="suModel" type="text" spellcheck="false"><div class="hint" id="suBaseBox"><label class="l" for="suBase" style="margin-top:8px" data-t="baseUrl">Base URL</label><input id="suBase" type="text" spellcheck="false" placeholder="http://localhost:11434/v1"></div></div>
+    <div><label class="l" for="suModel" data-t="model">Model</label><input id="suModel" type="text" spellcheck="false"><div class="hint" id="suBaseBox"><label class="l" for="suBase" style="margin-top:8px" id="suBaseLbl">Base URL</label><input id="suBase" type="text" spellcheck="false" autocomplete="off" placeholder="http://localhost:11434/v1"><div class="hint" id="suBaseNote" role="status" hidden></div></div></div>
   </div>
   <label class="tog" id="suRememberRow"><input type="checkbox" id="suRemember"> <span data-t="remember">Remember on this device</span></label>
   <div class="testrow"><button class="btn" type="button" id="btnSuTest" data-t="setupTest">Test the connection</button><span class="hint" id="suState" role="status"></span></div>
@@ -368,18 +371,21 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
  *
  *   COFAI.providers                      list of {id, label, needsKey, supportsImages, defaultModel, defaultImageModel, docsUrl}
  *   COFAI.settings.load() / .save(s, {remember}) / .clear() / .keepOnly(provider)
- *                                        the view of the current provider: {provider, model, imageModel, baseUrl (local only),
- *                                        temperature, key, remember}; stored per provider (see « settings » below)
+ *                                        the view of the current provider: {provider, model, imageModel, baseUrl (local and custom
+ *                                        only), temperature, key, remember, keyDropped (custom only)}; stored per provider (see
+ *                                        « settings » below)
+ *   COFAI.customUrlProblem(url)          "" or the reason the address of `custom` is refused (no-url, bad-url, http-url, url-credentials)
  *   await COFAI.complete({system, messages:[{role, content, images?:[{mime, base64}]}], temperature, maxTokens, json, signal,
  *                         timeoutMs})    → {text, usage:{input, output}, model, imagesSent}  (json:true adds `json`, the parsed value)
- *                                        images: vision input for gemini, openai, anthropic, openrouter, local (at most
+ *                                        images: vision input for openai, gemini, anthropic, openrouter, custom, local (at most
  *                                        MAX_IMAGES per request, the latest kept; jpeg / png / webp / gif only); the mock skips them
  *                                        (imagesSkipped). A model that refuses images → error code « unsupported ».
  *                                        timeoutMs: the request is abandoned after that delay → error code « timeout ».
  *   await COFAI.test({timeoutMs})       → {ok, model} — a tiny real call; the result is stored per provider (fingerprint of the
  *                                        key and model, never the key): COFAI.settings.tested() / .usable()
  *   await COFAI.image({prompt, references:[{mime, base64}], size, signal}) → {mime, base64, model}
- *   COFAI.errors                         {CofAIError, NO_KEY, BAD_KEY, QUOTA, NETWORK, SAFETY, BAD_REQUEST, UNSUPPORTED, BAD_JSON, ABORTED, SERVER}
+ *   COFAI.errors                         {CofAIError, NO_KEY, BAD_KEY, QUOTA, NETWORK, SAFETY, BAD_REQUEST, UNSUPPORTED, BAD_JSON, ABORTED, SERVER,
+ *                                        TIMEOUT, CONFIG (`custom` without a usable address or a model; extra `reason`)}
  *
  * The keys (one per provider): kept in memory for the page's life; written to localStorage (key `cof-ai-settings`, shared by
  * every COF page of the same origin) ONLY when the user ticks « remember on this device ». Unticked, they go to sessionStorage
@@ -398,18 +404,23 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
    * MODEL IDS MUST BE CHECKED AT EACH RELEASE: they were written on 12 Nov. 2026 without access to the providers'
    * current lists. They are only defaults: the user can type any model id in the settings (model / image model). */
   const PROVIDERS = [
+    { id: "openai", label: "OpenAI ChatGPT", needsKey: true, supportsImages: true,
+      defaultModel: "gpt-4.1-mini", defaultImageModel: "gpt-image-1", vision: true,
+      docsUrl: "https://platform.openai.com/api-keys", baseUrl: "https://api.openai.com/v1" },
     { id: "gemini", label: "Google Gemini", needsKey: true, supportsImages: true,
       defaultModel: "gemini-2.5-flash", defaultImageModel: "gemini-2.5-flash-image", vision: true,
       docsUrl: "https://aistudio.google.com/apikey", baseUrl: "https://generativelanguage.googleapis.com/v1beta" },
-    { id: "openai", label: "OpenAI", needsKey: true, supportsImages: true,
-      defaultModel: "gpt-4.1-mini", defaultImageModel: "gpt-image-1", vision: true,
-      docsUrl: "https://platform.openai.com/api-keys", baseUrl: "https://api.openai.com/v1" },
     { id: "anthropic", label: "Anthropic Claude", needsKey: true, supportsImages: false,
       defaultModel: "claude-sonnet-4-5", defaultImageModel: "", vision: true,
       docsUrl: "https://console.anthropic.com/settings/keys", baseUrl: "https://api.anthropic.com/v1" },
     { id: "openrouter", label: "OpenRouter", needsKey: true, supportsImages: false,
       defaultModel: "openai/gpt-4.1-mini", defaultImageModel: "", vision: true,
       docsUrl: "https://openrouter.ai/keys", baseUrl: "https://openrouter.ai/api/v1" },
+    /* « Autre service en ligne (compatible OpenAI) » (1.2.3, 13 Nov.): a service that speaks OpenAI's protocol AND accepts calls
+       from a web page (a company gateway, a LiteLLM proxy, a compatible service). No default address, no default model: the user
+       types both. Its key is BOUND TO ITS ADDRESS: a changed address (another origin) drops the stored key (see settings). */
+    { id: "custom", label: "Other online service (OpenAI-compatible)", needsKey: true, supportsImages: false,
+      defaultModel: "", defaultImageModel: "", vision: true, docsUrl: "", baseUrl: "" },
     { id: "local", label: "Local model (Ollama, LM Studio…)", needsKey: false, supportsImages: false,
       defaultModel: "llama3.1", defaultImageModel: "", vision: true,
       docsUrl: "https://github.com/ollama/ollama/blob/main/docs/faq.md", baseUrl: "http://localhost:11434/v1" },
@@ -417,10 +428,30 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
       defaultModel: "mock-1", defaultImageModel: "mock-image-1", vision: false, docsUrl: "", baseUrl: "" },
   ];
   const byId = id => PROVIDERS.find(p => p.id === id) || null;
+  const OWN_URL = id => id === "local" || id === "custom";      // the providers whose address the user types (PA-02: no other)
+
+  /* the address of `custom`: trimmed, trailing slashes removed; https:// only (http:// only for this computer: localhost,
+     127.0.0.1, [::1]), no user name or password in it. customUrlProblem → "" when usable, else a reason the pages translate. */
+  const tidyUrl = u => String(u == null ? "" : u).trim().slice(0, 500).replace(/\/+$/, "");
+  const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])$/i;
+  function parseUrl(u) { try { return typeof URL === "function" ? new URL(u) : null; } catch (e) { return null; } }
+  function customUrlProblem(u) {
+    u = tidyUrl(u);
+    if (!u) return "no-url";
+    const x = parseUrl(u);
+    if (!x || !x.hostname) return "bad-url";
+    if (x.username || x.password || /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(u)) return "url-credentials";
+    if (x.protocol === "https:") return "";
+    if (x.protocol === "http:") return LOOPBACK.test(x.hostname) ? "" : "http-url";
+    return "bad-url";
+  }
+  const isLoopback = u => { const x = parseUrl(tidyUrl(u)); return !!(x && LOOPBACK.test(x.hostname)); };
+  const originOf = u => { const x = parseUrl(tidyUrl(u)); return x && /^https?:$/.test(x.protocol) && x.hostname ? x.origin.toLowerCase() : ""; };
 
   /* ---- errors ------------------------------------------------------------------------------------------------------ */
   const CODES = { NO_KEY: "no-key", BAD_KEY: "bad-key", QUOTA: "quota", NETWORK: "network", SAFETY: "safety",
-    BAD_REQUEST: "bad-request", UNSUPPORTED: "unsupported", BAD_JSON: "bad-json", ABORTED: "aborted", SERVER: "server", TIMEOUT: "timeout" };
+    BAD_REQUEST: "bad-request", UNSUPPORTED: "unsupported", BAD_JSON: "bad-json", ABORTED: "aborted", SERVER: "server", TIMEOUT: "timeout",
+    CONFIG: "config" };   // CONFIG: the settings are not complete (`custom` without a usable address or a model): extra `reason`
   class CofAIError extends Error {
     constructor(code, message, extra) {
       super(message);
@@ -446,17 +477,20 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     }
     return s.replace(/\b(sk-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/g, "$1•••").replace(/\b(AIza[A-Za-z0-9_-]{4})[A-Za-z0-9_-]+/g, "$1•••");
   };
-  function networkHintCode(provider) { return provider === "local" ? "local" : provider === "anthropic" ? "anthropic" : "generic"; }   // pages translate by code
+  function networkHintCode(provider) { return provider === "local" ? "local" : provider === "anthropic" ? "anthropic" : provider === "custom" ? "custom" : "generic"; }   // pages translate by code
   function networkHint(provider, baseUrl) {
     if (provider === "local") return "The local server refused the page (CORS) or is not running. Ollama: start it with OLLAMA_ORIGINS set to this page's origin (or *), e.g. OLLAMA_ORIGINS=\"*\" ollama serve. LM Studio: enable CORS in the server settings. Base URL now: " + (baseUrl || "(none)");
+    if (provider === "custom") return "The service could not be reached from this page. Many services refuse calls coming straight from a web page: try OpenRouter, which relays most models. Also check the address, your connection, an ad blocker or a company proxy.";
     if (provider === "anthropic") return "Anthropic accepts browser calls only with the anthropic-dangerous-direct-browser-access header, which COF sets; check your network, an ad blocker or a company proxy.";
     return "The provider could not be reached from this page: check your connection, an ad blocker or a company proxy.";
   }
 
   /* ---- settings ----------------------------------------------------------------------------------------------------
    * Kept PER PROVIDER (bug hunt PA-03): {provider, temperature, providers: {<id>: {model, imageModel, key, baseUrl}}} — a key
-   * typed for one provider is never sent to another after a switch. `baseUrl` belongs to the `local` provider only (PA-02):
-   * the hosted providers always use their own address. load() returns the VIEW of the current provider, flat:
+   * typed for one provider is never sent to another after a switch. `baseUrl` belongs to the `local` and `custom` providers only
+   * (PA-02): the hosted providers always use their own address. The key of `custom` is bound to its address: a save that changes
+   * the origin of a stored address drops the stored key of `custom` (the view says `keyDropped: true` until a key is typed
+   * again), so a key typed for address A is never sent to address B. load() returns the VIEW of the current provider, flat:
    * {provider, model, imageModel, baseUrl, temperature, key, remember}; save(view) writes the view back into that provider's
    * slot. Switching provider in a save keeps every slot as it was: the view's key / model / base URL of the previous provider
    * are not carried over (a value is taken for the new provider only when it differs from the previous provider's).
@@ -478,6 +512,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     const r = { model: String(o.model || "").trim().slice(0, 200), imageModel: String(o.imageModel || "").trim().slice(0, 200), key: String(o.key || "").trim().slice(0, 500), baseUrl: "",
       tested: /^t1-[0-9a-f]{1,8}$/.test(String(o.tested || "")) ? String(o.tested) : "" };
     if (id === "local") r.baseUrl = String(o.baseUrl || "").trim().slice(0, 500);   // PA-02: a base URL only for the local provider
+    if (id === "custom") r.baseUrl = tidyUrl(o.baseUrl);                              // … and the custom one (trimmed, no trailing slash)
     return r;
   }
   function cleanAll(o) {
@@ -488,7 +523,9 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   }
   function view(c) {
     const sl = c.providers[c.provider] || Object.assign({}, SLOT);
-    return { provider: c.provider, model: sl.model, imageModel: sl.imageModel, baseUrl: c.provider === "local" ? sl.baseUrl : "", temperature: c.temperature, key: sl.key, remember: c.remember };
+    const v = { provider: c.provider, model: sl.model, imageModel: sl.imageModel, baseUrl: OWN_URL(c.provider) ? sl.baseUrl : "", temperature: c.temperature, key: sl.key, remember: c.remember };
+    if (c.provider === "custom") v.keyDropped = !!c.keyDropped && !sl.key;
+    return v;
   }
   function persist() {
     const c = current;
@@ -520,7 +557,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
       if (stored && stored.v !== 2) {               // migration of the single-slot shape: its values go to its provider only
         const id = byId(stored.provider) ? stored.provider : "mock";
         stored = { provider: id, temperature: stored.temperature, remember: !!stored.key,
-          providers: { [id]: { model: stored.model, imageModel: stored.imageModel, key: stored.key, baseUrl: id === "local" ? stored.baseUrl : "" } } };
+          providers: { [id]: { model: stored.model, imageModel: stored.imageModel, key: stored.key, baseUrl: OWN_URL(id) ? stored.baseUrl : "" } } };
         current = cleanAll(stored); persist(); stored = read(ls(), STORE) || stored;
       }
       if (sess && sess.v !== 2) sess = sess.provider && typeof sess.key === "string" ? { v: 2, keys: { [sess.provider]: sess.key } } : null;
@@ -538,6 +575,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
       if ("temperature" in s) current.temperature = temp(s.temperature);
       current.remember = !!((opts && "remember" in opts) ? opts.remember : ("remember" in s ? s.remember : current.remember));
       const slot = current.providers[id];
+      const was = { key: slot.key, origin: id === "custom" ? originOf(slot.baseUrl) : "" };
       for (const k of ["model", "imageModel", "key", "baseUrl"]) {
         if (!(k in s)) continue;   // (`tested` is written by COFAI.test / a call that worked, never by a page)
         const v = String(s[k] == null ? "" : s[k]).trim();
@@ -545,6 +583,11 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
         slot[k] = v;
       }
       current.providers[id] = cleanSlot(id, slot);
+      if (id === "custom") {                        // the key is bound to its address: another origin than the stored one drops it
+        const now = current.providers.custom;
+        if (was.origin && originOf(now.baseUrl) !== was.origin && was.key) { now.key = ""; now.tested = ""; current.keyDropped = true; }
+        else if (now.key) current.keyDropped = false;
+      }
       persist();
       return view(current);
     },
@@ -588,12 +631,15 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     const o = over && typeof over === "object" ? over : {};
     const id = byId(o.provider) ? o.provider : v.provider;
     const sl = id === v.provider ? v : Object.assign({}, SLOT, current.providers[id] || {});   // another provider: its own slot, never this one's key
+    let key = String(("key" in o ? o.key : sl.key) || "").trim();
+    const baseUrl = OWN_URL(id) ? String(o.baseUrl || sl.baseUrl || "").trim() : "";
+    // `custom`: an address given for one call that is not the stored one never gets the stored key (bound to its address)
+    if (id === "custom" && !("key" in o) && o.baseUrl && originOf(o.baseUrl) !== originOf(sl.baseUrl)) key = "";
     const s = { provider: id, model: String(o.model || sl.model || "").trim(), imageModel: String(o.imageModel || sl.imageModel || "").trim(),
-      key: String(("key" in o ? o.key : sl.key) || "").trim(), baseUrl: id === "local" ? String(o.baseUrl || sl.baseUrl || "").trim() : "",
-      temperature: "temperature" in o ? temp(o.temperature) : v.temperature };
+      key, baseUrl, temperature: "temperature" in o ? temp(o.temperature) : v.temperature };
     const p = byId(id);
     return Object.assign(s, { p, modelId: s.model || p.defaultModel, imageModelId: s.imageModel || p.defaultImageModel,
-      base: (id === "local" && s.baseUrl ? s.baseUrl : p.baseUrl).replace(/\/+$/, "") });   // PA-02: hosted providers use their own address only
+      base: (OWN_URL(id) && s.baseUrl ? s.baseUrl : p.baseUrl).replace(/\/+$/, "") });   // PA-02: hosted providers use their own address only
   }
 
   /* ---- transport --------------------------------------------------------------------------------------------------- */
@@ -608,7 +654,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     }
     catch (e) {
       if (e && (e.name === "AbortError" || (signal && signal.aborted))) throw new CofAIError(CODES.ABORTED, "cancelled", { provider: s.provider });
-      throw new CofAIError(CODES.NETWORK, "network error or CORS refusal", { provider: s.provider, hint: networkHint(s.provider, s.base), hintCode: networkHintCode(s.provider), baseUrl: s.provider === "local" ? s.base : "" });
+      throw new CofAIError(CODES.NETWORK, "network error or CORS refusal", { provider: s.provider, hint: networkHint(s.provider, s.base), hintCode: networkHintCode(s.provider), baseUrl: OWN_URL(s.provider) ? s.base : "" });
     }
     let body = null, text = "";
     try { text = await res.text(); body = text ? JSON.parse(text) : null; } catch (e) { body = null; }
@@ -630,6 +676,17 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
       return new CofAIError(CODES.SAFETY, "refused by the provider's safety filter: " + msg, extra);
     if (status >= 500) return new CofAIError(CODES.SERVER, "provider error: " + msg, extra);
     return new CofAIError(CODES.BAD_REQUEST, "request refused: " + msg, extra);
+  }
+  /* `custom`: a usable address and a model are required before anything is sent (no defaults) */
+  const CONFIG_MSG = { "no-url": "no address: type the address of the service (https://…) in the settings",
+    "bad-url": "the address of the service is not a web address (https://…)",
+    "http-url": "the address must start with https:// (a server on this computer: use « Local model »)",
+    "url-credentials": "the address must not contain a user name or a password: put the key in the key field",
+    "no-model": "no model: type the name of the model in the settings" };
+  function needConfig(s) {
+    if (s.provider !== "custom") return;
+    const reason = customUrlProblem(s.baseUrl) || (s.modelId ? "" : "no-model");
+    if (reason) throw new CofAIError(CODES.CONFIG, CONFIG_MSG[reason], { provider: s.provider, reason });
   }
   function needKey(s) {
     if (s.p.needsKey && !s.key) throw new CofAIError(CODES.NO_KEY, "no API key: open the settings and paste your " + s.p.label + " key", { provider: s.provider });
@@ -730,6 +787,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   };
   ADAPTERS.openrouter = ADAPTERS.openai;
   ADAPTERS.local = ADAPTERS.openai;
+  ADAPTERS.custom = ADAPTERS.openai;
 
   /* ---- JSON reading: provider-native where it exists, then a tolerant parse, then one repair round -------------- */
   function parseJsonLoose(text) {
@@ -855,7 +913,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
         const text = mockComplete(oo);
         return { text, usage: { input: Math.ceil(((oo.system || "") + oo.messages.map(m => m.content).join("")).length / 4), output: Math.ceil(text.length / 4) }, model: s.modelId, ...(nImg ? { imagesSent: 0, imagesSkipped: nImg } : {}) };
       }
-      needKey(s);
+      needConfig(s); needKey(s);
       const ad = ADAPTERS[s.provider];
       const { url, init } = ad.build(s, oo);
       try { const r = ad.read(s, await http(s, url, init, oo.signal)); if (nImg) r.imagesSent = nImg; return r; }
@@ -922,7 +980,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   }
 
   const COFAI = { version: "1.2.3", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES,
-    parseJsonLoose, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise, _scrub: scrub };
+    parseJsonLoose, customUrlProblem, isLoopback, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise, _scrub: scrub };
   return COFAI;
 });
 
@@ -2104,7 +2162,7 @@ async function zipRead(buf){
 /* </shared:zip> */
 /* <shared:selfdesc> (from builder/index.html) */
 function selfDescription(m){const ids=m.identities||{};const cast=Object.entries(ids).map(([k,v])=>`\`${k}\` (${v.name||k})`).join(", ")||`\`${m.default_identity||"id1"}\``;const presets=Object.keys(m.presets||{}).map(k=>"`"+k+"`").join(", ");const cats=Object.keys(m.elements||{}).map(c=>"`"+c+"`").join(", ");const perms=m.rights?.permissions||{};const hasMem=!!(m.elements||{}).memories;
-  const L=[`# COF.md — how to read this file (${m.name||"character"})`,"",`This is a **Character Open File** (COF ${m.cof||"1.0"}, a ZIP with \`manifest.json\` at its root; MIME \`application/vnd.cof.character+zip\`).`,"It carries one or more AI characters: their personality, looks, voice, body, past and rights, in one portable container.","Specification, schemas and tools: https://github.com/yannsouetre/cof — `pip install cof-cli` gives `cof validate`, `cof info`, `cof export`, `cof extract`, `cof memory add`.","This note is a courtesy for readers without the specification; **the specification and `manifest.json` win** whenever they differ.","","## Reading",`- \`manifest.json\` is the index. Characters: ${cast}. Presets (a consistent way to present a character — age, style, language): ${presets||"none"}; \`default_preset\` says which to use when nobody chooses.`,`- Elements by category (${cats||"none"}): each category has \`variants\`; a preset's \`slots\` lists the variants it applies, \`alternatives\` the ones it offers; \`extends\` inherits from another preset.`,"- Every file of the container is declared in `assets` (path, `mediaType`, `sha256`, `license`, `role`); a variant names its files by asset id. Sub-files (`card.json`, `psyche.json`, `profile.json`, `memory.json`) are JSON next to their variant under `elements/<category>/<variant>/`.","- Short texts that are per language are maps keyed by BCP 47 (`{\"fr\": …, \"en\": …}`); pick the preset's personality language, else the identity's `language`, else the first entry.","- `cof export --format agent --preset <id>` turns a preset into `SOUL.md` + `IDENTITY.md` + `MEMORY.md` for a text agent; the ComfyUI nodes read the file directly.","","## Rules you must honour","- **Rights**: `rights.permissions` (and a character's own `identities.<id>.rights`) say what may be done — "+(Object.keys(perms).length?Object.entries(perms).sort().map(([k,v])=>`\`${k}\`: ${JSON.stringify(v)}`).join(", "):"see the manifest")+". `aiDisclosure` true means: say you are synthetic when asked.","- **Ages**: a preset's age is the lowest age of what it applies (`age`, `age_override`). A preset under 18 shows nothing nude or intimate, ever; `allowSexualUsage` is an opt-in that a host must ask for explicitly, never a default.","- **Real persons** (`fictional: false`) come with a consent record; their likeness, voice and memories never travel to another character or another file.","- **Content flags** (`tags.content`) list what the file holds (`nudity`, `violence`…); `none` means nothing flagged."];
+  const L=[`# COF.md — how to read this file (${m.name||"character"})`,"",`This is a **Character Open File** (COF ${m.cof||"1.0"}, a ZIP with \`manifest.json\` at its root; MIME \`application/vnd.cof.character+zip\`).`,"It carries one or more AI characters: their personality, looks, voice, body, past and rights, in one portable container.","Specification, schemas and tools: https://github.com/yannsouetre/cof — `pip install cof-cli` gives `cof validate`, `cof info`, `cof export`, `cof extract`, `cof memory add`.","This note is a courtesy for readers without the specification; **the specification and `manifest.json` win** whenever they differ.","","## Reading",`- \`manifest.json\` is the index. Characters: ${cast}. Presets (a consistent way to present a character — age, style, language): ${presets||"none"}; \`default_preset\` says which to use when nobody chooses.`,`- Elements by category (${cats||"none"}): each category has \`variants\`; a preset's \`slots\` lists the variants it applies, \`alternatives\` the ones it offers; \`extends\` inherits from another preset.`,"- Every file of the container is declared in `assets` (path, `mediaType`, `sha256`, `license`, `role`); a variant names its files by asset id. Sub-files (`card.json`, `psyche.json`, `profile.json`, `memory.json`) are JSON next to their variant under `elements/<category>/<variant>/`.","- Short texts that are per language are maps keyed by BCP 47 (`{\"fr\": …, \"en\": …}`); pick the preset's personality language, else the identity's `language`, else the first entry.","- `cof export --format agent --preset <id>` turns a preset into `SOUL.md` + `IDENTITY.md` + `MEMORY.md` for a text agent; the ComfyUI nodes read the file directly.","","## Rules you must honour","- **Rights**: `rights.permissions` (and a character's own `identities.<id>.rights`) say what may be done — "+(Object.keys(perms).length?Object.entries(perms).sort().map(([k,v])=>`\`${k}\`: ${JSON.stringify(v)}`).join(", "):"see the manifest")+". `aiDisclosure` true means: say you are synthetic when asked.","- **Ages**: a preset's age is the lowest age of what it applies (`age`, `age_override`). A preset under 18 shows nothing nude or intimate, ever; `allowSexualUsage` is an opt-in that a host must ask for explicitly, never a default.","- **« Adult, no specific age »** (COF 1.2.3 tools): an age `{\"value\": 18, \"unit\": \"years\", \"basis\": \"declared\", \"ageless_adult\": true}` is not an age but a safety floor — the author says the character is an adult whose age is not given (an ageless creature, an AI, an imported card). Read it as « 18 or more » for every rule, display it as « adult (age not stated) », never as « 18 »; any lower age found elsewhere still wins, and a minor signal makes it void.","- **Real persons** (`fictional: false`) come with a consent record; their likeness, voice and memories never travel to another character or another file.","- **Content flags** (`tags.content`) list what the file holds (`nudity`, `violence`…); `none` means nothing flagged."];
   if(hasMem)L.push("- **Memories** (`elements/memories`, COF 1.1 / RFC 0002): nodes `moment` or `period`, each with a `memory.json` (gist per language, when, where, who, what — the objects, COF 1.2 / RFC 0005 —, feelings, `fidelity`, links). `disclosure: secret` is never told; `guarded` only when it matters; `visibility: personal` nodes are one user's data and never leave this file without their consent; `explicit` nodes show no media to anyone but an adult preset with the opt-in. Readers order by age, else date, else links.");
   L.push("","## Writing back what the character lives (hosts and agents)","The canon is read-only for tools. What happens at use time is added as **new memory nodes** with `origin: \"lived\"`, and `visibility: \"personal\"` when it concerns one user:","1. Create `elements/memories/<id>/memory.json` — `{\"gist\": {\"<lang>\": \"one paragraph\"}, \"when\": {\"date\": \"YYYY-MM-DD\"}, \"origin\": \"lived\", \"visibility\": \"personal\", \"disclosure\": \"open\", \"fidelity\": \"clear\", \"nature\": [\"experienced\"]}` (ids `ev<n>` for moments, `ep<n>` for periods; never reuse an id).","2. Declare it in `manifest.json` › `elements.memories.variants.<id>`: `{\"kind\": \"moment\", \"label\": \"…\", \"memory\": \"elements/memories/<id>/memory.json\", \"identity\": \"<character>\"}`, and list the id in the `slots.memories` of the presets that may recall it. Media go under the same folder, declared in `assets` with role `memory-media` and their `sha256`; say who is in them — `who: [{\"identity\": \"self\", \"shown\": true}]` with the character's `age` on the variant, `{\"label\": {…}, \"shown\": true, \"real\": true}` for the user — a validator warns on image media with nobody declared shown.","3. Set `cof` to `\"1.1\"` if it says `\"1.0\"`, then run `cof validate` — or let the tool do all of it: `cof memory add <file.cof> --identity <id> --gist fr=\"…\" --date 2026-10-25 --personal` (add `--self-shown --age 29` when the character is in the media, `--who \"Sam|shown|34|real\"` for someone else).","Do not rewrite existing nodes; a changed feeling is a new `lived` node linked `about` the old one. Never add a memory that shows a real person who is not a consenting identity of this file.","","_Written by the COF builder for COF 1.1; regenerate with `cof pack`. Not part of the character._");let s=L.join("\n")+"\n";
   /* COF 1.2: a reader without the specification learns what the psyche is and what `risk` demands (in the shared block so that the
@@ -2223,18 +2281,18 @@ const I18N = { en: {
   "cfRestartLived": "Ce que le personnage a vécu ici n'est pas enregistré : faites d'abord « Enregistrer le vécu », sinon il sera perdu.",
   "restartNote": "Nouvelle conversation.",
   "presetHelp": "Preset : une façon de jouer le personnage — âge, langue, style.",
-  "illuHintOn": "Pour l'autoriser avec ce preset adulte : Réglages → « Souvenirs explicites ».",
-  "illuHintNo": "Seul un preset adulte dont l'auteur l'autorise le peut, avec Réglages → « Souvenirs explicites » activé ; ce preset ne le permet pas.",
+  "illuHintOn": "Pour l'autoriser avec ce preset adulte : Paramétrage → « Souvenirs explicites ».",
+  "illuHintNo": "Seul un preset adulte dont l'auteur l'autorise le peut, avec Paramétrage → « Souvenirs explicites » activé ; ce preset ne le permet pas.",
   "why_personal": "{n} souvenirs ou nœuds personnels laissés de côté (ils appartiennent à un utilisateur).",
   "why_secret": "{n} secrets laissés de côté (ce que le personnage ne dit jamais).",
   "why_dangerous": "{n} nœuds « dangereux » laissés de côté.",
-  "why_settings": "Réglages pour les inclure",
+  "why_settings": "Paramétrage pour les inclure",
   "x_cap": "au-delà de la limite",
   "dupMember": "membre en double dans l'archive",
   "colonSep": " : ",
   // </ux-13nov>
   demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", revUp: "le point de vue se renforce : force {from} → {to} (+{d} sur 100)", revDown: "le point de vue s'affaiblit : force {from} → {to} (−{d} sur 100)", revSame: "même force ({from} sur 100), nouvelle formulation", agelessAdult: "adulte (âge non précisé)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
-  tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Réglages", saveLived: "Enregistrer le vécu",
+  tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Paramétrage", saveLived: "Enregistrer le vécu",
   dark: "🌙 Sombre", light: "☀️ Clair", send: "Envoyer", stop: "Arrêter", illustrate: "Illustrer", exportMd: "Exporter (.md)", restart: "Recommencer", fold: "Replier", unfold: "Déplier",
   footer: "COF Player — un outil du projet Character Open File. La conversation reste dans cet onglet ; les messages ne partent que chez le fournisseur que vous choisissez.",
   builderLink: "Builder", explorerLink: "Explorateur",
@@ -2250,7 +2308,7 @@ const I18N = { en: {
   illuRefused: "Pas d'illustration : ce preset est mineur et la scène paraît intime.", illuCaption: "Illustration · {model} · non ajoutée au fichier",
   r_portrait: "portrait", r_front: "de face", r_expression: "expression",
   thinking: "{name} écrit…", restored: "Conversation reprise depuis cette session.",
-  settingsTitle: "Réglages", settingsSub: "Rien de tout cela n'est écrit dans le fichier .cof.", provider: "Fournisseur de texte", key: "Clé d'API", show: "Afficher", hide: "Masquer",
+  settingsTitle: "Paramétrage", settingsSub: "Rien de tout cela n'est écrit dans le fichier .cof.", provider: "Fournisseur de texte", key: "Clé d'API", show: "Afficher", hide: "Masquer",
   getKey: "Obtenir une clé", keyNone: "Pas de clé nécessaire.", remember: "La garder sur cet appareil", keyLock: "La clé reste dans votre navigateur, jamais dans le fichier. Décochée, elle est oubliée à la fermeture de la page.",
   model: "Modèle", imageModel: "Modèle d'images", baseUrl: "URL de base (compatible OpenAI)", modelsNote: "Les noms de modèles sont des valeurs par défaut : vérifiez-les chez votre fournisseur.",
   temp: "Température de la conversation", selTemp: "Variété de ce qui revient en tête", selTempLo: "0 · toujours les mieux notés", selTempHi: "15 · tirage varié", budget: "Souvenirs et nœuds par tour",
@@ -2789,7 +2847,7 @@ Object.assign(I18N.fr, {
   mmLbl: "Souvenirs en images", mm_off: "Non", mm_shown: "Montrés", mm_inner: "Intérieurs",
   mmHint: "Montrés : quand le personnage évoque un souvenir qui a des images, des sons ou une vidéo, vous les voyez dans sa réponse. Intérieurs : le personnage voit les images des souvenirs qui lui reviennent (envoyées au modèle comme images) ; vous ne les voyez pas. Les souvenirs explicites, personnels et secrets gardent leurs propres règles.",
   mmInner: "{n} image(s) vue(s) par le personnage (non montrées)", mmInnerSkip: "la démonstration ne regarde pas les images", mmLeft: "Médias de souvenirs laissés de côté : {why}",
-  mmTold: "Ce fichier a des souvenirs en images (photos, sons, vidéos). Pour que le personnage les montre, ou les voie : Réglages → « Souvenirs en images ».",
+  mmTold: "Ce fichier a des souvenirs en images (photos, sons, vidéos). Pour que le personnage les montre, ou les voie : Paramétrage → « Souvenirs en images ».",
   imgUnsupported: "Ce modèle n'accepte pas d'images : choisissez un modèle qui les lit, ou réglez « Souvenirs en images » sur « Non ».", x_likeness: "personne réelle sans consentement à l'image", mmMemory: "souvenir",
 });
 Object.assign(I18N.de, {
@@ -3099,6 +3157,13 @@ Object.assign(I18N.ja, {
   illuOffPublic: "挿絵は無効です：{name} は公人である実在の人物で、その容姿から作るリアルな画像には本人の同意（範囲「likeness-image」）が必要です — 言葉の風刺は画像の風刺ではありません。",
   statusLine: "区分：{s}", stPublic: "公人である実在の人物（作者の宣言、未確認）", stPrivate: "公人ではない実在の人物", stMinor: "18 歳未満の実在の人物",
 });
+/* ⚙ Paramétrage: « Autre service en ligne (compatible OpenAI) » and the OpenRouter hint (COF 1.2.3, Yann 13 Nov. 18:04) */
+Object.assign(I18N.en, {"customLbl": "Other online service (OpenAI-compatible)","customShort": "Other service","baseUrlCustom": "Service address (required)","modelName": "model name (required)","provHint_openrouter": "One key gives access to Mistral, DeepSeek, Qwen, Llama… Those services refuse calls coming straight from a web page; OpenRouter accepts them.","provHint_custom": "For a service that speaks OpenAI's protocol and accepts calls from a web page (company gateway, LiteLLM proxy, compatible service).","customLoop": "A server on this computer? “Local model” is made for that.","customKeyDropped": "The address changed: the key saved for the previous address was forgotten. Type this service's key.","customBound": "The key is bound to this address: if the address changes, the key is forgotten.","hint_custom": "Many services refuse calls coming straight from a web page: try OpenRouter, which relays most models. Also check the address, your connection, an ad blocker or a company proxy.","err_config": "The settings are not complete.","cfg_no-url": "Type the service's address (https://…) in the settings.","cfg_bad-url": "The service's address is not a web address (https://…).","cfg_http-url": "The address must start with https:// (for a server on this computer, choose “Local model”).","cfg_url-credentials": "The address must contain neither a user name nor a password: put the key in the “API key” field.","cfg_no-model": "Type the model name in the settings: this service has no default model."});
+Object.assign(I18N.fr, {"customLbl": "Autre service en ligne (compatible OpenAI)","customShort": "Autre service","baseUrlCustom": "Adresse du service (obligatoire)","modelName": "nom du modèle (obligatoire)","provHint_openrouter": "Une seule clé donne accès à Mistral, DeepSeek, Qwen, Llama… Ces services refusent les appels venant directement d'une page web ; OpenRouter les accepte.","provHint_custom": "Pour un service qui parle le protocole d'OpenAI et accepte les appels depuis une page web (passerelle d'entreprise, proxy LiteLLM, service compatible).","customLoop": "Un serveur sur cet ordinateur ? « Modèle local » est fait pour cela.","customKeyDropped": "L'adresse a changé : la clé enregistrée pour l'ancienne adresse a été oubliée. Saisissez la clé de ce service.","customBound": "La clé est liée à cette adresse : si l'adresse change, la clé est oubliée.","hint_custom": "Beaucoup de services refusent les appels venant directement d'une page web : essayez OpenRouter, qui relaie la plupart des modèles. Vérifiez aussi l'adresse, votre connexion, un bloqueur de publicité ou un proxy d'entreprise.","err_config": "Le paramétrage n'est pas complet.","cfg_no-url": "Indiquez l'adresse du service (https://…) dans le paramétrage.","cfg_bad-url": "L'adresse du service n'est pas une adresse web (https://…).","cfg_http-url": "L'adresse doit commencer par https:// (pour un serveur sur cet ordinateur, choisissez « Modèle local »).","cfg_url-credentials": "L'adresse ne doit contenir ni nom d'utilisateur ni mot de passe : mettez la clé dans le champ « Clé d'API ».","cfg_no-model": "Indiquez le nom du modèle dans le paramétrage : ce service n'a pas de modèle par défaut."});
+Object.assign(I18N.de, {"customLbl": "Anderer Onlinedienst (OpenAI-kompatibel)","customShort": "Anderer Dienst","baseUrlCustom": "Adresse des Dienstes (erforderlich)","modelName": "Modellname (erforderlich)","provHint_openrouter": "Ein einziger Schlüssel öffnet Mistral, DeepSeek, Qwen, Llama… Diese Dienste lehnen Aufrufe direkt aus einer Webseite ab; OpenRouter nimmt sie an.","provHint_custom": "Für einen Dienst, der das OpenAI-Protokoll spricht und Aufrufe aus einer Webseite annimmt (Firmen-Gateway, LiteLLM-Proxy, kompatibler Dienst).","customLoop": "Ein Server auf diesem Computer? Dafür ist „Lokales Modell“ gedacht.","customKeyDropped": "Die Adresse hat sich geändert: Der für die alte Adresse gespeicherte Schlüssel wurde vergessen. Geben Sie den Schlüssel dieses Dienstes ein.","customBound": "Der Schlüssel ist an diese Adresse gebunden: Ändert sich die Adresse, wird der Schlüssel vergessen.","hint_custom": "Viele Dienste lehnen Aufrufe direkt aus einer Webseite ab: Versuchen Sie OpenRouter, das die meisten Modelle weiterleitet. Prüfen Sie auch Adresse, Verbindung, Werbeblocker oder Firmen-Proxy.","err_config": "Die Einstellungen sind unvollständig.","cfg_no-url": "Geben Sie die Adresse des Dienstes (https://…) in den Einstellungen ein.","cfg_bad-url": "Die Adresse des Dienstes ist keine Webadresse (https://…).","cfg_http-url": "Die Adresse muss mit https:// beginnen (für einen Server auf diesem Computer wählen Sie „Lokales Modell“).","cfg_url-credentials": "Die Adresse darf weder Benutzernamen noch Passwort enthalten: Tragen Sie den Schlüssel im Feld „API-Schlüssel“ ein.","cfg_no-model": "Geben Sie den Modellnamen in den Einstellungen ein: Dieser Dienst hat kein Standardmodell."});
+Object.assign(I18N.es, {"customLbl": "Otro servicio en línea (compatible con OpenAI)","customShort": "Otro servicio","baseUrlCustom": "Dirección del servicio (obligatoria)","modelName": "nombre del modelo (obligatorio)","provHint_openrouter": "Una sola clave da acceso a Mistral, DeepSeek, Qwen, Llama… Esos servicios rechazan las llamadas que vienen directamente de una página web; OpenRouter las acepta.","provHint_custom": "Para un servicio que habla el protocolo de OpenAI y acepta llamadas desde una página web (pasarela de empresa, proxy LiteLLM, servicio compatible).","customLoop": "¿Un servidor en este ordenador? «Modelo local» está hecho para eso.","customKeyDropped": "La dirección ha cambiado: se ha olvidado la clave guardada para la dirección anterior. Escribe la clave de este servicio.","customBound": "La clave está ligada a esta dirección: si la dirección cambia, la clave se olvida.","hint_custom": "Muchos servicios rechazan las llamadas que vienen directamente de una página web: prueba OpenRouter, que retransmite la mayoría de los modelos. Revisa también la dirección, tu conexión, un bloqueador de anuncios o un proxy de empresa.","err_config": "Los ajustes no están completos.","cfg_no-url": "Indica la dirección del servicio (https://…) en los ajustes.","cfg_bad-url": "La dirección del servicio no es una dirección web (https://…).","cfg_http-url": "La dirección debe empezar por https:// (para un servidor en este ordenador, elige «Modelo local»).","cfg_url-credentials": "La dirección no debe contener ni nombre de usuario ni contraseña: pon la clave en el campo «Clave de API».","cfg_no-model": "Indica el nombre del modelo en los ajustes: este servicio no tiene modelo por defecto."});
+Object.assign(I18N.zh, {"customLbl": "其他在线服务（兼容 OpenAI）","customShort": "其他服务","baseUrlCustom": "服务地址（必填）","modelName": "模型名称（必填）","provHint_openrouter": "一个密钥即可使用 Mistral、DeepSeek、Qwen、Llama…… 这些服务拒绝直接来自网页的调用；OpenRouter 接受。","provHint_custom": "适用于使用 OpenAI 协议并接受网页调用的服务（企业网关、LiteLLM 代理、兼容服务）。","customLoop": "服务器在这台电脑上？请使用“本地模型”。","customKeyDropped": "地址已更改：为旧地址保存的密钥已被清除。请输入此服务的密钥。","customBound": "密钥与此地址绑定：地址一旦更改，密钥即被清除。","hint_custom": "许多服务拒绝直接来自网页的调用：请试试 OpenRouter，它可转接大多数模型。另请检查地址、网络连接、广告拦截器或公司代理。","err_config": "设置尚不完整。","cfg_no-url": "请在设置中填写服务地址（https://…）。","cfg_bad-url": "服务地址不是网址（https://…）。","cfg_http-url": "地址必须以 https:// 开头（若服务器在这台电脑上，请选择“本地模型”）。","cfg_url-credentials": "地址中不得包含用户名或密码：请将密钥填入“API 密钥”字段。","cfg_no-model": "请在设置中填写模型名称：此服务没有默认模型。"});
+Object.assign(I18N.ja, {"customLbl": "その他のオンラインサービス（OpenAI 互換）","customShort": "その他のサービス","baseUrlCustom": "サービスのアドレス（必須）","modelName": "モデル名（必須）","provHint_openrouter": "1 つのキーで Mistral、DeepSeek、Qwen、Llama… を利用できます。これらのサービスはウェブページから直接の呼び出しを拒否しますが、OpenRouter は受け付けます。","provHint_custom": "OpenAI のプロトコルに対応し、ウェブページからの呼び出しを受け付けるサービス向けです（社内ゲートウェイ、LiteLLM プロキシ、互換サービス）。","customLoop": "このコンピューター上のサーバーですか？「ローカルモデル」がそのためのものです。","customKeyDropped": "アドレスが変わりました。以前のアドレス用に保存したキーは消去されました。このサービスのキーを入力してください。","customBound": "キーはこのアドレスに結び付いています。アドレスが変わるとキーは消去されます。","hint_custom": "多くのサービスはウェブページから直接の呼び出しを拒否します。ほとんどのモデルを中継する OpenRouter をお試しください。アドレス、接続、広告ブロッカー、社内プロキシも確認してください。","err_config": "設定が完了していません。","cfg_no-url": "設定でサービスのアドレス（https://…）を入力してください。","cfg_bad-url": "サービスのアドレスがウェブアドレス（https://…）ではありません。","cfg_http-url": "アドレスは https:// で始める必要があります（このコンピューター上のサーバーなら「ローカルモデル」を選んでください）。","cfg_url-credentials": "アドレスにユーザー名やパスワードを含めないでください。キーは「API キー」欄に入力してください。","cfg_no-model": "設定でモデル名を入力してください。このサービスには既定のモデルがありません。"});
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
@@ -3538,13 +3603,14 @@ function renderNotices() {
   if (!P.cof || P.gate.block) { n.innerHTML = ""; return; }
   n.innerHTML = P.gate.notes.map(x => `<div class="notice${x.ok ? " ok" : ""}${x.pub ? " public" : ""}"${x.pub ? ' role="note" data-public' : ""}>${esc(x.text)}</div>`).join("");
 }
-function providerLabel() { const s = COFAI.settings.load(); if (s.provider === "mock") return t("demo"); if (s.provider === "local") return t("localLbl"); return (COFAI.provider(s.provider) || {}).label || s.provider; }   // UX-04: Demo and local in the interface language
+const provName = x => x.id === "mock" ? t("demo") : x.id === "local" ? t("localLbl") : x.id === "custom" ? t("customLbl") : x.label;   // Demo, local and custom in the interface language
+function providerLabel() { const s = COFAI.settings.load(); if (s.provider === "mock") return t("demo"); if (s.provider === "local") return t("localLbl"); if (s.provider === "custom") return t("customLbl"); return (COFAI.provider(s.provider) || {}).label || s.provider; }   // UX-04: Demo and local in the interface language
 function renderModelState() {                       // always visible next to ⚙: the provider and model in use, or « Demonstration »
   const b = $("#modelState"); if (!b) return;
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};
   const demo = s.provider === "mock", untested = !demo && !COFAI.settings.tested() && !P.inherited;
   b.classList.toggle("demo", demo); b.classList.toggle("untested", untested);
-  const short = s.provider === "local" ? t("localLbl").split(" (")[0] : (p.label || s.provider);
+  const short = s.provider === "local" ? t("localLbl").split(" (")[0] : s.provider === "custom" ? t("customShort") : (p.label || s.provider);
   b.textContent = demo ? t("stDemo") : `${short} · ${s.model || p.defaultModel || ""}${untested ? " · " + t("stUntested") : ""}`;
   b.title = demo ? t("stDemoTip") : t("stTip");
 }
@@ -3623,12 +3689,12 @@ function bindLanding() {
 function errParts(e) {                               // the translated message; the provider's own (English) text as a detail (PA-23)
   if (e && e.code && I18N.en["err_" + e.code]) {
     const hint = e.hintCode ? " " + t("hint_" + e.hintCode, { url: e.baseUrl || "—" }) : "";
-    const todo = e.images ? " " + t("imgUnsupported") : I18N.en["do_" + e.code] ? " " + t("do_" + e.code) : "";       // what to do, said at once (owner's review of 13 Nov.)
-    return { content: t("err_" + e.code, { n: Math.round((e.timeoutMs || P.ps.timeout * 1000) / 1000) }) + hint + todo, detail: !["no-key", "timeout"].includes(e.code) && e.message ? String(e.message).slice(0, 400) : "", code: e.code };
+    const todo = e.images ? " " + t("imgUnsupported") : e.code === "config" && e.reason && I18N.en["cfg_" + e.reason] ? " " + t("cfg_" + e.reason) : I18N.en["do_" + e.code] ? " " + t("do_" + e.code) : "";       // what to do, said at once (owner's review of 13 Nov.)
+    return { content: t("err_" + e.code, { n: Math.round((e.timeoutMs || P.ps.timeout * 1000) / 1000) }) + hint + todo, detail: !["no-key", "timeout", "config"].includes(e.code) && e.message ? String(e.message).slice(0, 400) : "", code: e.code };
   }
   return { content: t("err_server"), detail: String(e && e.message || e).slice(0, 400), code: "server" };
 }
-const RETRY_CODES = ["timeout", "network", "server", "quota", "empty", "bad-json", "aborted"], SETTINGS_CODES = ["no-key", "bad-key", "quota", "unsupported", "network", "timeout"];
+const RETRY_CODES = ["timeout", "network", "server", "quota", "empty", "bad-json", "aborted"], SETTINGS_CODES = ["no-key", "bad-key", "quota", "unsupported", "network", "timeout", "config"];
 function errMsg(e, retry) { return Object.assign({ role: "error", retry: !!retry }, errParts(e)); }
 function errHtml(e) { const x = errParts(e); return `${esc(x.content)}${x.detail ? `<details class="det"><summary>${esc(t("details"))}</summary><code>${esc(x.detail)}</code></details>` : ""}`; }
 
@@ -4435,23 +4501,44 @@ function trapTab(e) {
 }
 function paintSettings() {
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider);
-  $("#provChips").innerHTML = COFAI.providers.map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${x.id === s.provider}">${esc(x.id === "mock" ? t("demo") : x.id === "local" ? t("localLbl") : x.label)}</button>`).join("");
+  $("#provChips").innerHTML = COFAI.providers.map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${x.id === s.provider}">${esc(provName(x))}</button>`).join("");
+  paintProvHint($("#provHint"), s);
   $("#keyBox").style.display = p.needsKey ? "" : "none";
   $("#lockBox").style.display = p.needsKey ? "" : "none";
   $("#setKey").value = s.key || "";
   $("#keyHelp").innerHTML = p.needsKey ? (p.docsUrl ? `<a href="${esc(p.docsUrl)}" target="_blank" rel="noopener noreferrer">${esc(t("getKey"))}</a>` : "") : esc(t("keyNone"));
   $("#rememberNote").textContent = t("rememberNote", { origin: location.origin && location.origin !== "null" ? location.origin : location.protocol + "//" });   // PA-22
   $("#setRemember").checked = !!s.remember;
-  $("#setModel").value = s.model || ""; $("#setModel").placeholder = p.defaultModel;
+  $("#setModel").value = s.model || ""; $("#setModel").placeholder = p.defaultModel || t("modelName");
   $("#setImgModel").value = s.imageModel || ""; $("#setImgModel").placeholder = p.defaultImageModel || "—"; $("#setImgModel").disabled = !p.supportsImages;
-  $("#baseBox").style.display = s.provider === "local" ? "" : "none";
-  $("#setBase").value = s.baseUrl || "";
+  paintBase($("#baseBox"), $("#setBase"), $("#baseLbl"), $("#baseNote"), s);
   $("#setTemp").value = s.temperature; $("#tempV").textContent = String(s.temperature);
   $("#setSelTemp").value = P.ps.selTemp; $("#selTempV").textContent = String(P.ps.selTemp);
   $("#setBudget").value = P.ps.budget; $("#setTimeout").value = P.ps.timeout; $("#setMemMedia").value = P.ps.memMedia;
   $("#setTestRow").hidden = s.provider === "mock"; paintTestState($("#setTestState"));
   $("#togPersonal").checked = P.flags.personal; $("#togSecrets").checked = P.flags.keepSecrets; $("#togDangerous").checked = P.flags.dangerous; $("#togExplicit").checked = P.flags.explicit;
   refreshExplicitToggle();  paintMode();
+}
+/* under the provider list: OpenRouter (one key for Mistral, DeepSeek, Qwen, Llama…) and « Autre service en ligne » (what it is for) */
+function paintProvHint(el, s) {
+  if (!el) return;
+  const k = s.provider === "openrouter" ? "provHint_openrouter" : s.provider === "custom" ? "provHint_custom" : "";
+  el.textContent = k ? t(k) : ""; el.hidden = !k; el.dataset.for = k ? s.provider : "";
+}
+/* the address field: the local server's (optional), or the custom service's (required, https; its key is bound to it) */
+function paintBase(box, input, lbl, note, s) {
+  const cu = s.provider === "custom";
+  box.style.display = s.provider === "local" || cu ? "" : "none";
+  input.value = s.baseUrl || ""; input.placeholder = cu ? "https://…" : "http://localhost:11434/v1";
+  if (lbl) lbl.textContent = t(cu ? "baseUrlCustom" : "baseUrl");
+  if (!note) return;
+  const prob = cu && s.baseUrl ? COFAI.customUrlProblem(s.baseUrl) : "";
+  const lines = [];
+  if (prob) lines.push(`<span class="bad" data-urlprob="${esc(prob)}">⚠ ${esc(t("cfg_" + prob))}</span>`);
+  else if (cu && s.baseUrl && COFAI.isLoopback(s.baseUrl)) lines.push(`<span data-loop>${esc(t("customLoop"))}</span>`);
+  if (cu && s.keyDropped) lines.push(`<span class="bad" data-keydropped>⚠ ${esc(t("customKeyDropped"))}</span>`);
+  if (cu) lines.push(`<span>${esc(t("customBound"))}</span>`);
+  note.innerHTML = lines.join("<br>"); note.hidden = !lines.length;
 }
 function refreshExplicitToggle() {
   const ok = !!(P.cof && P.gate && P.gate.allowSexual);
@@ -4472,7 +4559,7 @@ function bindSettings() {
   $("#setRemember").onchange = e => saveAi({ remember: e.target.checked });
   $("#setModel").oninput = e => saveAi({ model: e.target.value });
   $("#setImgModel").oninput = e => saveAi({ imageModel: e.target.value });
-  $("#setBase").oninput = e => saveAi({ baseUrl: e.target.value });
+  $("#setBase").onchange = e => { saveAi({ baseUrl: e.target.value }); paintSettings(); };   // saved when left: the key of « Autre service » is bound to its address
   $("#setTemp").oninput = e => { saveAi({ temperature: Number(e.target.value) }); $("#tempV").textContent = e.target.value; };
   $("#setSelTemp").oninput = e => { P.ps.selTemp = Number(e.target.value); $("#selTempV").textContent = e.target.value; savePs(); renderSideHead(); };
   $("#setMemMedia").onchange = e => { P.ps.memMedia = ["off", "shown", "inner"].includes(e.target.value) ? e.target.value : "off"; savePs(); paintMode(); };
@@ -4510,14 +4597,15 @@ const demoChosen = () => { try { return sessionStorage.getItem("cof-player-demo"
 function needSetup() { return !COFAI.settings.usable() && !P.inherited && !(demoChosen() && COFAI.settings.load().provider === "mock"); }
 function paintSetup() {
   const s = COFAI.settings.load();
-  if (s.provider === "mock") { saveAi({ provider: "gemini", model: "", imageModel: "" }); return paintSetup(); }   // the dialog offers real providers; the demo is its own button
+  if (s.provider === "mock") { saveAi({ provider: COFAI.providers[0].id, model: "", imageModel: "" }); return paintSetup(); }   // the dialog offers real providers (the first of the list); the demo is its own button
   const p = COFAI.provider(s.provider);
-  $("#suChips").innerHTML = COFAI.providers.filter(x => x.id !== "mock").map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${x.id === s.provider}">${esc(x.id === "local" ? t("localLbl") : x.label)}</button>`).join("");
+  $("#suChips").innerHTML = COFAI.providers.filter(x => x.id !== "mock").map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${x.id === s.provider}">${esc(provName(x))}</button>`).join("");
+  paintProvHint($("#suProvHint"), s);
   $("#suKeyBox").style.display = p.needsKey ? "" : "none"; $("#suRememberRow").style.display = p.needsKey ? "" : "none";
   $("#suKey").value = s.key || ""; $("#suRemember").checked = !!s.remember;
   $("#suKeyHelp").innerHTML = p.needsKey && p.docsUrl ? `<a href="${esc(p.docsUrl)}" target="_blank" rel="noopener noreferrer">${esc(t("getKey"))}</a>` : "";
-  $("#suModel").value = s.model || ""; $("#suModel").placeholder = p.defaultModel;
-  $("#suBaseBox").style.display = s.provider === "local" ? "" : "none"; $("#suBase").value = s.baseUrl || "";
+  $("#suModel").value = s.model || ""; $("#suModel").placeholder = p.defaultModel || t("modelName");
+  paintBase($("#suBaseBox"), $("#suBase"), $("#suBaseLbl"), $("#suBaseNote"), s);
   $("#btnSuGo").disabled = !COFAI.settings.usable();
   paintTestState($("#suState"));
 }
@@ -4526,7 +4614,7 @@ function bindSetup() {
   $("#suChips").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; if (b.dataset.p !== COFAI.settings.load().provider) { saveAi({ provider: b.dataset.p, model: "", imageModel: "" }); paintSetup(); } };
   $("#suKey").oninput = e => { saveAi({ key: e.target.value.trim() }); $("#btnSuGo").disabled = !COFAI.settings.usable(); paintTestState($("#suState")); };
   $("#suModel").oninput = e => { saveAi({ model: e.target.value }); $("#btnSuGo").disabled = !COFAI.settings.usable(); paintTestState($("#suState")); };
-  $("#suBase").oninput = e => { saveAi({ baseUrl: e.target.value }); $("#btnSuGo").disabled = !COFAI.settings.usable(); };
+  $("#suBase").onchange = e => { saveAi({ baseUrl: e.target.value }); paintSetup(); };   // saved when left (the key of « Autre service » is bound to its address)
   $("#suRemember").onchange = e => saveAi({ remember: e.target.checked });
   $("#btnSuTest").onclick = async () => { const ok = await runTest($("#suState"), $("#btnSuTest")); $("#btnSuGo").disabled = !ok; if (ok) $("#btnSuGo").focus(); };
   $("#btnSuGo").onclick = () => { openDlg(); renderInputHint(); };

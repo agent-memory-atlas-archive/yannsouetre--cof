@@ -6,18 +6,21 @@
  *
  *   COFAI.providers                      list of {id, label, needsKey, supportsImages, defaultModel, defaultImageModel, docsUrl}
  *   COFAI.settings.load() / .save(s, {remember}) / .clear() / .keepOnly(provider)
- *                                        the view of the current provider: {provider, model, imageModel, baseUrl (local only),
- *                                        temperature, key, remember}; stored per provider (see « settings » below)
+ *                                        the view of the current provider: {provider, model, imageModel, baseUrl (local and custom
+ *                                        only), temperature, key, remember, keyDropped (custom only)}; stored per provider (see
+ *                                        « settings » below)
+ *   COFAI.customUrlProblem(url)          "" or the reason the address of `custom` is refused (no-url, bad-url, http-url, url-credentials)
  *   await COFAI.complete({system, messages:[{role, content, images?:[{mime, base64}]}], temperature, maxTokens, json, signal,
  *                         timeoutMs})    → {text, usage:{input, output}, model, imagesSent}  (json:true adds `json`, the parsed value)
- *                                        images: vision input for gemini, openai, anthropic, openrouter, local (at most
+ *                                        images: vision input for openai, gemini, anthropic, openrouter, custom, local (at most
  *                                        MAX_IMAGES per request, the latest kept; jpeg / png / webp / gif only); the mock skips them
  *                                        (imagesSkipped). A model that refuses images → error code « unsupported ».
  *                                        timeoutMs: the request is abandoned after that delay → error code « timeout ».
  *   await COFAI.test({timeoutMs})       → {ok, model} — a tiny real call; the result is stored per provider (fingerprint of the
  *                                        key and model, never the key): COFAI.settings.tested() / .usable()
  *   await COFAI.image({prompt, references:[{mime, base64}], size, signal}) → {mime, base64, model}
- *   COFAI.errors                         {CofAIError, NO_KEY, BAD_KEY, QUOTA, NETWORK, SAFETY, BAD_REQUEST, UNSUPPORTED, BAD_JSON, ABORTED, SERVER}
+ *   COFAI.errors                         {CofAIError, NO_KEY, BAD_KEY, QUOTA, NETWORK, SAFETY, BAD_REQUEST, UNSUPPORTED, BAD_JSON, ABORTED, SERVER,
+ *                                        TIMEOUT, CONFIG (`custom` without a usable address or a model; extra `reason`)}
  *
  * The keys (one per provider): kept in memory for the page's life; written to localStorage (key `cof-ai-settings`, shared by
  * every COF page of the same origin) ONLY when the user ticks « remember on this device ». Unticked, they go to sessionStorage
@@ -36,18 +39,23 @@
    * MODEL IDS MUST BE CHECKED AT EACH RELEASE: they were written on 12 Nov. 2026 without access to the providers'
    * current lists. They are only defaults: the user can type any model id in the settings (model / image model). */
   const PROVIDERS = [
+    { id: "openai", label: "OpenAI ChatGPT", needsKey: true, supportsImages: true,
+      defaultModel: "gpt-4.1-mini", defaultImageModel: "gpt-image-1", vision: true,
+      docsUrl: "https://platform.openai.com/api-keys", baseUrl: "https://api.openai.com/v1" },
     { id: "gemini", label: "Google Gemini", needsKey: true, supportsImages: true,
       defaultModel: "gemini-2.5-flash", defaultImageModel: "gemini-2.5-flash-image", vision: true,
       docsUrl: "https://aistudio.google.com/apikey", baseUrl: "https://generativelanguage.googleapis.com/v1beta" },
-    { id: "openai", label: "OpenAI", needsKey: true, supportsImages: true,
-      defaultModel: "gpt-4.1-mini", defaultImageModel: "gpt-image-1", vision: true,
-      docsUrl: "https://platform.openai.com/api-keys", baseUrl: "https://api.openai.com/v1" },
     { id: "anthropic", label: "Anthropic Claude", needsKey: true, supportsImages: false,
       defaultModel: "claude-sonnet-4-5", defaultImageModel: "", vision: true,
       docsUrl: "https://console.anthropic.com/settings/keys", baseUrl: "https://api.anthropic.com/v1" },
     { id: "openrouter", label: "OpenRouter", needsKey: true, supportsImages: false,
       defaultModel: "openai/gpt-4.1-mini", defaultImageModel: "", vision: true,
       docsUrl: "https://openrouter.ai/keys", baseUrl: "https://openrouter.ai/api/v1" },
+    /* « Autre service en ligne (compatible OpenAI) » (1.2.3, 13 Nov.): a service that speaks OpenAI's protocol AND accepts calls
+       from a web page (a company gateway, a LiteLLM proxy, a compatible service). No default address, no default model: the user
+       types both. Its key is BOUND TO ITS ADDRESS: a changed address (another origin) drops the stored key (see settings). */
+    { id: "custom", label: "Other online service (OpenAI-compatible)", needsKey: true, supportsImages: false,
+      defaultModel: "", defaultImageModel: "", vision: true, docsUrl: "", baseUrl: "" },
     { id: "local", label: "Local model (Ollama, LM Studio…)", needsKey: false, supportsImages: false,
       defaultModel: "llama3.1", defaultImageModel: "", vision: true,
       docsUrl: "https://github.com/ollama/ollama/blob/main/docs/faq.md", baseUrl: "http://localhost:11434/v1" },
@@ -55,10 +63,30 @@
       defaultModel: "mock-1", defaultImageModel: "mock-image-1", vision: false, docsUrl: "", baseUrl: "" },
   ];
   const byId = id => PROVIDERS.find(p => p.id === id) || null;
+  const OWN_URL = id => id === "local" || id === "custom";      // the providers whose address the user types (PA-02: no other)
+
+  /* the address of `custom`: trimmed, trailing slashes removed; https:// only (http:// only for this computer: localhost,
+     127.0.0.1, [::1]), no user name or password in it. customUrlProblem → "" when usable, else a reason the pages translate. */
+  const tidyUrl = u => String(u == null ? "" : u).trim().slice(0, 500).replace(/\/+$/, "");
+  const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])$/i;
+  function parseUrl(u) { try { return typeof URL === "function" ? new URL(u) : null; } catch (e) { return null; } }
+  function customUrlProblem(u) {
+    u = tidyUrl(u);
+    if (!u) return "no-url";
+    const x = parseUrl(u);
+    if (!x || !x.hostname) return "bad-url";
+    if (x.username || x.password || /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(u)) return "url-credentials";
+    if (x.protocol === "https:") return "";
+    if (x.protocol === "http:") return LOOPBACK.test(x.hostname) ? "" : "http-url";
+    return "bad-url";
+  }
+  const isLoopback = u => { const x = parseUrl(tidyUrl(u)); return !!(x && LOOPBACK.test(x.hostname)); };
+  const originOf = u => { const x = parseUrl(tidyUrl(u)); return x && /^https?:$/.test(x.protocol) && x.hostname ? x.origin.toLowerCase() : ""; };
 
   /* ---- errors ------------------------------------------------------------------------------------------------------ */
   const CODES = { NO_KEY: "no-key", BAD_KEY: "bad-key", QUOTA: "quota", NETWORK: "network", SAFETY: "safety",
-    BAD_REQUEST: "bad-request", UNSUPPORTED: "unsupported", BAD_JSON: "bad-json", ABORTED: "aborted", SERVER: "server", TIMEOUT: "timeout" };
+    BAD_REQUEST: "bad-request", UNSUPPORTED: "unsupported", BAD_JSON: "bad-json", ABORTED: "aborted", SERVER: "server", TIMEOUT: "timeout",
+    CONFIG: "config" };   // CONFIG: the settings are not complete (`custom` without a usable address or a model): extra `reason`
   class CofAIError extends Error {
     constructor(code, message, extra) {
       super(message);
@@ -84,17 +112,20 @@
     }
     return s.replace(/\b(sk-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/g, "$1•••").replace(/\b(AIza[A-Za-z0-9_-]{4})[A-Za-z0-9_-]+/g, "$1•••");
   };
-  function networkHintCode(provider) { return provider === "local" ? "local" : provider === "anthropic" ? "anthropic" : "generic"; }   // pages translate by code
+  function networkHintCode(provider) { return provider === "local" ? "local" : provider === "anthropic" ? "anthropic" : provider === "custom" ? "custom" : "generic"; }   // pages translate by code
   function networkHint(provider, baseUrl) {
     if (provider === "local") return "The local server refused the page (CORS) or is not running. Ollama: start it with OLLAMA_ORIGINS set to this page's origin (or *), e.g. OLLAMA_ORIGINS=\"*\" ollama serve. LM Studio: enable CORS in the server settings. Base URL now: " + (baseUrl || "(none)");
+    if (provider === "custom") return "The service could not be reached from this page. Many services refuse calls coming straight from a web page: try OpenRouter, which relays most models. Also check the address, your connection, an ad blocker or a company proxy.";
     if (provider === "anthropic") return "Anthropic accepts browser calls only with the anthropic-dangerous-direct-browser-access header, which COF sets; check your network, an ad blocker or a company proxy.";
     return "The provider could not be reached from this page: check your connection, an ad blocker or a company proxy.";
   }
 
   /* ---- settings ----------------------------------------------------------------------------------------------------
    * Kept PER PROVIDER (bug hunt PA-03): {provider, temperature, providers: {<id>: {model, imageModel, key, baseUrl}}} — a key
-   * typed for one provider is never sent to another after a switch. `baseUrl` belongs to the `local` provider only (PA-02):
-   * the hosted providers always use their own address. load() returns the VIEW of the current provider, flat:
+   * typed for one provider is never sent to another after a switch. `baseUrl` belongs to the `local` and `custom` providers only
+   * (PA-02): the hosted providers always use their own address. The key of `custom` is bound to its address: a save that changes
+   * the origin of a stored address drops the stored key of `custom` (the view says `keyDropped: true` until a key is typed
+   * again), so a key typed for address A is never sent to address B. load() returns the VIEW of the current provider, flat:
    * {provider, model, imageModel, baseUrl, temperature, key, remember}; save(view) writes the view back into that provider's
    * slot. Switching provider in a save keeps every slot as it was: the view's key / model / base URL of the previous provider
    * are not carried over (a value is taken for the new provider only when it differs from the previous provider's).
@@ -116,6 +147,7 @@
     const r = { model: String(o.model || "").trim().slice(0, 200), imageModel: String(o.imageModel || "").trim().slice(0, 200), key: String(o.key || "").trim().slice(0, 500), baseUrl: "",
       tested: /^t1-[0-9a-f]{1,8}$/.test(String(o.tested || "")) ? String(o.tested) : "" };
     if (id === "local") r.baseUrl = String(o.baseUrl || "").trim().slice(0, 500);   // PA-02: a base URL only for the local provider
+    if (id === "custom") r.baseUrl = tidyUrl(o.baseUrl);                              // … and the custom one (trimmed, no trailing slash)
     return r;
   }
   function cleanAll(o) {
@@ -126,7 +158,9 @@
   }
   function view(c) {
     const sl = c.providers[c.provider] || Object.assign({}, SLOT);
-    return { provider: c.provider, model: sl.model, imageModel: sl.imageModel, baseUrl: c.provider === "local" ? sl.baseUrl : "", temperature: c.temperature, key: sl.key, remember: c.remember };
+    const v = { provider: c.provider, model: sl.model, imageModel: sl.imageModel, baseUrl: OWN_URL(c.provider) ? sl.baseUrl : "", temperature: c.temperature, key: sl.key, remember: c.remember };
+    if (c.provider === "custom") v.keyDropped = !!c.keyDropped && !sl.key;
+    return v;
   }
   function persist() {
     const c = current;
@@ -158,7 +192,7 @@
       if (stored && stored.v !== 2) {               // migration of the single-slot shape: its values go to its provider only
         const id = byId(stored.provider) ? stored.provider : "mock";
         stored = { provider: id, temperature: stored.temperature, remember: !!stored.key,
-          providers: { [id]: { model: stored.model, imageModel: stored.imageModel, key: stored.key, baseUrl: id === "local" ? stored.baseUrl : "" } } };
+          providers: { [id]: { model: stored.model, imageModel: stored.imageModel, key: stored.key, baseUrl: OWN_URL(id) ? stored.baseUrl : "" } } };
         current = cleanAll(stored); persist(); stored = read(ls(), STORE) || stored;
       }
       if (sess && sess.v !== 2) sess = sess.provider && typeof sess.key === "string" ? { v: 2, keys: { [sess.provider]: sess.key } } : null;
@@ -176,6 +210,7 @@
       if ("temperature" in s) current.temperature = temp(s.temperature);
       current.remember = !!((opts && "remember" in opts) ? opts.remember : ("remember" in s ? s.remember : current.remember));
       const slot = current.providers[id];
+      const was = { key: slot.key, origin: id === "custom" ? originOf(slot.baseUrl) : "" };
       for (const k of ["model", "imageModel", "key", "baseUrl"]) {
         if (!(k in s)) continue;   // (`tested` is written by COFAI.test / a call that worked, never by a page)
         const v = String(s[k] == null ? "" : s[k]).trim();
@@ -183,6 +218,11 @@
         slot[k] = v;
       }
       current.providers[id] = cleanSlot(id, slot);
+      if (id === "custom") {                        // the key is bound to its address: another origin than the stored one drops it
+        const now = current.providers.custom;
+        if (was.origin && originOf(now.baseUrl) !== was.origin && was.key) { now.key = ""; now.tested = ""; current.keyDropped = true; }
+        else if (now.key) current.keyDropped = false;
+      }
       persist();
       return view(current);
     },
@@ -226,12 +266,15 @@
     const o = over && typeof over === "object" ? over : {};
     const id = byId(o.provider) ? o.provider : v.provider;
     const sl = id === v.provider ? v : Object.assign({}, SLOT, current.providers[id] || {});   // another provider: its own slot, never this one's key
+    let key = String(("key" in o ? o.key : sl.key) || "").trim();
+    const baseUrl = OWN_URL(id) ? String(o.baseUrl || sl.baseUrl || "").trim() : "";
+    // `custom`: an address given for one call that is not the stored one never gets the stored key (bound to its address)
+    if (id === "custom" && !("key" in o) && o.baseUrl && originOf(o.baseUrl) !== originOf(sl.baseUrl)) key = "";
     const s = { provider: id, model: String(o.model || sl.model || "").trim(), imageModel: String(o.imageModel || sl.imageModel || "").trim(),
-      key: String(("key" in o ? o.key : sl.key) || "").trim(), baseUrl: id === "local" ? String(o.baseUrl || sl.baseUrl || "").trim() : "",
-      temperature: "temperature" in o ? temp(o.temperature) : v.temperature };
+      key, baseUrl, temperature: "temperature" in o ? temp(o.temperature) : v.temperature };
     const p = byId(id);
     return Object.assign(s, { p, modelId: s.model || p.defaultModel, imageModelId: s.imageModel || p.defaultImageModel,
-      base: (id === "local" && s.baseUrl ? s.baseUrl : p.baseUrl).replace(/\/+$/, "") });   // PA-02: hosted providers use their own address only
+      base: (OWN_URL(id) && s.baseUrl ? s.baseUrl : p.baseUrl).replace(/\/+$/, "") });   // PA-02: hosted providers use their own address only
   }
 
   /* ---- transport --------------------------------------------------------------------------------------------------- */
@@ -246,7 +289,7 @@
     }
     catch (e) {
       if (e && (e.name === "AbortError" || (signal && signal.aborted))) throw new CofAIError(CODES.ABORTED, "cancelled", { provider: s.provider });
-      throw new CofAIError(CODES.NETWORK, "network error or CORS refusal", { provider: s.provider, hint: networkHint(s.provider, s.base), hintCode: networkHintCode(s.provider), baseUrl: s.provider === "local" ? s.base : "" });
+      throw new CofAIError(CODES.NETWORK, "network error or CORS refusal", { provider: s.provider, hint: networkHint(s.provider, s.base), hintCode: networkHintCode(s.provider), baseUrl: OWN_URL(s.provider) ? s.base : "" });
     }
     let body = null, text = "";
     try { text = await res.text(); body = text ? JSON.parse(text) : null; } catch (e) { body = null; }
@@ -268,6 +311,17 @@
       return new CofAIError(CODES.SAFETY, "refused by the provider's safety filter: " + msg, extra);
     if (status >= 500) return new CofAIError(CODES.SERVER, "provider error: " + msg, extra);
     return new CofAIError(CODES.BAD_REQUEST, "request refused: " + msg, extra);
+  }
+  /* `custom`: a usable address and a model are required before anything is sent (no defaults) */
+  const CONFIG_MSG = { "no-url": "no address: type the address of the service (https://…) in the settings",
+    "bad-url": "the address of the service is not a web address (https://…)",
+    "http-url": "the address must start with https:// (a server on this computer: use « Local model »)",
+    "url-credentials": "the address must not contain a user name or a password: put the key in the key field",
+    "no-model": "no model: type the name of the model in the settings" };
+  function needConfig(s) {
+    if (s.provider !== "custom") return;
+    const reason = customUrlProblem(s.baseUrl) || (s.modelId ? "" : "no-model");
+    if (reason) throw new CofAIError(CODES.CONFIG, CONFIG_MSG[reason], { provider: s.provider, reason });
   }
   function needKey(s) {
     if (s.p.needsKey && !s.key) throw new CofAIError(CODES.NO_KEY, "no API key: open the settings and paste your " + s.p.label + " key", { provider: s.provider });
@@ -368,6 +422,7 @@
   };
   ADAPTERS.openrouter = ADAPTERS.openai;
   ADAPTERS.local = ADAPTERS.openai;
+  ADAPTERS.custom = ADAPTERS.openai;
 
   /* ---- JSON reading: provider-native where it exists, then a tolerant parse, then one repair round -------------- */
   function parseJsonLoose(text) {
@@ -493,7 +548,7 @@
         const text = mockComplete(oo);
         return { text, usage: { input: Math.ceil(((oo.system || "") + oo.messages.map(m => m.content).join("")).length / 4), output: Math.ceil(text.length / 4) }, model: s.modelId, ...(nImg ? { imagesSent: 0, imagesSkipped: nImg } : {}) };
       }
-      needKey(s);
+      needConfig(s); needKey(s);
       const ad = ADAPTERS[s.provider];
       const { url, init } = ad.build(s, oo);
       try { const r = ad.read(s, await http(s, url, init, oo.signal)); if (nImg) r.imagesSent = nImg; return r; }
@@ -560,6 +615,6 @@
   }
 
   const COFAI = { version: "1.2.3", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES,
-    parseJsonLoose, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise, _scrub: scrub };
+    parseJsonLoose, customUrlProblem, isLoopback, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise, _scrub: scrub };
   return COFAI;
 });

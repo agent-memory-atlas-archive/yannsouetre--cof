@@ -5,7 +5,7 @@
 ▶ [Open the player](https://yannsouetre.github.io/cof/player/) · [Build one](https://yannsouetre.github.io/cof/builder/) · [Changelog](https://github.com/yannsouetre/cof/blob/main/CHANGELOG.md)
 
 > **TODO for the integrator — to be confirmed before release.**
-> - The prompts sent to real providers (Gemini, OpenAI, Anthropic, OpenRouter, a local model) have **not been tested with real keys** at the time of writing: the player, the assisted and automatic modes and the illustration were exercised with the offline demo provider (`mock`) and with stubbed requests only. Try each provider once, and say here which ones were tried.
+> - The prompts sent to real providers (OpenAI, Gemini, Anthropic, OpenRouter, another OpenAI-compatible online service, a local model) have **not been tested with real keys** at the time of writing: the player, the assisted and automatic modes and the illustration were exercised with the offline demo provider (`mock`) and with stubbed requests only. Try each provider once, and say here which ones were tried.
 > - **Model ids to check.** The defaults sit in one table in `tools/shared/cofai.js` (currently `gemini-2.5-flash` / `gemini-2.5-flash-image`, `gpt-4.1-mini` / `gpt-image-1`, `claude-sonnet-4-5`, `openai/gpt-4.1-mini` through OpenRouter, `llama3.1` locally). Providers retire ids: check each is still served, or edit the table. Users can always change the model in the settings.
 > - Delete this block when both are done.
 
@@ -13,7 +13,7 @@ Until now a COF file described a character; nothing in the project let you meet 
 
 ## The player
 
-[`player/`](https://yannsouetre.github.io/cof/player/) is one self-contained page, offline-capable, that opens a `.cof` and lets you talk with its character through **your own provider and key** (Gemini, OpenAI, Anthropic, OpenRouter, a local OpenAI-compatible model such as Ollama or LM Studio) — or through an offline demo provider that needs nothing.
+[`player/`](https://yannsouetre.github.io/cof/player/) is one self-contained page, offline-capable, that opens a `.cof` and lets you talk with its character through **your own provider and key** (OpenAI ChatGPT, Google Gemini, Anthropic Claude, OpenRouter — one key for Mistral, DeepSeek, Qwen, Llama… —, another online service that speaks OpenAI's protocol and accepts calls from a web page, whose address you type and to which its key is bound, a local OpenAI-compatible model such as Ollama or LM Studio) — or through an offline demo provider that needs nothing.
 
 - **What she has in mind.** Every turn, the player picks the memories and psyche nodes that matter for what you just said and gives only those to the model. A panel shows the picks with score bars and the reason for each (open on a computer, folded on a phone); core nodes are pinned; secrets appear only as a count.
 - **Illustrate.** A scene drawn from the last turns and the preset's reference images, when your provider makes images.

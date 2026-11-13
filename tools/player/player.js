@@ -107,18 +107,18 @@ const I18N = { en: {
   "cfRestartLived": "Ce que le personnage a vécu ici n'est pas enregistré : faites d'abord « Enregistrer le vécu », sinon il sera perdu.",
   "restartNote": "Nouvelle conversation.",
   "presetHelp": "Preset : une façon de jouer le personnage — âge, langue, style.",
-  "illuHintOn": "Pour l'autoriser avec ce preset adulte : Réglages → « Souvenirs explicites ».",
-  "illuHintNo": "Seul un preset adulte dont l'auteur l'autorise le peut, avec Réglages → « Souvenirs explicites » activé ; ce preset ne le permet pas.",
+  "illuHintOn": "Pour l'autoriser avec ce preset adulte : Paramétrage → « Souvenirs explicites ».",
+  "illuHintNo": "Seul un preset adulte dont l'auteur l'autorise le peut, avec Paramétrage → « Souvenirs explicites » activé ; ce preset ne le permet pas.",
   "why_personal": "{n} souvenirs ou nœuds personnels laissés de côté (ils appartiennent à un utilisateur).",
   "why_secret": "{n} secrets laissés de côté (ce que le personnage ne dit jamais).",
   "why_dangerous": "{n} nœuds « dangereux » laissés de côté.",
-  "why_settings": "Réglages pour les inclure",
+  "why_settings": "Paramétrage pour les inclure",
   "x_cap": "au-delà de la limite",
   "dupMember": "membre en double dans l'archive",
   "colonSep": " : ",
   // </ux-13nov>
   demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", revUp: "le point de vue se renforce : force {from} → {to} (+{d} sur 100)", revDown: "le point de vue s'affaiblit : force {from} → {to} (−{d} sur 100)", revSame: "même force ({from} sur 100), nouvelle formulation", agelessAdult: "adulte (âge non précisé)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
-  tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Réglages", saveLived: "Enregistrer le vécu",
+  tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Paramétrage", saveLived: "Enregistrer le vécu",
   dark: "🌙 Sombre", light: "☀️ Clair", send: "Envoyer", stop: "Arrêter", illustrate: "Illustrer", exportMd: "Exporter (.md)", restart: "Recommencer", fold: "Replier", unfold: "Déplier",
   footer: "COF Player — un outil du projet Character Open File. La conversation reste dans cet onglet ; les messages ne partent que chez le fournisseur que vous choisissez.",
   builderLink: "Builder", explorerLink: "Explorateur",
@@ -134,7 +134,7 @@ const I18N = { en: {
   illuRefused: "Pas d'illustration : ce preset est mineur et la scène paraît intime.", illuCaption: "Illustration · {model} · non ajoutée au fichier",
   r_portrait: "portrait", r_front: "de face", r_expression: "expression",
   thinking: "{name} écrit…", restored: "Conversation reprise depuis cette session.",
-  settingsTitle: "Réglages", settingsSub: "Rien de tout cela n'est écrit dans le fichier .cof.", provider: "Fournisseur de texte", key: "Clé d'API", show: "Afficher", hide: "Masquer",
+  settingsTitle: "Paramétrage", settingsSub: "Rien de tout cela n'est écrit dans le fichier .cof.", provider: "Fournisseur de texte", key: "Clé d'API", show: "Afficher", hide: "Masquer",
   getKey: "Obtenir une clé", keyNone: "Pas de clé nécessaire.", remember: "La garder sur cet appareil", keyLock: "La clé reste dans votre navigateur, jamais dans le fichier. Décochée, elle est oubliée à la fermeture de la page.",
   model: "Modèle", imageModel: "Modèle d'images", baseUrl: "URL de base (compatible OpenAI)", modelsNote: "Les noms de modèles sont des valeurs par défaut : vérifiez-les chez votre fournisseur.",
   temp: "Température de la conversation", selTemp: "Variété de ce qui revient en tête", selTempLo: "0 · toujours les mieux notés", selTempHi: "15 · tirage varié", budget: "Souvenirs et nœuds par tour",
@@ -673,7 +673,7 @@ Object.assign(I18N.fr, {
   mmLbl: "Souvenirs en images", mm_off: "Non", mm_shown: "Montrés", mm_inner: "Intérieurs",
   mmHint: "Montrés : quand le personnage évoque un souvenir qui a des images, des sons ou une vidéo, vous les voyez dans sa réponse. Intérieurs : le personnage voit les images des souvenirs qui lui reviennent (envoyées au modèle comme images) ; vous ne les voyez pas. Les souvenirs explicites, personnels et secrets gardent leurs propres règles.",
   mmInner: "{n} image(s) vue(s) par le personnage (non montrées)", mmInnerSkip: "la démonstration ne regarde pas les images", mmLeft: "Médias de souvenirs laissés de côté : {why}",
-  mmTold: "Ce fichier a des souvenirs en images (photos, sons, vidéos). Pour que le personnage les montre, ou les voie : Réglages → « Souvenirs en images ».",
+  mmTold: "Ce fichier a des souvenirs en images (photos, sons, vidéos). Pour que le personnage les montre, ou les voie : Paramétrage → « Souvenirs en images ».",
   imgUnsupported: "Ce modèle n'accepte pas d'images : choisissez un modèle qui les lit, ou réglez « Souvenirs en images » sur « Non ».", x_likeness: "personne réelle sans consentement à l'image", mmMemory: "souvenir",
 });
 Object.assign(I18N.de, {
@@ -983,6 +983,13 @@ Object.assign(I18N.ja, {
   illuOffPublic: "挿絵は無効です：{name} は公人である実在の人物で、その容姿から作るリアルな画像には本人の同意（範囲「likeness-image」）が必要です — 言葉の風刺は画像の風刺ではありません。",
   statusLine: "区分：{s}", stPublic: "公人である実在の人物（作者の宣言、未確認）", stPrivate: "公人ではない実在の人物", stMinor: "18 歳未満の実在の人物",
 });
+/* ⚙ Paramétrage: « Autre service en ligne (compatible OpenAI) » and the OpenRouter hint (COF 1.2.3, Yann 13 Nov. 18:04) */
+Object.assign(I18N.en, {"customLbl": "Other online service (OpenAI-compatible)","customShort": "Other service","baseUrlCustom": "Service address (required)","modelName": "model name (required)","provHint_openrouter": "One key gives access to Mistral, DeepSeek, Qwen, Llama… Those services refuse calls coming straight from a web page; OpenRouter accepts them.","provHint_custom": "For a service that speaks OpenAI's protocol and accepts calls from a web page (company gateway, LiteLLM proxy, compatible service).","customLoop": "A server on this computer? “Local model” is made for that.","customKeyDropped": "The address changed: the key saved for the previous address was forgotten. Type this service's key.","customBound": "The key is bound to this address: if the address changes, the key is forgotten.","hint_custom": "Many services refuse calls coming straight from a web page: try OpenRouter, which relays most models. Also check the address, your connection, an ad blocker or a company proxy.","err_config": "The settings are not complete.","cfg_no-url": "Type the service's address (https://…) in the settings.","cfg_bad-url": "The service's address is not a web address (https://…).","cfg_http-url": "The address must start with https:// (for a server on this computer, choose “Local model”).","cfg_url-credentials": "The address must contain neither a user name nor a password: put the key in the “API key” field.","cfg_no-model": "Type the model name in the settings: this service has no default model."});
+Object.assign(I18N.fr, {"customLbl": "Autre service en ligne (compatible OpenAI)","customShort": "Autre service","baseUrlCustom": "Adresse du service (obligatoire)","modelName": "nom du modèle (obligatoire)","provHint_openrouter": "Une seule clé donne accès à Mistral, DeepSeek, Qwen, Llama… Ces services refusent les appels venant directement d'une page web ; OpenRouter les accepte.","provHint_custom": "Pour un service qui parle le protocole d'OpenAI et accepte les appels depuis une page web (passerelle d'entreprise, proxy LiteLLM, service compatible).","customLoop": "Un serveur sur cet ordinateur ? « Modèle local » est fait pour cela.","customKeyDropped": "L'adresse a changé : la clé enregistrée pour l'ancienne adresse a été oubliée. Saisissez la clé de ce service.","customBound": "La clé est liée à cette adresse : si l'adresse change, la clé est oubliée.","hint_custom": "Beaucoup de services refusent les appels venant directement d'une page web : essayez OpenRouter, qui relaie la plupart des modèles. Vérifiez aussi l'adresse, votre connexion, un bloqueur de publicité ou un proxy d'entreprise.","err_config": "Le paramétrage n'est pas complet.","cfg_no-url": "Indiquez l'adresse du service (https://…) dans le paramétrage.","cfg_bad-url": "L'adresse du service n'est pas une adresse web (https://…).","cfg_http-url": "L'adresse doit commencer par https:// (pour un serveur sur cet ordinateur, choisissez « Modèle local »).","cfg_url-credentials": "L'adresse ne doit contenir ni nom d'utilisateur ni mot de passe : mettez la clé dans le champ « Clé d'API ».","cfg_no-model": "Indiquez le nom du modèle dans le paramétrage : ce service n'a pas de modèle par défaut."});
+Object.assign(I18N.de, {"customLbl": "Anderer Onlinedienst (OpenAI-kompatibel)","customShort": "Anderer Dienst","baseUrlCustom": "Adresse des Dienstes (erforderlich)","modelName": "Modellname (erforderlich)","provHint_openrouter": "Ein einziger Schlüssel öffnet Mistral, DeepSeek, Qwen, Llama… Diese Dienste lehnen Aufrufe direkt aus einer Webseite ab; OpenRouter nimmt sie an.","provHint_custom": "Für einen Dienst, der das OpenAI-Protokoll spricht und Aufrufe aus einer Webseite annimmt (Firmen-Gateway, LiteLLM-Proxy, kompatibler Dienst).","customLoop": "Ein Server auf diesem Computer? Dafür ist „Lokales Modell“ gedacht.","customKeyDropped": "Die Adresse hat sich geändert: Der für die alte Adresse gespeicherte Schlüssel wurde vergessen. Geben Sie den Schlüssel dieses Dienstes ein.","customBound": "Der Schlüssel ist an diese Adresse gebunden: Ändert sich die Adresse, wird der Schlüssel vergessen.","hint_custom": "Viele Dienste lehnen Aufrufe direkt aus einer Webseite ab: Versuchen Sie OpenRouter, das die meisten Modelle weiterleitet. Prüfen Sie auch Adresse, Verbindung, Werbeblocker oder Firmen-Proxy.","err_config": "Die Einstellungen sind unvollständig.","cfg_no-url": "Geben Sie die Adresse des Dienstes (https://…) in den Einstellungen ein.","cfg_bad-url": "Die Adresse des Dienstes ist keine Webadresse (https://…).","cfg_http-url": "Die Adresse muss mit https:// beginnen (für einen Server auf diesem Computer wählen Sie „Lokales Modell“).","cfg_url-credentials": "Die Adresse darf weder Benutzernamen noch Passwort enthalten: Tragen Sie den Schlüssel im Feld „API-Schlüssel“ ein.","cfg_no-model": "Geben Sie den Modellnamen in den Einstellungen ein: Dieser Dienst hat kein Standardmodell."});
+Object.assign(I18N.es, {"customLbl": "Otro servicio en línea (compatible con OpenAI)","customShort": "Otro servicio","baseUrlCustom": "Dirección del servicio (obligatoria)","modelName": "nombre del modelo (obligatorio)","provHint_openrouter": "Una sola clave da acceso a Mistral, DeepSeek, Qwen, Llama… Esos servicios rechazan las llamadas que vienen directamente de una página web; OpenRouter las acepta.","provHint_custom": "Para un servicio que habla el protocolo de OpenAI y acepta llamadas desde una página web (pasarela de empresa, proxy LiteLLM, servicio compatible).","customLoop": "¿Un servidor en este ordenador? «Modelo local» está hecho para eso.","customKeyDropped": "La dirección ha cambiado: se ha olvidado la clave guardada para la dirección anterior. Escribe la clave de este servicio.","customBound": "La clave está ligada a esta dirección: si la dirección cambia, la clave se olvida.","hint_custom": "Muchos servicios rechazan las llamadas que vienen directamente de una página web: prueba OpenRouter, que retransmite la mayoría de los modelos. Revisa también la dirección, tu conexión, un bloqueador de anuncios o un proxy de empresa.","err_config": "Los ajustes no están completos.","cfg_no-url": "Indica la dirección del servicio (https://…) en los ajustes.","cfg_bad-url": "La dirección del servicio no es una dirección web (https://…).","cfg_http-url": "La dirección debe empezar por https:// (para un servidor en este ordenador, elige «Modelo local»).","cfg_url-credentials": "La dirección no debe contener ni nombre de usuario ni contraseña: pon la clave en el campo «Clave de API».","cfg_no-model": "Indica el nombre del modelo en los ajustes: este servicio no tiene modelo por defecto."});
+Object.assign(I18N.zh, {"customLbl": "其他在线服务（兼容 OpenAI）","customShort": "其他服务","baseUrlCustom": "服务地址（必填）","modelName": "模型名称（必填）","provHint_openrouter": "一个密钥即可使用 Mistral、DeepSeek、Qwen、Llama…… 这些服务拒绝直接来自网页的调用；OpenRouter 接受。","provHint_custom": "适用于使用 OpenAI 协议并接受网页调用的服务（企业网关、LiteLLM 代理、兼容服务）。","customLoop": "服务器在这台电脑上？请使用“本地模型”。","customKeyDropped": "地址已更改：为旧地址保存的密钥已被清除。请输入此服务的密钥。","customBound": "密钥与此地址绑定：地址一旦更改，密钥即被清除。","hint_custom": "许多服务拒绝直接来自网页的调用：请试试 OpenRouter，它可转接大多数模型。另请检查地址、网络连接、广告拦截器或公司代理。","err_config": "设置尚不完整。","cfg_no-url": "请在设置中填写服务地址（https://…）。","cfg_bad-url": "服务地址不是网址（https://…）。","cfg_http-url": "地址必须以 https:// 开头（若服务器在这台电脑上，请选择“本地模型”）。","cfg_url-credentials": "地址中不得包含用户名或密码：请将密钥填入“API 密钥”字段。","cfg_no-model": "请在设置中填写模型名称：此服务没有默认模型。"});
+Object.assign(I18N.ja, {"customLbl": "その他のオンラインサービス（OpenAI 互換）","customShort": "その他のサービス","baseUrlCustom": "サービスのアドレス（必須）","modelName": "モデル名（必須）","provHint_openrouter": "1 つのキーで Mistral、DeepSeek、Qwen、Llama… を利用できます。これらのサービスはウェブページから直接の呼び出しを拒否しますが、OpenRouter は受け付けます。","provHint_custom": "OpenAI のプロトコルに対応し、ウェブページからの呼び出しを受け付けるサービス向けです（社内ゲートウェイ、LiteLLM プロキシ、互換サービス）。","customLoop": "このコンピューター上のサーバーですか？「ローカルモデル」がそのためのものです。","customKeyDropped": "アドレスが変わりました。以前のアドレス用に保存したキーは消去されました。このサービスのキーを入力してください。","customBound": "キーはこのアドレスに結び付いています。アドレスが変わるとキーは消去されます。","hint_custom": "多くのサービスはウェブページから直接の呼び出しを拒否します。ほとんどのモデルを中継する OpenRouter をお試しください。アドレス、接続、広告ブロッカー、社内プロキシも確認してください。","err_config": "設定が完了していません。","cfg_no-url": "設定でサービスのアドレス（https://…）を入力してください。","cfg_bad-url": "サービスのアドレスがウェブアドレス（https://…）ではありません。","cfg_http-url": "アドレスは https:// で始める必要があります（このコンピューター上のサーバーなら「ローカルモデル」を選んでください）。","cfg_url-credentials": "アドレスにユーザー名やパスワードを含めないでください。キーは「API キー」欄に入力してください。","cfg_no-model": "設定でモデル名を入力してください。このサービスには既定のモデルがありません。"});
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
@@ -1422,13 +1429,14 @@ function renderNotices() {
   if (!P.cof || P.gate.block) { n.innerHTML = ""; return; }
   n.innerHTML = P.gate.notes.map(x => `<div class="notice${x.ok ? " ok" : ""}${x.pub ? " public" : ""}"${x.pub ? ' role="note" data-public' : ""}>${esc(x.text)}</div>`).join("");
 }
-function providerLabel() { const s = COFAI.settings.load(); if (s.provider === "mock") return t("demo"); if (s.provider === "local") return t("localLbl"); return (COFAI.provider(s.provider) || {}).label || s.provider; }   // UX-04: Demo and local in the interface language
+const provName = x => x.id === "mock" ? t("demo") : x.id === "local" ? t("localLbl") : x.id === "custom" ? t("customLbl") : x.label;   // Demo, local and custom in the interface language
+function providerLabel() { const s = COFAI.settings.load(); if (s.provider === "mock") return t("demo"); if (s.provider === "local") return t("localLbl"); if (s.provider === "custom") return t("customLbl"); return (COFAI.provider(s.provider) || {}).label || s.provider; }   // UX-04: Demo and local in the interface language
 function renderModelState() {                       // always visible next to ⚙: the provider and model in use, or « Demonstration »
   const b = $("#modelState"); if (!b) return;
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};
   const demo = s.provider === "mock", untested = !demo && !COFAI.settings.tested() && !P.inherited;
   b.classList.toggle("demo", demo); b.classList.toggle("untested", untested);
-  const short = s.provider === "local" ? t("localLbl").split(" (")[0] : (p.label || s.provider);
+  const short = s.provider === "local" ? t("localLbl").split(" (")[0] : s.provider === "custom" ? t("customShort") : (p.label || s.provider);
   b.textContent = demo ? t("stDemo") : `${short} · ${s.model || p.defaultModel || ""}${untested ? " · " + t("stUntested") : ""}`;
   b.title = demo ? t("stDemoTip") : t("stTip");
 }
@@ -1507,12 +1515,12 @@ function bindLanding() {
 function errParts(e) {                               // the translated message; the provider's own (English) text as a detail (PA-23)
   if (e && e.code && I18N.en["err_" + e.code]) {
     const hint = e.hintCode ? " " + t("hint_" + e.hintCode, { url: e.baseUrl || "—" }) : "";
-    const todo = e.images ? " " + t("imgUnsupported") : I18N.en["do_" + e.code] ? " " + t("do_" + e.code) : "";       // what to do, said at once (owner's review of 13 Nov.)
-    return { content: t("err_" + e.code, { n: Math.round((e.timeoutMs || P.ps.timeout * 1000) / 1000) }) + hint + todo, detail: !["no-key", "timeout"].includes(e.code) && e.message ? String(e.message).slice(0, 400) : "", code: e.code };
+    const todo = e.images ? " " + t("imgUnsupported") : e.code === "config" && e.reason && I18N.en["cfg_" + e.reason] ? " " + t("cfg_" + e.reason) : I18N.en["do_" + e.code] ? " " + t("do_" + e.code) : "";       // what to do, said at once (owner's review of 13 Nov.)
+    return { content: t("err_" + e.code, { n: Math.round((e.timeoutMs || P.ps.timeout * 1000) / 1000) }) + hint + todo, detail: !["no-key", "timeout", "config"].includes(e.code) && e.message ? String(e.message).slice(0, 400) : "", code: e.code };
   }
   return { content: t("err_server"), detail: String(e && e.message || e).slice(0, 400), code: "server" };
 }
-const RETRY_CODES = ["timeout", "network", "server", "quota", "empty", "bad-json", "aborted"], SETTINGS_CODES = ["no-key", "bad-key", "quota", "unsupported", "network", "timeout"];
+const RETRY_CODES = ["timeout", "network", "server", "quota", "empty", "bad-json", "aborted"], SETTINGS_CODES = ["no-key", "bad-key", "quota", "unsupported", "network", "timeout", "config"];
 function errMsg(e, retry) { return Object.assign({ role: "error", retry: !!retry }, errParts(e)); }
 function errHtml(e) { const x = errParts(e); return `${esc(x.content)}${x.detail ? `<details class="det"><summary>${esc(t("details"))}</summary><code>${esc(x.detail)}</code></details>` : ""}`; }
 
@@ -2319,23 +2327,44 @@ function trapTab(e) {
 }
 function paintSettings() {
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider);
-  $("#provChips").innerHTML = COFAI.providers.map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${x.id === s.provider}">${esc(x.id === "mock" ? t("demo") : x.id === "local" ? t("localLbl") : x.label)}</button>`).join("");
+  $("#provChips").innerHTML = COFAI.providers.map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${x.id === s.provider}">${esc(provName(x))}</button>`).join("");
+  paintProvHint($("#provHint"), s);
   $("#keyBox").style.display = p.needsKey ? "" : "none";
   $("#lockBox").style.display = p.needsKey ? "" : "none";
   $("#setKey").value = s.key || "";
   $("#keyHelp").innerHTML = p.needsKey ? (p.docsUrl ? `<a href="${esc(p.docsUrl)}" target="_blank" rel="noopener noreferrer">${esc(t("getKey"))}</a>` : "") : esc(t("keyNone"));
   $("#rememberNote").textContent = t("rememberNote", { origin: location.origin && location.origin !== "null" ? location.origin : location.protocol + "//" });   // PA-22
   $("#setRemember").checked = !!s.remember;
-  $("#setModel").value = s.model || ""; $("#setModel").placeholder = p.defaultModel;
+  $("#setModel").value = s.model || ""; $("#setModel").placeholder = p.defaultModel || t("modelName");
   $("#setImgModel").value = s.imageModel || ""; $("#setImgModel").placeholder = p.defaultImageModel || "—"; $("#setImgModel").disabled = !p.supportsImages;
-  $("#baseBox").style.display = s.provider === "local" ? "" : "none";
-  $("#setBase").value = s.baseUrl || "";
+  paintBase($("#baseBox"), $("#setBase"), $("#baseLbl"), $("#baseNote"), s);
   $("#setTemp").value = s.temperature; $("#tempV").textContent = String(s.temperature);
   $("#setSelTemp").value = P.ps.selTemp; $("#selTempV").textContent = String(P.ps.selTemp);
   $("#setBudget").value = P.ps.budget; $("#setTimeout").value = P.ps.timeout; $("#setMemMedia").value = P.ps.memMedia;
   $("#setTestRow").hidden = s.provider === "mock"; paintTestState($("#setTestState"));
   $("#togPersonal").checked = P.flags.personal; $("#togSecrets").checked = P.flags.keepSecrets; $("#togDangerous").checked = P.flags.dangerous; $("#togExplicit").checked = P.flags.explicit;
   refreshExplicitToggle();  paintMode();
+}
+/* under the provider list: OpenRouter (one key for Mistral, DeepSeek, Qwen, Llama…) and « Autre service en ligne » (what it is for) */
+function paintProvHint(el, s) {
+  if (!el) return;
+  const k = s.provider === "openrouter" ? "provHint_openrouter" : s.provider === "custom" ? "provHint_custom" : "";
+  el.textContent = k ? t(k) : ""; el.hidden = !k; el.dataset.for = k ? s.provider : "";
+}
+/* the address field: the local server's (optional), or the custom service's (required, https; its key is bound to it) */
+function paintBase(box, input, lbl, note, s) {
+  const cu = s.provider === "custom";
+  box.style.display = s.provider === "local" || cu ? "" : "none";
+  input.value = s.baseUrl || ""; input.placeholder = cu ? "https://…" : "http://localhost:11434/v1";
+  if (lbl) lbl.textContent = t(cu ? "baseUrlCustom" : "baseUrl");
+  if (!note) return;
+  const prob = cu && s.baseUrl ? COFAI.customUrlProblem(s.baseUrl) : "";
+  const lines = [];
+  if (prob) lines.push(`<span class="bad" data-urlprob="${esc(prob)}">⚠ ${esc(t("cfg_" + prob))}</span>`);
+  else if (cu && s.baseUrl && COFAI.isLoopback(s.baseUrl)) lines.push(`<span data-loop>${esc(t("customLoop"))}</span>`);
+  if (cu && s.keyDropped) lines.push(`<span class="bad" data-keydropped>⚠ ${esc(t("customKeyDropped"))}</span>`);
+  if (cu) lines.push(`<span>${esc(t("customBound"))}</span>`);
+  note.innerHTML = lines.join("<br>"); note.hidden = !lines.length;
 }
 function refreshExplicitToggle() {
   const ok = !!(P.cof && P.gate && P.gate.allowSexual);
@@ -2356,7 +2385,7 @@ function bindSettings() {
   $("#setRemember").onchange = e => saveAi({ remember: e.target.checked });
   $("#setModel").oninput = e => saveAi({ model: e.target.value });
   $("#setImgModel").oninput = e => saveAi({ imageModel: e.target.value });
-  $("#setBase").oninput = e => saveAi({ baseUrl: e.target.value });
+  $("#setBase").onchange = e => { saveAi({ baseUrl: e.target.value }); paintSettings(); };   // saved when left: the key of « Autre service » is bound to its address
   $("#setTemp").oninput = e => { saveAi({ temperature: Number(e.target.value) }); $("#tempV").textContent = e.target.value; };
   $("#setSelTemp").oninput = e => { P.ps.selTemp = Number(e.target.value); $("#selTempV").textContent = e.target.value; savePs(); renderSideHead(); };
   $("#setMemMedia").onchange = e => { P.ps.memMedia = ["off", "shown", "inner"].includes(e.target.value) ? e.target.value : "off"; savePs(); paintMode(); };
@@ -2394,14 +2423,15 @@ const demoChosen = () => { try { return sessionStorage.getItem("cof-player-demo"
 function needSetup() { return !COFAI.settings.usable() && !P.inherited && !(demoChosen() && COFAI.settings.load().provider === "mock"); }
 function paintSetup() {
   const s = COFAI.settings.load();
-  if (s.provider === "mock") { saveAi({ provider: "gemini", model: "", imageModel: "" }); return paintSetup(); }   // the dialog offers real providers; the demo is its own button
+  if (s.provider === "mock") { saveAi({ provider: COFAI.providers[0].id, model: "", imageModel: "" }); return paintSetup(); }   // the dialog offers real providers (the first of the list); the demo is its own button
   const p = COFAI.provider(s.provider);
-  $("#suChips").innerHTML = COFAI.providers.filter(x => x.id !== "mock").map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${x.id === s.provider}">${esc(x.id === "local" ? t("localLbl") : x.label)}</button>`).join("");
+  $("#suChips").innerHTML = COFAI.providers.filter(x => x.id !== "mock").map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${x.id === s.provider}">${esc(provName(x))}</button>`).join("");
+  paintProvHint($("#suProvHint"), s);
   $("#suKeyBox").style.display = p.needsKey ? "" : "none"; $("#suRememberRow").style.display = p.needsKey ? "" : "none";
   $("#suKey").value = s.key || ""; $("#suRemember").checked = !!s.remember;
   $("#suKeyHelp").innerHTML = p.needsKey && p.docsUrl ? `<a href="${esc(p.docsUrl)}" target="_blank" rel="noopener noreferrer">${esc(t("getKey"))}</a>` : "";
-  $("#suModel").value = s.model || ""; $("#suModel").placeholder = p.defaultModel;
-  $("#suBaseBox").style.display = s.provider === "local" ? "" : "none"; $("#suBase").value = s.baseUrl || "";
+  $("#suModel").value = s.model || ""; $("#suModel").placeholder = p.defaultModel || t("modelName");
+  paintBase($("#suBaseBox"), $("#suBase"), $("#suBaseLbl"), $("#suBaseNote"), s);
   $("#btnSuGo").disabled = !COFAI.settings.usable();
   paintTestState($("#suState"));
 }
@@ -2410,7 +2440,7 @@ function bindSetup() {
   $("#suChips").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; if (b.dataset.p !== COFAI.settings.load().provider) { saveAi({ provider: b.dataset.p, model: "", imageModel: "" }); paintSetup(); } };
   $("#suKey").oninput = e => { saveAi({ key: e.target.value.trim() }); $("#btnSuGo").disabled = !COFAI.settings.usable(); paintTestState($("#suState")); };
   $("#suModel").oninput = e => { saveAi({ model: e.target.value }); $("#btnSuGo").disabled = !COFAI.settings.usable(); paintTestState($("#suState")); };
-  $("#suBase").oninput = e => { saveAi({ baseUrl: e.target.value }); $("#btnSuGo").disabled = !COFAI.settings.usable(); };
+  $("#suBase").onchange = e => { saveAi({ baseUrl: e.target.value }); paintSetup(); };   // saved when left (the key of « Autre service » is bound to its address)
   $("#suRemember").onchange = e => saveAi({ remember: e.target.checked });
   $("#btnSuTest").onclick = async () => { const ok = await runTest($("#suState"), $("#btnSuTest")); $("#btnSuGo").disabled = !ok; if (ok) $("#btnSuGo").focus(); };
   $("#btnSuGo").onclick = () => { openDlg(); renderInputHint(); };

@@ -14,6 +14,8 @@ const fs = require("fs"), path = require("path"), http = require("http"), { spaw
 const { chromium } = require("playwright");
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
 const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(require("os").tmpdir(), "cof-exports-")));
+const OWN_WORK = !process.argv[3];   // made here: removed when the run ends (it can weigh hundreds of MB); a folder given by the caller is kept
+process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
 const SHOTS = path.join(WORK, "shots"); fs.mkdirSync(SHOTS, { recursive: true });
 let ok = true;
 const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok = ok && !!cond; };
@@ -39,7 +41,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   };
   const dlg = p => p.evaluate(() => { const d = document.querySelector("#dlg.on"); if (!d) return null; return { h: d.querySelector("h3").textContent, body: d.querySelector(".dbody").innerText, btns: [...d.querySelectorAll(".dbtns button")].map(b => b.textContent),
     items: [...d.querySelectorAll("[data-witem]")].map(li => { const c = li.querySelector("[data-wkeep]"); return { id: li.dataset.witem, on: c.checked, dis: c.disabled, state: li.querySelector("[data-wstate]").textContent }; }),
-    contains: (d.querySelector("[data-wcontains]") || {}).textContent || "", blocks: [...d.querySelectorAll(".wblocks li")].map(li => li.dataset.rule) }; });
+    contains: (d.querySelector("[data-wcontains]") || {}).textContent || "", tech: (d.querySelector("[data-wtech]:not([open])") || {}).textContent || "", blocks: [...d.querySelectorAll(".wblocks li")].map(li => li.dataset.rule) }; });
   const close = p => p.evaluate(() => document.querySelector("#dlg.on .dx")?.click());
 
   /* 1. layout of the step */
@@ -80,7 +82,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
 
   /* 4. SOUL.md and the PNG card */
   await p.evaluate(() => { window.__dl.length = 0; }); await p.click("#btnExportSoul"); await p.waitForSelector("#dlg.on [data-wcontains]");
-  d = await dlg(p); check(d.h === "Exporter SOUL.md + IDENTITY.md ?" && /SOUL\.md \(qui est le personnage/.test(d.contains) && /Les souvenirs ne sont pas dans ce format/.test(d.body) && /rendue dans SOUL\.md/.test(d.body) && !d.blocks.length, "SOUL.md: the popup says what the files hold, that the psyche is rendered (as cof export --format soul) and memories stay out");
+  d = await dlg(p); check(d.h === "Exporter SOUL.md + IDENTITY.md ?" && /SOUL\.md \(qui est le personnage/.test(d.contains) && /Les souvenirs ne sont pas dans ce format/.test(d.body) && /rendue dans SOUL\.md/.test(d.body) && !/cof export/.test(d.body) && /cof export --format soul/.test(d.tech) && !d.blocks.length, "SOUL.md: the popup says what the files hold, that the psyche is rendered (as cof export --format soul) and memories stay out");
   await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(300);
   check(await p.evaluate(() => window.__dl.filter(b => b.type === "text/markdown").length === 2), "confirmed: SOUL.md and IDENTITY.md written");
   /* a card preset with a front portrait flagged nudity (Clara has none: one is made from one of her images) */
@@ -92,6 +94,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await p.evaluate(pid => { S.defaultPreset = pid; variants("appearance")[window.__face].nudity = true; window.__png = []; const o = toPng1024; toPng1024 = b => { window.__png.push(b === null ? "neutral" : "face"); return o(b); }; window.__dl.length = 0; }, pick.adult);
   await p.click("#btnExportPng"); await p.waitForSelector("#dlg.on [data-wcontains]"); d = await dlg(p);
   const iv = d.items.find(x => x.id === "intimate") || {};
+  check(d.h === "Exporter la carte de personnage (PNG) ?" && !/cof export|--keep-/.test(d.body) && /cof export --format png/.test(d.tech), "PNG card: no command name in the popup's sentences, only in the folded « Détails techniques » line");
   check(d.h === "Exporter la carte de personnage (PNG) ?" && iv.on === false && !iv.dis && /Sans :.*portrait tiré d'une déclinaison intime/i.test(d.contains), "PNG card, adult preset, portrait flagged nudity: left out by default, a box to keep it, the line says so");
   await p.screenshot({ path: path.join(SHOTS, "popup-png-fr-1440.png") });
   await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(800);

@@ -28,6 +28,8 @@ const args = process.argv.slice(2).filter(a => !a.startsWith("--"));
 const WRITE = process.argv.includes("--write-fixtures");
 const ROOT = path.resolve(args[0] || path.join(__dirname, "..", ".."));
 const WORK = path.resolve(args[1] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-assist-")));
+const OWN_WORK = !args[1];   // made here: removed when the run ends (it can weigh hundreds of MB); a folder given by the caller is kept
+process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
 const SHOTS = path.join(WORK, "shots"); fs.mkdirSync(SHOTS, { recursive: true });
 let ok = true;
 const check = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); ok = ok && !!c; };
@@ -120,6 +122,26 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await p.uncheck("#dlg [data-ai=remember]");
   await p.selectOption("#dlg [data-ai=provider]", "local");
   check(await p.evaluate(() => !!document.querySelector("#dlg [data-ai=baseUrl]") && /facultative/.test(document.querySelector("#dlg .akey").textContent) && COFAI.settings.load().key === ""), "local model: the base URL field, an optional key, and the OpenAI key does not follow (PA-03)");
+  await p.selectOption("#dlg [data-ai=provider]", "openai");
+  /* the provider list (Yann, 13 Nov. 18:04): OpenAI first, « Autre service en ligne », one label only; the OpenRouter hint */
+  check(await p.evaluate(() => JSON.stringify([...document.querySelectorAll("#dlg [data-ai=provider] option")].map(o => o.value)) === '["openai","gemini","anthropic","openrouter","custom","local","mock"]'
+    && document.querySelector("#dlg [data-ai=provider] option[value=openai]").textContent === "OpenAI ChatGPT"
+    && document.querySelector("#dlg [data-ai=provider] option[value=custom]").textContent === "Autre service en ligne (compatible OpenAI)"), "the provider list: OpenAI ChatGPT first, « Autre service en ligne (compatible OpenAI) » before the local model");
+  check(await p.evaluate(() => !document.querySelector("#dlg .aiset legend") && (document.querySelector("#dlg .aipanel").textContent.match(/Fournisseur/g) || []).length === 1), "one label « Fournisseur d'IA », not two");
+  await p.selectOption("#dlg [data-ai=provider]", "openrouter");
+  check(await p.evaluate(() => /Mistral, DeepSeek, Qwen, Llama/.test((document.querySelector("#dlg [data-aiprovhint=openrouter]") || {}).textContent || "")), "OpenRouter: the hint under the list (one key for Mistral, DeepSeek, Qwen, Llama…)");
+  await p.selectOption("#dlg [data-ai=provider]", "custom");
+  check(await p.evaluate(() => { const h = (document.querySelector("#dlg [data-aiprovhint=custom]") || {}).textContent || ""; return /proxy LiteLLM/.test(h) && !/Mistral|DeepSeek/.test(h) && !!document.querySelector("#dlg [data-ai=baseUrl]") && !!document.querySelector("#dlg [data-ai=key]") && COFAI.settings.load().key === "" && !document.querySelector("#dlg [data-ai=imageModel]"); }),
+    "custom: what it is for (no Mistral / DeepSeek named), an address and a key field, the OpenAI key does not follow, no image model");
+  await p.fill("#dlg [data-ai=baseUrl]", "http://gw.example.com/v1"); await p.press("#dlg [data-ai=baseUrl]", "Tab");
+  check(await p.evaluate(() => /https:\/\//.test((document.querySelector("#dlg [data-aiurlprob=http-url]") || {}).textContent || "") && /Modèle local/.test(document.querySelector("#dlg [data-aiurlprob]").textContent)), "custom: an http:// address of another computer is refused, « Modèle local » named");
+  await p.fill("#dlg [data-ai=baseUrl]", "https://a.example.com/v1/"); await p.press("#dlg [data-ai=baseUrl]", "Tab");
+  await p.fill("#dlg [data-ai=model]", "team-model"); await p.fill("#dlg [data-ai=key]", "ck-for-A-0123456789");
+  check(await p.evaluate(() => { const s = COFAI.settings.load(); return s.baseUrl === "https://a.example.com/v1" && s.key === "ck-for-A-0123456789" && !document.querySelector("#dlg [data-aiurlprob]"); }), "custom: the address saved tidy (no trailing slash), its own key");
+  await p.fill("#dlg [data-ai=baseUrl]", "https://b.example.net/v1"); await p.press("#dlg [data-ai=baseUrl]", "Tab");
+  check(await p.evaluate(() => COFAI.settings.load().key === "" && !!document.querySelector("#dlg [data-aikeydropped]") && document.querySelector("#dlg [data-ai=key]").value === ""), "custom: another address drops the key of the previous one, and the panel says so");
+  await p.fill("#dlg [data-ai=key]", "ck-for-B-0123456789");
+  check(await p.evaluate(() => COFAI.settings.load().key === "ck-for-B-0123456789" && !document.querySelector("#dlg [data-aikeydropped]")), "custom: the key typed again for the new address, the notice gone");
   await p.selectOption("#dlg [data-ai=provider]", "openai");
   check(await p.evaluate(() => COFAI.settings.load().key === "sk-test-assist-0123456789"), "back to OpenAI: its own key again");
   await panelClose(p);

@@ -7,6 +7,8 @@ const fs = require("fs"), path = require("path"), http = require("http"), { spaw
 const { chromium } = require("playwright");
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
 const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(require("os").tmpdir(), "cof-ux-")));
+const OWN_WORK = !process.argv[3];   // made here: removed when the run ends (it can weigh hundreds of MB); a folder given by the caller is kept
+process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
 fs.mkdirSync(WORK, { recursive: true });
 let ok = true;
 const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok = ok && !!cond; };
@@ -202,7 +204,7 @@ async function say(p, text) {
     const p = await page("/player/", "fr"); await openPlayer(p, path.join(ROOT, "viewer/samples/wren-calloway.cof"));
     await say(p, "Bonjour Wren, comment vas-tu ?");
     const why = await p.evaluate(() => [...document.querySelectorAll("#panel .why")].map(e => e.textContent).join(" | "));
-    check(/souvenirs ou nœuds personnels laissés de côté/.test(why) && /Réglages pour les inclure/.test(why), `UX-28: ${why}`);
+    check(/souvenirs ou nœuds personnels laissés de côté/.test(why) && /Paramétrage pour les inclure/.test(why), `UX-28: ${why}`);
     await p.click("#panel [data-open-settings]"); await p.waitForTimeout(200);
     check(await p.isVisible("#dlgSettings"), "UX-28: the link opens the settings");
     await p.context().close();

@@ -16,6 +16,8 @@ const fs = require("fs"), path = require("path"), http = require("http"), { spaw
 const { chromium } = require("playwright");
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
 const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(require("os").tmpdir(), "cof-welcome-")));
+const OWN_WORK = !process.argv[3];   // made here: removed when the run ends (it can weigh hundreds of MB); a folder given by the caller is kept
+process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
 const FX = path.join(ROOT, "tests", "fixtures", "platform-import");
 const SHOTS = path.join(WORK, "shots"); fs.mkdirSync(SHOTS, { recursive: true });
 let ok = true;
@@ -46,6 +48,13 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   const focusIn = p => p.evaluate(() => !!document.activeElement?.closest("#welcome"));
 
   const step = p => p.evaluate(() => document.querySelector("#welcome.on .wstep")?.dataset.wstep || "");
+  /* T4 (owner, 13 Nov. 19:12): no empty bordered bar at the top after the welcome screen — a `hidden` element is never shown (#importOrigin) */
+  const emptyTop = q => q.evaluate(() => { const io = document.getElementById("importOrigin"); const bad = [];
+    for (const el of document.querySelectorAll("body *")) { const r = el.getBoundingClientRect(); if (!r.height || !r.width || r.top > 260 || el.closest("#welcome,#dlg")) continue;
+      const cs = getComputedStyle(el); if (cs.visibility === "hidden" || !["DIV", "SECTION", "P", "ASIDE"].includes(el.tagName)) continue;
+      const bw = ["Top", "Right", "Bottom", "Left"].some(k => parseFloat(cs["border" + k + "Width"]) > 0 && cs["border" + k + "Style"] !== "none");
+      if (bw && !el.textContent.trim() && !el.querySelector("img,input,select,textarea,button,svg,canvas,video")) bad.push((el.id ? "#" + el.id : el.tagName.toLowerCase()) + "." + el.className); }
+    return { io: io.hidden ? io.getBoundingClientRect().height : -1, bad }; });
   const toCreate = async p => { await p.click("#welcome [data-wtype=character]"); await p.waitForSelector("#welcome .wstep[data-wstep=create]"); };
 
   /* 1. at opening: a screen, keyboard */
@@ -59,6 +68,8 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   check(Math.abs(geo.c - geo.a) <= 2 && Math.abs(geo.drop - geo.span) <= 3 && Math.abs(geo.top) <= 3, "« Un personnage » and « Un agent » the same size; the drop zone as tall as the two together (" + JSON.stringify(geo) + ")");
   check(await p.evaluate(() => { const a = document.querySelector("[data-wtype=agent]"); return a.classList.contains("later") && a.getAttribute("aria-disabled") === "true" && /bientôt/i.test(a.textContent) && /version 1\.3/.test(a.textContent); }), "« Un agent » greyed, « bientôt », says « version 1.3 »");
   await p.click("[data-wtype=agent]", { force: true }); check(await step(p) === "start" && /1\.3/.test(await p.textContent("#welcome .door.create .wsoon")), "« Un agent » does not go further: a note says 1.3");
+  check(await p.evaluate(() => { const soon = [...document.querySelectorAll("#welcome .door .wrows li.soon")]; const x = soon[0]; return soon.length === 1 && !!x && x.hasAttribute("data-wsoonimport") && /^Un export d'une plateforme d'IA/.test(x.querySelector(".t").textContent) && x.querySelector(".t small").textContent === "ChatGPT, Claude, Gemini…" && getComputedStyle(x.querySelector(".soonb")).textTransform === "uppercase" && /bientôt/i.test(x.querySelector(".soonb").textContent) && !x.querySelector("button") && !/Export ChatGPT|Export Claude|Export Gemini/.test(document.querySelector("#welcome").textContent); }),
+    "« Importer »: one greyed tile « Un export d'une plateforme d'IA » (sub-line « ChatGPT, Claude, Gemini… », « BIENTÔT »), no button, no three export tiles");
   let inside = true; for (let i = 0; i < 30; i++) { await p.keyboard.press("Tab"); inside = inside && await focusIn(p); }
   for (let i = 0; i < 8; i++) { await p.keyboard.press("Shift+Tab"); inside = inside && await focusIn(p); }
   check(inside, "Tab and Shift+Tab stay inside the screen");
@@ -86,6 +97,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   await p.keyboard.press("Escape");
   check(!(await on(p)) && await p.evaluate(() => MODE === "easy" && document.activeElement?.id === "e_name" && localStorage.getItem("cof-mode") === null && !document.querySelector("header").inert), "Escape on step 1: the form, Manuel in the preselected mode (Mode simple when none is stored), focus on the name");
   check(await p.evaluate(() => !document.getElementById("btnOpen") && !!document.getElementById("fileOpen")), "no « Ouvrir un .cof » button in the builder's header any more");
+  { const t4 = await emptyTop(p); check(t4.io === 0 && !t4.bad.length, "Mode simple after the welcome screen: #importOrigin hidden has zero height, no empty bordered box at the top " + JSON.stringify(t4)); }
   await p.click("#btnWelcome"); check(await on(p) && await step(p) === "start", "🏠 on an empty builder: the welcome screen at once");
   await toCreate(p);
   { const gap = await p.evaluate(() => { const l = document.getElementById("wcModeL"), g = l && l.nextElementSibling; return l && g ? Math.round(g.getBoundingClientRect().top - l.getBoundingClientRect().bottom) : -1; });
@@ -93,6 +105,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   await p.click("#welcome [data-wmode=advanced]"); await p.click("[data-wstart]"); await p.waitForTimeout(200);
   check(!(await on(p)) && await p.evaluate(() => MODE === "advanced" && localStorage.getItem("cof-mode") === "advanced"), "Manuel + Mode avancé + « Commencer »: the builder in Mode avancé, remembered");
   check(await p.evaluate(() => document.getElementById("btnMode").textContent) === "Mode simple", "header button reads « Mode simple » in advanced mode");
+  { const t4 = await emptyTop(p); check(t4.io === 0 && !t4.bad.length, "Mode avancé after the welcome screen: #importOrigin hidden has zero height, no empty bordered box at the top " + JSON.stringify(t4)); }
   /* header: order and stability */
   const order = await p.evaluate(() => [...document.querySelector("header").querySelectorAll("button,select")].filter(e => e.offsetParent !== null).map(e => e.id));
   check(order.join(",") === "btnGuide,btnMode,btnWelcome,langSel,btnTheme,btnAiSet", "header: Guide (left of the group), mode first of the right-hand group, 🏠, language, light / dark, ⚙ Paramétrage (" + order.join(",") + ")");
@@ -160,6 +173,9 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   for (const l of Object.keys(TITLE)) {
     p = await open({ lang: l });
     const t = await p.evaluate(() => document.getElementById("wcTitle").textContent);
+    const tile = await p.evaluate(() => { const x = document.querySelector("#welcome [data-wsoonimport]"); return x ? [x.querySelector(".t").firstChild.textContent, x.querySelector(".t small").textContent, x.querySelector(".soonb").textContent] : null; });
+    const TILE = { fr: "Un export d'une plateforme d'IA", en: "An AI platform export", de: "Ein Export einer KI-Plattform", es: "Una exportación de una plataforma de IA", zh: "AI 平台的导出文件", ja: "AI プラットフォームのエクスポート" };
+    check(!!tile && tile[0] === TILE[l] && /ChatGPT/.test(tile[1]) && tile[2].trim() && (l === "fr" || tile[2] !== "bientôt"), `${l}: the import tile « ${tile && tile.join(" / ")} »`);
     await toCreate(p);
     const mb = await p.evaluate(() => [document.getElementById("btnMode").textContent, [...document.querySelectorAll("#welcome [data-wmode]")].map(b => b.textContent)]);
     await p.keyboard.press("Escape"); await p.keyboard.press("Escape");

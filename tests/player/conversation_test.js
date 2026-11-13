@@ -24,6 +24,8 @@ const assert = require("assert");
 
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
 const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-player-conv-")));
+const OWN_WORK = !process.argv[3];   // made here: removed when the run ends (it can weigh hundreds of MB); a folder given by the caller is kept
+process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
 const SHOTS = process.argv[4] ? path.resolve(process.argv[4]) : null;
 fs.mkdirSync(WORK, { recursive: true }); if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 const CLI = path.join(ROOT, "cli");

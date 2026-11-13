@@ -135,6 +135,7 @@ body.immersive .msgs .mm{display:none}   /* Immersif: the memory images already 
 .dbox h3{margin:0 0 4px;font:700 19px var(--display);padding-right:34px}
 .dbox .x{position:absolute;top:12px;right:14px;width:30px;height:30px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-size:18px;line-height:1}
 .prov{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.provhint{margin:-6px 0 12px}#baseNote .bad,#suBaseNote .bad{color:var(--err)}
 .chip{border:1px solid var(--line);border-radius:999px;padding:5px 12px;background:var(--bg);font-size:13.5px;cursor:pointer}
 .chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .lock{display:flex;gap:8px;align-items:flex-start;margin:8px 0 12px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--ok) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--ok) 40%,var(--line));font-size:13px}
@@ -254,13 +255,14 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <h3 id="setT" data-t="settingsTitle">Settings</h3><p class="hint" style="margin:0 0 12px" data-t="settingsSub">None of this is written into the .cof file.</p>
   <span style="font-size:13px;font-weight:600;display:block;margin-bottom:4px" id="pvT" data-t="provider">Text provider</span>
   <div class="prov" role="group" aria-labelledby="pvT" id="provChips"></div>
+  <p class="hint provhint" id="provHint" hidden></p>
   <div class="g2">
     <div id="keyBox"><label class="l" for="setKey" data-t="key">API key</label><div class="keyrow"><input id="setKey" type="password" autocomplete="off" spellcheck="false"><button class="btn small" type="button" id="btnShowKey" data-t="show">Show</button></div><div class="hint" id="keyHelp"></div></div>
     <div><label class="l" for="setModel" data-t="model">Model</label><input id="setModel" type="text" spellcheck="false"><div class="hint" data-t="modelsNote">Model ids are defaults: check them with your provider.</div></div>
   </div>
   <div class="lock" id="lockBox"><span aria-hidden="true">🔒</span><span><span data-t="keyLock">The key stays in your browser, never in the file. Unticked, it is forgotten when the page closes.</span><label><input type="checkbox" id="setRemember"> <span data-t="remember">Remember on this device</span></label><span class="hint" id="rememberNote" style="display:block;margin-top:4px"></span></span></div>
   <div class="g2">
-    <div id="baseBox"><label class="l" for="setBase" data-t="baseUrl">Base URL (OpenAI-compatible)</label><input id="setBase" type="text" spellcheck="false" placeholder="http://localhost:11434/v1"></div>
+    <div id="baseBox"><label class="l" for="setBase" id="baseLbl">Base URL (OpenAI-compatible)</label><input id="setBase" type="text" spellcheck="false" autocomplete="off" placeholder="http://localhost:11434/v1"><div class="hint" id="baseNote" role="status" hidden></div></div>
     <div><label class="l" for="setImgModel" data-t="imageModel">Image model</label><input id="setImgModel" type="text" spellcheck="false"></div>
   </div>
   <div class="g2" style="margin-top:12px">
@@ -290,9 +292,10 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <p style="margin:6px 0 12px" data-t="setupText">…</p>
   <span style="font-size:13px;font-weight:600;display:block;margin-bottom:4px" id="suPvT" data-t="provider">Text provider</span>
   <div class="prov" role="group" aria-labelledby="suPvT" id="suChips"></div>
+  <p class="hint provhint" id="suProvHint" hidden></p>
   <div class="g2">
     <div id="suKeyBox"><label class="l" for="suKey" data-t="key">API key</label><input id="suKey" type="password" autocomplete="off" spellcheck="false"><div class="hint" id="suKeyHelp"></div></div>
-    <div><label class="l" for="suModel" data-t="model">Model</label><input id="suModel" type="text" spellcheck="false"><div class="hint" id="suBaseBox"><label class="l" for="suBase" style="margin-top:8px" data-t="baseUrl">Base URL</label><input id="suBase" type="text" spellcheck="false" placeholder="http://localhost:11434/v1"></div></div>
+    <div><label class="l" for="suModel" data-t="model">Model</label><input id="suModel" type="text" spellcheck="false"><div class="hint" id="suBaseBox"><label class="l" for="suBase" style="margin-top:8px" id="suBaseLbl">Base URL</label><input id="suBase" type="text" spellcheck="false" autocomplete="off" placeholder="http://localhost:11434/v1"><div class="hint" id="suBaseNote" role="status" hidden></div></div></div>
   </div>
   <label class="tog" id="suRememberRow"><input type="checkbox" id="suRemember"> <span data-t="remember">Remember on this device</span></label>
   <div class="testrow"><button class="btn" type="button" id="btnSuTest" data-t="setupTest">Test the connection</button><span class="hint" id="suState" role="status"></span></div>
