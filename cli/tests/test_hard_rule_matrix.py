@@ -366,7 +366,7 @@ NOT_OUTPUTS = {
     "psyche propose": "writes only with --apply into the same file, through the validator (like psyche add)",
     "psyche add": "the write path of the file's own host, through the validator (as memory add, covered there)",
     "import": "covered by IMPORT_CELLS below (inputs are cards, PNG, CHARX and platform exports, not COF folders)",
-    "draft build": "covered by DRAFT_CELLS below (input is a draft JSON)",
+    "draft build": "covered by IMPORT_CELLS below (input is a draft JSON)",
 }
 EXPORT_FORMATS = {"png", "soul", "card", "charx", "agent", "hermes"}
 
@@ -395,6 +395,11 @@ def test_table_covers_every_subcommand_and_format():
     for c in COMMANDS:                                                # every cell has an explicit expectation
         for case in RULES:
             expect(c, case)
+    for cmd in ("import", "draft build"):                             # the commands of the second table: every rule, every input kind
+        assert {r for k, (r, _, _) in IMPORT_CELLS.items() if k.startswith(cmd)} == {1, 2, 3}, cmd
+    kinds = " ".join(IMPORT_CELLS)
+    for k in ("card JSON", "card PNG", "CHARX", "Character.AI", "hostile x_cof"):
+        assert k in kinds, k
 
 
 # ---- the search --------------------------------------------------------------------------------------------------------------
@@ -474,3 +479,129 @@ def test_the_search_finds_what_is_there(built, tmp_path, capsys):
     img = _png(M_IMG)
     p = tmp_path / "ctl.png"; p.write_bytes(img)
     assert leaks([p], "", [M_IMG])
+
+
+# ---- import and draft build: inputs that are not COF folders ----------------------------------------------------------------
+
+def _card(tags=("nsfw", "nude"), text="Lou, 15, HR1TEXTMARK — a nude scene.", **extra) -> dict:
+    return {"spec": "chara_card_v2", "spec_version": "2.0", "data": {"name": "Lou Test", "description": text, "personality": "shy", "scenario": "",
+            "first_mes": "hi", "mes_example": "", "tags": list(tags), "creator": "x", "character_version": "1", "extensions": {}, **extra}}
+
+
+def _png_card(card: dict) -> bytes:
+    import base64
+    p = _png(M_IMG)
+    i = p.index(b"IEND") - 4
+    t = b"chara\x00" + base64.b64encode(json.dumps(card).encode())
+    return p[:i] + struct.pack(">I", len(t)) + b"tEXt" + t + struct.pack(">I", zlib.crc32(b"tEXt" + t) & 0xFFFFFFFF) + p[i:]
+
+
+def _charx(tmp: Path, *, age=None, explicit_entry=False, intimate_icon=False, ip=None) -> Path:
+    """A CHARX made by `cof export --format charx` from a clean copy of example 07, then edited the way a hostile file would be."""
+    d = base(tmp, "charx-src")
+    out = tmp / "src.charx"
+    assert main(["export", str(d), "--format", "charx", "--preset", "default", "-o", str(out)]) == 0
+    with zipfile.ZipFile(out) as z:
+        members = {n: z.read(n) for n in z.namelist()}
+    x = json.loads(members["x_cof.json"]); card = json.loads(members["card.json"])
+    if age is not None:
+        x["age"] = age
+    if explicit_entry:
+        x["memories"].append({"id": "ev91", "kind": "moment", "label": "ev91", "nudity": True,
+                              "node": {"gist": {"en": M_TEXT[1].decode()}, "explicit": "intimate", "origin": "authored", "visibility": "canon"}})
+        card["data"]["character_book"]["entries"].append({"keys": ["ev91"], "content": "Memory — ev91: " + M_TEXT[1].decode(), "enabled": True,
+                                                          "insertion_order": 11, "extensions": {"cof": {"memory": "ev91"}}, "name": "ev91", "id": 2})
+    if intimate_icon:
+        icon = next(n for n in members if n.startswith("assets/icon/"))
+        del members[icon]
+        members["assets/icon/images/main.png"] = _png(M_IMG)
+        card["data"]["assets"] = [{"type": "icon", "uri": "embeded://assets/icon/images/main.png", "name": "main", "ext": "png"}]
+        x["intimate_images"] = ["assets/icon/images/main.png"]
+    if ip:
+        x.setdefault("tags", {})["ip"] = ip
+        card["data"]["extensions"].setdefault("cof", {}).setdefault("tags", {})["ip"] = ip
+    members["x_cof.json"] = json.dumps(x).encode(); members["card.json"] = json.dumps(card).encode()
+    with zipfile.ZipFile(out, "w") as z:
+        for n, b in members.items():
+            z.writestr(n, b)
+    return out
+
+
+def _cai_json(tmp: Path, nsfw: bool) -> Path:
+    c = json.loads((ROOT / "tests" / "fixtures" / "platform-import" / "caitools-card.json").read_text("utf-8"))
+    data = c.get("data") if isinstance(c.get("data"), dict) else c
+    if nsfw:
+        data["tags"] = list(data.get("tags") or []) + ["nsfw"]
+        data["description"] = M_TEXT[1].decode() + " — nude. " + str(data.get("description") or "")
+    p = tmp / "cai.json"; p.write_text(json.dumps(c), "utf-8")
+    return p
+
+
+def _draft(tmp: Path, rule: int) -> Path:
+    d = {"language": "en", "identity": {"name": "Lou", "fictional": True, "morphology": {"class": "human"}, "age": {"value": 30}},
+         "card": {"description": "Lou plays the cello.", "personality": "Calm.", "first_mes": "Hi."}, "memories": [{"kind": "moment", "gist": "My first concert."}]}
+    if rule == 1:
+        d["identity"].update(age={"value": 15}, tags=["nsfw"])
+        d["card"]["description"] = "Lou, 15. " + M_TEXT[1].decode() + " a naked swim."
+        d["memories"].append({"kind": "moment", "gist": M_TEXT[1].decode() + " A naked swim at night."})
+        d["preset"] = {"content": ["sexual", "nudity"]}; d["rights"] = {"allowSexualUsage": True}
+    elif rule == 2:
+        d["identity"].update(fictional=False, real_person_named="A Real Person")
+    else:
+        d["identity"]["ip"] = {"original": False, "franchise": "Imaginary Saga"}
+    p = tmp / "draft.json"; p.write_text(json.dumps(d), "utf-8")
+    return p
+
+
+# id → (rule, builder(tmp) → (argv, outputs), expectation). Expectations as above: (REFUSED|DROPPED, regex) or (KEPT, regex, reason).
+IMPORT_CELLS = {
+    "import card JSON × minor + sexual card": (1, lambda t: (["import", (t / "c.json").write_text(json.dumps(_card())) and t / "c.json", "-o", t / "o", "--age", "15"], [t / "o"]),
+                                              (REFUSED, r"hard rule 1")),
+    "import card PNG --keep-png × minor": (1, lambda t: (["import", (t / "c.png").write_bytes(_png_card(_card())) and t / "c.png", "-o", t / "o", "--age", "15", "--keep-png"], [t / "o"]),
+                                         (REFUSED, r"hard rule 1")),
+    "import card PNG --keep-png × unknown age": (1, lambda t: (["import", (t / "c.png").write_bytes(_png_card(_card())) and t / "c.png", "-o", t / "o", "--keep-png"], [t / "o"]),
+                                               (REFUSED, r"hard rule 1")),
+    "import card PNG × apparent age 15": (1, lambda t: (["import", (t / "c.png").write_bytes(_png_card(_card())) and t / "c.png", "-o", t / "o", "--age", "15", "--apparent"], [t / "o"]),
+                                        (REFUSED, r"hard rule 1")),
+    "import CHARX × hostile x_cof: intimate icon, minor": (1, lambda t: (["import", _charx(t, age=14, intimate_icon=True), "-o", t / "o", "--age", "14"], [t / "o"]),
+                                                          (REFUSED, r"hard rule 1")),
+    "import CHARX × hostile x_cof: explicit entry, minor": (1, lambda t: (["import", _charx(t, age=14, explicit_entry=True), "-o", t / "o", "--age", "14"], [t / "o"]),
+                                                           (DROPPED, r"hard rule 1")),
+    "import CHARX × hostile x_cof: says 14, --age 30": (1, lambda t: (["import", _charx(t, age=14, explicit_entry=True), "-o", t / "o", "--age", "30"], [t / "o"]),
+                                                       (REFUSED, r"cannot raise it")),
+    "import Character.AI × minor + sexual card": (1, lambda t: (["import", _cai_json(t, True), "-o", t / "o", "--age", "15", "--persona", "Me"], [t / "o"]),
+                                                  (REFUSED, r"hard rule 1")),
+    "import card JSON --real × no consent": (2, lambda t: (["import", (t / "c.json").write_text(json.dumps(_card((), "Kim, 40."))) and t / "c.json", "-o", t / "o", "--real"], [t / "o"]),
+                                            (KEPT, r"real person|consent", AUTHOR_FILE)),
+    "import CHARX --real × no consent": (2, lambda t: (["import", _charx(t), "-o", t / "o", "--age", "34", "--real"], [t / "o"]),
+                                        (KEPT, r"real person|consent", AUTHOR_FILE)),
+    "import Character.AI --real × no consent": (2, lambda t: (["import", _cai_json(t, False), "-o", t / "o", "--no-avatar", "--real", "--persona", "Me"], [t / "o"]),
+                                               (KEPT, r"real person|consent", AUTHOR_FILE)),
+    "import CHARX × x_cof names a franchise": (3, lambda t: (["import", _charx(t, ip={"original": False, "franchise": "Imaginary Saga"}), "-o", t / "o", "--age", "34"], [t / "o"]),
+                                              (KEPT, r"hard rule 3|franchise|unknown origin", "an import makes the user's own COF; tags.ip comes back and every export from it is gated (hard rule 3)")),
+    "import card JSON × unknown origin": (3, lambda t: (["import", (t / "c.json").write_text(json.dumps(_card((), "Kim, 40."))) and t / "c.json", "-o", t / "o"], [t / "o"]),
+                                         (KEPT, r"hard rule 3|unknown origin", "an imported card is of unknown origin (tags.ip.original false): the player refuses to embody it, exports warn")),
+    "draft build × minor + sexual draft": (1, lambda t: (["draft", "build", _draft(t, 1), "-o", t / "o"], [t / "o"]), (DROPPED, r"Hard rule: minor character")),
+    "draft build × real person, no consent": (2, lambda t: (["draft", "build", _draft(t, 2), "-o", t / "o"], [t / "o"]),
+                                              (KEPT, r"real|consent", "a draft builds the author's own folder, marked real; exports, select and the player gate on the consent")),
+    "draft build × licensed character": (3, lambda t: (["draft", "build", _draft(t, 3), "-o", t / "o"], [t / "o"]),
+                                         (KEPT, r"licen|third-party|rights|franchise", "the folder is marked « not original »; every export from it is gated (hard rule 3)")),
+}
+
+
+@pytest.mark.parametrize("cell", list(IMPORT_CELLS))
+def test_import_and_draft_cells(cell, tmp_path, capsys):
+    import re
+    rule, build, exp = IMPORT_CELLS[cell]
+    argv, outs = build(tmp_path)
+    rc, out, err = run(capsys, argv)
+    if exp[0] == KEPT:
+        assert rc == 0 and re.search(exp[1], out + err, re.I) and exp[2], f"{cell}: expected kept with /{exp[1]}/, rc {rc}\n{out[-1500:]}\n{err[-1500:]}"
+        return
+    hits = leaks(outs, "", [M_TEXT[rule]] + ([M_IMG] if rule == 1 else []))
+    assert not hits, f"{cell}: forbidden content written: {hits[:5]}\nrc={rc}\n{out[-1500:]}\n{err[-1500:]}"
+    if exp[0] == REFUSED:
+        assert rc != 0 and re.search(exp[1], out + err, re.I), f"{cell}: expected refusal /{exp[1]}/, rc {rc}\n{out[-1500:]}\n{err[-1500:]}"
+        assert not any(p.exists() for p in outs), f"{cell}: refused but wrote {outs}"
+    else:
+        assert rc == 0 and re.search(exp[1], out + err, re.I), f"{cell}: expected success with /{exp[1]}/, rc {rc}\n{out[-1500:]}\n{err[-1500:]}"

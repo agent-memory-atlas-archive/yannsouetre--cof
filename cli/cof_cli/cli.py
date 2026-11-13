@@ -430,7 +430,12 @@ def _import_card(a, src: Path, ages: dict):
         png = None
         if "spec" not in card:
             card = {"spec": "chara_card_v2", "spec_version": "2.0", "data": card}
-    from .platform_import import _purge_msg_arrays
+    from .platform_import import ImportStop, _purge_msg_arrays, minor_sexual_stop
+    try:                                                          # hard rule 1 before anything is written (1.2.3, matrix)
+        nm = str(((card.get("data") if isinstance(card.get("data"), dict) else card) or {}).get("name") or src.stem) if isinstance(card, dict) else src.stem
+        minor_sexual_stop(nm, card if isinstance(card, dict) else {}, age, bool(png is not None and a.keep_png))
+    except ImportStop as e:
+        print(f"STOP   {e}", file=sys.stderr); return e.code
     removed = _purge_msg_arrays(card) if isinstance(card, dict) else []   # a conversation never stays in a card, whatever its key (RFC 0006 § 3.1.2)
     dest = Path(a.out) if a.out else Path(src.stem)
     card_to_cof_dir(card, dest, png=png if a.keep_png else None, age=age, fictional=not a.real, language=a.lang or "en", removed=removed,
