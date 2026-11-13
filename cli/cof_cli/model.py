@@ -326,6 +326,9 @@ HUMAN_FORM = {"human", "humanoid", "anthropomorphic-animal"}
 ADULT = 18
 
 
+from .agesignals import is_ageless_age  # noqa: E402  (the ageless-adult marker, 1.2.3)
+
+
 def _age_value(a) -> float | None:
     """Age in YEARS (every comparison is made in years: `unit: months` is divided by 12)."""
     if not (isinstance(a, dict) and isinstance(a.get("value"), (int, float)) and not isinstance(a.get("value"), bool)):
@@ -400,8 +403,16 @@ def preset_life_age(manifest: dict, pid: str | None, ignore: set[str] = frozense
     (through extends) when there is one, else the lowest age of the variants it shows — appearance, 3D, weights — never the ages its
     memory media and node images carry (a childhood photo does not end a life at 8). Only the 1.2 time rules (memories and psyche
     nodes after that age) use it; every safety rule keeps preset_age, which counts every image."""
-    x = _age_value(preset_age_override(manifest, pid))
+    ao = preset_age_override(manifest, pid)
+    if is_ageless_age(ao):              # « adult, no specific age » (1.2.3): a safety floor, never a « now » — only the variants' ages bound the life
+        return preset_variant_age(manifest, pid, ignore=set(ignore) | {"memories", "psyche"})
+    x = _age_value(ao)
     return x if x is not None else preset_age(manifest, pid, ignore=set(ignore) | {"memories", "psyche"})
+
+
+def preset_ageless(manifest: dict, pid: str | None) -> bool:
+    """Does the preset declare « adult, no specific age » (its age_override, through extends, carries the 1.2.3 marker)?"""
+    return is_ageless_age(preset_age_override(manifest, pid))
 
 
 def preset_age(manifest: dict, pid: str | None, ignore: set[str] = frozenset()) -> float | None:
