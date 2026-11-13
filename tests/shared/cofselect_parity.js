@@ -118,6 +118,15 @@ F.loader = (() => {
   return d;
 })();
 
+// CJK bigrams in lexical matching (§ 7 quater, review of 13 Nov.): Chinese and Japanese gists and contexts
+F.cjk = (() => {
+  const d = lightCopy("cjk");
+  editNode(d, "memories", "ev3", { gist: { zh: "我在里昂的工作室第一次遇见了火星人。", ja: "リヨンのアトリエで初めて火星人に会った。" } });
+  editNode(d, "memories", "ev4", { gist: { zh: "我梦见电子羊。", en: "I dreamt of electric sheep." } });
+  editNode(d, "psyche", "hab1", { gist: { ja: "いつも再生紙のノートを持ち歩く。" } });
+  return d;
+})();
+
 // ---- cases -------------------------------------------------------------------------------------------------------
 const cases = [];
 const add = (file, o) => cases.push(Object.assign({ file, preset: null, context: "", focus: [], now: null, budget: 12, unit: "items", temperature: 0, seed: null,
@@ -152,6 +161,8 @@ for (const o of [{}, { personal: true }, { keep_secrets: true }, { host_acts: fa
 }
 for (const f of ["realNoConsent", "realExpired", "realConsent", "realGranted", "realExpSpace", "realUnder18", "realGhost", "ghostRootFictional", "ghostUnresolved"]) add(f, { preset: "default", context: CONTEXT, budget: 10 });
 for (const personal of [false, true]) add("namedRealNoGranted", { preset: "default", context: CONTEXT, budget: 40, personal });
+for (const context of ["火星人在里昂吗？", "火星人", "火", "ノートとリヨン", "Lyon里昂 electric羊"]) add("cjk", { preset: "default", context, budget: 10 });
+for (const now of ["2020-13-45", "2026-02-30", -3, "2024-02-29"]) add("clara", { preset: "default", now, budget: 12 });
 add("cast", { budget: 1000, unit: "tokens" }); add("cast", { budget: 20, unit: "tokens" });
 for (const preset of ["default", "en-65"]) { add("loader", { preset, context: "grandmother house electric sheep wedding", budget: 40 }); add("loader", { preset, budget: 300, unit: "tokens" }); }
 for (const preset of ["default", "fr", "m1-default"]) for (const context of ["", "Martien Lyon", "souvenir"]) {

@@ -86,9 +86,23 @@
     const s = String(text == null ? "" : text).normalize("NFKD").replace(/\p{Mn}/gu, "").toLowerCase();
     return s.split(PY_WS).filter(Boolean).join(" ");
   }
+  /* Inside a run of letters and digits, the characters written without spaces (CJK) give every pair of adjacent CJK
+   * characters (bigrams, 2 code points; a lone one gives none); the other stretches are words of at least 3 code points
+   * (§ 7 quater, review of 13 Nov.: selection.tokens / is_cjk). */
+  const CJK_RANGES = [[0x3005, 0x3007], [0x3040, 0x30FF], [0x31F0, 0x31FF], [0x3400, 0x4DBF], [0x4E00, 0x9FFF], [0xF900, 0xFAFF], [0x20000, 0x3FFFF]];
+  const isCjk = ch => { const o = ch.codePointAt(0); return CJK_RANGES.some(([a, b]) => a <= o && o <= b); };
   function tokens(text) {
     const out = new Set();
-    for (const w of fold(text).match(/[\p{L}\p{N}]+/gu) || []) if (cp(w).length >= MIN_TOKEN_LEN && !STOPWORDS.has(w)) out.add(w);
+    const word = w => { if (cp(w).length >= MIN_TOKEN_LEN && !STOPWORDS.has(w)) out.add(w); };
+    for (const run of fold(text).match(/[\p{L}\p{N}]+/gu) || []) {
+      let cur = "", cjk = [];
+      for (const ch of [...cp(run), " "]) {
+        if (ch !== " " && isCjk(ch)) { if (cur) { word(cur); cur = ""; } cjk.push(ch); continue; }
+        if (cjk.length) { for (let i = 0; i + 1 < cjk.length; i++) out.add(cjk[i] + cjk[i + 1]); cjk = []; }
+        if (ch !== " ") cur += ch;
+      }
+      if (cur) word(cur);
+    }
     return out;
   }
   const labelValues = lab => (isObj(lab) ? Object.values(lab).filter(v => typeof v === "string").map(String) : []);
@@ -310,10 +324,13 @@
   // ---- time --------------------------------------------------------------------------------------------------------
   function parseNow(value) {
     if (value === null || value === undefined || value === "") return [null, null];
-    if (typeof value === "number") return [value, null];
+    if (typeof value === "number") {
+      if (!isFinite(value) || value < 0) throw new Error(`--now: ${value} is not a finite age`);
+      return [value, null];
+    }
     const s = String(value).trim();
     if (/^\d{1,3}(\.\d+)?$/.test(s)) return [parseFloat(s), null];
-    if (dateParts(s) !== null && cp(s).length >= 4) return [null, s];
+    if (dateParts(s) !== null && cp(s).length >= 4 && consentDate(s) === s) return [null, s];   // a real calendar date (CB-24)
     throw new Error(`--now: ${JSON.stringify(value)} is neither an age (29) nor a date (YYYY, YYYY-MM, YYYY-MM-DD)`);
   }
   function resolveNow(m, memNodes, pid, value) {
