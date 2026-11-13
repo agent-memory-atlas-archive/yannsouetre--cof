@@ -189,10 +189,11 @@ const server = http.createServer((q, r) => {
   await page.waitForSelector(".m.img img", { timeout: 15000 });
   assert.ok((await page.$eval(".m.img img", i => i.src)).startsWith("data:image/svg+xml;base64,"));
   ok("illustrate: an image in the conversation (mock provider), from the preset's reference images");
-  const [mdDl] = await Promise.all([page.waitForEvent("download"), page.click("#btnExport")]);
-  assert.ok(/^clara-mercier-conversation-\d{4}-\d{2}-\d{2}\.md$/.test(mdDl.suggestedFilename()));
-  const md = fs.readFileSync(await mdDl.path(), "utf-8"); assert.ok(md.startsWith("# Conversation with Clara Mercier") && md.includes("**You** — Do you still keep"));
-  ok("export as Markdown");
+  await page.click("#btnExport");
+  const [mdDl] = await Promise.all([page.waitForEvent("download"), page.click("#btnExpMd")]);
+  assert.ok(/^clara-mercier-\d{4}-\d{2}-\d{2}\.transcript\.md$/.test(mdDl.suggestedFilename()));
+  const md = fs.readFileSync(await mdDl.path(), "utf-8"); assert.ok(md.startsWith("---\ncof_transcript: 1\nsource: cof-player\n") && /\n## \d+ · You · [^\n]+\n> Do you still keep/.test(md));
+  ok("export: the COF transcript (RFC 0006 § 3.3), chosen in the export dialog");
   await shot(page, "player-desktop.png");
 
   // ---- 6. save what was lived ------------------------------------------------------------------------------------
@@ -205,7 +206,10 @@ const server = http.createServer((q, r) => {
   assert.ok(props.filter(p => p.rev).every(p => !p.on), "a revision is unticked until chosen");
   await shot(page, "player-lived-desktop.png");
   // decision C: before writing, what is added, the personal-data warning (the builder's wording), what is not written
-  { const sum = await page.textContent("#livedSum");
+  { const sumA = await page.textContent("#livedSum");     // part A (the conversation itself) is ticked by default: said first; tested in conversation_test.js
+    assert.ok(/Clara Mercier: the conversation \(\d+ messages\) as a memory in “Conversations in the COF player”/.test(sumA) && /Not written: the character's secrets/.test(sumA) && !/text of the conversation itself/.test(sumA), sumA);
+    await page.uncheck("#intAOn");                          // here, part B alone (the distilled memories), as before 13 Nov. (6)
+    const sum = await page.textContent("#livedSum");
     assert.ok(/Will be added to the preset Clara — young adult \(EN\): \d+ lived memory/.test(sum), sum);
     assert.ok(/personal memory\(ies\) and 0 personal psyche node\(s\) will be included \(a user's data\)/.test(sum) && /do not share it as is/.test(sum), sum);
     assert.ok(/Not written: the text of the conversation itself, the character's secrets/.test(sum), sum);
@@ -250,6 +254,9 @@ for n in new:
     assert set(node["gist"]) == {"en", "fr"}, ("the preset's language and the character's primary one", n, node["gist"])
     if n.startswith("elements/memories/"):
         vid = n.split("/")[2]; var = m["elements"]["memories"]["variants"][vid]
+        if var["kind"] == "period":                       # the player's period « Conversations in the COF player »: the distilled memories are part-of it
+            assert node["tags"][0] == "cof-player" and vid in m["presets"]["default"]["slots"]["memories"]; out["period"] = vid; continue
+        assert node["links"][0] == {"to": "memories/" + [k for k, x in m["elements"]["memories"]["variants"].items() if x["kind"] == "period" and k not in m0["elements"]["memories"]["variants"]][0], "type": "part-of"}
         assert var["kind"] == "moment" and var["memory"] == n and node["nature"] == ["experienced"] and len(node["when"]["date"]) == 10
         assert vid in m["presets"]["default"]["slots"]["memories"]
         assert node["felt_then"]["category"]["set"] == "everyday" and 0 <= node["salience"] <= 100
@@ -270,7 +277,7 @@ print(json.dumps(out))
   const c = spawnSync("python3", ["-c", CHECK, F.clara, OUT, path.join(ROOT, "cli")], { encoding: "utf-8" });
   assert.strictEqual(c.status, 0, c.stdout + c.stderr);
   const info = JSON.parse(c.stdout);
-  assert.ok(info.new.length === nTicked, JSON.stringify(info));
+  assert.ok(info.new.length === nTicked + 1 && info.period, JSON.stringify(info));
   ok(`untouched members byte-identical (${info.untouched}), new nodes ${info.new.join(", ")}, revision ${info.revision.join(" → ")} (old node untouched)`);
   await page.click("#dlgLived .x");
 

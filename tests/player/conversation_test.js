@@ -379,14 +379,13 @@ print(json.dumps([f, len(c.messages), c.character, c.dated, [m.is_user for m in 
     const v = await newPage({ url: BASE + "/viewer/", lang: SHOTS ? "fr" : null, scheme: SHOTS ? "dark" : "light", dsf: SHOTS ? 2 : 1 });
     await v.setInputFiles("#file", A2PathOr(A1)); await v.waitForTimeout(1500);
     assert.ok(await v.$eval("#btnPlayer", b => !!b.querySelector("svg circle") && !b.textContent.includes("▶")), "« Open in the player »: the silhouette with a speech bubble");
-    const shown = await v.evaluate(async () => {
-      tab = "memories"; memView = "list"; await render(); await new Promise(r => setTimeout(r, 600));
-      document.querySelectorAll("details").forEach(d => { if (/Conversation/.test(d.textContent)) d.open = true; }); await new Promise(r => setTimeout(r, 300));
-      const intro = [...document.querySelectorAll(".mtintro")].map(x => x.textContent);
-      const el = document.querySelector(".mtintro"); if (el) el.scrollIntoView({ block: "center" });
-      return intro;
+    const shown = await v.evaluate(async () => {    // the memories tab; a click on the conversation's bubble opens its card with the transcript
+      tab = "memories"; await render(); await new Promise(r => setTimeout(r, 800));
+      const el = [...document.querySelectorAll("[data-mem]")].find(e => /Conversation ·|Conversation ·/.test(e.textContent)); if (!el) return [];
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true })); await new Promise(r => setTimeout(r, 1200));
+      return [...document.querySelectorAll("#memPop .mtintro")].map(x => x.textContent);
     });
-    assert.ok(shown.some(x => /COF player/.test(x) && /messages/.test(x)), "the explorer reads the transcript and says where it comes from: " + JSON.stringify(shown));
+    assert.ok(shown.some(x => /(COF player|player COF)/.test(x) && /messages/.test(x)), "the explorer reads the transcript and says where it comes from: " + JSON.stringify(shown));
     await shot(v, "player3-explorer-fr-dark.png");
     ok("explorer: an integrated conversation shows like an imported chat (transcript preview, « + »), « Conversation in the COF player »; the player button has the silhouette icon");
     await v.context().close();
@@ -405,12 +404,12 @@ print(json.dumps([f, len(c.messages), c.character, c.dated, [m.is_user for m in 
     await pg.selectOption("#selMode", "transparent"); assert.strictEqual((await st()).folded, false);
     await pg.click("#btnFold"); { const s = await st(); assert.ok(s.mode === "custom" && s.sel === "custom", JSON.stringify(s)); }
     await pg.click("#btnSettings"); assert.strictEqual(await pg.inputValue("#setMode"), "custom");
-    await pg.selectOption("#setMemMedia", "off"); assert.strictEqual(await pg.inputValue("#setMode"), "custom");
+    await pg.selectOption("#setMemMedia", "inner"); assert.strictEqual(await pg.inputValue("#setMode"), "custom", "folded + inner with a model that reads no images: neither mode");
     await pg.selectOption("#setMode", "transparent"); assert.ok(await pg.inputValue("#setMemMedia") === "shown" && !(await st()).folded);
     await pg.click("#dlgSettings [data-close].btn");
     await pg.selectOption("#selMode", "immersive"); await pg.reload(); await pg.waitForTimeout(300);
     { const s = await st(); assert.ok(s.mode === "immersive" && s.folded, "remembered in this browser: " + JSON.stringify(s)); }
-    await pg.selectOption("#selMode", "transparent");
+    await open(pg, CLARA); await pg.selectOption("#selMode", "transparent");
     ok("mode: Transparent by default (panel open, memories in pictures shown); Immersive folds the panel and makes them inner — off, with the reason, when the model reads no images; one setting changed alone shows « Custom »; in the bar and in ⚙; remembered");
     if (SHOTS) {
       const s = await newPage({ lang: "fr", scheme: "dark", dsf: 2 }); await open(s, CLARA); await say(s, "Parle-moi du Martien.");
