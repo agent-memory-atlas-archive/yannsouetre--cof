@@ -129,6 +129,15 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await easyImage(page, "ember-face.png");
   let es = await easyState(page);
   check(es.n >= 1 && es.box && !es.on && es.label === "Adulte, sans âge précis", "Mode simple: the box sits in « Âge apparent sur les photos » (" + JSON.stringify(es) + ")");
+  await page.click("#e_build"); await page.waitForTimeout(300);
+  let eb = await page.evaluate(() => ({ log: document.getElementById("e_log").textContent, focus: document.activeElement && document.activeElement.id }));
+  check(eb.log === "Indiquez l'âge apparent sur les photos, ou cochez « Adulte, sans âge précis »." && eb.focus === "e_age", "Mode simple, a photo without an age: « Construire » says it plainly (no variant id) and puts the focus on the age field " + JSON.stringify(eb));
+  const adv = await page.evaluate(() => runChecks().filter(i => i.code === "age-missing").map(i => i.msg));
+  check(adv.length && adv.every(m => /doit déclarer un âge représenté/.test(m)), "Mode avancé keeps the precise message: " + adv[0]);
+  await page.evaluate(() => setLang("en")); await page.evaluate(() => setMode("easy")); await page.click("#e_build"); await page.waitForTimeout(200);
+  eb = await page.evaluate(() => document.getElementById("e_log").textContent);
+  check(eb === "Give the apparent age in the photos, or tick “Adult, no specific age”.", "Mode simple (en): " + eb);
+  await page.evaluate(() => { setLang("fr"); setMode("easy"); });
   dialogs.length = 0; await page.click("#e_ageless"); await page.waitForTimeout(300); es = await easyState(page);
   check(es.on && es.field.dis && es.field.v === "" && es.field.ph === "adulte (âge non précisé)" && es.ages.every(([a, b, l]) => a === 18 && b === "declared" && l) && !dialogs.length,
     "Mode simple, ticked: the photos' variants get the advanced mode's marker (18, declared, ageless); the field reads « adulte (âge non précisé) », never 18 (" + JSON.stringify(es) + ")");
