@@ -237,16 +237,14 @@
   const presetAgeless = (m, pid) => isAgelessAge(presetAgeOverride(m, pid));
   function presetLifeAge(m, pid) {
     const ao = presetAgeOverride(m, pid);
-    if (isAgelessAge(ao)) {                                                                 // a safety floor, never a « now »: only the variants' ages bound the life
-      const res = resolvedAll(m, pid), va = [];
-      for (const cat of AGE_CATEGORIES) {
-        if (cat === "memories" || cat === "psyche") continue;
-        for (const v of res[cat] || []) { if (AGELESS_KINDS.has(get(v, "kind"))) continue; const y = ageValue(get(v, "age")); if (y !== null) va.push(y); }
-      }
-      return va.length ? Math.min(...va) : null;
+    const x = isAgelessAge(ao) ? null : ageValue(ao);                                      // « adult, no specific age »: a safety floor, never a « now »
+    if (x !== null) return x;
+    const res = resolvedAll(m, pid), va = [];
+    for (const cat of AGE_CATEGORIES) {
+      if (cat === "memories" || cat === "psyche") continue;
+      for (const v of res[cat] || []) { if (AGELESS_KINDS.has(get(v, "kind")) || isAgelessAge(get(v, "age"))) continue; const y = ageValue(get(v, "age")); if (y !== null) va.push(y); }
     }
-    const x = ageValue(ao);
-    return x !== null ? x : presetAge(m, pid, ["memories", "psyche"]);
+    return va.length ? Math.min(...va) : null;
   }
 
   // ---- memories.py helpers ------------------------------------------------------------------------------------------

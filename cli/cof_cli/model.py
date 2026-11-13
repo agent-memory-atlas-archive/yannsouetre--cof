@@ -404,10 +404,13 @@ def preset_life_age(manifest: dict, pid: str | None, ignore: set[str] = frozense
     memory media and node images carry (a childhood photo does not end a life at 8). Only the 1.2 time rules (memories and psyche
     nodes after that age) use it; every safety rule keeps preset_age, which counts every image."""
     ao = preset_age_override(manifest, pid)
-    if is_ageless_age(ao):              # « adult, no specific age » (1.2.3): a safety floor, never a « now » — only the variants' ages bound the life
-        return preset_variant_age(manifest, pid, ignore=set(ignore) | {"memories", "psyche"})
-    x = _age_value(ao)
-    return x if x is not None else preset_age(manifest, pid, ignore=set(ignore) | {"memories", "psyche"})
+    x = None if is_ageless_age(ao) else _age_value(ao)   # « adult, no specific age » (1.2.3): a safety floor, never a « now »
+    if x is not None:
+        return x
+    res = resolved_all(manifest, pid)
+    va = [y for cat in AGE_CATEGORIES - set(ignore) - {"memories", "psyche"} for v in res.get(cat, [])
+          if v.get("kind") not in AGELESS_KINDS and not is_ageless_age(v.get("age")) for y in [_age_value(v.get("age"))] if y is not None]
+    return min(va) if va else None
 
 
 def preset_ageless(manifest: dict, pid: str | None) -> bool:

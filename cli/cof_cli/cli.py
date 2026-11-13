@@ -17,7 +17,7 @@ from .container import make_thumbnail, refresh_asset_index, ContainerError, pack
 from .convert import card_to_cof_dir, export_soul, read_card_from_png, write_card_to_png
 from .migrate import migrate_any
 from .ops import extract_preset, merge_dirs, extract_tag
-from .model import asset_index, default_preset_id, first, preset_age, resolved
+from .model import asset_index, default_preset_id, first, preset_age, preset_ageless, resolved
 from .validate import Report, validate_cof, validate_dir
 
 
@@ -195,6 +195,7 @@ def cmd_info(a):
     m = read_manifest(a.cof)
     c = m.get("completeness") or compute_completeness(m)
     print(json.dumps({"name": m.get("name"), "id": m.get("id"), "cof": m.get("cof"), "age": {p: preset_age(m, p) for p in (m.get("presets") or {})},
+                      **({"age_label": lab} if (lab := {p: "adult (age not stated)" for p in (m.get("presets") or {}) if preset_age(m, p) == 18 and preset_ageless(m, p)}) else {}),
                       "fictional": m.get("fictional"), "size_class": m.get("size_class"), "thumbnail": m.get("thumbnail"),
                       "completeness": c["file"] if isinstance(c, dict) and "file" in c else c, "coverage": m.get("coverage"),
                       "presets": {k: {kk: vv for kk, vv in {"label": v.get("label"), "identity": v.get("identity"), "extends": v.get("extends"), "slots": v.get("slots"),
@@ -251,6 +252,10 @@ def cmd_import(a):
         ages = PI.parse_age(a.age)
     except ValueError as e:
         print(f"ERROR  {e}", file=sys.stderr); return 2
+    if getattr(a, "adult", False):
+        if a.age or a.apparent:
+            print("ERROR  --adult replaces --age (and --apparent): give one or the other", file=sys.stderr); return 2
+        ages = {"": 18}
     if getattr(a, "public_figure", False) and not a.real:
         print("ERROR  --public-figure qualifies a real person: give --real too", file=sys.stderr); return 2
     if a.inspect:
@@ -276,6 +281,9 @@ def cmd_import(a):
                 print(f"NOTE   {what}: {n}", file=sys.stderr)
             print("nothing imported: no character and no conversation recognised", file=sys.stderr)
             return 1
+        if len(groups) > 1 and "" in ages and getattr(a, "adult", False):
+            print("ERROR  several characters found (" + ", ".join(c.name or "?" for c, _ in groups) + "): --adult applies to one character — import them one by one", file=sys.stderr)
+            return 2
         if len(groups) > 1 and "" in ages:
             print("ERROR  several characters found (" + ", ".join(c.name or "?" for c, _ in groups) + "): give each age as --age \"NAME=N\"", file=sys.stderr)
             return 2
@@ -306,6 +314,11 @@ def cmd_import(a):
         print(f"ERROR  {e} — nothing written", file=sys.stderr)
         return 1
     worst, out_json = 0, []
+    for d in dests:
+        if (why := _declare_ageless(a, d)):
+            for d2 in dests:
+                shutil.rmtree(d2, ignore_errors=True)
+            print(f"STOP   {why}", file=sys.stderr); return 2
     for d in dests:
         _declare_public(a, d)
         r = Report()
@@ -376,6 +389,38 @@ def _person_check(a) -> str | None:
             "(scope conversational-persona); a public figure: `cof rights person --public`")
 
 
+def _declare_ageless(a, d: Path, existed: bool = False) -> str | None:
+    """`cof import --adult`: the folder was written with age 18 declared; mark it « adult, no specific age » (the 1.2.3 tooling
+    convention) — or, on a minor signal (an age under 18 the folder shows, the best-effort text detector), remove the folder
+    and return why (the caller stops)."""
+    if not getattr(a, "adult", False):
+        return None
+    from .agesignals import AGELESS_KEY
+    from .ops import ageless_refusal
+    mp = d / "manifest.json"
+    m = json.loads(mp.read_text("utf-8"))
+    decl = lambda x: isinstance(x, dict) and x.get("value") == 18 and x.get("unit", "years") == "years" and x.get("basis", "declared") == "declared"
+    why = None
+    for pid, p in (m.get("presets") or {}).items():
+        if isinstance(p, dict) and decl(p.get("age_override")):
+            why = why or ageless_refusal(d, m, pid)
+    if why is None:
+        why = ageless_refusal(d, m, default_preset_id(m)) if default_preset_id(m) else None
+    if why:
+        if not existed:
+            shutil.rmtree(d, ignore_errors=True)
+        return f"« adult, no specific age » refused: {why}. Nothing kept."
+    for p in (m.get("presets") or {}).values():
+        if isinstance(p, dict) and decl(p.get("age_override")):
+            p["age_override"][AGELESS_KEY] = True
+    for e in (m.get("elements") or {}).values():
+        for v in ((e or {}).get("variants") or {}).values():
+            if isinstance(v, dict) and decl(v.get("age")):
+                v["age"][AGELESS_KEY] = True
+    mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    return None
+
+
 def _declare_public(a, d: Path) -> None:
     if not getattr(a, "public_figure", False):
         return
@@ -409,6 +454,7 @@ def _import_charx(a, src: Path, ages: dict):
         print("ERROR  one character: give --age N", file=sys.stderr); return 2
     age = next(iter(ages.values()), None)
     dest = Path(a.out) if a.out else Path(PI.folder_name(src.stem))
+    existed = dest.exists()
     try:
         res = import_charx(src, dest, age=age, basis="apparent" if a.apparent else "declared", no_avatar=a.no_avatar, real=a.real, lang=a.lang,
                            original=a.original)
@@ -416,6 +462,8 @@ def _import_charx(a, src: Path, ages: dict):
         print(f"STOP   {e}", file=sys.stderr); return e.code
     except CharxError as e:
         print(f"ERROR  {e} — nothing written", file=sys.stderr); return 1
+    if (why := _declare_ageless(a, dest, existed)):
+        print(f"STOP   {why}", file=sys.stderr); return 2
     _declare_public(a, dest)
     r = Report()
     manifest = validate_dir(dest, r, recompute=True)
@@ -476,10 +524,22 @@ def _import_card(a, src: Path, ages: dict):
         minor_sexual_stop(nm, card if isinstance(card, dict) else {}, age, bool(png is not None and a.keep_png))
     except ImportStop as e:
         print(f"STOP   {e}", file=sys.stderr); return e.code
+    if getattr(a, "adult", False) and isinstance(card, dict):     # « adult, no specific age »: refused on a minor signal, before anything is written
+        from .agesignals import card_texts, signal_line, texts_signals
+        d_ = card.get("data") if isinstance(card.get("data"), dict) else card
+        st = ((d_.get("extensions") or {}).get("cof") or {}).get("age") if isinstance(d_.get("extensions"), dict) and isinstance((d_.get("extensions") or {}).get("cof"), dict) else None
+        sig = texts_signals(card_texts(card))
+        if isinstance(st, (int, float)) and not isinstance(st, bool) and st < 18:
+            print(f"STOP   « adult, no specific age » refused: the card states an age of {st:g} (data.extensions.cof.age) — an explicit age is required. Nothing written.", file=sys.stderr); return 2
+        if sig:
+            print(f"STOP   « adult, no specific age » refused: the card's text suggests a minor ({signal_line(sig)}; best-effort detection, you remain responsible) — "
+                  "an explicit age is required (--age N). Nothing written.", file=sys.stderr); return 2
     removed = _purge_msg_arrays(card) if isinstance(card, dict) else []   # a conversation never stays in a card, whatever its key (RFC 0006 § 3.1.2)
     dest = Path(a.out) if a.out else Path(src.stem)
     card_to_cof_dir(card, dest, png=png if a.keep_png else None, age=age, fictional=not a.real, language=a.lang or "en", removed=removed,
                     original=a.original)
+    if (why := _declare_ageless(a, dest, True)):
+        print(f"STOP   {why}", file=sys.stderr); return 2
     _declare_public(a, dest)
     rep = Report()
     mf = validate_dir(dest, rep, recompute=True)
@@ -904,6 +964,28 @@ def cmd_rights_person(a):
     return rc
 
 
+def cmd_age(a):
+    """`cof age --adult | --remove`: declare « adult, no specific age » on presets (decision A of 13 Nov. 2026) — the 1.2.3 tooling
+    convention of docs/IMPLEMENTING.md « Ageless adult »: age_override 18, basis declared, with the marker `ageless_adult: true`.
+    It lifts only the « unknown age » brake; refused on any minor signal (an age under 18, the best-effort text detector)."""
+    from .model import default_preset_id
+    from .ops import set_ageless
+    said: list[str] = []
+
+    def run(work):
+        mp = work / "manifest.json"
+        m = json.loads(mp.read_text("utf-8"))
+        pids = a.preset or [default_preset_id(m)]
+        said.extend(set_ageless(work, m, [p for p in pids if p], a.adult, force_replace=a.replace))
+        mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+        return "; ".join(said)
+    rc = _add_node(a, "Declaration", run, verb="")
+    if rc == 0 and a.adult:
+        print("NOTE   « adult, no specific age » is your declaration: 1.2 readers see age 18; the 1.2.3 tools show « adult (age not stated) ». "
+              "It never overrides a lower age (a variant, an image's apparent age): the lowest wins. The minor-signal check is best-effort; you remain responsible.")
+    return rc
+
+
 def cmd_memory_unlist(a):
     """`cof memory unlist`: the fix `cof validate` names for a lived memory listed by a young preset (1.2.3)."""
     from .ops import _drop_memory_variants, unlist_lived_from_young, unlist_memory
@@ -1287,6 +1369,13 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--fictional", action="store_true"); g.add_argument("--private", action="store_true"); g.add_argument("--public", action="store_true")
     rp.add_argument("--identity", help="the character, in a file with several"); rp.add_argument("-o", "--out", help="output .cof (default: in place)")
     rp.set_defaults(fn=cmd_rights_person)
+    s = sub.add_parser("age", help="« adult, no specific age » (1.2.3): --adult declares it on the default preset (or --preset ID, repeatable), --remove takes it away; refused when a minor signal exists (an age under 18, the card's text)")
+    s.add_argument("src", help=".cof file or character folder"); g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument("--adult", action="store_true", help="declare « adult, no specific age » (written as age_override 18, basis declared, ageless_adult: true)")
+    g.add_argument("--remove", action="store_true", help="remove the declaration (the age becomes unknown again)")
+    s.add_argument("--preset", action="append", help="the preset (repeatable; default: the default preset)")
+    s.add_argument("--replace", action="store_true", help="with --adult: replace a stated age of 18 or more")
+    s.add_argument("-o", "--out", help="output .cof (default: in place)"); s.set_defaults(fn=cmd_age)
     s = sub.add_parser("psyche", help="psyche (RFC 0004): `psyche add` appends a lived node (the write path of COF.md); `psyche propose` turns a personality into candidate nodes to review; `psyche text` renders the nodes as text")
     ps_ = s.add_subparsers(dest="pcmd", required=True)
     pa = ps_.add_parser("add", help="append one psyche node"); pa.add_argument("src", help=".cof file or character folder")
@@ -1361,6 +1450,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("-o", "--out", help="output folder (a parent folder when several characters are found)")
     s.add_argument("--age", action="append", metavar="N|NAME=N", help="the character's age (years) — required to keep an avatar; NAME=N for one of several characters")
     s.add_argument("--apparent", action="store_true", help="the --age given is an apparent age (basis apparent), not a declared one")
+    s.add_argument("--adult", action="store_true", help="« adult, no specific age » (1.2.3) instead of --age: lifts the unknown-age brake (the avatar is kept) — refused when the card states an age under 18 or its text suggests a minor (best-effort)")
     s.add_argument("--no-avatar", action="store_true", help="import without the avatar (when no age can be given)")
     s.add_argument("--real", action="store_true", help="character based on a real person — non-public by default: consent required to play or export it")
     s.add_argument("--public-figure", action="store_true", help="with --real: a real PUBLIC person, declared by you (not verifiable; you are responsible): played and exported without consent, with a warning")

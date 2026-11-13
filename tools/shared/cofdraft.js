@@ -25,6 +25,9 @@
   const G = typeof globalThis !== "undefined" ? globalThis : {};
   const VERSION = "0.1";
   const ADULT = 18;
+  /* the ageless-adult helpers (tools/shared/cofage.js): a page inlines it before this file; Node requires it */
+  const AGE = typeof COFAGE !== "undefined" ? COFAGE : (typeof require === "function" ? (() => { try { return require("./cofage.js"); } catch (e) { return null; } })() : null);
+  const ADULT_WORDS = ["adult", "adulte", "erwachsen", "adulto", "adulta", "成人", "成年"];   /* identity.age as a word: « adult, no specific age » */
   const MORPH = ["human", "humanoid", "anthropomorphic-animal", "quadruped", "avian", "aquatic", "mechanical", "amorphous", "other"];
   const HUMAN_FORM = new Set(["human", "humanoid", "anthropomorphic-animal"]);
   const GENDERS = ["female", "male", "nonbinary", "other", "unspecified"];
@@ -75,6 +78,7 @@
     contraSides: { fr: "Contradiction « {v} » laissée de côté : elle doit relier exactement deux nœuds par « conflicts ».", en: "Contradiction “{v}” left out: it must link exactly two nodes with “conflicts”.", de: "Widerspruch „{v}“ ausgelassen: er muss genau zwei Knoten mit „conflicts“ verbinden.", es: "Contradicción «{v}» omitida: debe enlazar exactamente dos nodos con «conflicts».", zh: "已略去矛盾“{v}”：它必须用“conflicts”恰好连接两个节点。", ja: "矛盾「{v}」を除外しました：「conflicts」でちょうど2つのノードをつなぐ必要があります。" },
     adultContent: { fr: "Contenu adulte signalé ({v}) : permis pour un personnage adulte, à vous de le garder ou non.", en: "Adult content flagged ({v}): allowed for an adult character; keep it or not, your call.", de: "Erwachseneninhalt markiert ({v}): für eine erwachsene Figur erlaubt; Ihre Entscheidung.", es: "Contenido adulto señalado ({v}): permitido para un personaje adulto; usted decide.", zh: "已标记成人内容（{v}）：成年角色允许；是否保留由您决定。", ja: "成人向けの内容を記録（{v}）：成人キャラクターには許可されます。残すかはお任せします。" },
     tagsDropped: { fr: "{n} étiquette(s) non gardée(s) ({ex}) : une étiquette COF s'écrit en lettres latines minuscules, chiffres et tirets (a-z, 0-9, -) — ajoutez-en une transcription si vous y tenez.", en: "{n} tag(s) not kept ({ex}): a COF tag is written in lowercase Latin letters, digits and hyphens (a-z, 0-9, -) — add a transliteration if you want it.", de: "{n} Tag(s) nicht übernommen ({ex}): ein COF-Tag besteht aus lateinischen Kleinbuchstaben, Ziffern und Bindestrichen (a-z, 0-9, -) — fügen Sie bei Bedarf eine Umschrift hinzu.", es: "{n} etiqueta(s) no conservada(s) ({ex}): una etiqueta COF se escribe con letras latinas minúsculas, cifras y guiones (a-z, 0-9, -) — añade una transliteración si la quieres.", zh: "{n} 个标签未保留（{ex}）：COF 标签只能使用小写拉丁字母、数字和连字符（a-z、0-9、-）——如需保留，请添加拉丁转写。", ja: "{n} 件のタグを保持しませんでした（{ex}）：COF のタグは小文字のラテン文字・数字・ハイフン（a-z、0-9、-）で書きます — 残したい場合はローマ字表記を追加してください。" },
+    ageAdultRefused: { fr: "« Adulte, sans âge précis » refusé : indice de minorité ({v} ; détection au mieux, l'auteur reste responsable) — l'âge reste inconnu, indiquez-le explicitement.", en: "« Adult, no specific age » refused: a minor signal ({v}; best-effort detection, the author is responsible) — the age stays unknown, give it explicitly.", de: "« Erwachsen, ohne genaues Alter » abgelehnt: Hinweis auf Minderjährigkeit ({v}; bestmögliche Erkennung, der Autor bleibt verantwortlich) — das Alter bleibt unbekannt, geben Sie es ausdrücklich an.", es: "« Adulto, sin edad precisa » rechazado: indicio de minoría de edad ({v}; detección aproximada, el autor es responsable) — la edad sigue desconocida, indíquela explícitamente.", zh: "「成年，无具体年龄」被拒绝：存在未成年迹象（{v}；尽力检测，作者负责）——年龄仍为未知，请明确填写。", ja: "「成人・年齢指定なし」は拒否されました：未成年の兆候があります（{v}。ベストエフォートの検出で、責任は作者にあります）— 年齢は不明のままです。明示的に入力してください。" },
     ageUnreadable: { fr: "Âge illisible « {v} » : il compte comme inconnu (un nombre est attendu, p. ex. 34).", en: "Unreadable age “{v}”: it counts as unknown (a number is expected, e.g. 34).", de: "Unlesbares Alter „{v}“: es gilt als unbekannt (erwartet wird eine Zahl, z. B. 34).", es: "Edad ilegible «{v}»: cuenta como desconocida (se espera un número, p. ej. 34).", zh: "无法识别的年龄“{v}”：按未知处理（应为数字，例如 34）。", ja: "読めない年齢「{v}」：不明として扱います（数字が必要です。例：34）。" },
     cap: { fr: "{path} : {n} élément(s) au-delà de {max} laissé(s) de côté.", en: "{path}: {n} item(s) beyond {max} left out.", de: "{path}: {n} Element(e) über {max} hinaus ausgelassen.", es: "{path}: {n} elemento(s) más allá de {max} omitido(s).", zh: "{path}：超出 {max} 的 {n} 个条目已略去。", ja: "{path}：{max} を超える {n} 件を除外しました。" },
     rightsIgnored: { fr: "Droits proposés par le brouillon ignorés : ils partent des valeurs les plus restrictives ; c'est à l'auteur de les régler (étape Droits).", en: "Rights proposed by the draft ignored: they start from the most restrictive values; the author sets them (Rights step).", de: "Vom Entwurf vorgeschlagene Rechte ignoriert: sie beginnen mit den restriktivsten Werten; der Autor legt sie fest (Schritt Rechte).", es: "Derechos propuestos por el borrador ignorados: parten de los valores más restrictivos; los fija el autor (paso Derechos).", zh: "已忽略草稿提出的权利：从最严格的默认值开始，由作者设置（“权利”步骤）。", ja: "下書きが提案した権利は無視しました。最も制限的な値から始まり、作者が設定します（「権利」ステップ）。" },
@@ -249,8 +253,9 @@
     for (const k of ["given_name", "family_name", "nickname"]) { const v = str(I0[k], 80); if (v) I[k] = v; }
     if (GENDERS.includes(I0.gender)) I.gender = I0.gender;
     let ageUnread = false;   /* an age was written but cannot be read: unknown, whatever the apparent age says (RG BC-02) */
-    { const raw = isObj(I0.age) ? I0.age.value : I0.age, a = num(raw);
-      if (a !== null && a >= 0) I.age = { value: Math.round(a * 10) / 10, basis: pick(isObj(I0.age) ? I0.age.basis : "", ["canonical", "apparent"], HUMAN_FORM.has(I.morphology.class) ? "canonical" : "apparent") };
+    { const raw = isObj(I0.age) ? I0.age.value : I0.age, adultDecl = typeof raw === "string" && ADULT_WORDS.includes(raw.trim().toLowerCase()), a = adultDecl ? null : num(raw);
+      if (adultDecl) I.age = { value: 18, basis: "canonical", adult: true };   /* « adult, no specific age » (1.2.3, decision A of 13 Nov.) */
+      else if (a !== null && a >= 0) I.age = { value: Math.round(a * 10) / 10, basis: pick(isObj(I0.age) ? I0.age.basis : "", ["canonical", "apparent"], HUMAN_FORM.has(I.morphology.class) ? "canonical" : "apparent") };
       else if (raw !== undefined && raw !== null && raw !== "") { N("ageUnreadable", { v: shown(raw, 40) }); ageUnread = true; } }
     { const raw = isObj(I0.apparent_age) ? I0.apparent_age.value : I0.apparent_age, a = num(raw);   /* BC-03: how old the character looks (the images' age) */
       if (a !== null && a >= 0) I.apparent_age = Math.round(a * 10) / 10;
@@ -366,6 +371,12 @@
     if (!I.ip.original) { d.rights.avatarPermission = "onlyAuthor"; N("licensed", { v: I.ip.franchise || I.ip.based_on || "?" }, true); }
     /* ---- hard rule 1: a minor (declared — the lower of the canonical and apparent ages —, or chosen as audience) */
     /* every string of the draft but the tool's own record and the content flags (counted apart), with what reads as sexual in it */
+    if (isObj(I.age) && I.age.adult) {                     /* the declaration lifts only the unknown-age brake: refused on a minor signal */
+      const sig = AGE ? AGE.textsSignals(textsOf(Object.assign({}, d, { generated: undefined }), "", []).map(x => x[1])) : [];
+      const ap = I.apparent_age;
+      const why = typeof ap === "number" && ap < 18 ? "apparent_age " + ap : audience === "minor" ? "audience « minor »" : sig.length ? AGE.signalLine(sig) : null;
+      if (why) { N("ageAdultRefused", { v: why }, true); delete I.age; }
+    }
     const scan = () => textsOf(Object.assign({}, d, { generated: undefined, preset: Object.assign({}, d.preset, { content: undefined }) }), "", [])
       .map(([p, t]) => [p, sexualHits(/(^|\.)tags\[\d+\]$/.test(p) ? t.replace(/-/g, " ") : t)]).filter(x => x[1].length);
     if (isMinor(d, audience)) {
@@ -554,7 +565,7 @@
     const now = opts.now || new Date().toISOString().replace(/\.\d+Z$/, "Z");
     const files = new Map();
     const elements = {}, assets = [], slots = {};
-    const age = I.age ? { value: I.age.value, unit: "years", basis: I.age.basis || "canonical" } : null;
+    const age = I.age ? (I.age.adult ? { value: 18, unit: "years", basis: "declared", ageless_adult: true } : { value: I.age.value, unit: "years", basis: I.age.basis || "canonical" }) : null;
     /* the images' age: only an apparent age the draft states (identity.apparent_age, or an age of basis « apparent ») — never the
        canonical age (a 900-year-old who looks fourteen); none stated → left empty, the builder's checks ask for it (BC-03) */
     const shown = typeof I.apparent_age === "number" ? I.apparent_age : I.age && I.age.basis === "apparent" ? I.age.value : null;

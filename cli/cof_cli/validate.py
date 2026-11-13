@@ -1197,7 +1197,14 @@ def _age_rules(manifest: dict, pid: str | None, res: dict, perms_all: dict, rep:
     # a declared age above the age the variants show: the declared age bounds the life (memories, psyche), the safety rules keep the lowest
     if pid:
         da, va = _age_value(preset_age_override(manifest, pid)), preset_variant_age(manifest, pid, ignore={"memories"})
-        if da is not None and va is not None and da > va:
+        ao = p.get("age_override") if isinstance(p.get("age_override"), dict) else None
+        from .agesignals import AGELESS_KEY, is_ageless_age
+        if ao is not None and AGELESS_KEY in ao and not is_ageless_age(ao):
+            rep.warnings.append(f"{label}: age_override.{AGELESS_KEY} is ignored — « adult, no specific age » is the boolean true on "
+                                "{\"value\": 18, \"unit\": \"years\", \"basis\": \"declared\"} (docs/IMPLEMENTING.md, 1.2.3 tooling convention); the age reads as its number")
+        if is_ageless_age(ao) and va is not None and va < ADULT:
+            rep.warnings.append(f"{label}: declared « adult, no specific age » but its variants show {va:g}: the lowest age wins — this preset is a minor (hard rule 1)")
+        elif da is not None and va is not None and da > va:
             rep.warnings.append(f"{label}: declares age {da:g} but its variants show {va:g} (coherence)")
     for cat in AGE_CATEGORIES:
         for v in res.get(cat, []):

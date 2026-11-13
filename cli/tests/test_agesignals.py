@@ -37,6 +37,8 @@ CASES = [
     ("She is just a child.", [], True),
     ("Elle est encore une enfant", [], True),
     # nothing (adults, durations, heights, the past)
+    ("Lou, 15, a quiet student.", [15], False),
+    ("Paris, 15 rue de Rivoli — her flat", [], False),
     ("Clara, 34 ans, photographe", [], False),
     ("A 25 years old woman", [], False),
     ("I am 30 years old", [], False),

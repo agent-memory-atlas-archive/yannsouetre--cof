@@ -47,6 +47,7 @@ const COFAGE = (() => {
     String.raw`‹(#N_ES)\s*anos\s+de\s+edad›`,
     String.raw`(#K)\s*(?:歳|才|岁|周岁)`,
     String.raw`(?:年齢|年龄)\s*:?\s*([0-9]{1,3})(?![0-9])`,
+    String.raw`^\s*#L(?:#L|[' .-]){0,30},\s*([0-9]{1,2})\s*(?:[,;.—–-]|$)`,
     String.raw`‹(?:loli|lolicon|lolita|shota|shotacon|underage|under-age|under\s*18|preteen|pre-teen|tween|schoolgirl|schoolboy|grade\s*schooler|` +
       String.raw`elementary\s+school(?:er|\s+(?:student|pupil|girl|boy))|middle\s*schooler|middle\s+school\s+(?:student|pupil|girl|boy)|` +
       String.raw`junior\s+high\s+(?:school\s+)?(?:student|girl|boy)|high\s*schooler|high\s+school\s+(?:student|freshman|sophomore|girl|boy)|kindergartner)›`,
@@ -69,6 +70,7 @@ const COFAGE = (() => {
   function compile(p) {
     p = p.replace(/#N_(EN|FR|DE|ES)/g, (m, k) => String.raw`(?<![0-9])[0-9]{1,3}(?![0-9])|` + NUMS[k].slice().sort((a, b) => b.length - a.length).map(esc).join("|"));
     p = p.split("#K").join(String.raw`(?<![0-9一二三四五六七八九十百千])(?:[0-9]{1,3}|十[一二三四五六七八九]?|[一二三四五六七八九])(?![0-9])`);
+    p = p.split("#L").join(String.raw`\p{L}`);
     p = p.split("‹").join(String.raw`(?<![\p{L}\p{N}])`).split("›").join(String.raw`(?![\p{L}\p{N}])`);
     return new RegExp(p, "gu");
   }

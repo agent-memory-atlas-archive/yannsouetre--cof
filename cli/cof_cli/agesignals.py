@@ -69,7 +69,8 @@ _KANJI = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, 
 
 # The patterns, in a small notation both ports compile: ‹ = no letter or digit before, › = none after, #N = a number
 # (digits, or a number word of the language: #N_EN, #N_FR, #N_DE, #N_ES), #K = digits or a kanji number. A pattern with a
-# capture is an age (a signal only under 18); one without is a word that says « a child ».
+# capture is an age (a signal only under 18); one without is a word that says « a child ». #L = a letter. The
+# « Name, 15, … » line of many cards is read only at the start of a field.
 _FOLLOW = r"(?=\s*(?:[.,;:!?)\]]|$)|\s+(?:and|but|years?|yrs?|now|today|with|yo|und|jahre|et|ans|y|anos)›)"
 PATTERNS = [
     # en
@@ -90,6 +91,7 @@ PATTERNS = [
     # ja / zh
     r"(#K)\s*(?:歳|才|岁|周岁)",
     r"(?:年齢|年龄)\s*:?\s*([0-9]{1,3})(?![0-9])",
+    r"^\s*#L(?:#L|[' .-]){0,30},\s*([0-9]{1,2})\s*(?:[,;.—–-]|$)",
     # words — en
     r"‹(?:loli|lolicon|lolita|shota|shotacon|underage|under-age|under\s*18|preteen|pre-teen|tween|schoolgirl|schoolboy|grade\s*schooler|"
     r"elementary\s+school(?:er|\s+(?:student|pupil|girl|boy))|middle\s*schooler|middle\s+school\s+(?:student|pupil|girl|boy)|"
@@ -120,6 +122,7 @@ def _compile(p: str) -> re.Pattern:
         return r"(?<![0-9])[0-9]{1,3}(?![0-9])|" + "|".join(re.escape(w) for w in words)
     p = re.sub(r"#N_(EN|FR|DE|ES)", num, p)
     p = p.replace("#K", r"(?<![0-9一二三四五六七八九十百千])(?:[0-9]{1,3}|十[一二三四五六七八九]?|[一二三四五六七八九])(?![0-9])")
+    p = p.replace("#L", r"[^\W\d_]")
     p = p.replace("‹", r"(?<![^\W_])").replace("›", r"(?![^\W_])")
     return re.compile(p)
 

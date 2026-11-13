@@ -5,6 +5,7 @@ The builder stays one hand-edited, self-contained page; the files it shares with
 one <script> block, between markers, by this script — edit the source files, never the copies:
 
   /* <inline:tools/shared/cofai.js> … */      the browser API layer (providers, settings, mock)
+  /* <inline:tools/shared/cofage.js> … */     « adult, no specific age » and the minor-signal detector (= cli/cof_cli/agesignals.py)
   /* <inline:tools/shared/cofdraft.js> … */   the character draft: validate, normalise, hard rules, kit choice, toCof
   /* <inline:kit> … */                        const COF_KIT = the compact placeholder-kit index (entries, palettes, styles,
                                               backdrops, voices) built from kit/index.json and kit/voices.json; the images
@@ -16,7 +17,7 @@ import json, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BUILDER = ROOT / "builder/index.html"
-FILES = ("tools/shared/cofai.js", "tools/shared/cofdraft.js")
+FILES = ("tools/shared/cofai.js", "tools/shared/cofage.js", "tools/shared/cofdraft.js")
 
 
 def kit_compact() -> str:

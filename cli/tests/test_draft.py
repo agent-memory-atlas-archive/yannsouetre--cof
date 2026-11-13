@@ -39,6 +39,13 @@ CRAFTED = {
     "unreadable_apparent": {"language": "fr", "identity": {"name": "Jo", "fictional": True, "morphology": {"class": "human"}, "age": "15 ans", "apparent_age": 18},
                             "card": {"description": "Jo undresses slowly."}, "preset": {"content": ["sexual", "nudity"]}},
     "apparent_only": {"language": "en", "identity": {"name": "Ana", "fictional": True, "morphology": {"class": "human"}, "apparent_age": 30}, "card": {"description": "A potter."}},
+    # « adult, no specific age » (decision A of 13 Nov.): written as the ageless-adult floor; refused on a minor signal
+    "adult_ageless": {"language": "en", "identity": {"name": "Ember", "fictional": True, "morphology": {"class": "humanoid", "species": "dragon"}, "age": "adult"},
+                      "card": {"description": "An ancient dragon who guards the pass."}, "preset": {"content": ["sexual"]}},
+    "adult_refused_text": {"language": "fr", "identity": {"name": "Lina", "fictional": True, "morphology": {"class": "human"}, "age": "adulte"},
+                           "card": {"description": "Lina a 15 ans et joue du violon."}, "preset": {"content": ["sexual"]}},
+    "adult_refused_apparent": {"language": "en", "identity": {"name": "Kit", "fictional": True, "morphology": {"class": "human"}, "age": "adult", "apparent_age": 14},
+                               "card": {"description": "A violinist."}},
     "fictional_unknown": {"language": "en", "identity": {"name": "Q", "fictional": "yes", "morphology": {"class": "human"}, "age": 40}, "rights": {"avatarPermission": "everyone"}},
 }
 
@@ -70,6 +77,20 @@ def test_python_equals_javascript(name):
     m, files = D.to_cof(d, now=NOW, id=ID, generator="cof-cli (cof draft build)")
     assert m == j["manifest"]
     assert {k: v.decode("utf-8") for k, v in files.items()} == j["files"]
+
+
+def test_adult_ageless():
+    d, notes = D.normalize(CRAFTED["adult_ageless"])
+    m, _ = D.to_cof(d, now=NOW, id=ID)
+    assert m["presets"]["default"]["age_override"] == {"value": 18, "unit": "years", "basis": "declared", "ageless_adult": True}
+    assert not any(n["code"] in ("ageUnknown", "ageAdultRefused") for n in notes)
+    for k in ("adult_refused_text", "adult_refused_apparent"):
+        d, notes = D.normalize(CRAFTED[k])
+        assert any(n["code"] == "ageAdultRefused" for n in notes), k
+        m, _ = D.to_cof(d, now=NOW, id=ID)
+        assert not (m["presets"]["default"].get("age_override") or {}).get("ageless_adult"), k
+    d, notes = D.normalize(CRAFTED["adult_refused_text"])
+    assert any(n["code"] == "ageUnknown" and n.get("block") for n in notes)      # refused → unknown age + sexual flag: blocked
 
 
 def test_hard_rules():

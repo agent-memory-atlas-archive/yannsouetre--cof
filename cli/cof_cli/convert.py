@@ -1137,6 +1137,11 @@ def _identity_summary(manifest: dict, pid: str) -> str:
     return s.strip()[:300] if isinstance(s, str) else ""
 
 
+def _preset_ageless(manifest: dict, pid) -> bool:
+    from .model import preset_ageless
+    return preset_ageless(manifest, pid)
+
+
 def _x_content(manifest: dict, age, nude_carried: bool, explicit_carried: bool, x_psyche: list) -> list[str]:
     """x_cof.json `content`: the file's tags.content as THIS export carries it (ED-03), not the whole file's: never `nudity` or
     `sexual` for a preset under 18 or of unknown age; `nudity` only when nude images or explicit memories travel (on request);
@@ -1257,7 +1262,8 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
     on_request = {k: n for k, n in (("personal_memories", personal_kept), ("secret_memories", secret_kept), ("explicit_memories", explicit_kept),
                                     ("secret_psyche_nodes", info.get("psyche_secret_kept", 0)), ("intimate_images", intimate_kept)) if n}
     x_cof = {"cof": manifest.get("cof"), "cof_cli": __version__, "source": source_name or src.name, "id": manifest.get("id"), "preset": pid,
-             "language": plang, **({"age": age} if age is not None else {}), **({"gender": gender} if gender else {}),
+             "language": plang, **({"age": age} if age is not None else {}),
+             **({"ageless_adult": True} if age == 18 and _preset_ageless(manifest, pid) else {}), **({"gender": gender} if gender else {}),
              **({"summary": _x_summary} if (_x_summary := _identity_summary(manifest, pid)) else {}),
              "left_out": {"memories": {"personal": personal_dropped, "secret": mst.get("secret_dropped", 0),
                                        **({"explicit": explicit_dropped} if explicit_dropped else {})},
