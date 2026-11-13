@@ -171,3 +171,20 @@ def test_ed04_lived_heir_supersedes_only_with_personal(tmp_path):
     ids = [x["id"] for x in r["selected"]]
     assert "val9" in ids and r["excluded"]["psyche/val3"] == "derives-from:val9"
     assert "hab2" in ids and r["excluded"]["psyche/hab9"] == "derives-from:hab2"
+
+
+# ---- ED-06: a head image the PNG export cannot read gives a warning and a grey placeholder, not a crash -----------------
+
+def test_ed06_png_export_falls_back_on_an_unreadable_head_image(tmp_path, capsys):
+    import hashlib
+    d = light_clara(tmp_path)
+    m = load(d)
+    head = next(a for a in m["assets"] if a["id"] == m["presets"]["default"]["primary_image"])      # the PNG card's image (no front head view in Clara)
+    assert not head["path"].endswith(".png")
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>'
+    p = d / head["path"]; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(svg)
+    head.update(bytes=len(svg), sha256=hashlib.sha256(svg).hexdigest())
+    save(d, m)
+    rc, out, err = cof(capsys, "export", d, "--format", "png", "-o", tmp_path / "c.png")
+    assert rc == 0, out + err
+    assert "grey placeholder" in out and (tmp_path / "c.png").read_bytes().startswith(b"\x89PNG")

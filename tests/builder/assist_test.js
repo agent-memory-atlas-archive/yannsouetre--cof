@@ -185,6 +185,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     r = validate(out); check(r.status === 0 && !/WARN|ERROR/.test(r.stdout), `${name}: built by the builder, cof validate OK, no warning` + (r.status || /WARN|ERROR/.test(r.stdout) ? " — " + r.stdout.split("\n").filter(l => /WARN|ERROR/.test(l)).join(" | ").slice(0, 600) : ""));
     const size = fs.statSync(out).size; check(size < 120000, `${name}: small (${(size / 1024).toFixed(1)} KB, kit images only)`);
     const m = manifestOf(out);
+    { const views = m.assets.filter(a => a.role === "view");      /* ED-06: kit portraits embedded as raster images (WebP), never SVG */
+      check(views.length >= 1 && views.every(a => a.mediaType === "image/webp" && /\.webp$/.test(a.path)), `${name}: kit portraits embedded as WebP (${views.map(a => a.path.split("/").pop()).join(", ")})`);
+      const xo = path.join(WORK, name + ".png"), xc = path.join(WORK, name + ".charx");
+      const rp = py(["-m", "cof_cli.cli", "export", "--format", "png", out, "-o", xo]), rc = py(["-m", "cof_cli.cli", "export", "--format", "charx", out, "-o", xc]);
+      const icon = rc.status === 0 ? py(["-c", "import zipfile,sys,json;print(json.dumps([n for n in zipfile.ZipFile(sys.argv[1]).namelist() if n.startswith('assets/icon/')]))", xc]).stdout.trim() : "";
+      check(rp.status === 0 && fs.existsSync(xo) && rc.status === 0 && /main\.webp/.test(icon), `${name}: cof export png and charx keep the portrait (icon ${icon})` + (rp.status ? " — " + rp.stderr.slice(-300) : "")); }
     check(m.tags.manual.includes("ai-generated") && m.tags.ip.original === true && m.rights.permissions.allowSexualUsage === false && /cof-builder/.test(m.provenance.generator), `${name}: tagged ai-generated, original, written as the builder writes`);
     if (WRITE) { fs.mkdirSync(path.join(ROOT, "tests/fixtures/drafts"), { recursive: true }); fs.copyFileSync(out, path.join(ROOT, "tests/fixtures/drafts", name + ".cof")); }
     await p.close(); await p.ctx.close();

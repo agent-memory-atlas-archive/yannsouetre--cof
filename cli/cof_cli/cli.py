@@ -496,8 +496,9 @@ def cmd_export(a):
             else:
                 try:
                     png = _placeholder_png(d / head if head else None)
-                except ValueError as e:
-                    print(f"ERROR  {e}", file=sys.stderr); return 1
+                except ValueError as e:                    # an SVG, a damaged file, no Pillow: the card is still written (ED-06)
+                    print(f"WARN   {e} — the PNG card carries a grey placeholder instead of the front head image")
+                    png = _placeholder_png(None)
                 if not head_id:
                     print("WARN   this preset has no front head image nor primary image: the PNG card carries a grey placeholder")
             out = out or Path(f"{_fname(manifest)}.png")
