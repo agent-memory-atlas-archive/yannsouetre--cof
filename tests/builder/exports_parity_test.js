@@ -81,6 +81,6 @@ const cliSoul = (dir, flags) => { const out = path.join(WORK, "cli-soul"); fs.rm
   }
   check(errors.length === 0, "no page errors " + errors.join(" | "));
   await browser.close(); server.close();
-  fs.rmSync(WORK, { recursive: true, force: true });
+  if (OWN_WORK) fs.rmSync(WORK, { recursive: true, force: true });
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

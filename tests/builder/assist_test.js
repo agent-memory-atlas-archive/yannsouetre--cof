@@ -28,6 +28,8 @@ const args = process.argv.slice(2).filter(a => !a.startsWith("--"));
 const WRITE = process.argv.includes("--write-fixtures");
 const ROOT = path.resolve(args[0] || path.join(__dirname, "..", ".."));
 const WORK = path.resolve(args[1] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-assist-")));
+const OWN_WORK = !args[1];   // made here: removed when the run ends (it can weigh hundreds of MB); a folder given by the caller is kept
+process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
 const SHOTS = path.join(WORK, "shots"); fs.mkdirSync(SHOTS, { recursive: true });
 let ok = true;
 const check = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); ok = ok && !!c; };

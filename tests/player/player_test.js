@@ -21,6 +21,8 @@ const assert = require("assert");
 
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
 const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-player-")));
+const OWN_WORK = !process.argv[3];   // made here: removed when the run ends (it can weigh hundreds of MB); a folder given by the caller is kept
+process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
 fs.mkdirSync(WORK, { recursive: true });
 const CLARA = path.join(ROOT, "spec", "examples", "10-clara-mercier");
 const py = (args, opts) => spawnSync("python3", ["-m", "cof_cli.cli", ...args], Object.assign({ cwd: path.join(ROOT, "cli"), encoding: "utf-8" }, opts || {}));

@@ -17,6 +17,8 @@ const assert = require("assert");
 
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
 const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-player-hunt-")));
+const OWN_WORK = !process.argv[3];   // made here: removed when the run ends (it can weigh hundreds of MB); a folder given by the caller is kept
+process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
 fs.mkdirSync(WORK, { recursive: true });
 const py = (args, opts) => spawnSync("python3", ["-m", "cof_cli.cli", ...args], Object.assign({ cwd: path.join(ROOT, "cli"), encoding: "utf-8" }, opts || {}));
 let n = 0; const ok = (msg) => { n++; console.log("ok  ", msg); };
@@ -754,5 +756,5 @@ print(json.dumps(out, sort_keys=True))`, OUT], { encoding: "utf-8" });
   ok("no page error");
   await browser.close(); server.close();
   for (const f of fs.readdirSync(WORK)) if (f.endsWith(".cof")) fs.rmSync(path.join(WORK, f), { force: true });   // disk space is shared: the screenshots stay
-  console.log(`\n${n} hunt checks passed (screenshots in ${WORK})`);
+  console.log(`\n${n} hunt checks passed (screenshots ${OWN_WORK ? "removed with the temp folder: pass a work dir to keep them" : "in " + WORK})`);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -16,6 +16,8 @@ const fs = require("fs"), path = require("path"), http = require("http"), { spaw
 const { chromium } = require("playwright");
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
 const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(require("os").tmpdir(), "cof-perf-")));
+const OWN_WORK = !process.argv[3];   // made here: removed when the run ends (it can weigh hundreds of MB); a folder given by the caller is kept
+process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
 const N = +(process.argv[4] || 1000), SLACK = +(process.env.COF_PERF_SLACK || 1);
 fs.mkdirSync(WORK, { recursive: true });
 let ok = true;
