@@ -1170,7 +1170,8 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
     if sum(len(v.get("images") or []) for v in r.get("appearance", [])) > len(files):
         not_carried.append("appearance images other than the icon, expressions and background (views, outfits, accessories)")
     not_carried.append("rights as text only (card.json data.extensions.cof.rights and this file)")
-    not_carried.append("feelings (felt_then, felt_now) and revisions of memories and nodes")
+    if any(k in n for _, _, n in kept for k in _X_WITHHELD_KEYS) or any(k in (psy.get(v) or {}) for v in info["psyche_nodes"] for k in _X_WITHHELD_KEYS):
+        not_carried.append("feelings (felt_then, felt_now) and revisions of memories and nodes")
     if _consent_scope_of(manifest, pid) is not None:
         not_carried.append("the consent record of a real person (never copied into a card)")
     age = preset_age(manifest, pid)

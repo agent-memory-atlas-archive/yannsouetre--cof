@@ -302,6 +302,16 @@ def _finite(v) -> float | None:
     return f if _m.isfinite(f) else None
 
 
+def _points(node: dict, key: str) -> None:
+    """salience / strength of a restored node: a number clamped to 0–100 (rounded), anything else removed."""
+    if key in node:
+        v = _finite(node[key])
+        if v is None:
+            del node[key]
+        else:
+            node[key] = int(round(min(100.0, max(0.0, v))))
+
+
 def _sniff(b: bytes) -> tuple[str, str] | None:
     """(extension, media type) of a foreign asset from its first bytes — the allow-list of what an import ever writes
     (CB-11): images png / jpeg / webp / gif, audio ogg / mp3 / wav / flac, plain JSON or plain text (UTF-8, no control
@@ -372,7 +382,7 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
     card = copy.deepcopy(card)
     purged = PI._purge_msg_arrays(card)            # a conversation never stays in a card, whatever its key (RFC 0006 § 3.1.2)
     data = card["data"]
-    for k, dflt in (("name", ""), ("nickname", "")):                 # a card field of the wrong type never reaches the manifest (CB-28)
+    for k, dflt in (("name", "Unnamed"), ("nickname", "")):          # a card field of the wrong type never reaches the manifest (CB-28)
         if k in data and not isinstance(data[k], str):
             notes.append(f"card.json data.{k} is not text — read as empty")
             data[k] = dflt
@@ -588,6 +598,7 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
             for vid, e in mem_back:
                 node = _clean_node(_tidy(e["node"]), "memories", mem_ids, psy_ids, env_ids)
                 node.pop("explicit", None)                       # x_cof.json never makes an explicit memory (CB-08)
+                _points(node, "salience")
                 if isinstance(node.get("gist"), dict) and "__lang__" in node["gist"]:
                     node["gist"] = {language: node["gist"]["__lang__"]}
                 d_ = work / "elements" / "memories" / vid; d_.mkdir(parents=True, exist_ok=True)
@@ -604,6 +615,7 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
             sl = slots.setdefault("psyche", [])
             for e in psy_back:
                 node = _clean_node(_tidy(e["node"]), "psyche", mem_ids, psy_ids, env_ids)
+                _points(node, "strength")
                 d_ = work / "elements" / "psyche" / e["id"]; d_.mkdir(parents=True, exist_ok=True)
                 (d_ / "psyche-node.json").write_text(json.dumps(node, ensure_ascii=False, indent=2) + "\n", "utf-8")
                 V[e["id"]] = {"kind": e["kind"], "label": str(e.get("label") or e["id"])[:120], "node": f"elements/psyche/{e['id']}/psyche-node.json",
@@ -611,7 +623,7 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
                 sl.append(e["id"])
             restored.append(f"the « Who she is » text of data.personality back as {len(psy_back)} psyche nodes")
         if mem_back or psy_back:
-            m["cof"] = "1.2" if psy_back else "1.1"
+            m["cof"] = "1.2"                            # memories may use 1.2 axes (what, where lists): 1.2 covers both (CB-28)
             cov = m.setdefault("coverage", {})
             cov["elements"] = sorted(set(cov.get("elements") or []) | ({"memories"} if mem_back else set()) | ({"psyche"} if psy_back else set()))
 
