@@ -127,6 +127,14 @@ F.cjk = (() => {
   return d;
 })();
 
+// a lived memory dated after the preset's present (ED-01): never `after-now` for a preset that lists it; the same date authored is
+F.livedLate = (() => {
+  const d = lightCopy("lived-late");
+  editNode(d, "memories", "ev3", { origin: "lived", when: { date: "2099-01-01" } });
+  editNode(d, "memories", "ev4", { origin: "authored", when: { date: "2099-01-01" } });
+  return d;
+})();
+
 // ---- cases -------------------------------------------------------------------------------------------------------
 const cases = [];
 const add = (file, o) => cases.push(Object.assign({ file, preset: null, context: "", focus: [], now: null, budget: 12, unit: "items", temperature: 0, seed: null,
@@ -163,6 +171,7 @@ for (const f of ["realNoConsent", "realExpired", "realConsent", "realGranted", "
 for (const personal of [false, true]) add("namedRealNoGranted", { preset: "default", context: CONTEXT, budget: 40, personal });
 for (const context of ["火星人在里昂吗？", "火星人", "火", "ノートとリヨン", "Lyon里昂 electric羊"]) add("cjk", { preset: "default", context, budget: 10 });
 for (const now of ["2020-13-45", "2026-02-30", -3, "2024-02-29"]) add("clara", { preset: "default", now, budget: 12 });
+for (const now of [null, "2030", 12]) add("livedLate", { preset: "default", now, budget: 40 });
 add("cast", { budget: 1000, unit: "tokens" }); add("cast", { budget: 20, unit: "tokens" });
 for (const preset of ["default", "en-65"]) { add("loader", { preset, context: "grandmother house electric sheep wedding", budget: 40 }); add("loader", { preset, budget: 300, unit: "tokens" }); }
 for (const preset of ["default", "fr", "m1-default"]) for (const context of ["", "Martien Lyon", "souvenir"]) {

@@ -529,7 +529,7 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
             if node.get("explicit") or rv.get("nudity") is True:
                 if not (adult and perms.get("allowSexualUsage") is True and allow_explicit):
                     excluded[key] = "explicit"; continue          # hard rule: never for a minor or unknown-age preset
-            if nw.age is not None or nw.date:
+            if (nw.age is not None or nw.date) and node.get("origin") != "lived":   # lived in this preset: never after its present (ED-01)
                 k = rv.get("kind")
                 w = node.get("when") or {}
                 start = w.get("from") if k == "period" else w        # a period starts at `from`; only `to`: start unknown

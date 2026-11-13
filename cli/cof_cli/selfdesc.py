@@ -124,12 +124,52 @@ def axis_entry(spec: str, lang: str, ref_key: str, words: tuple[str, ...] = (), 
     return {k: e[k] for k in (ref_key, "label", *words) if k in e}
 
 
+def _memory_targets(m: dict, iid: str | None, presets: list[str] | None) -> list[str]:
+    """The presets a new memory is listed in: the given ones, else every preset of its character, else the default one."""
+    P = m.get("presets") or {}
+    targets = presets or [p for p, q in P.items() if (q.get("identity") or m.get("default_identity") or iid) == iid]
+    if not targets and P:
+        targets = [m.get("default_preset") or next(iter(P))]
+    return list(targets)
+
+
+def _lived_age(src: Path, m: dict, targets: list[str], date: str, present: bool):
+    """The age written next to the date of a lived memory (ED-01): the life age of the preset it is listed in (the default preset
+    when it is one of them, else the first), as a whole number of years. Without it, a memory dated today would read as after the
+    preset's present (its date minus the file's implied birth year can exceed the life age) and never come back. A memory lived in
+    the present (`present`: an agent's note, the player's save) always gets it; a `--date` alone gets it only when that date is
+    not before the present — when the file implies a birth year, its date minus that year reaches the life age; when it implies
+    none, the date falls in the current or the previous calendar year. An older date keeps no age: the date places it, as before."""
+    import math
+    from .model import preset_life_age
+    from .memories import _year, birth_years, load_nodes
+    if not targets:
+        return None
+    pid = m.get("default_preset") if m.get("default_preset") in targets else targets[0]
+    life = preset_life_age(m, pid)
+    if life is None or not math.isfinite(life) or life < 0:
+        return None
+    if not present:
+        y = _year(date)
+        if y is None:
+            return None
+        by = birth_years(m, load_nodes(src, m))
+        if by:
+            if y - sorted(by)[len(by) // 2] < life:
+                return None
+        elif y < datetime.now(timezone.utc).year - 1:
+            return None
+    return int(math.floor(life))
+
+
 def memory_add(src: Path, *, identity: str | None, kind: str, gists: dict[str, str], label: str | None = None, age: float | None = None,
                date: str | None = None, approx: bool = False, where: str | None = None, who: list[str] | None = None, tags: list[str] | None = None,
                personal: bool = False, origin: str = "lived", disclosure: str = "open", fidelity: str = "clear", salience: int | None = None,
                media: list[Path] | None = None, presets: list[str] | None = None, lang: str | None = None, self_shown: bool = False,
-               what: list[str] | None = None) -> str:
-    """Append one lived memory to an unpacked character folder (RFC 0002 § 3, § 5.7); returns the new node id."""
+               what: list[str] | None = None, present: bool = False) -> str:
+    """Append one lived memory to an unpacked character folder (RFC 0002 § 3, § 5.7); returns the new node id.
+    `present`: the memory was lived in the preset's present (an agent's note, the player's save): it gets the preset's life age
+    next to its date (ED-01). A `--date` alone gets it too when that date is not before the present (see _lived_age)."""
     mpath = src / "manifest.json"
     m = json.loads(mpath.read_text("utf-8"))
     if not gists:
@@ -147,6 +187,9 @@ def memory_add(src: Path, *, identity: str | None, kind: str, gists: dict[str, s
     node: dict = {"gist": dict(gists), "nature": ["experienced"]}
     when: dict = {}
     pt: dict = {}
+    targets = _memory_targets(m, iid, presets)
+    if age is None and date and origin == "lived":
+        age = _lived_age(src, m, targets, date, present)
     if age is not None:
         pt["age"] = {"value": age, "unit": "years"}
     if date:
@@ -223,9 +266,6 @@ def memory_add(src: Path, *, identity: str | None, kind: str, gists: dict[str, s
         var["media"] = media_ids
     V[vid] = var
     P = m.get("presets") or {}
-    targets = presets or [p for p, q in P.items() if (q.get("identity") or m.get("default_identity") or iid) == iid]
-    if not targets and P:
-        targets = [m.get("default_preset") or next(iter(P))]
     for pid in targets:
         if pid not in P:
             raise ValueError(f"unknown preset {pid!r}")
@@ -406,9 +446,6 @@ def psyche_add(src: Path, *, identity: str | None, kind: str, gists: dict[str, s
         raise ValueError("--self-shown / --age go with --image: they describe what an image shows")
     V[vid] = var
     P = m.get("presets") or {}
-    targets = presets or [p for p, q in P.items() if (q.get("identity") or m.get("default_identity") or iid) == iid]
-    if not targets and P:
-        targets = [m.get("default_preset") or next(iter(P))]
     for pid in targets:
         if pid not in P:
             raise ValueError(f"unknown preset {pid!r}")

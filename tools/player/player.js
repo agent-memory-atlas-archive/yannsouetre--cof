@@ -1424,7 +1424,8 @@ async function writeLived(items) {
     if (x.type === "memory") {
       const V = (E.memories = E.memories || { variants: {} }).variants = (E.memories.variants || {});
       const vid = nextId(V, "ev", "memories");
-      const node = { gist: gistsOf(x), nature: ["experienced"], when: { date: x.when } };
+      // the preset's life age next to the date (ED-01, = cof memory add --from-agent): lived in the preset's present, never « after » it
+      const node = { gist: gistsOf(x), nature: ["experienced"], when: lifeAge !== null && isFinite(lifeAge) && lifeAge >= 0 ? { age: { value: Math.floor(lifeAge), unit: "years" }, date: x.when } : { date: x.when } };
       if (x.places.length) node.where = { label: { [lang]: x.places[0] } };
       if (x.people.length) node.who = x.people.map(p => ({ label: { [lang]: p } }));       // names only: never shown / real / age from a model's guess (= cof memory add --from-agent)
       node.felt_then = { category: { set: "everyday", value: x.felt }, pad: { pleasure: Math.round(x.pleasure * 100) / 100, arousal: Math.round(x.arousal * 100) / 100 } };

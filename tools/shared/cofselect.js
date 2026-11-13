@@ -658,7 +658,7 @@
         if (T(get(node, "explicit")) || get(rv, "nudity") === true) {
           if (!(adult && get(perms, "allowSexualUsage") === true && o.allowExplicit)) { excluded.set(key, "explicit"); continue; }
         }
-        if (nw.age !== null || T(nw.date)) {
+        if ((nw.age !== null || T(nw.date)) && get(node, "origin") !== "lived") {     // lived in this preset: never after its present (ED-01)
           const k = get(rv, "kind");
           const w = or(get(node, "when"), {});
           const start = k === "period" ? get(w, "from") : w;
