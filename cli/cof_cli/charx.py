@@ -415,6 +415,11 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
     if not faces and age is None and low is not None and low[0] < 18:
         age = low[0]                                # no face, no --age: the stated minor age is still recorded (preset age_override)
         notes.append(f"{low[1]} states an age of {low[0]:g}: recorded as the preset's age (minor rules apply)")
+    hint_age = None
+    if not faces and age is None and low is not None and low[0] >= 18:
+        hint_age = int(low[0]) if float(low[0]).is_integer() else low[0]   # ED-07: an adult age the export recorded, kept as a hint, said; it unlocks nothing here
+        checks.append(f"restored from {low[1]} (unverified): the preset's age {low[0]:g} — a hint from the source file, check it (--age states it yourself; "
+                      "an age under 18 stated by any source always wins)")
     nude_faces = [a for a in faces if a["member"] in intimate_paths]
     if nude_faces and (age is None or age < 18):
         raise PI.ImportStop(f"{len(nude_faces)} image(s) were exported as intimate or nude (x_cof.json) and the age given is under 18 — "
@@ -492,7 +497,7 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
     try:
         work = tmp / "x"
         removed: list[str] = list(purged)
-        card_to_cof_dir(card, work, png=None, age=age if (faces or age is not None and age < 18) else None, fictional=not real, language=language,
+        card_to_cof_dir(card, work, png=None, age=age if (faces or age is not None and age < 18) else hint_age, fictional=not real, language=language,
                         removed=removed, original=original)
         mpath = work / "manifest.json"
         m = json.loads(mpath.read_text("utf-8"))

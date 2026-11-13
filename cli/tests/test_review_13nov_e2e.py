@@ -188,3 +188,20 @@ def test_ed06_png_export_falls_back_on_an_unreadable_head_image(tmp_path, capsys
     rc, out, err = cof(capsys, "export", d, "--format", "png", "-o", tmp_path / "c.png")
     assert rc == 0, out + err
     assert "grey placeholder" in out and (tmp_path / "c.png").read_bytes().startswith(b"\x89PNG")
+
+
+# ---- ED-07: an own character after a CHARX round trip: the age as a hint, the player's refusal said ---------------------
+
+def test_ed07_import_says_the_player_refuses_and_keeps_the_age_hint(tmp_path, capsys):
+    import zipfile
+    p = tmp_path / "n.charx"
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr("card.json", json.dumps(_text_card()))
+        z.writestr("x_cof.json", json.dumps({"cof": "1.2", "age": 34, "rights": {"ip": {"original": True}}}))
+    rc, o, e = cof(capsys, "import", p, "-o", tmp_path / "n")
+    assert rc == 0, o + e
+    assert "will REFUSE to play" in o and "--original" in o and "restored from x_cof.json (unverified): the preset's age 34" in o
+    m = load(tmp_path / "n")
+    assert m["presets"]["default"]["age_override"]["value"] == 34 and m["tags"]["ip"]["original"] is False
+    rc, o, e = cof(capsys, "import", p, "-o", tmp_path / "n2", "--original")
+    assert rc == 0 and "will REFUSE" not in o and load(tmp_path / "n2")["tags"]["ip"]["original"] is True

@@ -315,7 +315,29 @@ def cmd_import(a):
                          ensure_ascii=False, indent=2))
         return worst
     _print_import_report(rep)
+    for d in dests:
+        try:
+            emb = _embodiment_check(json.loads((d / "manifest.json").read_text("utf-8")))
+        except (OSError, ValueError):
+            emb = None
+        if emb:
+            print(f"  CHECK  {d.name}: {emb}")
     return worst
+
+
+def _embodiment_check(manifest: dict | None) -> str | None:
+    """ED-07: an imported character of unknown origin (tags.ip.original false) whose avatarPermission is not `everyone` is
+    refused by the player (hard rule 3, rights of licensed characters: it cannot tell your character from someone else's) —
+    said plainly at import."""
+    if not manifest:
+        return None
+    from .model import default_preset_id, effective_permissions
+    ip = (manifest.get("tags") or {}).get("ip") or {}
+    perm = effective_permissions(manifest, default_preset_id(manifest)).get("avatarPermission") or "onlyAuthor"
+    if ip.get("original") is False and perm != "everyone":
+        return (f"the COF player will REFUSE to play this character (hard rule 3): it is of unknown origin (tags.ip.original false) and avatarPermission is {perm} — "
+                "if it is yours, import it again with --original; otherwise only its rights holder can allow it (avatarPermission everyone)")
+    return None
 
 
 def _print_import_report(rep) -> None:
@@ -370,6 +392,9 @@ def _import_charx(a, src: Path, ages: dict):
         print(f"  CHECK  {x}")
     print("  CHECK  rights: left at the conservative defaults (personal use, no redistribution, no training) — x_cof.json can only restrict them; "
           "`fictional` and tags.ip: " + ("your original work (--original)" if a.original else "unknown origin (original false; --original if the character is yours)") + " — verify them.")
+    emb = _embodiment_check(manifest)
+    if emb:
+        print(f"  CHECK  {emb}")
     return rc
 
 
@@ -397,7 +422,10 @@ def _import_card(a, src: Path, ages: dict):
     card_to_cof_dir(card, dest, png=png if a.keep_png else None, age=age, fictional=not a.real, language=a.lang or "en", removed=removed,
                     original=a.original)
     rep = Report()
-    validate_dir(dest, rep, recompute=True)
+    mf = validate_dir(dest, rep, recompute=True)
+    emb = _embodiment_check(mf)
+    if emb:
+        rep.warnings.append(emb)
     if removed:
         rep.warnings.insert(0, "embedded chat / avatar not imported: a user's personal data, not part of the character (data.extensions." + ", data.extensions.".join(removed) + ")")
     print(f"COF folder created: {dest}")
