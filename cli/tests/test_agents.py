@@ -135,7 +135,7 @@ def test_agent_export_leaves_secret_memories_out_unless_asked(tmp_path):
     assert "burned the letter" in mem and "The burned letter  ·  2015 · secret" in mem
     assert (tmp_path / "ws2" / "AGENTS.md").read_text("utf-8").count(SECRETS_LINE) == 1
     r = subprocess.run([sys.executable, "-m", "cof_cli.cli", "export", str(work), "--format", "agent", "-o", str(tmp_path / "ws3")], capture_output=True, text=True, cwd=ROOT / "cli")
-    assert r.returncode == 0 and "1 secret memories left out (use --keep-secrets to include them)" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and "WARN   left out: secret 1 memory (--keep-secrets)" in r.stdout, r.stdout + r.stderr
     r = subprocess.run([sys.executable, "-m", "cof_cli.cli", "export", str(work), "--format", "agent", "--keep-secrets", "-o", str(tmp_path / "ws4")], capture_output=True, text=True, cwd=ROOT / "cli")
     assert r.returncode == 0 and "secret memories left out" not in r.stdout and "burned the letter" in (tmp_path / "ws4" / "MEMORY.md").read_text("utf-8")
 
@@ -152,4 +152,4 @@ def test_hermes_export_secrets_unchanged_by_default_and_kept_on_request(tmp_path
     assert "(secret) The burned letter (2015): I burned the letter" in (tmp_path / "h2" / "memories" / "MEMORY.md").read_text("utf-8")
     assert "(in `memories/MEMORY.md`) are secrets the character never reveals" in (tmp_path / "h2" / "SOUL.md").read_text("utf-8")
     r = subprocess.run([sys.executable, "-m", "cof_cli.cli", "export", str(work), "--format", "hermes", "-o", str(tmp_path / "h3")], capture_output=True, text=True, cwd=ROOT / "cli")
-    assert r.returncode == 0 and "1 secret memories left out (use --keep-secrets to include them)" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 0 and "WARN   left out: secret 1 memory (--keep-secrets)" in r.stdout, r.stdout + r.stderr

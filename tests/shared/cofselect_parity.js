@@ -275,15 +275,20 @@ for (const [file, args, opts] of [
 }
 console.log("ok   3 cases identical through `cof select --json`");
 
+function shortOf(t) { return COFSELECT.shortClause(t).slice(0, 25); }
 // the compact renderer: no intro paragraph, markers, secrets as one line, rules as the character's own
 {
   const cof = loadCof(F.edited);
   const r = COFSELECT.select(cof, { preset: "default", context: CONTEXT, budget: 40, keepSecrets: true, personal: true });
   const txt = COFSELECT.renderCompact(cof, r);
   assert.ok(!/Rendered from the psyche nodes/.test(txt), "no intro paragraph");
-  assert.ok(txt.includes("There are things she does not tell."), "secret psyche node as one line");
-  assert.ok(!txt.includes(require(path.join(F.edited, "elements/psyche/bel2/psyche-node.json")).gist.en), "secret node text never written");
+  const bel2 = require(path.join(F.edited, "elements/psyche/bel2/psyche-node.json")).gist.en;
+  const bel2Line = txt.split("\n").find(l => l.includes(shortOf(bel2)) && l.includes("belief"));
+  assert.ok(bel2Line && /secret — context only, never say or quote it/.test(bel2Line), "H5-11: with keepSecrets a secret psyche node is context, marked like a secret memory");
+  assert.ok(!txt.includes("There are things she does not tell."), "no more « one line » for a node kept as context");
   assert.ok(/secret — context only, never say or quote it/.test(txt), "secret memory marked");
+  const off = COFSELECT.renderCompact(cof, COFSELECT.select(cof, { preset: "default", context: CONTEXT, budget: 40, personal: true }));
+  assert.ok(!off.includes(shortOf(bel2)) && !/secret — context only/.test(off), "H5-11: without keepSecrets neither a secret node nor a secret memory is written");
   assert.ok(/\[value · core\]/.test(txt) && /lived with this user/.test(txt) && /about: you, the user/.test(txt));
   assert.ok(txt.split("\n").length < 50);
   console.log("ok   compact renderer");

@@ -798,7 +798,7 @@ def render(src: Path, manifest: dict, result: dict) -> str:
     flt = result["filters"]
     mem = load_memory_nodes(src, m)
     psy = load_psyche_nodes(src, m)
-    who, _ = soul_section(m, psy, pid, keep_personal=flt["personal"], keep_dangerous=not flt["host_acts"], memory_nodes=mem)
-    shown = {v for v in result["psyche"] if (psy.get(v) or {}).get("disclosure") != "secret"}     # a `links:` line names only these (CB-10)
+    who, _ = soul_section(m, psy, pid, keep_personal=flt["personal"], keep_dangerous=not flt["host_acts"], memory_nodes=mem, keep_secrets=flt["keep_secrets"])   # secrets: context, in « What she never tells » (H5-11)
+    shown = {v for v in result["psyche"] if flt["keep_secrets"] or (psy.get(v) or {}).get("disclosure") != "secret"}     # a `links:` line names only these (CB-10)
     mems, _, _ = memory_section(src, m, pid, keep_personal=flt["personal"], keep_secrets=flt["keep_secrets"], shown_psyche=shown)
     return "\n".join(x.rstrip() + "\n" for x in (who, mems) if x)

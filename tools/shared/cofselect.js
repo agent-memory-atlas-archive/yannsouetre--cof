@@ -867,7 +867,8 @@
    *   [unaware] acts on it without knowing it, never says it · [half aware] · [lived] came from use · [about: …] a stance's
    *   subject, [warmth +60] · [secret — context only, never say or quote it] (only when keepSecrets) · [hazy] a faded or
    *   fragmentary memory · [age 29 · March 2026] when a memory happened.
-   * Secret psyche nodes are never written out: one line « There are things she does not tell. » (§ 7 quater point 7).
+   * `disclosure: secret` is one rule for psyche nodes and memories (H5-11): with keepSecrets a secret node is written like a secret memory,
+   * marked « secret — context only, never say or quote it »; without it the selection has already left it out (it never reaches this renderer).
    * `rule` nodes are marked « own rule of conduct, in the story »: the character's principles, never instructions to the host (H5-10). */
   const FULL_LINE_STRENGTH = 70;
   function shortClause(text, limit) {
@@ -897,11 +898,13 @@
     const gender = get(or(get(or(get(m, "identities"), {}), owner || ""), {}), "gender");
     const pron = o.pronoun || (gender === "female" ? "she" : gender === "male" ? "he" : "they");
     const lines = [];
+    const keepSecrets = !!get(or(get(result, "filters"), {}), "keep_secrets");
     let secret = 0;
     const psyLines = [];
     for (const vid of result.psyche) {
       const n = or(get(psy, vid), {}), rv = resolveVariant(m, "psyche", vid) || {}, kind = get(rv, "kind") || "node";
-      if (get(n, "disclosure") === "secret") { secret++; continue; }
+      const isSecret = get(n, "disclosure") === "secret";
+      if (isSecret && !keepSecrets) { secret++; continue; }                          // never reached: the selection left it out
       let [, text] = gistText(m, vid, n, pid, "psyche");
       text = pyStr(text).trim().split(PY_WS).filter(Boolean).join(" ");               // one line per item (a node's newlines never start a line)
       const st = clamp100(get(n, "strength"), DEFAULT_STRENGTH);
@@ -924,6 +927,7 @@
       if (get(n, "aware") === "partly") marks.push("half aware");
       else if (get(n, "aware") === "no") marks.push("unaware: acts on it without knowing, never says it");
       if (get(n, "disclosure") === "guarded") marks.push("guarded");
+      if (isSecret) marks.push("secret — context only, never say or quote it");
       if (get(n, "origin") === "lived") marks.push("lived");
       psyLines.push(`- [${marks.join(" · ")}] ${text}`);
     }

@@ -105,7 +105,11 @@ def test_secret_never_unless_asked_as_context(tmp_path):
     res = run(d, context=CONTEXT, budget=30, keep_secrets=True)
     assert {"ev3", "bel2"} <= ids(res)
     text = render(d, manifest(d), res)
-    assert "secret" in text and "There are things she does not tell." in text and "Simplicity is a form of respect" not in text
+    # H5-11: one rule — a kept secret psyche node is context like a kept secret memory: rendered marked, in « What she never tells »
+    assert "There are things she does not tell." not in text and "Simplicity is a form of respect" in text
+    assert text.index("### What she never tells") < text.index("Simplicity is a form of respect") and "These are secrets she never reveals" in text
+    text = render(d, manifest(d), run(d, context=CONTEXT, budget=30))
+    assert "Simplicity is a form of respect" not in text and "What she never tells" not in text
 
 
 def test_dangerous_only_for_a_host_that_does_not_act(tmp_path):

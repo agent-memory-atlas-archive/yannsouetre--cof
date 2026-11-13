@@ -121,7 +121,8 @@ _WORDS = {
            "kinds": {"wound": "Wound", "value": "Values", "belief": "Beliefs", "want": "Wants", "need": "Needs", "fear": "Fears", "stance": "Stances",
                      "taste": "Tastes", "habit": "Habits", "contradiction": "Contradictions", "rule": "Rules"},
            "secret": "There are things {pron} does not tell.", "secret_mark": "secret",
-           "secrets_line": "Lines marked `secret` are secrets {pron} never reveals: they shape what {pron} says; {pron} never tells them, hints at them or confirms them.",
+           "secrets_line": "These are secrets {pron} never reveals: they shape what {pron} says; {pron} never tells them, hints at them or confirms them.",
+           "secret_title": "What {pron} never tells",
            "user": "the user", "private": "a private matter", "lie": "lie", "guarded": "guarded", "lived": "lived", "about": "about",
            "partly": "half aware", "unaware": "acts on it without knowing it — never says it", "warmth": "warmth", "likes": "Likes:", "dislikes": "Dislikes:"},
     "fr": {"title": "Qui {pron} est", "pron": {"female": "elle", "male": "il"}, "pron_default": "iel",
@@ -131,7 +132,8 @@ _WORDS = {
            "kinds": {"wound": "Blessure", "value": "Valeurs", "belief": "Croyances", "want": "Désirs", "need": "Besoins", "fear": "Peurs", "stance": "Positions",
                      "taste": "Goûts", "habit": "Habitudes", "contradiction": "Contradictions", "rule": "Règles"},
            "secret": "Il y a des choses qu'{pron} ne dit pas.", "secret_mark": "secret",
-           "secrets_line": "Les lignes marquées `secret` sont des secrets qu'{pron} ne révèle jamais : elles orientent ce qu'{pron} dit ; {pron} ne les dit pas, n'y fait pas allusion, ne les confirme pas.",
+           "secrets_line": "Ce sont des secrets qu'{pron} ne révèle jamais : ils orientent ce qu'{pron} dit ; {pron} ne les dit pas, n'y fait pas allusion, ne les confirme pas.",
+           "secret_title": "Ce qu'{pron} ne dit jamais",
            "user": "l'utilisateur", "private": "une affaire privée", "lie": "mensonge", "guarded": "réservé", "lived": "vécu", "about": "envers",
            "partly": "en partie à son insu", "unaware": "agit ainsi à son insu — ne le dit jamais", "warmth": "chaleur", "likes": "Aime :", "dislikes": "N'aime pas :"},
 }
@@ -168,11 +170,12 @@ def soul_section(manifest: dict, nodes: dict[str, dict], pid: str | None, keep_p
                  keep_secrets: bool = False) -> tuple[str, dict]:
     """The "Who she is" section of SOUL.md (RFC 0004 § 3 quinquies): one line per node in the fixed kind order, the whole
     gist at strength ≥ 70 and a short clause below, lies and guarded nodes marked, secret nodes left out with one line
-    saying so; a stance's warmth after its subject, half-aware and unaware nodes marked, tastes split into likes and
+    saying so (or, with `keep_secrets`, in a « What she never tells » sub-section); a stance's warmth after its subject, half-aware and unaware nodes marked, tastes split into likes and
     dislikes when one has a valence (§ 3 nonies). A node whose `until` is before the preset's age is still rendered when
     the preset holds it (the validator's coherence warning covers it). Texts in the preset's language, each node falling back to the languages it has.
-    `keep_secrets` (card / PNG / CHARX exports asked with --keep-secrets, 1.2.3): secret nodes are rendered, marked `secret`,
-    with one line saying the character never reveals them (the convention of the agent export's secret memories). Returns (markdown, stats)."""
+    `keep_secrets` (card / PNG / CHARX exports asked with --keep-secrets, 1.2.3): secret nodes are rendered in their own
+    « What she never tells » sub-section, never in the open text, marked `secret`, with one line saying the character never
+    reveals them (the convention of the secret memories of MEMORY.md). Returns (markdown, stats)."""
     from .cast import preset_gender
     from .memories import preset_language
     from .model import preset_owner
@@ -193,13 +196,15 @@ def soul_section(manifest: dict, nodes: dict[str, dict], pid: str | None, keep_p
     pron = W["pron"].get(preset_gender(manifest, pid) or "", W["pron_default"])
     if L == "en" and pron == "they":                     # singular they takes the plural verb (hunt H4-15)
         W = {**W, "title": "Who they are", "secret": "There are things they do not tell.", "intro": W["intro"].replace("{pron} holds", "{pron} hold"),
-             "secrets_line": "Lines marked `secret` are secrets they never reveal: they shape what they say; they never tell them, hint at them or confirm them."}
+             "secrets_line": "These are secrets they never reveal: they shape what they say; they never tell them, hint at them or confirm them.",
+             "secret_title": "What they never tell"}
     lines = [f"## {W['title'].format(pron=pron)}", "", W["intro"].format(full=FULL_LINE_STRENGTH, pron=pron), ""]
     by_kind: dict[str, list[str]] = {}
     for v in vids:
         by_kind.setdefault(node_kind(manifest, v) or "", []).append(v)
     secret = 0
     secret_kept = 0
+    secret_rows: list[str] = []                           # kept secrets go to their own sub-section, never into the open text
     for kind in KIND_ORDER:
         rows = []
         for v in by_kind.get(kind) or []:
@@ -225,10 +230,12 @@ def soul_section(manifest: dict, nodes: dict[str, dict], pid: str | None, keep_p
                 marks.append(W["unaware"])
             if n.get("disclosure") == "guarded":
                 marks.append(W["guarded"])
-            elif n.get("disclosure") == "secret":
-                marks.append(W["secret_mark"]); secret_kept += 1
             if n.get("origin") == "lived":
                 marks.append(W["lived"])
+            if n.get("disclosure") == "secret":                # only with keep_secrets (see above): one line, in « What she never tells »
+                secret_rows.append(f"- {text}  ·  {' · '.join([W['kinds'][kind].rstrip('s') if kind != 'contradiction' else W['kinds'][kind], *marks, W['secret_mark']])}")
+                secret_kept += 1
+                continue
             rows.append((n, f"- {text}" + (f"  ·  {' · '.join(marks)}" if marks else "")))
         if kind == "taste" and any(has_valence(n) for n, _ in rows):   # likes (> 0), dislikes (< 0), then the tastes without a lean
             likes = [r for n, r in rows if has_valence(n) and n["valence"] > 0]
@@ -243,7 +250,7 @@ def soul_section(manifest: dict, nodes: dict[str, dict], pid: str | None, keep_p
     if secret:
         lines += [W["secret"].format(pron=pron), ""]
     if secret_kept:
-        lines += [W["secrets_line"].format(pron=pron), ""]
+        lines += [f"### {W['secret_title'].format(pron=pron)}", W["secrets_line"].format(pron=pron), "", *secret_rows, ""]
     stats["rendered"] = len(vids) - secret; stats["secret"] = secret; stats["secret_kept"] = secret_kept
     return "\n".join(lines).rstrip() + "\n", stats
 

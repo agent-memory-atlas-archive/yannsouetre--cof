@@ -1,0 +1,94 @@
+# COF 1.2.3 — release notes (29 November 2026, draft)
+
+**Talk to a character, and keep what was lived.** A tooling release: no change to the format — a 1.2.3 tool reads and writes exactly the files a 1.2.0 tool does, `cof: "1.2"` stays what a file declares.
+
+▶ [Open the player](https://yannsouetre.github.io/cof/player/) · [Build one](https://yannsouetre.github.io/cof/builder/) · [Changelog](https://github.com/yannsouetre/cof/blob/main/CHANGELOG.md)
+
+> **TODO for the integrator — to be confirmed before release.**
+> - The prompts sent to real providers (Gemini, OpenAI, Anthropic, OpenRouter, a local model) have **not been tested with real keys** at the time of writing: the player, the assisted and automatic modes and the illustration were exercised with the offline demo provider (`mock`) and with stubbed requests only. Try each provider once, and say here which ones were tried.
+> - **Model ids to check.** The defaults sit in one table in `tools/shared/cofai.js` (currently `gemini-2.5-flash` / `gemini-2.5-flash-image`, `gpt-4.1-mini` / `gpt-image-1`, `claude-sonnet-4-5`, `openai/gpt-4.1-mini` through OpenRouter, `llama3.1` locally). Providers retire ids: check each is still served, or edit the table. Users can always change the model in the settings.
+> - Delete this block when both are done.
+
+Until now a COF file described a character; nothing in the project let you meet one. This release adds a page for that, and rounds off the tools around it: the builder learns to start from a description, the exports carry the psyche, and a documented rule says which memories and traits a host should give the model at a given moment.
+
+## The player
+
+[`player/`](https://yannsouetre.github.io/cof/player/) is one self-contained page, offline-capable, that opens a `.cof` and lets you talk with its character through **your own provider and key** (Gemini, OpenAI, Anthropic, OpenRouter, a local OpenAI-compatible model such as Ollama or LM Studio) — or through an offline demo provider that needs nothing.
+
+- **What she has in mind.** Every turn, the player picks the memories and psyche nodes that matter for what you just said and gives only those to the model. A panel shows the picks with score bars and the reason for each (open on a computer, folded on a phone); core nodes are pinned; secrets appear only as a count.
+- **Illustrate.** A scene drawn from the last turns and the preset's reference images, when your provider makes images.
+- **Save what was lived.** The player proposes one to six lived memories and revisions of the psyche (as new nodes deriving from the old ones; core nodes are only commented). You edit them, untick what is sensitive, and download `<name>-lived-<date>.cof`: every untouched member is copied byte for byte, the manifest is updated as `cof memory add --from-agent` does, and the file passes `cof validate`.
+- **Your key stays in your browser.** In memory, or on this device only if you tick « remember »; never in a URL, a file, a log or a `.cof`. The conversation lives in the tab and can be exported as Markdown.
+- Six languages, light and dark, no horizontal scroll at 390 px.
+
+Personal memories, secrets as context, `dangerous` nodes and explicit memories are **off by default**; turning one on asks for a confirmation. See « Permissive, but it warns » below.
+
+## The builder
+
+- **A welcome window** at every opening, with three doors: **Create** (empty, assisted or automatic), **Open a .cof**, **Import** (a card PNG or JSON, a `.charx`, a Character.AI export). The same window holds the choice **Simple mode / Advanced mode** — the new names of « easy / advanced version ». A mode remembered before still opens.
+- **Assisted and automatic creation.** Describe the character, optionally choose a language, a style, adult / minor / non-human, original / derived, and connect a provider. *Assisted* goes step by step — identity, card, psyche, memories, preset, appearance and voice — each an editable card you accept, regenerate with a remark, edit or skip. *Automatic* chains the same requests, then opens the builder on the Checks step, marked « to review ». Nothing is sent before you click.
+- **A draft contract.** The model never writes a `.cof`: it fills a small, documented draft ([`docs/draft-contract.md`](https://github.com/yannsouetre/cof/blob/main/docs/draft-contract.md)) that the builder validates, normalises and converts. `cof draft build draft.json -o out/` does the same from the command line.
+- **Placeholder images from a kit.** Without an image API, a character still gets a picture: [`kit/`](https://github.com/yannsouetre/cof/tree/main/kit) holds generic portraits and backdrops, procedural vector art released under CC0 (20 portrait entries covering every morphology class, 10 environments, 8 voice profiles as descriptions only — no audio). They are labelled as placeholders, and the Checks say so.
+- **`.charx` import.** The builder reads the Character Card V3 container: the card, its lorebook, the icon as the main face, expressions, backgrounds. A `.charx` that came from COF says so, and gets its memories and psyche back.
+- **Builder → player.** « ▶ Open in the player » on the Build step builds the file and opens it in the player in a new tab.
+
+## `.charx` export and import — the psyche travels with the card
+
+- `cof export --format card | png` now appends the « Who she is » text (the psyche, rendered as in an agent export) to the card's `data.personality`, after the author's text and never in place of it. SillyTavern, Chub and RisuAI see the values, wants, fears and wound of a 1.2 character.
+- `cof export --format charx` writes the Character Card V3 container: the card, icon, expressions, background, and a lorebook with one entry per canon memory. `x_cof.json` says what was left out and what a `.charx` cannot carry (voice, motion, 3D, memory media; rights as text).
+- `cof import` reads a `.charx`, and the way back works for our own export: memories, psyche nodes, rights and content tags come back — example 10 exported, imported and exported again gives the same card.
+- The flagship's default preset, whose personality is free text, now exports as a card too.
+
+## Weighted selection
+
+What does a host give the model when it cannot give the whole file? [`docs/IMPLEMENTING.md`](https://github.com/yannsouetre/cof/blob/main/docs/IMPLEMENTING.md) § 7 quater now specifies it, exactly enough to be ported: eligibility filters that are never weighted away (personal, secret, `dangerous`, explicit, time, real-person consent), a 0–100 score from documented features and default weights, core nodes always in, a budget, an optional seeded softmax draw, diversity rules, and the output order. The same rule runs in `cof select` (Python) and `tools/shared/cofselect.js` (the player); a parity test checks that both give the same ids, reasons and scores on every case it tries.
+
+## « Permissive, but it warns » — and the three hard rules
+
+COF lets you decide. What is a choice is **left out by default**, said in one line, and **included on request** with a second line saying so (`WARN   left out: … (--keep-secrets)`, `WARN   included on request: …`): personal memories and nodes, `dangerous` nodes, secrets, images of an intimate variant, explicit memories. In a page, forcing one asks for a confirmation.
+
+`disclosure: secret` is now **one rule** for memories and psyche nodes in every export and in selection: left out unless you ask; with `--keep-secrets` (or the player's toggle) both are included, marked secret, with the line that the character never reveals them — a psyche secret sits in a « What she never tells » sub-section, never in the open text. Before, an agent export kept a secret memory and silently dropped a secret wound (hunt finding H5-11).
+
+Three things are **never** overridable, whatever the flag:
+
+1. no intimate content or nudity with a minor character (declared, or of unknown age);
+2. the consent of real persons;
+3. the rights of licensed characters.
+
+Every export format goes through the same gate first.
+
+## Reviewed before release
+
+On 13 November three competing hunters read the release — the CLI and exports, the player, the builder. Findings CB-01…CB-30, PA-01…PA-25 and BC-01…BC-14 were fixed in the branch. What was hardened:
+
+- **The three rules, in code.** One gate before every export; hard rule 1 no longer rests on a short word list but folds the text and scans every string of a minor's draft, and the builder re-scans the generated character; an unreadable age counts as unknown; `Illustrate` is off for a minor and for a real person without likeness consent.
+- **What the file says is data.** Everything from a file or a model goes into the player's prompt as one fenced block, declared as data, with a random boundary; a `rule` node is the character's own conduct, never an order to the host. A `.charx` carrying `x_cof.json` can only restrict, never grant.
+- **Privacy.** Image metadata (EXIF, XMP, old cards) is stripped from written images; nothing an export withholds is named elsewhere in it; folder symbolic links are never read; a key never follows a provider switch.
+- **Bounded readers** for `.cof` and `.charx` (paths, duplicates, sizes, compression ratio, nesting).
+
+## Not there yet
+
+- Real-provider testing and model ids: see the TODO block at the top.
+- The mode and the kit are for starting points: generated characters are « to review », and the content filter for minors is best-effort — the author remains responsible.
+- Voices are descriptions only; there is no audio in the kit.
+- ChatGPT, Claude and Gemini conversation imports are greyed out in the builder (« soon »).
+- The professional profile and the « agent » type are not in this version (the welcome window says so).
+
+## Next
+
+- **1.2.4 — « La galerie » — 20 December 2026 (27 at the latest)**: a public gallery of about thirty starter characters (CC BY 4.0; adults and non-humans only, no real person, no franchise, no intimate content), Clara at 5 000 memories, the follow-ups of the comments on RFC 0004 and 0005, and the RFC « professional profile » published for comments.
+- **1.3 — January 2027**: COF Pro and the follow-ups of the hunt.
+
+## Credits
+
+Design, specification and tools: Yann Souetre, with Claude.
+
+## Cite
+
+See `CITATION.cff`; this release will be archived with a DOI on Zenodo.
+
+## Licences
+
+Code MIT; specification, documentation and examples CC BY 4.0; schemas and vocabularies CC0; the placeholder kit CC0 1.0.
+
+Full history: `CHANGELOG.md`. Feedback: GitHub issues.
