@@ -3277,8 +3277,12 @@ async function writeLived(items) {
   if (hasExplicit) { const tg0 = m.tags = m.tags || {}; tg0.content = [...new Set([...(Array.isArray(tg0.content) ? tg0.content : []).filter(c => c !== "none"), "nudity", "sexual"])]; }
   if (hasMem) bumpCof(m, "1.1");
   if (hasPsy) bumpCof(m, "1.2");
-  const cov = m.coverage = m.coverage || {};
-  cov.elements = [...new Set([...(cov.elements || []), ...(hasMem ? ["memories"] : []), ...(hasPsy ? ["psyche"] : [])])].sort();
+  // coverage recomputed as `cof memory add` leaves it (cof validate's completeness.compute, ED-11): the elements that have variants, in
+  // the manifest's order, the number of variants, presets and identities
+  const EL = m.elements || {};
+  m.coverage = { elements: Object.keys(EL).filter(k => isObj(EL[k]) && isObj(EL[k].variants) && Object.keys(EL[k].variants).length),
+    variants: Object.values(EL).reduce((n, e) => n + (isObj(e) && isObj(e.variants) ? Object.keys(e.variants).length : 0), 0),
+    presets: Object.keys(m.presets || {}).length, identities: Object.keys(m.identities || {}).length || 1 };
   const tg = m.tags = m.tags || {}; const auto = tg.auto = tg.auto || [];
   if (hasMem && !auto.includes("has-memories")) auto.push("has-memories");
   if (hasPsy && !auto.includes("has-psyche")) auto.push("has-psyche");
