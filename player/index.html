@@ -2627,7 +2627,7 @@ async function renderHeader() {
   ph.textContent = name.slice(0, 1).toUpperCase(); ph.classList.remove("kit"); ph.removeAttribute("title"); if (tag) { tag.hidden = true; tag.textContent = ""; }
   let shown = false;
   if (pi && !P.gate.block && P.gate.likeness) { const u = await urlOfAsset(pi.a); if (u) { ph.innerHTML = ""; const img = new Image(); img.src = u; img.alt = ""; ph.appendChild(img); shown = true; } }
-  const kp = !shown && !P.gate.block ? kitPortrait(P.pid) : null;
+  const kp = !pi && !P.gate.block ? kitPortrait(P.pid) : null;   // only when the file has no picture: one it holds but may not show (PA-05) keeps the initial
   if (kp) {                                          // no picture of its own: the kit's stand-in, marked as such (ED-15; kit/README)
     ph.innerHTML = ""; const img = new Image(); img.src = kp.src; img.alt = ""; ph.appendChild(img); ph.classList.add("kit"); ph.title = t("kitTitle");
     if (tag) { tag.textContent = t("kitTag"); tag.hidden = false; }

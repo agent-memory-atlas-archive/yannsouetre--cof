@@ -271,14 +271,14 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
             o["block"] = True
         notes.append(o)
 
-    dropped: list[str] = []                          # ED-09: tags without a slug (Chinese, Japanese…) are dropped — never silently
+    tags_dropped: list[str] = []                     # ED-09: tags without a slug (Chinese, Japanese…) are dropped — never silently
 
     def _tags_n(a, n=20) -> list:
         for x in (a if isinstance(a, list) else a.split(",") if isinstance(a, str) else []):
             v = _s(x, 60)
             t = slug(v)
-            if v and not (t and re.match(r"^[a-z0-9][a-z0-9:-]*$", t)) and v not in dropped:
-                dropped.append(v)
+            if v and not (t and re.match(r"^[a-z0-9][a-z0-9:-]*$", t)) and v not in tags_dropped:
+                tags_dropped.append(v)
         return _tags(a, n)
 
     s = json.loads(json.dumps(d0)) if isinstance(d0, dict) else {}
@@ -685,8 +685,8 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
         N("secret", n=n_s)
     if "card" in d and not d["card"]:
         del d["card"]
-    if dropped:
-        N("tagsDropped", n=len(dropped), ex=", ".join(f"« {x} »" for x in dropped[:5]) + ("…" if len(dropped) > 5 else ""))
+    if tags_dropped:
+        N("tagsDropped", n=len(tags_dropped), ex=", ".join(f"« {x} »" for x in tags_dropped[:5]) + ("…" if len(tags_dropped) > 5 else ""))
     return d, notes
 
 
