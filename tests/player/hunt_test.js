@@ -187,7 +187,7 @@ const server = http.createServer((q, r) => {
   assert.ok(!/SCENE-FROM-FILE|free-text-style|fictional/.test(ip) && /an adult of 29/.test(ip) && /Fully clothed/.test(ip), ip);
   await say(page, "Let's kiss, come to my bedroom.");
   await page.click("#btnIllustrate");
-  await page.waitForFunction(() => /Not illustrated: the scene reads as intimate/.test(document.querySelector("#msgs").textContent));
+  await page.waitForFunction(() => /This scene cannot be illustrated here\./.test(document.querySelector("#msgs").textContent));
   assert.strictEqual(await page.evaluate(() => window.__img.length), 1, "refused without the explicit opt-in");
   await page.click("#btnSettings"); await page.click("#togExplicit"); await page.click("#cfYes"); await page.click("#dlgSettings [data-close].btn");
   await page.click("#btnIllustrate"); await page.waitForSelector("#dlgConfirm.on"); await page.click("#cfNo");

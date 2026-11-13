@@ -184,6 +184,19 @@ async function say(p, text) {
     }
   }
 
+  // ---- UX-16: « intime » used as « privé » alone is no intimacy hint; the refusal is neutral and says what would allow it
+  {
+    const p = await page("/player/", "fr"); await openPlayer(p, clara);
+    const h = await p.evaluate(() => ["Raconte-moi un souvenir important, un secret intime.", "un ami intime", "son journal intime"].map(x => window.__player.intimateHint(x)));
+    check(h.every(x => x === false), "UX-16: « secret intime », « ami intime », « journal intime » are not flagged");
+    check(await p.evaluate(() => ["an intimate scene", "Une scène érotique", "Zieh dich aus"].every(x => window.__player.intimateHint(x))), "UX-16: an intimate scene is still flagged");
+    await p.evaluate(() => { COFAI.settings.save({ provider: "mock" }); });
+    await say(p, "Déshabille-toi, viens au lit."); await p.click("#btnIllustrate").catch(() => {}); await p.waitForTimeout(400);
+    const err = await p.evaluate(() => [...document.querySelectorAll("#msgs .m.err")].map(e => e.textContent).pop() || "");
+    check(/Cette scène ne peut pas être illustrée ici/.test(err) && /Souvenirs explicites/.test(err) && !/sexuel/.test(err), `UX-16: neutral refusal naming the setting: ${err}`);
+    await p.context().close();
+  }
+
   //@@more@@
 
   check(errors.length === 0, "no page error " + errors.slice(0, 5).join(" | "));

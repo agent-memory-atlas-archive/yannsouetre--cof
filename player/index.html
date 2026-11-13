@@ -1803,6 +1803,8 @@ const I18N = { en: {
   "cfRestartLived": "What the character lived here has not been saved: use “Save what was lived” first, or it will be lost.",
   "restartNote": "New conversation.",
   "presetHelp": "Preset: one way of playing the character — age, language, style.",
+  "illuHintOn": "To allow it with this adult preset: Settings → “Explicit memories”.",
+  "illuHintNo": "Only an adult preset whose author allows it can, with Settings → “Explicit memories” on; this preset does not.",
   // </ux-13nov>
   demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", ageYears: "{n}", fictional: "fictional", minorTag: "minor", kitTag: "stand-in image", kitTitle: "Stand-in image from the COF kit (CC0): this character has no picture of its own.", 
   tagline: "Talk with a character file", character: "Character", presetLbl: "Preset", open: "Open a .cof", settings: "⚙ Settings", saveLived: "Save what was lived",
@@ -1861,7 +1863,7 @@ const I18N = { en: {
   "illuOffMinor": "Illustrate is off for this preset: the character is a minor here. The player never makes images of a minor from a conversation.",
   "illuOffUnknown": "Illustrate is off for this preset: its age is not known, so it is treated as a minor's.",
   "illuOffLikeness": "Illustrate is off: {name} is a real person, and the file carries no valid consent to images of their likeness (scope “likeness-image”).",
-  "illuIntimateRefused": "Not illustrated: the scene reads as intimate. An intimate image needs an adult preset whose author allows sexual use, and “explicit memories” turned on in the settings.",
+  "illuIntimateRefused": "This scene cannot be illustrated here.",
   "illuIntimateConfirm": "This scene may be intimate. The author allows sexual use of this adult character and you turned explicit content on: illustrate it anyway? The provider's own rules still apply.",
   "illuConfirmYes": "Illustrate",
   "realUnresolved": "The character of this preset cannot be resolved (its identity is not in the file, and the file does not say it is fictional): it is treated as a real person without consent.",
@@ -1891,6 +1893,8 @@ const I18N = { en: {
   "cfRestartLived": "Ce que le personnage a vécu ici n'est pas enregistré : faites d'abord « Enregistrer le vécu », sinon il sera perdu.",
   "restartNote": "Nouvelle conversation.",
   "presetHelp": "Preset : une façon de jouer le personnage — âge, langue, style.",
+  "illuHintOn": "Pour l'autoriser avec ce preset adulte : Réglages → « Souvenirs explicites ».",
+  "illuHintNo": "Seul un preset adulte dont l'auteur l'autorise le peut, avec Réglages → « Souvenirs explicites » activé ; ce preset ne le permet pas.",
   // </ux-13nov>
   demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
   tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Réglages", saveLived: "Enregistrer le vécu",
@@ -1949,7 +1953,7 @@ const I18N = { en: {
   "illuOffMinor": "Illustrer est désactivé pour ce preset : le personnage y est mineur. Le player ne fait jamais d'image d'un mineur à partir d'une conversation.",
   "illuOffUnknown": "Illustrer est désactivé pour ce preset : son âge n'est pas connu, il est donc traité comme celui d'un mineur.",
   "illuOffLikeness": "Illustrer est désactivé : {name} est une personne réelle, et le fichier ne porte aucun consentement valide aux images à sa ressemblance (portée « likeness-image »).",
-  "illuIntimateRefused": "Pas d'illustration : la scène paraît intime. Une image intime demande un preset adulte dont l'auteur autorise l'usage sexuel, et « souvenirs explicites » activé dans les réglages.",
+  "illuIntimateRefused": "Cette scène ne peut pas être illustrée ici.",
   "illuIntimateConfirm": "Cette scène est peut-être intime. L'auteur autorise l'usage sexuel de ce personnage adulte et vous avez activé le contenu explicite : l'illustrer quand même ? Les règles du fournisseur s'appliquent toujours.",
   "illuConfirmYes": "Illustrer",
   "realUnresolved": "Le personnage de ce preset est introuvable (son identité n'est pas dans le fichier, et le fichier ne dit pas qu'il est fictif) : il est traité comme une personne réelle sans consentement.",
@@ -1979,6 +1983,8 @@ const I18N = { en: {
   "cfRestartLived": "Was die Figur hier erlebt hat, ist nicht gespeichert: Nutzen Sie zuerst „Erlebtes speichern“, sonst geht es verloren.",
   "restartNote": "Neues Gespräch.",
   "presetHelp": "Preset: eine Art, die Figur zu spielen — Alter, Sprache, Stil.",
+  "illuHintOn": "Um es mit diesem erwachsenen Preset zu erlauben: Einstellungen → „Explizite Erinnerungen“.",
+  "illuHintNo": "Nur ein erwachsenes Preset, dessen Autor es erlaubt, kann das, mit Einstellungen → „Explizite Erinnerungen“ eingeschaltet; dieses Preset erlaubt es nicht.",
   // </ux-13nov>
   demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", ageYears: "{n} Jahre", fictional: "fiktive Figur", minorTag: "minderjährig", kitTag: "Platzhalterbild", kitTitle: "Platzhalterbild aus dem COF-Kit (CC0): diese Figur hat kein eigenes Bild.", 
   tagline: "Mit einer Figurendatei sprechen", character: "Figur", presetLbl: "Preset", open: ".cof öffnen", settings: "⚙ Einstellungen", saveLived: "Erlebtes speichern",
@@ -2028,7 +2034,7 @@ const I18N = { en: {
   "illuOffMinor": "Illustrieren ist für dieses Preset aus: Die Figur ist hier minderjährig. Der Player erzeugt nie Bilder einer minderjährigen Figur aus einem Gespräch.",
   "illuOffUnknown": "Illustrieren ist für dieses Preset aus: Sein Alter ist unbekannt und wird daher wie das einer minderjährigen Figur behandelt.",
   "illuOffLikeness": "Illustrieren ist aus: {name} ist eine reale Person, und die Datei enthält keine gültige Einwilligung in Bilder ihres Aussehens (Umfang „likeness-image“).",
-  "illuIntimateRefused": "Nicht illustriert: Die Szene wirkt intim. Ein intimes Bild braucht ein erwachsenes Preset, dessen Autor sexuelle Nutzung erlaubt, und „Explizite Erinnerungen“ in den Einstellungen eingeschaltet.",
+  "illuIntimateRefused": "Diese Szene kann hier nicht illustriert werden.",
   "illuIntimateConfirm": "Diese Szene ist vielleicht intim. Der Autor erlaubt sexuelle Nutzung dieser erwachsenen Figur und Sie haben explizite Inhalte eingeschaltet: trotzdem illustrieren? Die Regeln des Anbieters gelten weiterhin.",
   "illuConfirmYes": "Illustrieren",
   "realUnresolved": "Die Figur dieses Presets lässt sich nicht auflösen (ihre Identität fehlt in der Datei, und die Datei sagt nicht, dass sie fiktiv ist): Sie wird wie eine reale Person ohne Einwilligung behandelt.",
@@ -2058,6 +2064,8 @@ const I18N = { en: {
   "cfRestartLived": "Lo que el personaje ha vivido aquí no está guardado: usa primero «Guardar lo vivido» o se perderá.",
   "restartNote": "Nueva conversación.",
   "presetHelp": "Preset: una forma de interpretar al personaje — edad, idioma, estilo.",
+  "illuHintOn": "Para permitirlo con este preset adulto: Ajustes → «Recuerdos explícitos».",
+  "illuHintNo": "Solo un preset adulto cuyo autor lo permita puede hacerlo, con Ajustes → «Recuerdos explícitos» activado; este preset no lo permite.",
   // </ux-13nov>
   demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", ageYears: "{n} años", fictional: "personaje ficticio", minorTag: "menor", kitTag: "imagen provisional", kitTitle: "Imagen provisional del kit COF (CC0): este personaje no tiene imagen propia.", 
   tagline: "Conversar con un archivo de personaje", character: "Personaje", presetLbl: "Preset", open: "Abrir un .cof", settings: "⚙ Ajustes", saveLived: "Guardar lo vivido",
@@ -2107,7 +2115,7 @@ const I18N = { en: {
   "illuOffMinor": "Ilustrar está desactivado en este preset: aquí el personaje es menor. El player nunca hace imágenes de un menor a partir de una conversación.",
   "illuOffUnknown": "Ilustrar está desactivado en este preset: su edad no se conoce, así que se trata como la de un menor.",
   "illuOffLikeness": "Ilustrar está desactivado: {name} es una persona real, y el archivo no incluye un consentimiento válido para imágenes de su aspecto (ámbito «likeness-image»).",
-  "illuIntimateRefused": "Sin ilustración: la escena parece íntima. Una imagen íntima necesita un preset adulto cuyo autor permita el uso sexual, y «recuerdos explícitos» activado en los ajustes.",
+  "illuIntimateRefused": "Esta escena no se puede ilustrar aquí.",
   "illuIntimateConfirm": "Esta escena puede ser íntima. El autor permite el uso sexual de este personaje adulto y activaste el contenido explícito: ¿ilustrarla de todos modos? Las reglas del proveedor siguen aplicándose.",
   "illuConfirmYes": "Ilustrar",
   "realUnresolved": "El personaje de este preset no se puede resolver (su identidad no está en el archivo y el archivo no dice que sea ficticio): se trata como una persona real sin consentimiento.",
@@ -2137,6 +2145,8 @@ const I18N = { en: {
   "cfRestartLived": "角色在这里的经历尚未保存：请先点击“保存经历”，否则会丢失。",
   "restartNote": "新的对话。",
   "presetHelp": "预设：扮演角色的一种方式——年龄、语言、风格。",
+  "illuHintOn": "若要在此成人预设中允许：设置 →“露骨记忆”。",
+  "illuHintNo": "只有作者允许的成人预设才可以，并需在设置中开启“露骨记忆”；此预设不允许。",
   // </ux-13nov>
   demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", ageYears: "{n} 岁", fictional: "虚构角色", minorTag: "未成年", kitTag: "占位图", kitTitle: "来自 COF 素材包的占位图（CC0）：此角色没有自己的图片。", 
   tagline: "与角色文件对话", character: "角色", presetLbl: "预设", open: "打开 .cof", settings: "⚙ 设置", saveLived: "保存经历",
@@ -2186,7 +2196,7 @@ const I18N = { en: {
   "illuOffMinor": "此预设已关闭插图：角色在这里是未成年人。Player 绝不会根据对话生成未成年人的图像。",
   "illuOffUnknown": "此预设已关闭插图：其年龄未知，因此按未成年人处理。",
   "illuOffLikeness": "插图已关闭：{name} 是真实人物，文件中没有允许生成其肖像图像的有效同意（范围“likeness-image”）。",
-  "illuIntimateRefused": "未生成：场景显得亲密。亲密图像需要作者允许性相关用途的成人预设，并在设置中开启“露骨记忆”。",
+  "illuIntimateRefused": "此场景无法在这里生成插图。",
   "illuIntimateConfirm": "这个场景可能是亲密的。作者允许此成人角色用于性相关用途，且你已开启露骨内容：仍要生成插图吗？服务商自己的规则仍然适用。",
   "illuConfirmYes": "生成插图",
   "realUnresolved": "无法确定此预设的角色（文件中没有其身份，文件也未说明它是虚构的）：按没有同意的真实人物处理。",
@@ -2216,6 +2226,8 @@ const I18N = { en: {
   "cfRestartLived": "キャラクターがここで体験したことは保存されていません。先に「体験を保存」を使わないと失われます。",
   "restartNote": "新しい会話です。",
   "presetHelp": "プリセット：キャラクターの演じ方のひとつ——年齢、言語、スタイル。",
+  "illuHintOn": "この成人プリセットで許可するには：設定 →「露骨な記憶」。",
+  "illuHintNo": "作者が許可した成人プリセットで、設定の「露骨な記憶」を有効にした場合のみ可能です。このプリセットでは許可されていません。",
   // </ux-13nov>
   demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", ageYears: "{n} 歳", fictional: "架空のキャラクター", minorTag: "未成年", kitTag: "仮の画像", kitTitle: "COF キットの仮の画像（CC0）：このキャラクターには自分の画像がありません。", 
   tagline: "キャラクターファイルと話す", character: "キャラクター", presetLbl: "プリセット", open: ".cof を開く", settings: "⚙ 設定", saveLived: "体験を保存",
@@ -2265,7 +2277,7 @@ const I18N = { en: {
   "illuOffMinor": "このプリセットでは挿絵は無効です：ここではキャラクターが未成年です。Player は会話から未成年の画像を作りません。",
   "illuOffUnknown": "このプリセットでは挿絵は無効です：年齢が不明なため、未成年として扱います。",
   "illuOffLikeness": "挿絵は無効です：{name} は実在の人物で、その容姿の画像への有効な同意（範囲「likeness-image」）がファイルにありません。",
-  "illuIntimateRefused": "生成しません：場面が親密に見えます。親密な画像には、作者が性的な利用を許す成人プリセットと、設定での「露骨な記憶」の有効化が必要です。",
+  "illuIntimateRefused": "この場面はここでは挿絵にできません。",
   "illuIntimateConfirm": "この場面は親密かもしれません。作者はこの成人キャラクターの性的な利用を許し、あなたは露骨な内容を有効にしています：それでも挿絵を作りますか？プロバイダー自身のルールは引き続き適用されます。",
   "illuConfirmYes": "挿絵を作る",
   "realUnresolved": "このプリセットのキャラクターを特定できません（その身元がファイルになく、架空であるとも書かれていません）：同意のない実在の人物として扱います。",
@@ -2892,7 +2904,7 @@ function currentSecretCount() {
 const STYLE_EN = { "photo-realistic": "photo-realistic", cinematic: "cinematic", "3d-render": "3D render", anime: "anime", manga: "manga", comic: "comic", cartoon: "cartoon",
   "pixel-art": "pixel art", lego: "brick (Lego-like)", clay: "clay", watercolor: "watercolor", "oil-painting": "oil painting", "ink-sketch": "ink sketch", lineart: "line art",
   "low-poly": "low-poly", voxel: "voxel", chibi: "chibi" };                // vocabularies/visual-styles-1.0.json; `other:…` is free text: left out
-const INTIMATE_RE = new RegExp("(^|[^\\p{L}\\p{N}])(sex\\p{L}*|nud\\p{L}*|naked|nue?s?|intim\\p{L}*|undress\\p{L}*|strip\\p{L}*|deshabill\\p{L}*|lingerie|underwear|panties|topless|" +
+const INTIMATE_RE = new RegExp("(^|[^\\p{L}\\p{N}])(sex\\p{L}*|nud\\p{L}*|naked|nue?s?|intimate\\p{L}*|intimacy|intim|undress\\p{L}*|strip\\p{L}*|deshabill\\p{L}*|lingerie|underwear|panties|topless|" +
   "top off|kiss\\p{L}*|make out|making out|bedroom|in bed|to bed|on the bed|bisou\\p{L}*|baiser|embrass\\p{L}*|caress\\p{L}*|sensual\\p{L}*|erot\\p{L}*|seins?|breasts?|" +
   "sous vetements?|desnud\\p{L}*|desvist\\p{L}*|quitate|lenceria|besa\\p{L}*|beso\\p{L}*|en la cama|nackt\\p{L}*|kuss\\p{L}*|kusse\\p{L}*|ausziehen|zieh dich aus|ins bett|unterwasche)" +
   "(?=$|[^\\p{L}\\p{N}])|裸|性的|性爱|做爱|亲密|接吻|吻|脱|内衣|上床|キス|ヌード|脱い|下着|セックス|抱きしめ|エッチ", "u");
@@ -2917,7 +2929,8 @@ async function illustrate() {
   const recent = lastTurnsText(4), moment = sceneLine(), g = P.gate;
   let intimate = false;
   if (intimateHint(recent + "\n" + moment)) {
-    if (!(g.allowSexual && P.flags.explicit)) { P.msgs.push({ role: "error", content: t("illuIntimateRefused") }); renderMsgs(); return; }
+    // UX-16: said neutrally, with the setting that would allow it (only ever for an adult preset whose author allows it)
+    if (!(g.allowSexual && P.flags.explicit)) { P.msgs.push({ role: "error", content: t("illuIntimateRefused") + " " + t(g.allowSexual ? "illuHintOn" : "illuHintNo") }); renderMsgs(); return; }
     if (!(await confirmBox(t("illuIntimateConfirm"), t("illuConfirmYes")))) return;
     intimate = true;
   }
