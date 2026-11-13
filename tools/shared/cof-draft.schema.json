@@ -28,13 +28,18 @@
         },
         "gender": { "enum": ["female", "male", "nonbinary", "other", "unspecified"] },
         "age": {
-          "type": "object",
-          "description": "The character's age in the default preset. basis: canonical = the age the story gives, apparent = the age the character looks (non-human, unknown). Absent = no age (allowed for non-human shapes only; the builder asks).",
-          "required": ["value"],
-          "properties": {
-            "value": { "type": "number", "minimum": 0, "maximum": 100000 },
-            "basis": { "enum": ["canonical", "apparent"] }
-          }
+          "description": "The character's age in the default preset. basis: canonical = the age the story gives, apparent = the age the character looks (non-human, unknown). Absent = no age (allowed for non-human shapes only; the builder asks). The word \"adult\" (1.2.3) declares « adult, no specific age »: the preset's floor of 18 with the ageless_adult marker (docs/IMPLEMENTING.md), refused when the draft shows a minor signal (an apparent age under 18, the best-effort text detector).",
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["value"],
+              "properties": {
+                "value": { "type": "number", "minimum": 0, "maximum": 100000 },
+                "basis": { "enum": ["canonical", "apparent"] }
+              }
+            },
+            { "enum": ["adult"] }
+          ]
         },
         "ip": {
           "type": "object",

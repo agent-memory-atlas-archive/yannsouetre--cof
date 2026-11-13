@@ -101,7 +101,8 @@ footer{color:var(--muted);font-size:13px;text-align:center;padding:20px}
 <h3 data-t="Le personnage">The character</h3>
 <div class="char"><img id="av" alt="" hidden><div style="flex:1">
 <div class="row"><div><label class="f" for="name" data-t="Nom du personnage">Character's name</label><input type="text" id="name" maxlength="120"></div>
-<div id="ageBox"><label class="f" for="age" data-t="Âge de l'avatar (années)">Avatar's age (years)</label><input type="number" id="age" min="0" max="200" step="1"><label class="hint"><input type="checkbox" id="noav"> <span data-t="Importer sans l'avatar">Import without the avatar</span></label></div></div>
+<div id="ageBox"><label class="f" for="age" data-t="Âge de l'avatar (années)">Avatar's age (years)</label><input type="number" id="age" min="0" max="200" step="1"><label class="hint"><input type="checkbox" id="noav"> <span data-t="Importer sans l'avatar">Import without the avatar</span></label><label class="hint"><input type="checkbox" id="adult"> <span data-t="Adulte, sans âge précis">Adult, no specific age</span></label></div></div>
+<p class="hint" id="adultWhy" data-t="« Adulte, sans âge précis » : pour un personnage adulte dont l'âge n'est pas donné (une créature, une IA). Le fichier dit 18 ans au moins ; les outils affichent « adulte (âge non précisé) ». Refusé si la carte suggère un mineur — détection au mieux : vous restez responsable.">« Adult, no specific age »: for an adult character whose age is not given (a creature, an AI). The file says 18 or more; the tools show « adult (age not stated) ». Refused when the card suggests a minor — best-effort detection: you remain responsible.</p>
 <p class="hint" id="ageWhy" data-t="COF demande un âge pour tout visage (règle de protection des mineurs) : celui du personnage tel que l'avatar le montre — pour un avatar non humain, l'âge qu'il paraît. Sinon, importez sans l'avatar.">COF asks for an age for every face (a rule that protects minors): the character's age as the avatar shows it — for a non-human avatar, the age it looks. Otherwise, import without the avatar.</p>
 <p class="hint" data-t="Un personnage créé par quelqu'un d'autre reste le sien : votre fichier est pour un usage personnel (pas de redistribution, pas d'entraînement d'IA).">A character made by someone else stays theirs: your file is for personal use (no redistribution, no AI training).</p>
 <p class="hint" id="personStatus" data-t="Statut : personnage fictif. Une personne réelle s'importe avec « cof import --real » (non publique par défaut : ni jouée ni exportée sans son consentement ; « --public-figure » pour une personne publique, déclarée par vous).">Status: fictional character. A real person is imported with “cof import --real” (non-public by default: neither played nor exported without their consent; “--public-figure” for a public person, declared by you).</p>
@@ -442,6 +443,127 @@ const CAI=(function caiCore(){
   return {CONTENT_LEXICON,GIST,chatTitle,fold,purgeMsg,span,fixSwap,COMPOSITE,CAI_OPENED,PLAT,ACCOUNT,lenient,isMsgArray,decU8,J,cleanSpeaker,parseTs,sniffObj,sniffJsonl,detectLang,contentPass,transcript,G,fill,parseFiles,repHtml,CAI_DUP,normCaiRaw,strings,cardContent,TR};
 })();
 /* </shared:cai-core> */
+/* <inline:tools/shared/cofage.js> (copied by tools/import-page/gen.py — edit the source) */
+/* COFAGE — « Adulte, sans âge précis » (ageless adult) and the minor-signal detector (COF 1.2.3 tooling convention, decision A
+   of 13 Nov. 2026). Twin of cli/cof_cli/agesignals.py: the same PATTERNS, NUMBER_WORDS and normalisation (cli/tests/test_agesignals.py
+   runs both on the same cases and checks the lists are equal). Inlined into the builder, the import page and the player.
+
+   An ageless adult is written, with no format change, as the preset's floor
+     age_override: {"value": 18, "unit": "years", "basis": "declared", "ageless_adult": true}
+   so every 1.2 reader sees a known age of 18 or more; the 1.2.3 tools show « adulte (âge non précisé) ». It only lifts the
+   « unknown age » brake: the lowest age found anywhere still wins, and the declaration is refused when a minor signal exists.
+   The text detector is best-effort; the author stays responsible for what they declare. */
+const COFAGE = (() => {
+  const ADULT = 18, AGELESS_KEY = "ageless_adult";
+  const LABELS = {fr: "adulte (âge non précisé)", en: "adult (age not stated)", de: "erwachsen (Alter nicht angegeben)",
+    es: "adulto (edad no indicada)", zh: "成年（未注明年龄）", ja: "成人（年齢未記載）"};
+  const agelessAge = () => ({value: ADULT, unit: "years", basis: "declared", [AGELESS_KEY]: true});
+  function isAgelessAge(a) {
+    if (!(a && typeof a === "object" && a[AGELESS_KEY] === true)) return false;
+    return typeof a.value === "number" && a.value === ADULT && (a.unit === undefined || a.unit === "years") && (a.basis === undefined || a.basis === "declared");
+  }
+  const ageLabel = (a, lang) => isAgelessAge(a) ? (LABELS[String(lang || "en").slice(0, 2)] || LABELS.en) : null;
+
+  const INVISIBLE = /[­​-‏⁠﻿]/g;
+  const normalize = t => t.normalize("NFKC").replace(INVISIBLE, "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").normalize("NFC");
+
+  const NUMBER_WORDS = {
+    one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11,
+    twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
+    deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13,
+    quatorze: 14, quinze: 15, seize: 16, "dix-sept": 17, "dix sept": 17,
+    zwei: 2, drei: 3, vier: 4, funf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwolf: 12,
+    dreizehn: 13, vierzehn: 14, funfzehn: 15, sechzehn: 16, siebzehn: 17,
+    dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12,
+    trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17,
+  };
+  const KANJI = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9};
+  const FOLLOW = String.raw`(?=\s*(?:[.,;:!?)\]]|$)|\s+(?:and|but|years?|yrs?|now|today|with|yo|und|jahre|et|ans|y|anos)›)`;
+  const PATTERNS = [
+    String.raw`‹(#N_EN)[\s-]*(?:years?|yrs?)[\s-]*old›`,
+    String.raw`‹([0-9]{1,3})\s*(?:yo|y/o|y\.o\.)›`,
+    String.raw`‹(?:i am|i'm|im|she is|he is|she's|he's|they are|they're|you are|you're|ich bin|sie ist|er ist|du bist)\s+(?:only\s+|just\s+|barely\s+|erst\s+|nur\s+)?(#N_EN|#N_DE)` + FOLLOW,
+    String.raw`‹(?:age|age\s*\(years\)|alter|edad)\s*[:=]\s*([0-9]{1,3})(?![0-9])`,
+    String.raw`‹(?:(?<!y\s)a|ai|as|avoir|ayant|agee?s?\s+de)\s+(#N_FR)\s*ans›`,
+    String.raw`‹(?:fille|garcon|gamine?|adolescente?|enfant|eleve|ado|petite?)\s+de\s+(#N_FR)\s*ans›`,
+    String.raw`‹(#N_DE)[\s-]*jahre?n?[\s-]*alt›`,
+    String.raw`‹(#N_DE)[\s-]*jahrig(?:e|er|en|es)?›`,
+    String.raw`‹(?:tiene|tengo|tienes|tenia|cumple|cumplio|cumplira)\s+(#N_ES)\s*anos?›`,
+    String.raw`‹(?:nina|nino|chica|chico|muchacha|muchacho|joven|adolescente)\s+de\s+(#N_ES)\s*anos?›`,
+    String.raw`‹(#N_ES)\s*anos\s+de\s+edad›`,
+    String.raw`(#K)\s*(?:歳|才|岁|周岁)`,
+    String.raw`(?:年齢|年龄)\s*:?\s*([0-9]{1,3})(?![0-9])`,
+    String.raw`^\s*#L(?:#L|[' .-]){0,30},\s*([0-9]{1,2})\s*(?:[,;.—–-]|$)`,
+    String.raw`‹(?:loli|lolicon|lolita|shota|shotacon|underage|under-age|under\s*18|preteen|pre-teen|tween|schoolgirl|schoolboy|grade\s*schooler|` +
+      String.raw`elementary\s+school(?:er|\s+(?:student|pupil|girl|boy))|middle\s*schooler|middle\s+school\s+(?:student|pupil|girl|boy)|` +
+      String.raw`junior\s+high\s+(?:school\s+)?(?:student|girl|boy)|high\s*schooler|high\s+school\s+(?:student|freshman|sophomore|girl|boy)|kindergartner)›`,
+    String.raw`‹(?:is|she's|he's|i'm|i am)\s+(?:just\s+|only\s+|still\s+)?(?:a\s+)?(?:little\s+(?:girl|boy|child|kid)|child|kid)›`,
+    String.raw`‹(?:fillette|ecoliere?|collegienne?|lyceenne?|preado|pre-ado|preadolescente?|petite\s+fille|petit\s+garcon|moins\s+de\s+18\s+ans)›`,
+    String.raw`‹(?:est|suis|es|c'est)\s+(?:encore\s+|juste\s+|seulement\s+)?(?:une?\s+)?(?:enfant|gamine?|mineure?)›`,
+    String.raw`‹(?:schulmadchen|schuljunge|grundschuler(?:in)?|minderjahrige?[rnms]?|unter\s+18)›`,
+    String.raw`‹(?:ist|bin|bist)\s+(?:noch\s+|erst\s+|nur\s+)?(?:ein\s+|eine\s+)?(?:kind|kleines\s+madchen)›`,
+    String.raw`‹(?:colegiala|colegial|preadolescente|menor\s+de\s+edad|menor\s+de\s+18)›`,
+    String.raw`‹(?:es|soy|eres)\s+(?:solo\s+|todavia\s+|aun\s+)?(?:una?\s+)?(?:nina|nino|cria|chiquilla|chiquillo)›`,
+    String.raw`(?:小学生|中学生|高校生|女子高生|男子高生|女子高校生|幼女|幼児|児童|園児|ロリ|ショタ|未成年|ランドセル|初中生|高中生|儿童|兒童|萝莉|蘿莉|正太|小女孩|小男孩)`,
+  ];
+  const NUMS = {
+    EN: "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen".split(" "),
+    FR: "deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize dix-sept".split(" ").concat(["dix sept"]),
+    DE: "zwei drei vier funf sechs sieben acht neun zehn elf zwolf dreizehn vierzehn funfzehn sechzehn siebzehn".split(" "),
+    ES: "dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete".split(" "),
+  };
+  const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  function compile(p) {
+    p = p.replace(/#N_(EN|FR|DE|ES)/g, (m, k) => String.raw`(?<![0-9])[0-9]{1,3}(?![0-9])|` + NUMS[k].slice().sort((a, b) => b.length - a.length).map(esc).join("|"));
+    p = p.split("#K").join(String.raw`(?<![0-9一二三四五六七八九十百千])(?:[0-9]{1,3}|十[一二三四五六七八九]?|[一二三四五六七八九])(?![0-9])`);
+    p = p.split("#L").join(String.raw`\p{L}`);
+    p = p.split("‹").join(String.raw`(?<![\p{L}\p{N}])`).split("›").join(String.raw`(?![\p{L}\p{N}])`);
+    return new RegExp(p, "gu");
+  }
+  const RX = PATTERNS.map(compile);
+  function value(tok) {
+    tok = tok.trim();
+    if (/^[0-9]+$/.test(tok)) return parseInt(tok, 10);
+    if (Object.prototype.hasOwnProperty.call(NUMBER_WORDS, tok)) return NUMBER_WORDS[tok];
+    if (tok[0] === "十") return 10 + (tok.length > 1 ? (KANJI[tok.slice(1)] || 0) : 0);
+    return KANJI[tok] ?? null;
+  }
+  /* [{kind:"age", age:15, match:"15 ans"} | {kind:"word", match:"schoolgirl"}] in reading order, no duplicates; empty: nothing found (not a proof) */
+  function minorSignals(text) {
+    if (typeof text !== "string" || !text) return [];
+    const t = normalize(text), hits = [];
+    for (const rx of RX) {
+      rx.lastIndex = 0;
+      for (const m of t.matchAll(rx)) {
+        if (m.length > 1) {
+          const v = value(m[1]);
+          if (v === null || v >= ADULT) continue;
+          hits.push([m.index, {kind: "age", age: v, match: m[0].trim()}]);
+        } else hits.push([m.index, {kind: "word", match: m[0].trim()}]);
+      }
+    }
+    hits.sort((a, b) => a[0] - b[0]);
+    const out = [], seen = new Set();
+    for (const [, h] of hits) if (!seen.has(h.match)) { seen.add(h.match); out.push(h); }
+    return out;
+  }
+  const CARD_FIELDS = ["name", "description", "personality", "scenario", "first_mes", "mes_example", "creator_notes", "system_prompt", "post_history_instructions"];
+  function cardTexts(card) {
+    const d = card && typeof card === "object" ? (card.data && typeof card.data === "object" && !Array.isArray(card.data) ? card.data : card) : {};
+    const out = CARD_FIELDS.filter(k => typeof d[k] === "string").map(k => d[k]);
+    for (const k of ["alternate_greetings", "group_only_greetings", "tags"]) if (Array.isArray(d[k])) out.push(...d[k].filter(x => typeof x === "string"));
+    return out;
+  }
+  function textsSignals(texts) {
+    const out = [], seen = new Set();
+    for (const t of texts || []) for (const h of minorSignals(t)) if (!seen.has(h.match)) { seen.add(h.match); out.push(h); }
+    return out;
+  }
+  const signalLine = sig => sig.slice(0, 3).map(h => `« ${h.match} »`).join(", ");
+  return {ADULT, AGELESS_KEY, LABELS, PATTERNS, NUMBER_WORDS, agelessAge, isAgelessAge, ageLabel, normalize, minorSignals, cardTexts, textsSignals, signalLine};
+})();
+if (typeof module !== "undefined" && module.exports) module.exports = COFAGE;
+/* </inline:tools/shared/cofage.js> */
 /* ---- the page (not shared): three steps ---- */
 const UI={
  "un fichier ouvert pour vos personnages":["an open file for your characters","eine offene Datei für Ihre Figuren","un archivo abierto para sus personajes","为您的角色准备的开放文件","キャラクターのためのオープンなファイル"],
@@ -463,6 +585,12 @@ const UI={
  "Statut : personnage fictif. Une personne réelle s'importe avec « cof import --real » (non publique par défaut : ni jouée ni exportée sans son consentement ; « --public-figure » pour une personne publique, déclarée par vous).":["Status: fictional character. A real person is imported with “cof import --real” (non-public by default: neither played nor exported without their consent; “--public-figure” for a public person, declared by you).","Status: fiktive Figur. Eine reale Person wird mit „cof import --real“ importiert (standardmäßig nicht öffentlich: ohne ihre Einwilligung weder gespielt noch exportiert; „--public-figure“ für eine öffentliche Person, von Ihnen angegeben).","Estado: personaje ficticio. Una persona real se importa con «cof import --real» (no pública por defecto: ni se interpreta ni se exporta sin su consentimiento; «--public-figure» para una persona pública, declarada por ti).","身份：虚构角色。真实人物请用“cof import --real”导入（默认非公众：未经本人同意既不能扮演也不能导出；公众人物用“--public-figure”，由你声明）。","区分：架空のキャラクター。実在の人物は「cof import --real」で取り込みます（既定では公人ではない：本人の同意なしに演じることも書き出すこともできません。公人は「--public-figure」で、あなたが宣言します）。"],
  "C'est ma création originale":["This is my original creation","Das ist meine eigene Schöpfung","Es mi creación original","这是我的原创","これは私のオリジナル作品です"],
  "Non cochée : origine inconnue (tags.ip.original faux) — les exports le signalent et le player ne l'incarne que si ses droits l'ouvrent à tous. Cochée : vous déclarez en être l'auteur (tags.ip.original vrai), et vous en êtes responsable.":["Unticked: unknown origin (tags.ip.original false) — exports say so, and the player embodies it only if its rights open it to everyone. Ticked: you declare you are its author (tags.ip.original true), and you are responsible for it.","Nicht angehakt: Herkunft unbekannt (tags.ip.original falsch) — Exporte weisen darauf hin, und der Player verkörpert die Figur nur, wenn ihre Rechte sie für alle öffnen. Angehakt: Sie erklären, der Urheber zu sein (tags.ip.original wahr), und Sie sind dafür verantwortlich.","Sin marcar: origen desconocido (tags.ip.original falso) — las exportaciones lo indican y el player solo lo encarna si sus derechos lo abren a todos. Marcada: declaras ser su autor (tags.ip.original verdadero), y eres responsable de ello.","未勾选：来源未知（tags.ip.original 为假）——导出时会注明，且只有当其权利对所有人开放时播放器才会扮演它。已勾选：你声明自己是作者（tags.ip.original 为真），并由你负责。","チェックなし：出所不明（tags.ip.original が偽）— 書き出しでその旨が示され、権利が全員に開かれている場合にのみプレイヤーが演じます。チェックあり：あなたが作者であると宣言し（tags.ip.original が真）、あなたが責任を負います。"],
+ "Adulte, sans âge précis":["Adult, no specific age", "Erwachsen, ohne genaues Alter", "Adulto, sin edad precisa", "成年，无具体年龄", "成人・年齢指定なし"],
+ "adulte (âge non précisé)":["adult (age not stated)", "erwachsen (Alter nicht angegeben)", "adulto (edad no indicada)", "成年（未注明年龄）", "成人（年齢未記載）"],
+ "« Adulte, sans âge précis » refusé : la carte suggère un mineur":["« Adult, no specific age » refused: the card suggests a minor", "« Erwachsen, ohne genaues Alter » abgelehnt: die Karte deutet auf eine minderjährige Person hin", "« Adulto, sin edad precisa » rechazado: la tarjeta sugiere un menor", "「成年，无具体年龄」被拒绝：角色卡暗示未成年", "「成人・年齢指定なし」は拒否されました：カードが未成年を示唆しています"],
+ "détection au mieux":["best-effort detection", "bestmögliche Erkennung", "detección aproximada", "尽力检测", "ベストエフォートの検出"],
+ "Indiquez un âge explicite.":["Give an explicit age.", "Geben Sie ein ausdrückliches Alter an.", "Indique una edad explícita.", "请填写明确的年龄。", "明示的な年齢を入力してください。"],
+ "« Adulte, sans âge précis » : pour un personnage adulte dont l'âge n'est pas donné (une créature, une IA). Le fichier dit 18 ans au moins ; les outils affichent « adulte (âge non précisé) ». Refusé si la carte suggère un mineur — détection au mieux : vous restez responsable.":["« Adult, no specific age »: for an adult character whose age is not given (a creature, an AI). The file says 18 or more; the tools show « adult (age not stated) ». Refused when the card suggests a minor — best-effort detection: you remain responsible.", "« Erwachsen, ohne genaues Alter »: für eine erwachsene Figur ohne angegebenes Alter (ein Wesen, eine KI). Die Datei sagt 18 oder mehr; die Werkzeuge zeigen « erwachsen (Alter nicht angegeben) ». Abgelehnt, wenn die Karte auf eine minderjährige Person hindeutet — bestmögliche Erkennung: Sie bleiben verantwortlich.", "« Adulto, sin edad precisa »: para un personaje adulto cuya edad no se indica (una criatura, una IA). El archivo dice 18 o más; las herramientas muestran « adulto (edad no indicada) ». Rechazado si la tarjeta sugiere un menor — detección aproximada: usted es responsable.", "「成年，无具体年龄」：适用于未给出年龄的成年角色（生物、AI）。文件写为至少 18 岁；工具显示「成年（未注明年龄）」。若角色卡暗示未成年则拒绝——尽力检测：责任在您。", "「成人・年齢指定なし」：年齢が示されていない成人キャラクター向け（存在、AI）。ファイル上は 18 歳以上、ツールは「成人（年齢未記載）」と表示します。カードが未成年を示唆する場合は拒否します — ベストエフォートの検出：責任はあなたにあります。"],
  "Le personnage":["The character","Die Figur","El personaje","角色","キャラクター"],
  "Nom du personnage":["Character's name","Name der Figur","Nombre del personaje","角色名","キャラクター名"],
  "Âge de l'avatar (années)":["Avatar's age (years)","Alter des Avatars (Jahre)","Edad del avatar (años)","头像年龄（岁）","アバターの年齢（歳）"],
@@ -580,10 +708,12 @@ function render(){
   $("#content").innerHTML=CONTENT.map(([v,l])=>{const off=minor&&(v==="sexual"||v==="nudity");return `<label${off?` class="off" title="${esc(t("Impossible avec un visage de moins de 18 ans (règle d'âge de COF)"))}"`:""}><input type="checkbox" value="${v}" ${ST.content.has(v)?"checked":""}${off?" disabled":""}>${esc(t(l))}</label>`}).join("")
     +(fl.length?`<span class="hint">${esc(t("La carte mentionne :"))} ${esc(fl.map(lab).join(", "))}</span>`:"")+(cf.length?`<span class="hint">${esc(t("Vos conversations mentionnent :"))} ${esc(cf.map(lab).join(", "))} ${esc(t("(non écrit dans le fichier)"))}</span>`:"");
   $("#dlShare").hidden=!ST.mine.length}
-function minorFace(){const a=$("#age").value;return !!ST.avatar&&!$("#noav").checked&&a!==""&&isFinite(Number(a))&&Number(a)<18}
+function adultRefusal(){const sig=COFAGE.textsSignals([...COFAGE.cardTexts(ST.card||{}),$("#name").value||""]);return sig.length?t("« Adulte, sans âge précis » refusé : la carte suggère un mineur")+" ("+COFAGE.signalLine(sig)+" ; "+t("détection au mieux")+"). "+t("Indiquez un âge explicite."):null}
+function minorFace(){if($("#adult")&&$("#adult").checked)return false;const a=$("#age").value;return !!ST.avatar&&!$("#noav").checked&&a!==""&&isFinite(Number(a))&&Number(a)<18}
 /* ---- the .cof: the same structure as `cof import` (cli/cof_cli/platform_import.py) ---- */
 async function buildCof(withChats){if(!ST.ready)throw new Error(t("Aucun personnage ni conversation reconnu pour l'instant."));const CH=ST.mine||[];const name=(($("#name").value||"").replace(/\s+/g," ").trim()||(CH.find(c=>c.character)||{}).character||"Unnamed").slice(0,120).trim()||"Unnamed";
-  const keepAv=ST.avatar&&!$("#noav").checked;const ageV=$("#age").value===""?null:Number($("#age").value);
+  const adult=$("#adult").checked;if(adult){const why=adultRefusal();if(why)throw new Error(why)}   /* « adulte, sans âge précis » (1.2.3 = cof import --adult) */
+  const keepAv=ST.avatar&&!$("#noav").checked;const ageV=adult?18:$("#age").value===""?null:Number($("#age").value);const AGE=()=>adult?COFAGE.agelessAge():{value:ageV,unit:"years",basis:"declared"};
   if(keepAv&&(ageV===null||!isFinite(ageV)||ageV<0||ageV>200))throw new Error(t("Indiquez l'âge de l'avatar, ou cochez « Importer sans l'avatar »."));
   if(keepAv&&ageV<18&&["sexual","nudity"].some(x=>ST.content.has(x)))throw new Error(t("Impossible avec un visage de moins de 18 ans (règle d'âge de COF)"));   /* = cof import */
   const lg=$("#clang").value||"en";const card=JSON.parse(JSON.stringify(ST.card||{spec:"chara_card_v2",spec_version:"2.0",data:{name,description:"",personality:"",scenario:"",first_mes:"",mes_example:"",creator:"",tags:[],extensions:{}}}));
@@ -594,7 +724,7 @@ async function buildCof(withChats){if(!ST.ready)throw new Error(t("Aucun personn
   const assets=[],elements={personality:{variants:{p1:{kind:"card",label:name,language:cardLang,card:"elements/personality/p1/card.json"}}}},slots={personality:["p1"]};const preset={label:name,slots};   /* the explorer lists presets by label (= cof import) */
   if(keepAv){const ext={"image/png":"png","image/webp":"webp","image/jpeg":"jpg"}[ST.avatarType]||"png";const u8=new Uint8Array(await ST.avatar.arrayBuffer());const path=`elements/appearance/f1/head.front.${ext}`;
     entries.push({name:path,data:u8,store:true});assets.push({id:"a-face-f1-front",path,role:"view",subject:"head",angle:"front",framing:"head",mediaType:ST.avatarType,bytes:u8.length,sha256:await sha256(u8),license:"LicenseRef-Unknown"});
-    elements.appearance={variants:{f1:{kind:"face",label:"Face (avatar)",images:["a-face-f1-front"],age:{value:ageV,unit:"years",basis:"declared"}}}};slots.appearance=["f1"];preset.age_override={value:ageV,unit:"years",basis:"declared"}}
+    elements.appearance={variants:{f1:{kind:"face",label:"Face (avatar)",images:["a-face-f1-front"],age:AGE()}}};slots.appearance=["f1"];preset.age_override=AGE()}else if(adult)preset.age_override=AGE();
   const checked=$("#checked").checked;const content=[...ST.content].filter(x=>x!=="none");const manual=[...new Set((Array.isArray(d.tags)?d.tags:[]).filter(x=>typeof x==="string").map(slug).filter(x=>x&&x!=="x"))].slice(0,28);
   const plat=ST.card&&!ST.cardFmt.startsWith("card")?"character.ai":(CH[0]||{}).platform;if(plat)manual.push("imported-"+slug(plat));   /* = cof import: a plain card alone gets no imported-* tag */if(!checked)manual.push("content-unreviewed");
   const sources=[];if(ST.card)sources.push(`import:${ST.cardFmt.startsWith("card")?"card":"character.ai"}/${ST.cardFmt}`);
@@ -620,10 +750,10 @@ async function buildCof(withChats){if(!ST.ready)throw new Error(t("Aucun personn
       const ti=CAI.chatTitle(msgs);V[vid]={kind:"moment",label:ti?CAI.fill(g[4],{n:k,t:ti}):CAI.fill(g[3],{n:k}),memory:`elements/memories/${vid}/memory.json`,media};ms.push(vid);prev=c;sources.push(`import:${c.platform}/${c.fmt}`)});
     for(const e of entries)if(e._a){assets.push({...e._a,bytes:e.data.length,sha256:await sha256(e.data)});delete e._a}
     elements.memories={variants:V};slots.memories=ms;languages.push(lg)}
-  const ageB=keepAv?ageV:null;const auto=["human",ageB===null?"age-unknown":ageB<13?"child":ageB<18?"teen":ageB>=65?"elder":"adult",...new Set(languages)];if(ageB!==null&&ageB<18)auto.push("has-minor-preset");if(withChats&&CH.length)auto.push("has-memories");   /* = validate.auto_tags for this shape */
+  const ageB=keepAv||adult?ageV:null;const auto=["human",ageB===null?"age-unknown":ageB<13?"child":ageB<18?"teen":ageB>=65?"elder":"adult",...new Set(languages)];if(ageB!==null&&ageB<18)auto.push("has-minor-preset");if(withChats&&CH.length)auto.push("has-memories");   /* = validate.auto_tags for this shape */
   const manifest={cof:withChats&&CH.length?"1.1":"1.0",id:ulid(),name,nickname:"",languages:[...new Set(languages)],summary:(d.description||"").slice(0,300),fictional:true,morphology:{class:"human",species:"human"},
     tags:{auto:[...new Set(auto)].sort(),manual:[...new Set(manual)],content:content.length?content:["none"],ip:{original:!!$("#orig")?.checked,franchise:null,based_on:null}},   /* « C'est ma création originale » (unticked: unknown origin, as cof import without --original) */
-    elements,presets:{default:preset},default_preset:"default",...(()=>{const pt=[];if(ageB!==null)pt.push({id:"age-"+String(ageB).replace(".","-"),label:String(ageB),facet:"age",presets:["default"]});if(plat)pt.push({id:slug(plat),label:CAI.PLAT[plat]||plat,facet:"source",presets:["default"]});return pt.length?{preset_tags:pt}:{}})(),   /* = cof import: the explorer's facets */priorities:{visual:["identity_weights","images","avatar","descriptive"],voice:["samples","described"]},mapping_vocabularies:{},assets,size_class:"lite",container:{aligned:0,executableContent:"none"},
+    elements,presets:{default:preset},default_preset:"default",...(()=>{const pt=[];if(ageB!==null)pt.push(adult?{id:"adult",label:"adult (age not stated)",facet:"age",presets:["default"]}:{id:"age-"+String(ageB).replace(".","-"),label:String(ageB),facet:"age",presets:["default"]});if(plat)pt.push({id:slug(plat),label:CAI.PLAT[plat]||plat,facet:"source",presets:["default"]});return pt.length?{preset_tags:pt}:{}})(),   /* = cof import: the explorer's facets */priorities:{visual:["identity_weights","images","avatar","descriptive"],voice:["samples","described"]},mapping_vocabularies:{},assets,size_class:"lite",container:{aligned:0,executableContent:"none"},
     rights:{permissions:{...PERM},consent:null},provenance:{created:now,modified:now,generator:"cof-import-page/1.0",source:[...new Set(sources)],c2pa:null,signatures:[]},
     metadata:{"@context":{dc:"http://purl.org/dc/elements/1.1/"},"dc:creator":[typeof d.creator==="string"&&ST.cardFmt!=="official-zip"?d.creator:""]},extensions:{},coverage:{elements:Object.keys(elements)}};
   const md=selfDescription(manifest).replace(/by the COF builder/g,"by the COF import page");
@@ -638,7 +768,7 @@ const drop=$("#drop"),inp=$("#file");drop.onclick=()=>inp.click();drop.onkeydown
 drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};drop.ondragleave=()=>drop.classList.remove("over");drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");take([...e.dataTransfer.files])};
 inp.onchange=()=>{const fs=[...inp.files];inp.value="";if(fs.length)take(fs)};
 $("#persona").oninput=()=>{ST.personaEdited=true;render()};
-$("#age").oninput=()=>{$("#age").classList.remove("need");$("#ageWhy").classList.remove("need");const m=minorFace();if(ST.ready&&m!==!!ST.wasMinor){ST.wasMinor=m;render()}};$("#noav").onchange=$("#age").oninput;
+$("#age").oninput=()=>{$("#age").classList.remove("need");$("#ageWhy").classList.remove("need");const m=minorFace();if(ST.ready&&m!==!!ST.wasMinor){ST.wasMinor=m;render()}};$("#noav").onchange=$("#age").oninput;$("#adult").onchange=()=>{const on=$("#adult").checked;if(on){const why=adultRefusal();if(why){$("#adult").checked=false;alert(why);return}}$("#age").disabled=on;$("#age").value=on?"":$("#age").value;$("#age").placeholder=on?t("adulte (âge non précisé)"):"";$("#age").oninput()};
 $("#clang").onchange=()=>{ST.langSet=true};$("#name").oninput=()=>{ST.nameEdited=true;render()};
 $("#content").onchange=e=>{const v=e.target.value;if(!v)return;ST.contentSet=true;if(v==="none"){ST.content=new Set(e.target.checked?["none"]:[])}else{ST.content.delete("none");e.target.checked?ST.content.add(v):ST.content.delete(v);if(!ST.content.size)ST.content.add("none")}render()};
 $("#again").onclick=()=>location.reload();

@@ -1,0 +1,16 @@
+{
+  "gist": {
+    "fr": "Elle tient à s'en sortir seule : demander de l'aide, c'est avouer que l'atelier va mal."
+  },
+  "strength": 60,
+  "stability": "settled",
+  "origin": "authored",
+  "visibility": "canon",
+  "disclosure": "guarded",
+  "links": [
+    {
+      "to": "psyche/wound1",
+      "type": "because"
+    }
+  ]
+}

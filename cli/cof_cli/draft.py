@@ -131,6 +131,7 @@ NOTES = {
     "secret": "{n} secret item(s): kept (a host never reveals them); your call.",
     "tagsDropped": "{n} tag(s) not kept ({ex}): a COF tag is written in lowercase Latin letters, digits and hyphens (a-z, 0-9, -) — add a transliteration if you want it.",
     "ageUnreadable": "Unreadable age “{v}”: it counts as unknown (a number is expected, e.g. 34).",
+    "ageAdultRefused": "« Adult, no specific age » refused: a minor signal ({v}; best-effort detection, the author is responsible) — the age stays unknown, give it explicitly.",
     "cap": "{path}: {n} item(s) beyond {max} left out.",
     "badLink": "{path}: link to “{v}”, which is not in the draft — removed.",
     "rightsIgnored": "Rights proposed by the draft ignored: they start from the most restrictive values; set them yourself (rights.permissions in manifest.json, or the builder's Rights step).",
@@ -237,6 +238,9 @@ def _boolish(x):
     return None
 
 
+ADULT_WORDS = ("adult", "adulte", "erwachsen", "adulto", "adulta", "成人", "成年")      # identity.age as a word: « adult, no specific age »
+
+
 def rule_age(d: dict):
     """the age the hard rules use: the lower of the canonical age and the apparent age (BC-03)"""
     I = d.get("identity") if isinstance(d.get("identity"), dict) else {}
@@ -301,8 +305,11 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
     age_unread = False
     ag = I0.get("age")
     raw = ag.get("value") if isinstance(ag, dict) else ag
-    a = _num(raw)
-    if a is not None and a >= 0:
+    adult_decl = isinstance(raw, str) and raw.strip().lower() in ADULT_WORDS        # « adult, no specific age » (1.2.3, decision A of 13 Nov.)
+    a = None if adult_decl else _num(raw)
+    if adult_decl:
+        I["age"] = {"value": ADULT, "basis": "canonical", "adult": True}
+    elif a is not None and a >= 0:
         I["age"] = {"value": _out(_round(a * 10) / 10), "basis": _pick(ag.get("basis") if isinstance(ag, dict) else "", ["canonical", "apparent"], "canonical" if I["morphology"]["class"] in HUMAN_FORM else "apparent")}
     elif raw is not None and raw != "":
         N("ageUnreadable", v=_shown(raw, 40))
@@ -565,6 +572,16 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
         d["rights"]["avatarPermission"] = "onlyAuthor"
         N("licensed", True, v=I["ip"]["franchise"] or I["ip"]["based_on"] or "?")
 
+    if isinstance(I.get("age"), dict) and I["age"].get("adult"):    # the declaration lifts only the unknown-age brake: refused on a minor signal
+        from .agesignals import signal_line, texts_signals
+        ap = I.get("apparent_age")
+        sig = texts_signals([t for _, t in texts_of({k: v for k, v in d.items() if k != "generated"})])
+        why = (f"apparent_age {_out(ap)}" if isinstance(ap, (int, float)) and ap < ADULT else "audience « minor »" if audience == "minor"
+               else signal_line(sig) if sig else None)
+        if why:
+            N("ageAdultRefused", True, v=why)
+            del I["age"]
+
     def scan():
         view = {k: ({kk: vv for kk, vv in v.items() if kk != "content"} if k == "preset" else v) for k, v in d.items() if k != "generated"}
         out = []
@@ -780,6 +797,9 @@ def to_cof(d: dict, *, now: str, id: str, voice: dict | None = None, generator: 
     files: dict = {}
     elements, slots = {}, {}
     age = {"value": I["age"]["value"], "unit": "years", "basis": I["age"].get("basis") or "canonical"} if I.get("age") else None
+    if I.get("age") and I["age"].get("adult"):
+        from .agesignals import ageless_age
+        age = ageless_age()
     style = d["preset"]["style"]
     files["elements/personality/p1/card.json"] = _json(_card(d))
     elements["personality"] = {"variants": {"p1": {"kind": "card", "label": I["name"], "card": "elements/personality/p1/card.json", "language": lang}}}

@@ -87,12 +87,15 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   check(!(await on(p)) && await p.evaluate(() => MODE === "easy" && document.activeElement?.id === "e_name" && localStorage.getItem("cof-mode") === null && !document.querySelector("header").inert), "Escape on step 1: the form, Manuel in the preselected mode (Mode simple when none is stored), focus on the name");
   check(await p.evaluate(() => !document.getElementById("btnOpen") && !!document.getElementById("fileOpen")), "no « Ouvrir un .cof » button in the builder's header any more");
   await p.click("#btnWelcome"); check(await on(p) && await step(p) === "start", "🏠 on an empty builder: the welcome screen at once");
-  await toCreate(p); await p.click("#welcome [data-wmode=advanced]"); await p.click("[data-wstart]"); await p.waitForTimeout(200);
+  await toCreate(p);
+  { const gap = await p.evaluate(() => { const l = document.getElementById("wcModeL"), g = l && l.nextElementSibling; return l && g ? Math.round(g.getBoundingClientRect().top - l.getBoundingClientRect().bottom) : -1; });
+    check(gap >= 6, `step 2: « Mode du builder » does not touch its buttons (${gap}px of air)`); }
+  await p.click("#welcome [data-wmode=advanced]"); await p.click("[data-wstart]"); await p.waitForTimeout(200);
   check(!(await on(p)) && await p.evaluate(() => MODE === "advanced" && localStorage.getItem("cof-mode") === "advanced"), "Manuel + Mode avancé + « Commencer »: the builder in Mode avancé, remembered");
   check(await p.evaluate(() => document.getElementById("btnMode").textContent) === "Mode simple", "header button reads « Mode simple » in advanced mode");
   /* header: order and stability */
   const order = await p.evaluate(() => [...document.querySelector("header").querySelectorAll("button,select")].filter(e => e.offsetParent !== null).map(e => e.id));
-  check(order.join(",") === "btnGuide,btnMode,btnWelcome,langSel,btnTheme,btnAiSet", "header: Guide, mode, 🏠, language, light / dark, ⚙ Paramétrage (" + order.join(",") + ")");
+  check(order.join(",") === "btnGuide,btnMode,btnWelcome,langSel,btnTheme,btnAiSet", "header: Guide (left of the group), mode first of the right-hand group, 🏠, language, light / dark, ⚙ Paramétrage (" + order.join(",") + ")");
   const pos = () => p.evaluate(() => Object.fromEntries(["btnMode", "btnWelcome", "langSel", "btnTheme", "btnAiSet"].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [id, [Math.round(r.left), Math.round(r.right), Math.round(r.top)]]; })));
   const pA = await pos(); await p.click("#btnMode"); await p.waitForTimeout(150); const pE = await pos(); await p.click("#btnMode"); await p.waitForTimeout(150);
   check(JSON.stringify(pA) === JSON.stringify(pE), "the mode button and everything right of it stay in place when the mode changes (" + JSON.stringify(pA.btnMode) + " / " + JSON.stringify(pE.btnMode) + ")");

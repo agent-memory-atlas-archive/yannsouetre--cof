@@ -1,0 +1,20 @@
+{
+  "gist": {
+    "en": "Quill likes to go fast through a box, yet slows down at every unknown face."
+  },
+  "strength": 35,
+  "stability": "settled",
+  "origin": "authored",
+  "visibility": "canon",
+  "disclosure": "open",
+  "links": [
+    {
+      "to": "psyche/want1",
+      "type": "conflicts"
+    },
+    {
+      "to": "psyche/val1",
+      "type": "conflicts"
+    }
+  ]
+}

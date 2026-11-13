@@ -190,6 +190,21 @@ F.unknownAge = (() => {
   return d;
 })();
 
+// « adult, no specific age » (1.2.3, decision A of 13 Nov.): a safety floor of 18, never a « now » — bare (no variant age: nothing is
+// after-now) and with the variants' ages kept (they bound the life); en-12 keeps its own age and stays a minor
+const AGELESS = { value: 18, unit: "years", basis: "declared", ageless_adult: true };
+F.agelessBare = (() => {
+  const d = lightCopy("ageless-bare");
+  editManifest(d, m => { for (const p of Object.values(m.presets)) delete p.age_override; for (const e of Object.values(m.elements)) for (const v of Object.values(e.variants || {})) delete v.age;
+    m.presets.default.age_override = Object.assign({}, AGELESS); });
+  return d;
+})();
+F.agelessFace = (() => {
+  const d = lightCopy("ageless-face");
+  editManifest(d, m => { m.presets.default.age_override = Object.assign({}, AGELESS); });
+  return d;
+})();
+
 // ---- cases -------------------------------------------------------------------------------------------------------
 const cases = [];
 const add = (file, o) => cases.push(Object.assign({ file, preset: null, context: "", focus: [], now: null, budget: 12, unit: "items", temperature: 0, seed: null,
@@ -231,6 +246,7 @@ for (const now of ["2020-13-45", "2026-02-30", -3, "2024-02-29"]) add("clara", {
 for (const now of [null, "2030", 12]) add("livedLate", { preset: "default", now, budget: 40 });
 for (const preset of ["default", "en-12", "fr-12", "en-65", "unk"]) for (const now of [null, 29, "2026-11-12", 70]) add("livedEverywhere", { preset, now, personal: true, context: "launch", budget: 40 });
 for (const personal of [false, true]) { add("livedHeir", { preset: "default", budget: 40, personal }); add("livedHeir", { preset: "default", context: CONTEXT, budget: 8, temperature: 5, seed: 21, personal }); }
+for (const f of ["agelessBare", "agelessFace"]) for (const preset of ["default", "en-12"]) for (const now of [null, 29, "2026-11-12"]) add(f, { preset, now, context: CONTEXT, budget: 40, unknown_age_minor: true });
 for (const unknown_age_minor of [false, true]) add("unknownAge", { preset: "default", budget: 40, unknown_age_minor });
 add("cast", { budget: 1000, unit: "tokens" }); add("cast", { budget: 20, unit: "tokens" });
 for (const preset of ["default", "en-65"]) { add("loader", { preset, context: "grandmother house electric sheep wedding", budget: 40 }); add("loader", { preset, budget: 300, unit: "tokens" }); }

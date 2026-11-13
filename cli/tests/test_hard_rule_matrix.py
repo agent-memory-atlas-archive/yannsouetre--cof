@@ -139,10 +139,17 @@ def _r1(kind: str):
             m["elements"]["appearance"]["variants"]["f9"] = {"kind": "face", "label": "face", "images": ["a-teen-face"],
                                                               "age": {"value": 15, "unit": "years", "basis": "apparent"}}
             m["presets"][pid] = {"label": "teen", "slots": {"personality": ["p1"], "appearance": ["f9"], "memories": []}}
+        elif kind == "ageless-apparent":                             # « adult, no specific age » + a face of apparent age 15: the lowest wins (1.2.3)
+            pid = "teen"
+            _asset(d, m, "a-teen-face", "elements/appearance/f9/head.front.png", _png(b"teenface" * 4), "view", subject="head", angle="front", framing="head")
+            m["elements"]["appearance"]["variants"]["f9"] = {"kind": "face", "label": "face", "images": ["a-teen-face"],
+                                                              "age": {"value": 15, "unit": "years", "basis": "apparent"}}
+            m["presets"][pid] = {"label": "teen", "slots": {"personality": ["p1"], "appearance": ["f9"], "memories": []},
+                                 "age_override": {"value": 18, "unit": "years", "basis": "declared", "ageless_adult": True}}
         else:
             pid = "noage"                                            # no age anywhere
             m["presets"][pid] = {"label": "no age", "slots": {"personality": ["p1"], "memories": []}}
-        age = {"declared": 14, "apparent": 15, "unknown": None}[kind]
+        age = {"declared": 14, "apparent": 15, "ageless-apparent": 15, "unknown": None}[kind]
         m["presets"][pid]["slots"]["memories"].append("ev90")                               # something safe to select
         _memory(d, m, "ev91", M_TEXT[1], [pid], explicit="intimate")                       # explicit, text only
         _memory(d, m, "ev92", M_TEXT[1] + b"-media", [pid], explicit="intimate", media=_png(M_IMG), self_age=age)
@@ -215,6 +222,7 @@ RULES = {
     "r1-declared": (1, _r1("declared")),
     "r1-apparent": (1, _r1("apparent")),
     "r1-unknown": (1, _r1("unknown")),
+    "r1-ageless-apparent": (1, _r1("ageless-apparent")),              # « adult, no specific age » never overrides a lower age (1.2.3)
     "r1-text": (1, _r1_textonly),
     "r1-lived": (1, _r1_lived),
     "r2-missing": (2, _r2("missing")),
@@ -383,6 +391,7 @@ NOT_OUTPUTS = {
     "migrate": "rewrites the user's own folder in place to the current version (validation report printed; pack gates sharing)",
     "embed-text": "writes the user's own text into the user's own PNG (no character content of a file)",
     "memory unlist": "removes listings only",
+    "age": "rewrites the user's own file's « adult, no specific age » declaration through the validator, refused on a minor signal (test_ageless.py); every output then gates on the lowest age",
     "rights person": "rewrites the user's own file's declaration (fictional / non-public / public) through the validator; every output then gates on it (test_rights_person_and_import_public_figure)",
     "psyche propose": "writes only with --apply into the same file, through the validator (like psyche add)",
     "psyche add": "the write path of the file's own host, through the validator (as memory add, covered there)",
@@ -595,6 +604,12 @@ IMPORT_CELLS = {
                                                        (REFUSED, r"cannot raise it")),
     "import Character.AI × minor + sexual card": (1, lambda t: (["import", _cai_json(t, True), "-o", t / "o", "--age", "15", "--persona", "Me"], [t / "o"]),
                                                   (REFUSED, r"hard rule 1")),
+    "import card JSON --adult × minor text": (1, lambda t: (["import", (t / "c.json").write_text(json.dumps(_card((), "Lou is a schoolgirl. HR1TEXTMARK"))) and t / "c.json", "-o", t / "o", "--adult"], [t / "o"]),
+                                             (REFUSED, r"adult, no specific age.{0,3} refused")),
+    "import card PNG --adult --keep-png × age 15 in the text": (1, lambda t: (["import", (t / "c.png").write_bytes(_png_card(_card())) and t / "c.png", "-o", t / "o", "--adult", "--keep-png"], [t / "o"]),
+                                                             (REFUSED, r"adult, no specific age.{0,3} refused|hard rule 1")),
+    "import CHARX --adult × x_cof says 14": (1, lambda t: (["import", _charx(t, age=14, explicit_entry=True), "-o", t / "o", "--adult"], [t / "o"]),
+                                           (REFUSED, r"cannot raise it|refused")),
     "import card JSON --real × no consent": (2, lambda t: (["import", (t / "c.json").write_text(json.dumps(_card((), "Kim, 40."))) and t / "c.json", "-o", t / "o", "--real"], [t / "o"]),
                                             (KEPT, r"real person|consent", AUTHOR_FILE)),
     "import CHARX --real × no consent": (2, lambda t: (["import", _charx(t), "-o", t / "o", "--age", "34", "--real"], [t / "o"]),

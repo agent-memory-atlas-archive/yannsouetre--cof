@@ -1,0 +1,134 @@
+"""« Adulte, sans âge précis » (decision A of 13 Nov. 2026): `cof import --adult`, `cof age`, validation, the safety age vs the life age,
+an ageless adult behaves as an adult, never over a lower age, and the released 1.2.2 CLI still validates the file."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from cof_cli.cli import main
+from cof_cli.model import preset_age, preset_ageless, preset_life_age
+from cof_cli.selection import young_preset
+
+ROOT = Path(__file__).resolve().parents[2]
+CLI_122 = Path("/home/claude/cof-work/cof-psyche/cli")
+AGELESS = {"value": 18, "unit": "years", "basis": "declared", "ageless_adult": True}
+
+
+def card(tmp: Path, text: str, name="Ember") -> Path:
+    p = tmp / f"{name}.json"
+    p.write_text(json.dumps({"spec": "chara_card_v2", "spec_version": "2.0", "data": {"name": name, "description": text, "personality": "proud",
+                                                                                         "first_mes": "Who climbs my mountain?"}}), "utf-8")
+    return p
+
+
+def manifest(d: Path) -> dict:
+    return json.loads((d / "manifest.json").read_text("utf-8"))
+
+
+def test_import_adult_writes_the_marker(tmp_path, capsys):
+    assert main(["import", str(card(tmp_path, "An ancient dragon who guards the pass.")), "-o", str(tmp_path / "o"), "--adult"]) == 0
+    m = manifest(tmp_path / "o")
+    assert m["presets"]["default"]["age_override"] == AGELESS
+    assert preset_age(m, "default") == 18 and preset_ageless(m, "default")
+    assert preset_life_age(m, "default") is None                  # no « now »: nothing is after-now
+    assert not young_preset(m, "default")
+
+
+@pytest.mark.parametrize("text", ["Mia is a schoolgirl who draws.", "Elle a 15 ans.", "彼女は14歳です。", "Lou, 15, a quiet student."])
+def test_import_adult_refused_on_minor_text(tmp_path, capsys, text):
+    assert main(["import", str(card(tmp_path, text)), "-o", str(tmp_path / "o"), "--adult"]) == 2
+    assert "refused" in capsys.readouterr().err
+    assert not (tmp_path / "o").exists()
+
+
+def test_import_adult_and_age_exclusive(tmp_path, capsys):
+    assert main(["import", str(card(tmp_path, "A dragon.")), "-o", str(tmp_path / "o"), "--adult", "--age", "30"]) == 2
+
+
+def test_age_command(tmp_path, capsys):
+    main(["import", str(card(tmp_path, "A dragon.")), "-o", str(tmp_path / "o")])
+    d = tmp_path / "o"
+    assert "age_override" not in manifest(d)["presets"]["default"]
+    assert main(["age", str(d), "--adult"]) == 0
+    assert manifest(d)["presets"]["default"]["age_override"] == AGELESS
+    assert main(["age", str(d), "--remove"]) == 0
+    assert "age_override" not in manifest(d)["presets"]["default"]
+    # a stated age is kept unless --replace; under 18 never replaced
+    m = manifest(d); m["presets"]["default"]["age_override"] = {"value": 40, "unit": "years", "basis": "declared"}
+    (d / "manifest.json").write_text(json.dumps(m), "utf-8")
+    assert main(["age", str(d), "--adult"]) == 2
+    assert main(["age", str(d), "--adult", "--replace"]) == 0 and preset_ageless(manifest(d), "default")
+    m = manifest(d); m["presets"]["default"]["age_override"] = {"value": 16, "unit": "years", "basis": "declared"}
+    (d / "manifest.json").write_text(json.dumps(m), "utf-8")
+    assert main(["age", str(d), "--adult", "--replace"]) == 2
+
+
+def test_age_command_refused_on_minor_text(tmp_path, capsys):
+    main(["import", str(card(tmp_path, "She is just a child.")), "-o", str(tmp_path / "o")])
+    assert main(["age", str(tmp_path / "o"), "--adult"]) == 2
+    assert "best-effort" in capsys.readouterr().err
+
+
+def _clara(tmp: Path) -> Path:
+    d = Path(shutil.copytree(ROOT / "spec/examples/10-clara-mercier", tmp / "clara"))
+    return d
+
+
+def test_lower_age_wins_and_validate_warns(tmp_path, capsys):
+    d = _clara(tmp_path)
+    m = manifest(d)
+    m["presets"]["en-12"]["age_override"] = dict(AGELESS)     # en-12's variants show 12: the declaration cannot raise it
+    (d / "manifest.json").write_text(json.dumps(m), "utf-8")
+    assert preset_age(m, "en-12") == 12 and young_preset(m, "en-12")
+    main(["validate", str(d)])
+    assert "the lowest age wins" in capsys.readouterr().out
+
+
+def test_marker_misuse_warns(tmp_path, capsys):
+    d = _clara(tmp_path)
+    m = manifest(d)
+    m["presets"]["default"]["age_override"] = {"value": 30, "unit": "years", "ageless_adult": True}
+    (d / "manifest.json").write_text(json.dumps(m), "utf-8")
+    main(["validate", str(d)])
+    assert "ageless_adult is ignored" in capsys.readouterr().out
+    assert preset_life_age(m, "default") == 30
+
+
+def test_ageless_adult_behaves_as_an_adult(tmp_path, capsys):
+    """Unknown age: an explicit memory is refused; the same file declared « adult, no specific age » exports it on request."""
+    d = _clara(tmp_path)
+    m = manifest(d)
+    for p in m["presets"].values():
+        p.pop("age_override", None)
+    for e in m["elements"].values():
+        for v in (e.get("variants") or {}).values():
+            v.pop("age", None)
+    m["presets"] = {"default": m["presets"]["default"]}
+    m["default_preset"] = "default"
+    for t in m.get("preset_tags") or []:
+        t["presets"] = [x for x in t.get("presets") or [] if x == "default"]
+    m["presets"]["default"]["slots"]["appearance"] = []
+    (d / "manifest.json").write_text(json.dumps(m), "utf-8")
+    from cof_cli.convert import minor_reason
+    assert "no known age" in minor_reason(m, "default")
+    m["presets"]["default"]["age_override"] = dict(AGELESS)
+    assert minor_reason(m, "default") == ""
+    (d / "manifest.json").write_text(json.dumps(m), "utf-8")
+    capsys.readouterr()
+    rc = main(["select", str(d), "--json", "--budget", "40"])
+    out = json.loads(capsys.readouterr().out)
+    assert out["now"]["age"] is None                               # no « now » from the declaration
+    assert "after-now" not in json.dumps(out.get("excluded", {}))
+
+
+@pytest.mark.skipif(not (CLI_122 / "cof_cli").is_dir(), reason="the released 1.2.2 CLI is not here")
+def test_released_122_cli_validates(tmp_path, capsys):
+    main(["import", str(card(tmp_path, "An ancient dragon.")), "-o", str(tmp_path / "o"), "--adult"])
+    assert main(["pack", str(tmp_path / "o"), "-o", str(tmp_path / "e.cof")]) == 0
+    env = dict(os.environ, PYTHONPATH=str(CLI_122))
+    r = subprocess.run([sys.executable, "-m", "cof_cli.cli", "validate", str(tmp_path / "e.cof")], capture_output=True, text=True, env=env, cwd=tmp_path)
+    assert r.returncode == 0 and r.stdout.strip().endswith("OK"), r.stdout + r.stderr

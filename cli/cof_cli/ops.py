@@ -880,3 +880,57 @@ def set_person_status(m: dict, status: str, iid: str | None = None) -> list[str]
         else:
             r.pop("public_figure", None)
     return [k for k, _ in recs]
+
+
+def ageless_refusal(src, m: dict, pid: str, stated: list | None = None) -> str | None:
+    """Why « adult, no specific age » may not be declared on preset `pid` (decision A of 13 Nov. 2026), or None: an age under 18 that
+    the preset's variants show (every image counted, the declaration left out), a preset of the file `pid` extends into that is under 18,
+    an age under 18 stated by a source (`stated`: [(age, where)]), or the best-effort text signal of the card and summaries."""
+    from .agesignals import manifest_texts, signal_line, texts_signals
+    from .model import ADULT, preset_variant_age
+    va = preset_variant_age(m, pid)
+    if va is not None and va < ADULT:
+        return f"preset {pid!r} shows an age of {va:g} (under {ADULT}): the lowest age wins — give the ages explicitly"
+    for age, where in stated or []:
+        if age is not None and age < ADULT:
+            return f"{where} states an age of {age:g} (under {ADULT}) — an explicit age is required"
+    sig = texts_signals(manifest_texts(src, m))
+    if sig:
+        return (f"the text suggests a minor ({signal_line(sig)}; best-effort detection, you remain responsible) — "
+                "an explicit age is required (--age N, or the builder's age field)")
+    return None
+
+
+def set_ageless(src, m: dict, pids: list[str], on: bool, force_replace: bool = False) -> list[str]:
+    """`cof age --adult | --remove`: write (or remove) « adult, no specific age » on presets — the 1.2.3 tooling convention
+    age_override {"value": 18, "unit": "years", "basis": "declared", "ageless_adult": true}. Refused (ValueError, nothing changed) on a
+    minor signal (ageless_refusal) or over a stated age (a number already written; force_replace replaces one of 18 or more).
+    Returns the notes to print."""
+    from .agesignals import ageless_age, is_ageless_age
+    from .model import ADULT, _age_value
+    P = m.get("presets") if isinstance(m.get("presets"), dict) else {}
+    notes = []
+    for pid in pids:
+        if pid not in P:
+            raise ValueError(f"unknown preset {pid!r}" + (f" (the file has: {', '.join(P)})" if P else ""))
+    for pid in pids:
+        ao = P[pid].get("age_override")
+        if not on:
+            if is_ageless_age(ao):
+                del P[pid]["age_override"]; notes.append(f"{pid}: « adult, no specific age » removed — the age is unknown again")
+            else:
+                notes.append(f"{pid}: no « adult, no specific age » declaration — nothing to remove")
+            continue
+        if is_ageless_age(ao):
+            notes.append(f"{pid}: already « adult, no specific age »"); continue
+        x = _age_value(ao)
+        if x is not None and x < ADULT:
+            raise ValueError(f"preset {pid!r} declares an age of {x:g} (under {ADULT}): « adult, no specific age » cannot replace it")
+        if x is not None and not force_replace:
+            raise ValueError(f"preset {pid!r} already states an age of {x:g}: it says more than « adult » — keep it, or --replace to drop it")
+        why = ageless_refusal(src, m, pid)
+        if why:
+            raise ValueError(f"« adult, no specific age » refused: {why}")
+        P[pid]["age_override"] = ageless_age()
+        notes.append(f"{pid}: adult (age not stated)" + (f" — replaces the stated age {x:g}" if x is not None else ""))
+    return notes

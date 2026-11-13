@@ -1,0 +1,10 @@
+{
+  "gist": {
+    "en": "Quill needs every change written in its log, so that anyone can undo it."
+  },
+  "strength": 70,
+  "stability": "settled",
+  "origin": "authored",
+  "visibility": "canon",
+  "disclosure": "open"
+}

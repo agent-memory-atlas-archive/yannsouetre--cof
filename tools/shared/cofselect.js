@@ -230,9 +230,21 @@
     if (x !== null) va.push(x);
     return va.length ? Math.min(...va) : null;
   }
+  function isAgelessAge(a) {                                                                // agesignals.is_ageless_age (1.2.3: « adult, no specific age »)
+    return isObj(a) && get(a, "ageless_adult") === true && isNum(get(a, "value")) && a.value === 18 &&
+      [undefined, "years"].includes(get(a, "unit")) && [undefined, "declared"].includes(get(a, "basis"));
+  }
+  const presetAgeless = (m, pid) => isAgelessAge(presetAgeOverride(m, pid));
   function presetLifeAge(m, pid) {
-    const x = ageValue(presetAgeOverride(m, pid));
-    return x !== null ? x : presetAge(m, pid, ["memories", "psyche"]);
+    const ao = presetAgeOverride(m, pid);
+    const x = isAgelessAge(ao) ? null : ageValue(ao);                                      // « adult, no specific age »: a safety floor, never a « now »
+    if (x !== null) return x;
+    const res = resolvedAll(m, pid), va = [];
+    for (const cat of AGE_CATEGORIES) {
+      if (cat === "memories" || cat === "psyche") continue;
+      for (const v of res[cat] || []) { if (AGELESS_KINDS.has(get(v, "kind")) || isAgelessAge(get(v, "age"))) continue; const y = ageValue(get(v, "age")); if (y !== null) va.push(y); }
+    }
+    return va.length ? Math.min(...va) : null;
   }
 
   // ---- memories.py helpers ------------------------------------------------------------------------------------------
@@ -1100,6 +1112,6 @@
   }
 
   return { version: "1.2.3", WEIGHTS, select, personUse, personStatus, personLine, renderCompact, nodePaths, parseJson, mulberry32, fold, tokens, shortClause,
-    _internal: { resolveVariant, resolvePresetSlots, presetAge, presetLifeAge, youngPreset, livedOutOfReach, presetOwner, effectivePermissions, consentScope, consentExpired,
+    _internal: { resolveVariant, resolvePresetSlots, presetAge, presetLifeAge, presetAgeless, isAgelessAge, youngPreset, livedOutOfReach, presetOwner, effectivePermissions, consentScope, consentExpired,
       consentProblem, ownerRecord, consentDate, personStatus, personUse, personLine, clamp100, gistText, presetLanguage, timeline, defaultPresetId, ageValue, labelIn } };
 });

@@ -49,6 +49,7 @@ Ce que `validate` vérifie : la structure de l'archive (sentinelle `mimetype`, c
 
 ```
 cof rights person clara.cof --public        # personne réelle publique, déclarée par vous (--private : non publique ; --fictional ; --identity ID dans un casting)
+cof age ember.cof --adult                    # « adulte, sans âge précis » (âge 18 déclaré, marqueur ageless_adult ; refusé sur un indice de minorité) ; --remove le retire ; cof import carte.png --adult à l'import
 cof import carte.png --real --public-figure # import d'une personne réelle publique (--real seul : non publique)
 ```
 
