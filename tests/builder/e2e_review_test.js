@@ -84,5 +84,17 @@ function explicitText(d, m) {
     await page.close();
   }
 
+  // ---- ED-05: the player writes the same COF.md as the builder for the same manifest (1.2, psyche section, 1.2 footer)
+  {
+    const m = rj(path.join(CLARA, "manifest.json"));
+    const b = await newPage("en"), pl = await browser.newPage();
+    await pl.goto(`${BASE}/player/`); await pl.waitForTimeout(500);
+    const fromB = await b.evaluate(mm => selfDescription(mm), m), fromP = await pl.evaluate(mm => selfDescription(mm), m);
+    check(fromB === fromP && /\*\*Psyche\*\*/.test(fromP) && /for COF 1\.2;/.test(fromP), "ED-05: player COF.md === builder COF.md (psyche section, COF 1.2 footer)");
+    const m11 = JSON.parse(JSON.stringify(m)); m11.cof = "1.1"; delete m11.elements.psyche;
+    check(await b.evaluate(mm => selfDescription(mm), m11) === await pl.evaluate(mm => selfDescription(mm), m11), "ED-05: the same for a 1.1 file without psyche");
+    await b.close(); await pl.close();
+  }
+
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });
