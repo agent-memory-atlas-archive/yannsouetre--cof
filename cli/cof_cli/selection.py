@@ -86,10 +86,15 @@ def is_cjk(c: str) -> bool:
     return any(a <= o <= b for a, b in _CJK_RANGES)
 
 
+def _hira(c: str) -> bool:
+    """Hiragana (U+3040–U+309F): a bigram of two hiragana is grammar (てい, ます, して), never a lexical match (ED-10)."""
+    return "\u3040" <= c <= "\u309f"
+
+
 def tokens(text: str) -> set[str]:
     """Maximal runs of letters and digits (Unicode categories L* and N*) of the folded text; inside a run, the characters
     of _CJK_RANGES (Chinese and Japanese, written without spaces) give every pair of adjacent CJK characters (bigrams,
-    2 code points), the other characters words of at least three code points; stopwords removed."""
+    2 code points) — except a pair of two hiragana —, the other characters words of at least three code points; stopwords removed."""
     out = set()
 
     def word(w: str) -> None:
@@ -105,7 +110,7 @@ def tokens(text: str) -> set[str]:
                 cjk.append(c)
                 continue
             if cjk:
-                out.update(cjk[i] + cjk[i + 1] for i in range(len(cjk) - 1)); cjk = []
+                out.update(cjk[i] + cjk[i + 1] for i in range(len(cjk) - 1) if not (_hira(cjk[i]) and _hira(cjk[i + 1]))); cjk = []   # ED-10
             if c != " ":
                 cur.append(c)
         if cur:
@@ -468,7 +473,7 @@ def _q(x: float) -> float:
 def select(src: Path, manifest: dict, preset: str | None = None, *, context: str = "", focus=(), now=None,
            budget: int = DEFAULT_BUDGET, budget_unit: str = "items", temperature: float = 0.0, seed: int | None = None,
            personal: bool = False, keep_secrets: bool = False, host_acts: bool = True, allow_explicit: bool = False,
-           weights: dict | None = None, period_cap: int = PERIOD_CAP, today: str | None = None) -> dict:
+           weights: dict | None = None, period_cap: int = PERIOD_CAP, today: str | None = None, unknown_age_minor: bool = False) -> dict:
     """Run § 7 quater on one preset. Returns a dict: `preset`, `now`, `budget`, `temperature`, `seed`, `selected` (items in
     output order, psyche then memories, each with `score`, `features`, `reason`, `cost`), `psyche` and `memories` (ids in
     output order), `excluded` (id → reason), `warnings`, `used` (items or tokens spent)."""
@@ -529,7 +534,7 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
             if node.get("explicit") or rv.get("nudity") is True:
                 if not (adult and perms.get("allowSexualUsage") is True and allow_explicit):
                     excluded[key] = "explicit"; continue          # hard rule: never for a minor or unknown-age preset
-            if nw.age is not None or nw.date:
+            if (nw.age is not None or nw.date) and node.get("origin") != "lived":   # lived in this preset: never after its present (ED-01)
                 k = rv.get("kind")
                 w = node.get("when") or {}
                 start = w.get("from") if k == "period" else w        # a period starts at `from`; only `to`: start unknown
@@ -541,7 +546,7 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
             if risk == "dangerous" and host_acts:
                 excluded[key] = "dangerous"; continue
             if risk == "inappropriate":
-                if safety_age is not None and safety_age < ADULT:
+                if (safety_age is not None and safety_age < ADULT) or (unknown_age_minor and safety_age is None):   # unknown age read as a minor on request (ED-16)
                     excluded[key] = "inappropriate-minor"; continue
                 if host_acts:
                     warnings.append(f"psyche/{vid}: risk inappropriate (a host that acts SHOULD warn, RFC 0004 § 3 septies)")
@@ -551,6 +556,8 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
                 if node.get("until") and _before(node["until"], nw, birth, strict=False) is True:
                     excluded[key] = "ended"; continue
         eligible.append((cat, vid))
+    # a lived node supersedes the nodes it derives from (ED-04): when both are eligible, the ancestor goes, unless it is forced
+    eligible = _supersede(manifest, eligible, psy, mem, excluded)
     # contradictions whose two sides are not both eligible go too (RFC 0004 § 3 sexies), to a fixed point
     while True:
         keys = {f"{c}/{v}" for c, v in eligible}
@@ -708,7 +715,7 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
     return {"preset": pid, "now": nw.as_dict(), "budget": {"value": budget, "unit": budget_unit, "used": used, "over": over},
             "temperature": temperature, "seed": seed if temperature > 0 else None, "weights": W, "period_cap": period_cap,
             "filters": {"personal": personal, "keep_secrets": keep_secrets, "host_acts": host_acts, "allow_explicit": allow_explicit,
-                        "safety_age": safety_age},
+                        "unknown_age_minor": unknown_age_minor, "safety_age": safety_age},
             "selected": selected, "psyche": ps, "memories": ms, "ranking": ranking,
             "excluded": dict(sorted(excluded.items())), "warnings": warnings}
 
@@ -767,6 +774,37 @@ def _same_event(mem: dict, vids: list[str]) -> dict[str, set[str]]:
             if (ln or {}).get("type") == "same-event" and c == "memories" and t in out and t != v:
                 out[v].add(t); out[t].add(v)
     return out
+
+
+def _supersede(manifest: dict, eligible: list, psy: dict, mem: dict, excluded: dict) -> list:
+    """§ 7 quater point 2, last filter (ED-04): an eligible node with `origin: lived` that derives (`derives_from`, transitively,
+    same category) from another eligible node excludes that ancestor with `derives-from:<heir>` — the revision the player
+    wrote when the user lived it with the character is what that user meets (the heir is personal: without the personal
+    flag it is not eligible and the canon node stays). A forced ancestor (core, stance toward the user) is never superseded.
+    Heirs are taken in candidate order; an ancestor already superseded keeps its first heir."""
+    V = {c: ((manifest.get("elements") or {}).get(c) or {}).get("variants") or {} for c in ("memories", "psyche")}
+    keys = {f"{c}/{v}" for c, v in eligible}
+    gone: dict[str, str] = {}
+    for cat, vid in eligible:
+        if ((psy if cat == "psyche" else mem).get(vid) or {}).get("origin") != "lived":
+            continue
+        cur, hops = vid, set()
+        while cur and cur not in hops:
+            hops.add(cur)
+            cur = (V[cat].get(cur) or {}).get("derives_from")
+            if not isinstance(cur, str):
+                break
+            k = f"{cat}/{cur}"
+            if k in keys and k not in gone:
+                n = (psy if cat == "psyche" else mem).get(cur) or {}
+                rv = resolve_variant(manifest, cat, cur) or {}
+                ab = n.get("about") if isinstance(n.get("about"), dict) else {}
+                if cat == "psyche" and ((n.get("stability") or "settled") == "core" or (rv.get("kind") == "stance" and ab.get("user"))):
+                    continue
+                gone[k] = vid
+    for k, heir in gone.items():
+        excluded[k] = f"derives-from:{heir}"
+    return [(c, v) for c, v in eligible if f"{c}/{v}" not in gone]
 
 
 def _derivation_pairs(manifest: dict, items: dict) -> dict[str, set[str]]:

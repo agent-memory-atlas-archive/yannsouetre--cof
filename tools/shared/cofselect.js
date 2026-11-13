@@ -91,6 +91,7 @@
    * (§ 7 quater, review of 13 Nov.: selection.tokens / is_cjk). */
   const CJK_RANGES = [[0x3005, 0x3007], [0x3040, 0x30FF], [0x31F0, 0x31FF], [0x3400, 0x4DBF], [0x4E00, 0x9FFF], [0xF900, 0xFAFF], [0x20000, 0x3FFFF]];
   const isCjk = ch => { const o = ch.codePointAt(0); return CJK_RANGES.some(([a, b]) => a <= o && o <= b); };
+  const hira = ch => ch >= "\u3040" && ch <= "\u309f";                                 // selection._hira
   function tokens(text) {
     const out = new Set();
     const word = w => { if (cp(w).length >= MIN_TOKEN_LEN && !STOPWORDS.has(w)) out.add(w); };
@@ -98,7 +99,7 @@
       let cur = "", cjk = [];
       for (const ch of [...cp(run), " "]) {
         if (ch !== " " && isCjk(ch)) { if (cur) { word(cur); cur = ""; } cjk.push(ch); continue; }
-        if (cjk.length) { for (let i = 0; i + 1 < cjk.length; i++) out.add(cjk[i] + cjk[i + 1]); cjk = []; }
+        if (cjk.length) { for (let i = 0; i + 1 < cjk.length; i++) if (!(hira(cjk[i]) && hira(cjk[i + 1]))) out.add(cjk[i] + cjk[i + 1]); cjk = []; }   // ED-10: two hiragana are grammar
         if (ch !== " ") cur += ch;
       }
       if (cur) word(cur);
@@ -585,6 +586,28 @@
     }
     return out;
   }
+  function supersede(m, eligible, psy, mem, excluded) {            // selection._supersede (§ 7 quater point 2, last filter)
+    const V = { memories: variantsOf(m, "memories"), psyche: variantsOf(m, "psyche") };
+    const keys = new Set(eligible.map(([c, v]) => `${c}/${v}`)), gone = new Map();
+    for (const [cat, vid] of eligible) {
+      if (get(or(get(cat === "psyche" ? psy : mem, vid), {}), "origin") !== "lived") continue;
+      let cur = vid; const hops = new Set();
+      while (T(cur) && !hops.has(cur)) {
+        hops.add(cur);
+        cur = get(or(get(V[cat], cur), {}), "derives_from");
+        if (typeof cur !== "string") break;
+        const k = `${cat}/${cur}`;
+        if (keys.has(k) && !gone.has(k)) {
+          const n = or(get(cat === "psyche" ? psy : mem, cur), {}), rv = resolveVariant(m, cat, cur) || {};
+          const ab = isObj(get(n, "about")) ? n.about : {};
+          if (cat === "psyche" && (or(get(n, "stability"), "settled") === "core" || (get(rv, "kind") === "stance" && T(get(ab, "user"))))) continue;
+          gone.set(k, vid);
+        }
+      }
+    }
+    for (const [k, heir] of gone) excluded.set(k, "derives-from:" + heir);
+    return eligible.filter(([c, v]) => !gone.has(`${c}/${v}`));
+  }
   function derivationPairs(m, items) {
     const out = new Map();
     for (const k of items.keys()) out.set(k, new Set());
@@ -658,7 +681,7 @@
         if (T(get(node, "explicit")) || get(rv, "nudity") === true) {
           if (!(adult && get(perms, "allowSexualUsage") === true && o.allowExplicit)) { excluded.set(key, "explicit"); continue; }
         }
-        if (nw.age !== null || T(nw.date)) {
+        if ((nw.age !== null || T(nw.date)) && get(node, "origin") !== "lived") {     // lived in this preset: never after its present (ED-01)
           const k = get(rv, "kind");
           const w = or(get(node, "when"), {});
           const start = k === "period" ? get(w, "from") : w;
@@ -679,6 +702,7 @@
       }
       eligible.push([cat, vid]);
     }
+    eligible = supersede(manifest, eligible, psy, mem, excluded);      // a lived node supersedes the nodes it derives from (ED-04)
     for (;;) {
       const keys = new Set(eligible.map(([c, v]) => `${c}/${v}`));
       const gone = eligible.filter(([c, v]) => c === "psyche" && get(resolveVariant(manifest, c, v) || {}, "kind") === "contradiction" &&
@@ -824,7 +848,7 @@
     for (const k of sortStr(excluded.keys())) exc[k] = excluded.get(k);
     return { preset: pid, now: nw, budget: { value: o.budget, unit: o.budgetUnit, used, over }, temperature: o.temperature,
       seed: o.temperature > 0 ? seed : null, weights: W, period_cap: o.periodCap,
-      filters: { personal: !!o.personal, keep_secrets: !!o.keepSecrets, host_acts: !!o.hostActs, allow_explicit: !!o.allowExplicit, safety_age: safetyAge },
+      filters: { personal: !!o.personal, keep_secrets: !!o.keepSecrets, host_acts: !!o.hostActs, allow_explicit: !!o.allowExplicit, unknown_age_minor: o.unknownAgeMinor === true, safety_age: safetyAge },
       selected, psyche: ps, memories: ms, ranking, excluded: exc, warnings };
   }
 

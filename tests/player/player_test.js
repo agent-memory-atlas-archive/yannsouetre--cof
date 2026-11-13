@@ -244,14 +244,17 @@ for n in new:
         vid = n.split("/")[2]; var = m["elements"]["psyche"]["variants"][vid]
         old = var["derives_from"]; out["revision"] = [old, vid]
         assert old in m0["elements"]["psyche"]["variants"] and m["elements"]["psyche"]["variants"][old] == m0["elements"]["psyche"]["variants"][old], "old variant untouched"
-        assert vid in m["presets"]["default"]["slots"]["psyche"] and old not in m["presets"]["default"]["slots"]["psyche"]
+        sl = m["presets"]["default"]["slots"]["psyche"]
+        assert vid in sl and old in sl and sl.index(vid) == sl.index(old) + 1      # ED-04: the canon node keeps its slot, the heir follows it
         assert node["revisions"][0]["by"] == "cof-player" and len(node["revisions"]) == 2
+sys.path.insert(0, sys.argv[3]); from cof_cli.completeness import compute
+assert m["coverage"] == compute(m)["coverage"], ("ED-11: coverage as cof memory add leaves it", m["coverage"], compute(m)["coverage"])
 for k in ("elements", "presets", "provenance", "coverage", "tags", "cof"):
     m.pop(k, None); m0.pop(k, None)
 assert m == m0, "only elements, presets, provenance, coverage, tags and cof change in the manifest"
 print(json.dumps(out))
 `;
-  const c = spawnSync("python3", ["-c", CHECK, F.clara, OUT], { encoding: "utf-8" });
+  const c = spawnSync("python3", ["-c", CHECK, F.clara, OUT, path.join(ROOT, "cli")], { encoding: "utf-8" });
   assert.strictEqual(c.status, 0, c.stdout + c.stderr);
   const info = JSON.parse(c.stdout);
   assert.ok(info.new.length === nTicked, JSON.stringify(info));

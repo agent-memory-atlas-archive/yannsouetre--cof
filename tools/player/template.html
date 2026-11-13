@@ -40,6 +40,8 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .who{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 220px}
 .who .ph{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--mint);flex:none;background:#1b2a28;display:grid;place-items:center;font:700 18px var(--display);color:var(--mint);overflow:hidden}
 .who .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.who .ph.kit{border-style:dashed;position:relative}.who .ph.kit::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
+.who .phwrap{display:flex;flex-direction:column;align-items:center;gap:1px;flex:none}.who .phtag{font:600 9px/1 var(--body);color:var(--mint);opacity:.85;white-space:nowrap;max-width:64px;overflow:hidden;text-overflow:ellipsis}
 .who b{display:block;font:700 18px/1.15 var(--display);color:#f0ede6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who small{display:block;color:#a9b8b3;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar-top select{font-family:var(--body);width:auto;max-width:100%;background:#0d1312;color:#eef3f1;border:1px solid #2f3d3a;padding:6px 8px;font-size:13.5px;min-width:0}
@@ -167,7 +169,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 <body>
 <header class="night bar-top">
   <div class="who">
-    <div class="ph" id="portrait" aria-hidden="true">C</div>
+    <div class="phwrap"><div class="ph" id="portrait" aria-hidden="true">C</div><span class="phtag" id="portraitTag" hidden></span></div>
     <div style="min-width:0"><b id="charName">COF Player</b><small id="charSub" data-t="tagline">Talk with a character file</small></div>
   </div>
   <div class="pre" id="idWrap" hidden><label for="selIdentity" data-t="character">CHARACTER</label><select id="selIdentity"></select></div>
@@ -266,6 +268,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 "use strict";
 /*@shared:zip@*/
 /*@shared:selfdesc@*/
+/*@kit-portraits@*/
 /*@inline:tools/player/player.js@*/
 </script>
 </body>

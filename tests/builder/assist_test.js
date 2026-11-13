@@ -177,6 +177,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   for (const [name, d] of Object.entries(DRAFTS)) {
     p = await open({ mode: "easy", lang: "fr" });
     await mock(p, d);
+    await p.evaluate(() => { try { localStorage.setItem("cof-creator", "Test Author"); } catch (e) {} });   /* ED-08: the author's name this browser remembers */
     await automatic(p, "(" + name + ")", { shot: name === "pell-night-librarian" ? () => shot(p, "automatic-done-fr-1400.png") : null });
     const st = await p.evaluate(() => ({ step: S._step, name: S.identities[S.defaultIdentity].name, mem: Object.keys(S.memories).length, psy: Object.keys(S.psyche).length, labels: S.assets.flatMap(a => a.labels || []) }));
     check(st.step === "checks" && st.name === d.identity.name && st.mem === d.memories.length && st.psy === d.psyche.length, `${name}: the automatic draft in the builder (identity, ${st.mem} memories, ${st.psy} psyche nodes), on Checks`);
@@ -185,6 +186,14 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     r = validate(out); check(r.status === 0 && !/WARN|ERROR/.test(r.stdout), `${name}: built by the builder, cof validate OK, no warning` + (r.status || /WARN|ERROR/.test(r.stdout) ? " — " + r.stdout.split("\n").filter(l => /WARN|ERROR/.test(l)).join(" | ").slice(0, 600) : ""));
     const size = fs.statSync(out).size; check(size < 120000, `${name}: small (${(size / 1024).toFixed(1)} KB, kit images only)`);
     const m = manifestOf(out);
+    { const pv = Object.values(m.elements.personality.variants).find(v => v.card); const card = pv ? JSON.parse(fs.readFileSync(path.join(WORK, "unz-" + path.basename(out), pv.card), "utf8")) : {};
+      check((m.metadata || {})["dc:creator"]?.[0] === "Test Author" && (card.data || {}).creator === "Test Author", `${name}: ED-08 the author kept (dc:creator and the card's creator)`); }
+    { const views = m.assets.filter(a => a.role === "view");      /* ED-06: kit portraits embedded as raster images (WebP), never SVG */
+      check(views.length >= 1 && views.every(a => a.mediaType === "image/webp" && /\.webp$/.test(a.path)), `${name}: kit portraits embedded as WebP (${views.map(a => a.path.split("/").pop()).join(", ")})`);
+      const xo = path.join(WORK, name + ".png"), xc = path.join(WORK, name + ".charx");
+      const rp = py(["-m", "cof_cli.cli", "export", "--format", "png", out, "-o", xo]), rc = py(["-m", "cof_cli.cli", "export", "--format", "charx", out, "-o", xc]);
+      const icon = rc.status === 0 ? py(["-c", "import zipfile,sys,json;print(json.dumps([n for n in zipfile.ZipFile(sys.argv[1]).namelist() if n.startswith('assets/icon/')]))", xc]).stdout.trim() : "";
+      check(rp.status === 0 && fs.existsSync(xo) && rc.status === 0 && /main\.webp/.test(icon), `${name}: cof export png and charx keep the portrait (icon ${icon})` + (rp.status ? " — " + rp.stderr.slice(-300) : "")); }
     check(m.tags.manual.includes("ai-generated") && m.tags.ip.original === true && m.rights.permissions.allowSexualUsage === false && /cof-builder/.test(m.provenance.generator), `${name}: tagged ai-generated, original, written as the builder writes`);
     if (WRITE) { fs.mkdirSync(path.join(ROOT, "tests/fixtures/drafts"), { recursive: true }); fs.copyFileSync(out, path.join(ROOT, "tests/fixtures/drafts", name + ".cof")); }
     await p.close(); await p.ctx.close();

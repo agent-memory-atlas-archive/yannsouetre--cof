@@ -56,7 +56,7 @@ def test_from_agent_adds_lived_personal_memories_once(tmp_path):
     assert import_agent_memories(work, ws, lang="en") == []            # idempotent
     m = json.loads((work / "manifest.json").read_text("utf-8"))
     node = json.loads((work / m["elements"]["memories"]["variants"][added[0]]["memory"]).read_text("utf-8"))
-    assert node["origin"] == "lived" and node["visibility"] == "personal" and node["when"] == {"date": "2026-11-08"}
+    assert node["origin"] == "lived" and node["visibility"] == "personal" and node["when"] == {"age": {"value": 29, "unit": "years"}, "date": "2026-11-08"}   # ED-01: the preset's life age
     assert node["tags"] == ["lived:openclaw", "alps"] and node["gist"] == {"en": "Saw the Alps from the train."}
     r = subprocess.run([sys.executable, "-m", "cof_cli.cli", "validate", str(work)], capture_output=True, text=True, cwd=ROOT / "cli")
     assert r.returncode == 0, r.stdout[-800:]

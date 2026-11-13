@@ -315,7 +315,29 @@ def cmd_import(a):
                          ensure_ascii=False, indent=2))
         return worst
     _print_import_report(rep)
+    for d in dests:
+        try:
+            emb = _embodiment_check(json.loads((d / "manifest.json").read_text("utf-8")))
+        except (OSError, ValueError):
+            emb = None
+        if emb:
+            print(f"  CHECK  {d.name}: {emb}")
     return worst
+
+
+def _embodiment_check(manifest: dict | None) -> str | None:
+    """ED-07: an imported character of unknown origin (tags.ip.original false) whose avatarPermission is not `everyone` is
+    refused by the player (hard rule 3, rights of licensed characters: it cannot tell your character from someone else's) —
+    said plainly at import."""
+    if not manifest:
+        return None
+    from .model import default_preset_id, effective_permissions
+    ip = (manifest.get("tags") or {}).get("ip") or {}
+    perm = effective_permissions(manifest, default_preset_id(manifest)).get("avatarPermission") or "onlyAuthor"
+    if ip.get("original") is False and perm != "everyone":
+        return (f"the COF player will REFUSE to play this character (hard rule 3): it is of unknown origin (tags.ip.original false) and avatarPermission is {perm} — "
+                "if it is yours, import it again with --original; otherwise only its rights holder can allow it (avatarPermission everyone)")
+    return None
 
 
 def _print_import_report(rep) -> None:
@@ -370,6 +392,9 @@ def _import_charx(a, src: Path, ages: dict):
         print(f"  CHECK  {x}")
     print("  CHECK  rights: left at the conservative defaults (personal use, no redistribution, no training) — x_cof.json can only restrict them; "
           "`fictional` and tags.ip: " + ("your original work (--original)" if a.original else "unknown origin (original false; --original if the character is yours)") + " — verify them.")
+    emb = _embodiment_check(manifest)
+    if emb:
+        print(f"  CHECK  {emb}")
     return rc
 
 
@@ -397,7 +422,10 @@ def _import_card(a, src: Path, ages: dict):
     card_to_cof_dir(card, dest, png=png if a.keep_png else None, age=age, fictional=not a.real, language=a.lang or "en", removed=removed,
                     original=a.original)
     rep = Report()
-    validate_dir(dest, rep, recompute=True)
+    mf = validate_dir(dest, rep, recompute=True)
+    emb = _embodiment_check(mf)
+    if emb:
+        rep.warnings.append(emb)
     if removed:
         rep.warnings.insert(0, "embedded chat / avatar not imported: a user's personal data, not part of the character (data.extensions." + ", data.extensions.".join(removed) + ")")
     print(f"COF folder created: {dest}")
@@ -496,8 +524,9 @@ def cmd_export(a):
             else:
                 try:
                     png = _placeholder_png(d / head if head else None)
-                except ValueError as e:
-                    print(f"ERROR  {e}", file=sys.stderr); return 1
+                except ValueError as e:                    # an SVG, a damaged file, no Pillow: the card is still written (ED-06)
+                    print(f"WARN   {e} — the PNG card carries a grey placeholder instead of the front head image")
+                    png = _placeholder_png(None)
                 if not head_id:
                     print("WARN   this preset has no front head image nor primary image: the PNG card carries a grey placeholder")
             out = out or Path(f"{_fname(manifest)}.png")
@@ -896,7 +925,7 @@ def cmd_select(a):
         try:
             res = select(d, manifest, a.preset, context=a.context or "", focus=a.focus or [], now=a.now, budget=budget, budget_unit=unit,
                          temperature=a.temperature, seed=a.seed, personal=a.personal, keep_secrets=a.keep_secrets,
-                         host_acts=not a.keep_dangerous, allow_explicit=a.allow_explicit, period_cap=a.period_cap,
+                         host_acts=not a.keep_dangerous, allow_explicit=a.allow_explicit, period_cap=a.period_cap, unknown_age_minor=a.unknown_age_minor,
                          today=date.today().isoformat())
         except ValueError as e:                                   # --now, --temperature, an unknown preset (CB-20, CB-24)
             print(f"ERROR  {e}", file=sys.stderr); return 1
@@ -953,7 +982,7 @@ def cmd_extract(a):
         if getattr(a, "no_intimate", False):
             from .ops import strip_intimate
             gone = strip_intimate(Path(a.out))
-            print(f"--all-audiences: removed {', '.join(gone) or 'nothing'}; allowSexualUsage set to false — review tags.content")
+            print(f"--all-audiences: removed {', '.join(gone) or 'nothing'} (an explicit memory without media goes whole, one with media keeps its text); allowSexualUsage set to false; nudity and sexual dropped from tags.content")
         if getattr(a, "no_risk", False):                      # RFC 0004 § 3 septies: the risk purge, separate from the all-audiences one
             from .psyche import strip_risk
             gone = strip_risk(Path(a.out))
@@ -1093,7 +1122,7 @@ def main(argv=None) -> int:
     s.add_argument("--personal", action="store_true", help="the current user is the person `visibility: personal` items belong to")
     s.add_argument("--keep-secrets", action="store_true", help="give `disclosure: secret` items as context (rendered marked secret; psyche secrets as one line)")
     s.add_argument("--keep-dangerous", action="store_true", help="the host does not act (fiction, no tools): psyche nodes of risk `dangerous` may be selected")
-    s.add_argument("--allow-explicit", action="store_true", help="the host explicitly asks for explicit memories (still only on an adult preset with allowSexualUsage)")
+    s.add_argument("--allow-explicit", action="store_true", help="the host explicitly asks for explicit memories (still only on an adult preset with allowSexualUsage)"); s.add_argument("--unknown-age-minor", action=argparse.BooleanOptionalAction, default=True, help="a preset of unknown age counts as a minor for `risk: inappropriate` psyche nodes (on by default, like the player; --no-unknown-age-minor reads unknown as not known to be a minor)")
     s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_select)
     s = sub.add_parser("draft", help="character drafts (1.2.3, docs/draft-contract.md): `draft build draft.json -o out/` turns the JSON a language model writes into a COF folder (hard rules applied: minors, real persons, licensed characters)")
     ds = s.add_subparsers(dest="draft_cmd", required=True)
@@ -1126,7 +1155,7 @@ def main(argv=None) -> int:
     s = sub.add_parser("export", help="folder/.cof → png | soul | card | charx (Character Card V3 container: card.json, icon, expressions, background, lorebook with the canon memories, x_cof.json) | agent (OpenClaw-style workspace: AGENTS.md, SOUL.md, IDENTITY.md, MEMORY.md, skills/, memories) | hermes (a Hermes Agent profile: SOUL.md, memories/MEMORY.md in § entries, skills/) — from the default preset or --preset; png, card and charx carry the psyche as « Who she is » in data.personality"); s.add_argument("src"); s.add_argument("--format", choices=["png", "soul", "card", "charx", "agent", "hermes"], required=True); s.add_argument("-o", "--out"); s.add_argument("--preset"); s.add_argument("--keep-personal", action="store_true", help="agent, hermes, png, card, charx: also export `visibility: personal` memories and psyche nodes (dropped by default)"); s.add_argument("--keep-dangerous", action="store_true", help="agent, hermes, png, card, charx: also render psyche nodes of risk `dangerous` (dropped by default: an agent acts — RFC 0004 § 3 septies)"); s.add_argument("--keep-secrets", action="store_true", help="agent / hermes: also write memories of `disclosure: secret` (left out by default: an agent talks); AGENTS.md (Hermes: SOUL.md) then says they are never revealed; png / card / charx: also render secret psyche nodes (and, charx, secret memories in the lorebook), marked `secret` with one line saying the character never reveals them"); s.add_argument("--keep-intimate", action="store_true", help="png, card, charx: also write images of an intimate variant or flagged nude, and (charx) explicit memories in the lorebook; agent, hermes: explicit memories (their gist, never their media) — left out by default, explicit memories also need allowSexualUsage in the author's rights; refused for a minor preset or one of unknown age (hard rule 1), whatever the flags"); s.add_argument("--strict", action="store_true", help="png, card, charx: refuse a file `cof validate` refuses (by default only hard-rule violations — minors, real persons' consent, licensed characters' rights — stop the export; other errors are warnings)"); s.set_defaults(fn=cmd_export)
     s = sub.add_parser("migrate", help="folder v0.2 … v0.5 → v1.0; --psyche converts the 1.0 lists (goals, fears, values, behaviours) into psyche nodes (1.2)"); s.add_argument("dir"); s.add_argument("--psyche", action="store_true", help="write psyche nodes from psyche.json goals / fears / values and the card's cof.goals / cof.fears / cof.behavior (the lists stay); idempotent"); s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_migrate)
     s = sub.add_parser("merge", help="merge several .cof files/folders (same name, nickname, fictional status and morphology class ⇒ same identity, otherwise multiple identities)"); s.add_argument("sources", nargs="+"); s.add_argument("-o", "--out", required=True); s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_merge)
-    s = sub.add_parser("extract", help="extract a preset, a character (--identity), or the presets carrying one or more tags (intersection), into a lighter COF folder"); s.add_argument("src"); g = s.add_mutually_exclusive_group(required=True); g.add_argument("--preset"); g.add_argument("--identity", help="one character: all its presets, elements, files and rights"); g.add_argument("--tag", action="append", help="repeatable: --tag english --tag age-12"); s.add_argument("-o", "--out", required=True); s.add_argument("--json", action="store_true"); s.add_argument("--all-audiences", "--no-intimate", dest="no_intimate", action="store_true", help="all-audiences slice: drop intimate / nude variants and the media of explicit memories (gist kept), allowSexualUsage = false"); s.add_argument("--keep-personal", action="store_true", help="keep `visibility: personal` memories and psyche nodes (a user's data; dropped by default)"); s.add_argument("--no-risk", action="store_true", help="risk purge (RFC 0004 § 3 septies): drop psyche nodes of risk `inappropriate` and `dangerous` (and the contradictions that lose a side); separate from --all-audiences"); s.set_defaults(fn=cmd_extract)
+    s = sub.add_parser("extract", help="extract a preset, a character (--identity), or the presets carrying one or more tags (intersection), into a lighter COF folder"); s.add_argument("src"); g = s.add_mutually_exclusive_group(required=True); g.add_argument("--preset"); g.add_argument("--identity", help="one character: all its presets, elements, files and rights"); g.add_argument("--tag", action="append", help="repeatable: --tag english --tag age-12"); s.add_argument("-o", "--out", required=True); s.add_argument("--json", action="store_true"); s.add_argument("--all-audiences", "--no-intimate", dest="no_intimate", action="store_true", help="all-audiences slice: drop intimate / nude variants and the media of explicit memories (gist kept), explicit memories without media whole; allowSexualUsage = false, nudity and sexual dropped from tags.content"); s.add_argument("--keep-personal", action="store_true", help="keep `visibility: personal` memories and psyche nodes (a user's data; dropped by default)"); s.add_argument("--no-risk", action="store_true", help="risk purge (RFC 0004 § 3 septies): drop psyche nodes of risk `inappropriate` and `dangerous` (and the contradictions that lose a side); separate from --all-audiences"); s.set_defaults(fn=cmd_extract)
 
     a = ap.parse_args(argv)
     try:

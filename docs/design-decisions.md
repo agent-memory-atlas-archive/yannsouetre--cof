@@ -35,7 +35,7 @@ A retrospective of the choices that shaped 1.0 and 1.1, each with the alternativ
 20. **Fidelity is four words, never a knob to fix a rendering** (`vivid | clear | faded | fragment`, with `as_remembered` on a media that already looks like the memory). Rejected: a 0–1 blur factor — authors would have tuned it for looks.
 21. **An explicit memory carries the 1.0 flag `nudity: true` and the file its `tags.content`**, so that 1.0 purges and readers do the right thing without knowing 1.1. Rejected: a 1.1-only flag (invisible to the installed base).
 22. **Shared media, not shared memories** (`media_from`): each character keeps its own node (its subjectivity); only files are shared, and a real person's likeness never travels to another character's extract.
-23. **Two purges, independent**: `--all-audiences` (intimate and nude variants out, media of explicit nodes out, gists kept) and personal nodes dropped by default (`--keep-personal`). The builder does at build exactly what the CLI does to a file (decision 43: a purge that did less in one tool than in the other was a bug).
+23. **Two purges, independent**: `--all-audiences` (intimate and nude variants out, media of explicit nodes out, gists kept — an explicit memory without media goes whole, since its text is what is explicit: review of 13 Nov., ED-02) and personal nodes dropped by default (`--keep-personal`). The builder does at build exactly what the CLI does to a file (decision 43: a purge that did less in one tool than in the other was a bug).
 
 ## 1.1 — cast fields (RFC 0003)
 

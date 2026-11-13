@@ -317,6 +317,17 @@ def strip_card_payloads(card: dict) -> list[str]:
     return removed
 
 
+def _summary_text(data: dict) -> str:
+    """The manifest summary of an imported card: its description, the macros of card hosts resolved (ED-16) — `{{char}}` is the
+    character's name, `{{user}}` « the user », any other `{{…}}` dropped — at most 300 characters."""
+    d = data.get("description") if isinstance(data.get("description"), str) else ""
+    name = data.get("name") if isinstance(data.get("name"), str) and data.get("name").strip() else "the character"
+    d = re.sub(r"\{\{\s*char\s*\}\}|<BOT>", name, d, flags=re.I)
+    d = re.sub(r"\{\{\s*user\s*\}\}|<USER>", "the user", d, flags=re.I)
+    d = re.sub(r"\{\{[^{}]{0,80}\}\}", "", d)
+    return re.sub(r"[ \t]{2,}", " ", d).strip()[:300]
+
+
 def card_to_cof_dir(card: dict, dest: Path, *, png: bytes | None = None, age: int | None = None,
                     fictional: bool = True, language: str = "en", removed: list | None = None, original: bool = False) -> Path:
     """Character Card (V2/V3) → v0.3 directory: elements.personality.p1 (+ face.f1 from the PNG) + preset 'default'.
@@ -359,7 +370,7 @@ def card_to_cof_dir(card: dict, dest: Path, *, png: bytes | None = None, age: in
         "cof": "1.0", "id": ulid_like(),
         "name": (data.get("name") if isinstance(data.get("name"), str) else "") or "Unnamed",
         "nickname": data.get("nickname") if isinstance(data.get("nickname"), str) else "",
-        "languages": [language], "summary": (data.get("description") if isinstance(data.get("description"), str) else "")[:300], "fictional": fictional,
+        "languages": [language], "summary": _summary_text(data), "fictional": fictional,
         "morphology": {"class": "human", "species": "human"},
         "tags": {"auto": ["humanoid", "imported-ccv3"], "manual": [t for t in manual if t][:30], "content": ["none"],
                  "ip": {"original": bool(original), "franchise": None, "based_on": None}},
@@ -1105,6 +1116,37 @@ def _x_withhold(x: dict, mem_out: set, psy_out: set) -> dict:
     return x
 
 
+def _identity_summary(manifest: dict, pid: str) -> str:
+    """The summary of the preset's character (identity, else the file's), for the way back (ED-16): a card has no field for it."""
+    from .model import preset_owner
+    iid = preset_owner(manifest, pid)
+    ident = (manifest.get("identities") or {}).get(iid) or {}
+    s = ident.get("summary") or manifest.get("summary") or ""
+    return s.strip()[:300] if isinstance(s, str) else ""
+
+
+def _x_content(manifest: dict, age, nude_carried: bool, explicit_carried: bool, x_psyche: list) -> list[str]:
+    """x_cof.json `content`: the file's tags.content as THIS export carries it (ED-03), not the whole file's: never `nudity` or
+    `sexual` for a preset under 18 or of unknown age; `nudity` only when nude images or explicit memories travel (on request);
+    the psyche risk tags only for the risks of the nodes written."""
+    from .psyche import RISK_TAGS
+    minor = age is None or age < 18
+    out = []
+    for c in (manifest.get("tags") or {}).get("content") or []:
+        if not isinstance(c, str) or c in out or c == "none" or c in RISK_TAGS.values():
+            continue
+        if c in ("nudity", "sexual") and minor:
+            continue
+        if c == "nudity" and not (nude_carried or explicit_carried):
+            continue
+        out.append(c)
+    for x in x_psyche:
+        t = RISK_TAGS.get(((x or {}).get("node") or {}).get("risk"))
+        if t and t not in out:
+            out.append(t)
+    return out or ["none"]
+
+
 def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal: bool = False, keep_dangerous: bool = False, source_name: str = "",
                  keep_secrets: bool = False, keep_intimate: bool = False) -> dict:
     """A CHARX file (Character Card V3 container) from one preset: card.json (the preset's card with the psyche, as
@@ -1204,12 +1246,13 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
                                     ("secret_psyche_nodes", info.get("psyche_secret_kept", 0)), ("intimate_images", intimate_kept)) if n}
     x_cof = {"cof": manifest.get("cof"), "cof_cli": __version__, "source": source_name or src.name, "id": manifest.get("id"), "preset": pid,
              "language": plang, **({"age": age} if age is not None else {}), **({"gender": gender} if gender else {}),
+             **({"summary": _x_summary} if (_x_summary := _identity_summary(manifest, pid)) else {}),
              "left_out": {"memories": {"personal": personal_dropped, "secret": mst.get("secret_dropped", 0),
                                        **({"explicit": explicit_dropped} if explicit_dropped else {})},
                           "psyche_nodes": dict(info["psyche_left_out"]), "images_withheld": withheld},
              **({"kept_on_request": on_request} if on_request else {}),
              "not_carried": not_carried, "psyche_nodes": info["psyche_nodes"], "memory_entries": len(entries),
-             "rights": data["extensions"]["cof"]["rights"], "content": list((manifest.get("tags") or {}).get("content") or []),
+             "rights": data["extensions"]["cof"]["rights"], "content": _x_content(manifest, age, bool(intimate_kept), bool(explicit_kept), x_psyche),
              **({"intimate_images": intimate_rels} if intimate_rels else {}),
              # for the way back (`cof import` of this file): the nodes behind the lorebook entries and the « Who she is » text
              "memories": x_memories, "psyche": x_psyche, **({"psyche_text": info["psyche_text"]} if info.get("psyche_text") else {})}

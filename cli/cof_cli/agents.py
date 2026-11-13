@@ -155,6 +155,9 @@ def _memory_entries(src: Path, pid: str | None, keep_personal: bool, keep_secret
             continue
         lang, text = gist_text(manifest, vid, node, pid)
         when = when_label(rv.get("kind"), node, lang)
+        w0 = node.get("when") if isinstance(node.get("when"), dict) else {}
+        if node.get("origin") == "lived" and rv.get("kind") != "period" and isinstance(w0.get("date"), str) and w0.get("date"):
+            when = w0["date"]                            # a lived memory: its day (the age next to it is the preset's present, ED-01)
         label = rv.get("label") or vid
         t = text.strip()
         if t.lower().startswith(label.strip().rstrip("…").lower()[:40]):      # a lived memory's label is the start of its text: say the when, not the text twice
@@ -259,7 +262,7 @@ def import_agent_memories(work: Path, folder: Path, *, identity: str | None = No
         who = [w.replace("|", "/") for w in e["with"]]     # names only: an agent's note never sets shown / real / age (the --who syntax) — hunt 1.2.2, SAFETY-04
         vid = memory_add(work, identity=identity, kind="moment", gists={lang: e["text"]}, label=e["text"][:60], date=e["date"],
                          where=e["where"] or None, who=who or None, tags=tags, personal=True, origin="lived",
-                         presets=presets, lang=lang)
+                         presets=presets, lang=lang, present=True)
         lived.add((e["date"], n)); added.append(vid)
     return added
 
