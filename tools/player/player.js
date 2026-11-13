@@ -9,6 +9,7 @@ const I18N = { en: {
   "cfRestart": "Start over erases the whole conversation in this tab (and the copy kept for this session).",
   "cfRestartLived": "What the character lived here has not been saved: use “Save what was lived” first, or it will be lost.",
   "restartNote": "New conversation.",
+  "presetHelp": "Preset: one way of playing the character — age, language, style.",
   // </ux-13nov>
   demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", ageYears: "{n}", fictional: "fictional", minorTag: "minor", kitTag: "stand-in image", kitTitle: "Stand-in image from the COF kit (CC0): this character has no picture of its own.", 
   tagline: "Talk with a character file", character: "Character", presetLbl: "Preset", open: "Open a .cof", settings: "⚙ Settings", saveLived: "Save what was lived",
@@ -96,6 +97,7 @@ const I18N = { en: {
   "cfRestart": "Recommencer efface toute la conversation de cet onglet (et la copie gardée pour cette session).",
   "cfRestartLived": "Ce que le personnage a vécu ici n'est pas enregistré : faites d'abord « Enregistrer le vécu », sinon il sera perdu.",
   "restartNote": "Nouvelle conversation.",
+  "presetHelp": "Preset : une façon de jouer le personnage — âge, langue, style.",
   // </ux-13nov>
   demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
   tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Réglages", saveLived: "Enregistrer le vécu",
@@ -183,6 +185,7 @@ const I18N = { en: {
   "cfRestart": "Neu beginnen löscht das ganze Gespräch in diesem Tab (und die für diese Sitzung aufbewahrte Kopie).",
   "cfRestartLived": "Was die Figur hier erlebt hat, ist nicht gespeichert: Nutzen Sie zuerst „Erlebtes speichern“, sonst geht es verloren.",
   "restartNote": "Neues Gespräch.",
+  "presetHelp": "Preset: eine Art, die Figur zu spielen — Alter, Sprache, Stil.",
   // </ux-13nov>
   demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", ageYears: "{n} Jahre", fictional: "fiktive Figur", minorTag: "minderjährig", kitTag: "Platzhalterbild", kitTitle: "Platzhalterbild aus dem COF-Kit (CC0): diese Figur hat kein eigenes Bild.", 
   tagline: "Mit einer Figurendatei sprechen", character: "Figur", presetLbl: "Preset", open: ".cof öffnen", settings: "⚙ Einstellungen", saveLived: "Erlebtes speichern",
@@ -261,6 +264,7 @@ const I18N = { en: {
   "cfRestart": "Empezar de nuevo borra toda la conversación de esta pestaña (y la copia guardada para esta sesión).",
   "cfRestartLived": "Lo que el personaje ha vivido aquí no está guardado: usa primero «Guardar lo vivido» o se perderá.",
   "restartNote": "Nueva conversación.",
+  "presetHelp": "Preset: una forma de interpretar al personaje — edad, idioma, estilo.",
   // </ux-13nov>
   demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", ageYears: "{n} años", fictional: "personaje ficticio", minorTag: "menor", kitTag: "imagen provisional", kitTitle: "Imagen provisional del kit COF (CC0): este personaje no tiene imagen propia.", 
   tagline: "Conversar con un archivo de personaje", character: "Personaje", presetLbl: "Preset", open: "Abrir un .cof", settings: "⚙ Ajustes", saveLived: "Guardar lo vivido",
@@ -339,6 +343,7 @@ const I18N = { en: {
   "cfRestart": "重新开始会清除此标签页中的整段对话（以及为本次会话保留的副本）。",
   "cfRestartLived": "角色在这里的经历尚未保存：请先点击“保存经历”，否则会丢失。",
   "restartNote": "新的对话。",
+  "presetHelp": "预设：扮演角色的一种方式——年龄、语言、风格。",
   // </ux-13nov>
   demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", ageYears: "{n} 岁", fictional: "虚构角色", minorTag: "未成年", kitTag: "占位图", kitTitle: "来自 COF 素材包的占位图（CC0）：此角色没有自己的图片。", 
   tagline: "与角色文件对话", character: "角色", presetLbl: "预设", open: "打开 .cof", settings: "⚙ 设置", saveLived: "保存经历",
@@ -417,6 +422,7 @@ const I18N = { en: {
   "cfRestart": "「最初から」はこのタブの会話をすべて消去します（このセッション用に保存されたコピーも）。",
   "cfRestartLived": "キャラクターがここで体験したことは保存されていません。先に「体験を保存」を使わないと失われます。",
   "restartNote": "新しい会話です。",
+  "presetHelp": "プリセット：キャラクターの演じ方のひとつ——年齢、言語、スタイル。",
   // </ux-13nov>
   demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", ageYears: "{n} 歳", fictional: "架空のキャラクター", minorTag: "未成年", kitTag: "仮の画像", kitTitle: "COF キットの仮の画像（CC0）：このキャラクターには自分の画像がありません。", 
   tagline: "キャラクターファイルと話す", character: "キャラクター", presetLbl: "プリセット", open: ".cof を開く", settings: "⚙ 設定", saveLived: "体験を保存",
@@ -1602,6 +1608,7 @@ async function loadExample() {
 function applyLang() {
   document.documentElement.lang = LANG;
   document.querySelectorAll("[data-t]").forEach(el => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll("[data-tt]").forEach(el => { el.title = t(el.dataset.tt); });   // tooltips (UX-21: what a preset is)
   document.querySelectorAll("[data-ta]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.ta)); });
   $("#selLang").innerHTML = Object.keys(I18N).map(k => `<option value="${k}"${k === LANG ? " selected" : ""}>${LANG_NAMES[k]}</option>`).join("");
   paintTheme(); setFoldLabel();

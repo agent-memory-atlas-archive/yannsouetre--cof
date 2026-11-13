@@ -167,6 +167,23 @@ async function say(p, text) {
     await p.context().close();
   }
 
+  // ---- UX-06 / UX-09 / UX-21: plain words in Build and Checks, the technical details folded; the step title translated; « Preset » explained
+  {
+    const TITLE = { fr: "Fichier final", en: "Final file", de: "Fertige Datei", es: "Archivo final", zh: "最终文件", ja: "完成ファイル" };
+    for (const lang of LANGS) {
+      const p = await page("/builder/?nowelcome", lang); await openBuilderCof(p, clara);
+      await p.evaluate(() => go("build")); await p.waitForTimeout(250);
+      const b = await p.evaluate(() => ({ h: document.querySelector("#step-build h2").textContent, nav: document.querySelector('#nav [data-step="build"]').firstChild.textContent, txt: document.querySelector("#step-build").innerText, folds: document.querySelectorAll("#step-build details.tech").length }));
+      check(b.h === TITLE[lang] && b.nav.includes(TITLE[lang]) && !/SHA-256|mimetype|ccv3|allowSexualUsage|cof extract/.test(b.txt) && b.folds >= 2, `UX-06 (${lang}): « ${b.h} », no jargon on view, ${b.folds} « Détails techniques » folds`);
+      await p.evaluate(() => go("checks")); await p.click("#btnRunChecks"); await p.waitForTimeout(250);
+      const c = await p.evaluate(() => document.querySelector("#step-checks").innerText);
+      check(!/\{score|coherence-api|identity_weights, images|n'aura que le gist|only have the gist/.test(c), `UX-09 (${lang}): no raw contract or field list on view in the Checks`);
+      await p.evaluate(() => go("presets")); await p.waitForTimeout(200);
+      if (lang === "fr") check((await p.textContent("#step-presets")).includes("une façon de jouer le personnage : âge, langue, style"), "UX-21: the Presets step says in one line what a preset is");
+      await p.context().close();
+    }
+  }
+
   //@@more@@
 
   check(errors.length === 0, "no page error " + errors.slice(0, 5).join(" | "));

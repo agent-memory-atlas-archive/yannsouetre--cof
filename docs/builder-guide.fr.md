@@ -15,7 +15,7 @@ Huit étapes, dans l'ordre de la colonne de gauche :
 - **5 · Presets** — les combinaisons prêtes à l'emploi : un look, un âge, un style, une langue.
 - **6 · Droits** — ce que les autres ont le droit d'en faire.
 - **7 · Contrôles** — ce qui manque ou ne colle pas.
-- **8 · Build** — le fichier .cof final.
+- **8 · Fichier final** — le fichier .cof final.
 
 Seuls le nom, fictif ou réel, la morphologie et les droits sont obligatoires. Le mode simple ne gère qu'un personnage simple (une fiche, des photos, une voix) : un fichier plus riche reste en mode avancé.
 
@@ -55,7 +55,7 @@ Le passé du personnage, nœud par nœud. Un **moment** (● vert, code `ev`) es
 - **📥 Importer des conversations** (Character.AI, SillyTavern, Oobabooga) : fichiers de CAI Tools (conversation, historique en zip), PersonaText, l'export officiel de Character.AI (lu au mieux). Chaque conversation devient un souvenir **personnel** (vécu, réservé) avec sa transcription complète, titré par le début de votre premier message, dans une **période par plateforme** (« Conversations sur Character.AI ») ; jamais de date inventée (la période Character.AI va de 2022 à l'année de l'export, bornes approximatives, et ses conversations restent sans date) ; vos messages prennent le nom que vous indiquez. Une carte Character.AI importée à l'étape Personnalité reçoit des droits prudents et l'étiquette `content-unreviewed` ; son avatar demande un âge (RFC 0006).
 - **Médias** : une à trois traces — image, son, courte vidéo, quelques lignes — ou les mêmes médias qu'un autre souvenir (deux personnages, une soirée, une photo).
 - **Explicite** (nudité, intime) : seulement si le souvenir est vécu à 18 ans ou plus, si quelqu'un est déclaré montré, et si toute personne montrée est un adulte d'âge connu. Sinon les cases sont grisées, avec la raison.
-- Les **presets** choisissent leurs souvenirs comme une bibliothèque : une période cochée emporte ses moments. Au build, deux purges : tout public (les médias explicites partent et leurs textes restent ; un souvenir explicite sans média part en entier ; allowSexualUsage passe à « non ») et sans souvenirs personnels.
+- Les **presets** choisissent leurs souvenirs comme une bibliothèque : une période cochée emporte ses moments. Au build, deux purges : tout public (les médias explicites partent, les textes restent) et sans souvenirs personnels.
 
 ## 5. Psyché
 
@@ -104,5 +104,5 @@ Un fichier peut regrouper plusieurs personnages : un duo, une équipe. Chaque d�
 
 - **Contrôles** : la complétude (ce qui manque à chaque preset) et la cohérence (ce qui ne colle pas). Les avertissements ne bloquent jamais ; seules les erreurs empêchent le build. Sous les résultats viennent la cohérence par IA, les priorités, puis une fiche par preset (score /100, niveau, couches, cibles prêtes), toutes de la même taille.
 - **Contrôle IA** (facultatif) : vous choisissez l'IA (adresse, clé, modèle). Elle vérifie que le preset décrit un seul personnage cohérent et que chaque déclinaison montre une seule chose. Les images partent vers cette IA ; la clé n'est pas enregistrée.
-- **Build** : choisissez la taille et la compression des images, puis téléchargez le .cof. Ouvrez-le dans l'explorateur COF pour vérifier le résultat.
+- **Fichier final** : choisissez la taille et la compression des images, puis téléchargez le .cof. Ouvrez-le dans l'explorateur COF pour vérifier le résultat.
 - **Ouvrir un fichier et le reconstruire** (builder 0.14.2) : le builder ne change que ce que ses formulaires montrent. Tout le reste de ce qu'il a lu est réécrit tel quel — les champs qu'il ne modélise pas (`story`, `lorebook`, les `tags` d'une déclinaison, `derived`, les `profiles` de jetons, le `spec` d'un vêtement), les clés inconnues à tous les niveaux, les fichiers d'une déclinaison qu'il ne régénère pas (`story.md`, `outfit.json`, `face.json`…), `rights/` et les autres fichiers racine, les anciens champs d'un `psyche.json` (contradictions, traits personnalisés, horizons des objectifs, intensités des peurs), et l'id d'asset d'un LoRA lié. Ce que vous supprimez dans le builder disparaît du fichier ; ce que vous n'avez jamais vu est gardé. La mineure `cof` déclarée ne descend jamais. Une image venue avec le fichier est gardée telle quelle, sauf si l'étape Build demande de la réencoder.
