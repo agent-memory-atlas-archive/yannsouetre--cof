@@ -86,10 +86,15 @@ def is_cjk(c: str) -> bool:
     return any(a <= o <= b for a, b in _CJK_RANGES)
 
 
+def _hira(c: str) -> bool:
+    """Hiragana (U+3040–U+309F): a bigram of two hiragana is grammar (てい, ます, して), never a lexical match (ED-10)."""
+    return "\u3040" <= c <= "\u309f"
+
+
 def tokens(text: str) -> set[str]:
     """Maximal runs of letters and digits (Unicode categories L* and N*) of the folded text; inside a run, the characters
     of _CJK_RANGES (Chinese and Japanese, written without spaces) give every pair of adjacent CJK characters (bigrams,
-    2 code points), the other characters words of at least three code points; stopwords removed."""
+    2 code points) — except a pair of two hiragana —, the other characters words of at least three code points; stopwords removed."""
     out = set()
 
     def word(w: str) -> None:
@@ -105,7 +110,7 @@ def tokens(text: str) -> set[str]:
                 cjk.append(c)
                 continue
             if cjk:
-                out.update(cjk[i] + cjk[i + 1] for i in range(len(cjk) - 1)); cjk = []
+                out.update(cjk[i] + cjk[i + 1] for i in range(len(cjk) - 1) if not (_hira(cjk[i]) and _hira(cjk[i + 1]))); cjk = []   # ED-10
             if c != " ":
                 cur.append(c)
         if cur:

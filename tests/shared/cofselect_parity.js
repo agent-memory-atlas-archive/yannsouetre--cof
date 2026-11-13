@@ -184,7 +184,7 @@ for (const o of [{}, { personal: true }, { keep_secrets: true }, { host_acts: fa
 }
 for (const f of ["realNoConsent", "realExpired", "realConsent", "realGranted", "realExpSpace", "realUnder18", "realGhost", "ghostRootFictional", "ghostUnresolved"]) add(f, { preset: "default", context: CONTEXT, budget: 10 });
 for (const personal of [false, true]) add("namedRealNoGranted", { preset: "default", context: CONTEXT, budget: 40, personal });
-for (const context of ["火星人在里昂吗？", "火星人", "火", "ノートとリヨン", "Lyon里昂 electric羊"]) add("cjk", { preset: "default", context, budget: 10 });
+for (const context of ["火星人在里昂吗？", "火星人", "火", "ノートとリヨン", "Lyon里昂 electric羊", "いつもノートを持っていますか", "してています"]) add("cjk", { preset: "default", context, budget: 10 });
 for (const now of ["2020-13-45", "2026-02-30", -3, "2024-02-29"]) add("clara", { preset: "default", now, budget: 12 });
 for (const now of [null, "2030", 12]) add("livedLate", { preset: "default", now, budget: 40 });
 for (const personal of [false, true]) { add("livedHeir", { preset: "default", budget: 40, personal }); add("livedHeir", { preset: "default", context: CONTEXT, budget: 8, temperature: 5, seed: 21, personal }); }

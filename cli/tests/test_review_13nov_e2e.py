@@ -215,3 +215,11 @@ def test_ed09_cjk_tags_dropped_with_a_note():
                           "card": {"description": "x", "first_mes": "y", "tags": ["工房"]}})
     assert d["identity"]["tags"] == ["alps"]
     assert any(n["code"] == "tagsDropped" and "« 魔法 », « 工房 »" in n["msg"] for n in notes), notes
+
+
+# ---- ED-10: a bigram of two hiragana is no lexical match ---------------------------------------------------------------
+
+def test_ed10_hiragana_bigrams_are_not_tokens():
+    from cof_cli.selection import tokens
+    t = tokens("火星人に会っています")
+    assert {"火星", "星人"} <= t and not {"てい", "いま", "ます"} & t

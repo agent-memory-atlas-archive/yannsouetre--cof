@@ -818,6 +818,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
    * (§ 7 quater, review of 13 Nov.: selection.tokens / is_cjk). */
   const CJK_RANGES = [[0x3005, 0x3007], [0x3040, 0x30FF], [0x31F0, 0x31FF], [0x3400, 0x4DBF], [0x4E00, 0x9FFF], [0xF900, 0xFAFF], [0x20000, 0x3FFFF]];
   const isCjk = ch => { const o = ch.codePointAt(0); return CJK_RANGES.some(([a, b]) => a <= o && o <= b); };
+  const hira = ch => ch >= "\u3040" && ch <= "\u309f";                                 // selection._hira
   function tokens(text) {
     const out = new Set();
     const word = w => { if (cp(w).length >= MIN_TOKEN_LEN && !STOPWORDS.has(w)) out.add(w); };
@@ -825,7 +826,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
       let cur = "", cjk = [];
       for (const ch of [...cp(run), " "]) {
         if (ch !== " " && isCjk(ch)) { if (cur) { word(cur); cur = ""; } cjk.push(ch); continue; }
-        if (cjk.length) { for (let i = 0; i + 1 < cjk.length; i++) out.add(cjk[i] + cjk[i + 1]); cjk = []; }
+        if (cjk.length) { for (let i = 0; i + 1 < cjk.length; i++) if (!(hira(cjk[i]) && hira(cjk[i + 1]))) out.add(cjk[i] + cjk[i + 1]); cjk = []; }   // ED-10: two hiragana are grammar
         if (ch !== " ") cur += ch;
       }
       if (cur) word(cur);
