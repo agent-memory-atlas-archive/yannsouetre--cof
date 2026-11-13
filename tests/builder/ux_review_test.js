@@ -208,6 +208,20 @@ async function say(p, text) {
     await p.context().close();
   }
 
+  // ---- UX-20 / UX-29 / UX-23: versions in the header, « Ouvrir dans le player ? » / « Ouvrir », the .charx row of the comparison
+  for (const [lang, title, yes] of [["fr", "Ouvrir dans le player ?", "Ouvrir"], ["en", "Open in the player?", "Open"], ["de", "Im Player öffnen?", "Öffnen"], ["es", "¿Abrir en el player?", "Abrir"], ["zh", "在 player 中打开？", "打开"], ["ja", "player で開きますか？", "開く"]]) {
+    const p = await page("/builder/?nowelcome", lang); await openBuilderCof(p, clara);
+    if (lang === "fr") check(/format 1\.2 · outils 1\.2\.3 · builder 0\.15\.0/.test(await p.textContent("header h1")), "UX-20: the header says format 1.2, tools 1.2.3, builder 0.15.0");
+    await p.evaluate(() => { go("build"); window.open = () => ({ close() {}, postMessage() {} }); }); await p.click("#btnToPlayer"); await p.waitForSelector("#dlg.on");
+    const d = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, b: document.querySelector("#dlg.on .dbtns .primary").textContent, btn: document.querySelector("#btnToPlayer").textContent }));
+    check(d.h === title && d.b === yes && !/Ouvrir/.test(lang === "fr" ? "" : d.btn), `UX-29 (${lang}): « ${d.h} » / « ${d.b} », button « ${d.btn} »`);
+    await p.click("#dlg.on .dbtns button:not(.primary)"); await p.context().close();
+  }
+  {
+    const row = fs.readFileSync(path.join(ROOT, "compare/index.html"), "utf8");
+    check(/builder import · builder export: 1\.4/.test(row) && !/1\.2\.3 \(cof-cli\) · 1\.4 \(builder\)/.test(row), "UX-23: the .charx row says builder import 1.2.3, builder export 1.4");
+  }
+
   //@@more@@
 
   check(errors.length === 0, "no page error " + errors.slice(0, 5).join(" | "));

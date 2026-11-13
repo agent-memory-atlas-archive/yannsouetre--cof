@@ -1,4 +1,4 @@
-"""Round-trip of builder 0.14.2: open the fixture of make_fixture_keep.py, build without touching anything, and check
+"""Round-trip of builder 0.14.2 conservation (generator cof-builder/0.15.0 since COF 1.2.3): open the fixture of make_fixture_keep.py, build without touching anything, and check
 that everything the builder does not model survives (hunt H3-08 / 09 / 10 / 11 / 12 / 13), then that cof validate accepts
 the result and that `runChecks` flags an inheritance cycle (H3-14).
 Usage (from cli/, PYTHONPATH=.): python ../tests/builder/roundtrip_keep.py ../builder/index.html keep.cof out.cof"""
@@ -85,7 +85,7 @@ check(D.get("x-render") == {"seed": 42} and D.get("style_tags") == ["warm-light"
 check(F1.get("x-note") == "keep me" and F1.get("estimated") is True, "variant unknown key and estimated kept")
 check(m["rights"]["permissions"].get("x-house-rule") == "no-ads", "permissions unknown key kept")
 check(m["provenance"].get("x-batch") == "b-17" and m["provenance"]["created"] == src["provenance"]["created"], "provenance unknown key and created kept")
-check(m["provenance"]["generator"] == "cof-builder/0.14.2", "generator is 0.14.2")
+check(m["provenance"]["generator"] == "cof-builder/0.15.0", "generator is 0.15.0")
 prof = json.loads(zo.read("elements/voice/v1/profile.json"))
 check(prof.get("x-studio") == {"take": 3} and prof["speech_style"].get("x-pauses") == "long" and prof["canonical"]["pitch"].get("hz") == [180, 220], "voice profile unknown keys kept at every level")
 check(prof.get("engines", [{}])[0].get("x-temperature") == 0.6 and prof["engines"][0].get("voice_id") == "clara-fr", "voice engine extra field kept")
