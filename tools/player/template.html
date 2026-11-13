@@ -55,7 +55,7 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .chat{display:flex;flex-direction:column;min-width:0;min-height:0}
 .msgs{padding:18px clamp(12px,3vw,28px);display:flex;flex-direction:column;gap:14px;flex:1;min-height:0;overflow:auto}
 .m{max-width:min(720px,92%);display:flex;flex-direction:column;gap:4px}
-.m .nm{font:500 11.5px var(--mono);letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.m .nm{font:500 11.5px var(--mono);letter-spacing:.06em;color:var(--muted);text-transform:uppercase;overflow-wrap:anywhere}
 .m .tx{padding:10px 14px;border-radius:14px;line-height:1.55;overflow-wrap:anywhere}
 .m.cl .tx{background:var(--panel);border:1px solid var(--line);border-top-left-radius:4px}
 .m.us{align-self:flex-end}.m.us .nm{text-align:right}
@@ -64,6 +64,7 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .m.cur .tx{box-shadow:0 0 0 2px color-mix(in srgb,var(--offer) 55%,transparent)}
 .m.img figure{margin:0}.m.img img{max-width:min(420px,100%);border-radius:12px;border:1px solid var(--line);display:block}
 .m.img figcaption{font-size:12px;color:var(--muted);margin-top:4px}
+.det{margin-top:6px;font-size:12px;color:var(--muted)}.det summary{cursor:pointer}.det code{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:12px var(--mono);margin-top:4px}
 .m.err .tx{border:1px solid color-mix(in srgb,var(--err) 50%,var(--line));background:color-mix(in srgb,var(--err) 8%,var(--panel))}
 .m.note{align-self:center;max-width:min(640px,100%)}.m.note .tx{background:transparent;border:1px dashed var(--line);font-size:13px;color:var(--muted);text-align:center}
 .typing .tx{color:var(--muted);font-style:italic}
@@ -105,9 +106,9 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .scene{font-size:12.5px;color:var(--muted);margin:2px 0 6px;overflow-wrap:anywhere}
 .side-head{display:flex;align-items:flex-start;gap:8px}.side-head .btn{margin-left:auto;flex:none}
 .main.folded #sideBody,.main.folded .side .sub{display:none}
-.notice{border-radius:10px;padding:8px 12px;font-size:13px;margin:0 0 6px;border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));background:color-mix(in srgb,var(--warn) 8%,var(--panel))}
+.notice{border-radius:10px;padding:8px 12px;font-size:13px;margin:0 0 6px;overflow-wrap:anywhere;border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));background:color-mix(in srgb,var(--warn) 8%,var(--panel))}
 .notice.ok{border-color:color-mix(in srgb,var(--ok) 40%,var(--line));background:color-mix(in srgb,var(--ok) 8%,var(--panel))}
-.refuse{align-self:center;max-width:620px;border:2px solid var(--err);border-radius:14px;padding:16px 18px;background:var(--panel)}
+.refuse{align-self:center;max-width:min(620px,100%);overflow-wrap:anywhere;border:2px solid var(--err);border-radius:14px;padding:16px 18px;background:var(--panel)}
 .refuse h3{margin:0 0 6px;font:700 18px var(--display);color:var(--err)}
 .land{align-self:center;max-width:640px;margin:auto;text-align:center;padding:28px 18px;border:2px dashed var(--line);border-radius:16px;background:var(--panel)}
 .land h2{font:700 22px var(--display);margin:0 0 8px}.land p{margin:8px 0}
@@ -176,17 +177,17 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <button class="btn" type="button" id="btnSettings" data-t="settings">⚙ Settings</button>
     <button class="btn primary" type="button" id="btnLived" disabled><span data-t="saveLived">Save what was lived</span><span class="cnt" id="livedCnt">0</span></button>
     <button class="themebtn" id="btnTheme" type="button">Theme</button>
-    <select id="selLang" aria-label="Language" style="width:auto"></select>
+    <select id="selLang" aria-label="Language" data-ta="langLbl" style="width:auto"></select>
   </div>
   <input type="file" id="fileOpen" accept=".cof,application/vnd.cof.character+zip,application/zip" hidden>
 </header>
 
 <div class="main" id="main">
-  <section class="chat" aria-label="Conversation">
+  <section class="chat" aria-label="Conversation" data-ta="conversation">
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="input" id="inputBar">
       <div id="notices"></div>
-      <div class="row"><textarea id="inp" rows="1" aria-label="Message" disabled></textarea><button class="btn primary" type="button" id="btnSend" disabled data-t="send">Send</button></div>
+      <div class="row"><textarea id="inp" rows="1" aria-label="Message" data-ta="message" disabled></textarea><button class="btn primary" type="button" id="btnSend" disabled data-t="send">Send</button></div>
       <div class="acts">
         <button class="btn small" type="button" id="btnIllustrate" disabled data-t="illustrate">Illustrate</button>
         <button class="btn small" type="button" id="btnExport" disabled data-t="exportMd">Export (.md)</button>
@@ -204,7 +205,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 
 <!-- settings -->
 <div class="dlg" id="dlgSettings" role="dialog" aria-modal="true" aria-labelledby="setT"><div class="dbox">
-  <button class="x" type="button" data-close aria-label="Close">×</button>
+  <button class="x" type="button" data-close aria-label="Close" data-ta="close">×</button>
   <h3 id="setT" data-t="settingsTitle">Settings</h3><p class="hint" style="margin:0 0 12px" data-t="settingsSub">None of this is written into the .cof file.</p>
   <span style="font-size:13px;font-weight:600;display:block;margin-bottom:4px" id="pvT" data-t="provider">Text provider</span>
   <div class="prov" role="group" aria-labelledby="pvT" id="provChips"></div>
@@ -212,7 +213,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <div id="keyBox"><label class="l" for="setKey" data-t="key">API key</label><div class="keyrow"><input id="setKey" type="password" autocomplete="off" spellcheck="false"><button class="btn small" type="button" id="btnShowKey" data-t="show">Show</button></div><div class="hint" id="keyHelp"></div></div>
     <div><label class="l" for="setModel" data-t="model">Model</label><input id="setModel" type="text" spellcheck="false"><div class="hint" data-t="modelsNote">Model ids are defaults: check them with your provider.</div></div>
   </div>
-  <div class="lock" id="lockBox"><span aria-hidden="true">🔒</span><span><span data-t="keyLock">The key stays in your browser, never in the file. Unticked, it is forgotten when the page closes.</span><label><input type="checkbox" id="setRemember"> <span data-t="remember">Remember on this device</span></label></span></div>
+  <div class="lock" id="lockBox"><span aria-hidden="true">🔒</span><span><span data-t="keyLock">The key stays in your browser, never in the file. Unticked, it is forgotten when the page closes.</span><label><input type="checkbox" id="setRemember"> <span data-t="remember">Remember on this device</span></label><span class="hint" id="rememberNote" style="display:block;margin-top:4px"></span></span></div>
   <div class="g2">
     <div id="baseBox"><label class="l" for="setBase" data-t="baseUrl">Base URL (OpenAI-compatible)</label><input id="setBase" type="text" spellcheck="false" placeholder="http://localhost:11434/v1"></div>
     <div><label class="l" for="setImgModel" data-t="imageModel">Image model</label><input id="setImgModel" type="text" spellcheck="false"></div>
@@ -239,7 +240,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 
 <!-- save what was lived -->
 <div class="dlg" id="dlgLived" role="dialog" aria-modal="true" aria-labelledby="lvT"><div class="dbox">
-  <button class="x" type="button" data-close aria-label="Close">×</button>
+  <button class="x" type="button" data-close aria-label="Close" data-ta="close">×</button>
   <h3 id="lvT" data-t="livedTitle">Save what was lived</h3>
   <p class="hint" style="margin:0 0 6px" data-t="livedSub">Proposals drawn from this conversation. Untick, correct: only what is ticked goes into the file.</p>
   <div id="livedList"></div>
@@ -249,7 +250,8 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <li data-t="rule2">Every member of the original file is copied byte for byte; only new nodes and the manifest change.</li>
     <li data-t="rule3">Nothing is edited in place: a revision is a new node that derives from the old one.</li>
     <li data-t="rule4">These memories are about you: they are marked « personal » and stay out of a « canon only » export.</li>
-    <li data-t="rule5">Hard rules: no intimate content with a minor; consent of real persons; rights of licensed characters.</li></ul></div>
+    <li data-t="rule5">Hard rules: no intimate content with a minor; consent of real persons; rights of licensed characters.</li>
+    <li id="rule6"></li></ul></div>
   <div id="livedDone" class="done" role="status"></div>
   <div class="btns"><button class="btn" type="button" data-close data-t="cancel">Cancel</button><button class="btn primary" type="button" id="btnDownload" disabled></button></div>
 </div></div>

@@ -273,5 +273,25 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.strictEqual(COFAI.parseJsonLoose("nothing").ok, false);
   });
 
+  await t("a key echoed in part by a server is scrubbed (PA-21); network errors carry a hint code to translate (PA-23)", async () => {
+    const K = "zz-custom-provider-key-0001";
+    assert.strictEqual(COFAI._scrub("invalid token zz-custom-provider-key-000… (truncated by server)", K), "invalid token •••… (truncated by server)");
+    assert.ok(!/provider-key/.test(COFAI._scrub("prefix zz-custom-provider and the tail rovider-key-0001!", K)));
+    assert.strictEqual(COFAI._scrub("nothing of it here: zz-custom", K), "nothing of it here: zz-custom", "shorter than 12 characters: kept");
+    use("local", { baseUrl: "http://localhost:9/v1", key: K });
+    stub(() => ({ status: 401, body: { error: { message: "invalid token " + K.slice(0, 22) + "… (truncated)" } } }));
+    await assert.rejects(COFAI.complete(conv), e => e.code === "bad-key" && !e.message.includes(K.slice(0, 12)) && !e.message.includes(K.slice(10, 22)));
+    COFAI._fetch = async () => { throw new TypeError("Failed to fetch"); };
+    await assert.rejects(COFAI.complete(conv), e => e.code === "network" && e.hintCode === "local" && e.baseUrl === "http://localhost:9/v1");
+    use("openai", { key: KEY });
+    await assert.rejects(COFAI.complete(conv), e => e.code === "network" && e.hintCode === "generic" && !e.baseUrl);
+  });
+
+  await t("mock: the character's name from the block line « Name: » (the session rules never name the character)", async () => {
+    use("mock");
+    const r = await COFAI.complete({ system: "SESSION RULES…\n<cf-1>\n│ Name: Clara Mercier\n</cf-1>", messages: [{ role: "user", content: "hi" }] });
+    assert.ok(r.text.startsWith("*Clara Mercier nods.*"), r.text);
+  });
+
   console.log(`\n${n} cofai tests passed`);
 })().catch(e => { console.error(e); process.exit(1); });

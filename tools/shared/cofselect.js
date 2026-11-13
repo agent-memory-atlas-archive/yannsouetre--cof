@@ -903,7 +903,7 @@
       const n = or(get(psy, vid), {}), rv = resolveVariant(m, "psyche", vid) || {}, kind = get(rv, "kind") || "node";
       if (get(n, "disclosure") === "secret") { secret++; continue; }
       let [, text] = gistText(m, vid, n, pid, "psyche");
-      text = pyStr(text).trim();
+      text = pyStr(text).trim().split(PY_WS).filter(Boolean).join(" ");               // one line per item (a node's newlines never start a line)
       const st = clamp100(get(n, "strength"), DEFAULT_STRENGTH);
       if (st < FULL_LINE_STRENGTH) text = shortClause(text);
       const marks = [kind === "rule" ? "own rule of conduct, in the story" : kind];
@@ -958,7 +958,7 @@
       memLines.push(`- ${marks.length ? "[" + marks.join(" · ") + "] " : ""}${text}`);
     }
     if (memLines.length) { lines.push(`Memories that come to mind (${pron === "they" ? "their" : pron === "she" ? "her" : "his"} own; tell them in ${pron === "they" ? "their" : pron === "she" ? "her" : "his"} words, never recite):`); lines.push(...memLines); }
-    return lines.join("\n");
+    return lines.map(l => l.split(PY_WS).filter(Boolean).join(" ")).join("\n");   // one line per item: no text of the file starts a line of its own
   }
 
   return { version: "1.2.3", WEIGHTS, select, renderCompact, nodePaths, parseJson, mulberry32, fold, tokens, shortClause,
