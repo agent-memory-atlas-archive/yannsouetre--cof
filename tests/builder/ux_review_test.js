@@ -44,7 +44,7 @@ const errors = [];
 async function page(url, lang, vp, theme) {
   const ctx = await browser.newContext({ viewport: vp || { width: 1440, height: 900 }, acceptDownloads: true });
   const p = await ctx.newPage(); p.on("pageerror", e => errors.push(url + " " + e.message)); p.on("dialog", d => d.dismiss().catch(() => {}));
-  await p.addInitScript(([l, t]) => { try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.clear(); localStorage.setItem("cof-lang", l); localStorage.setItem("cof-theme", t); localStorage.setItem("cof-mode", "advanced"); } } catch (e) {} }, [lang || "en", theme || "light"]);
+  await p.addInitScript(([l, t]) => { try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.clear(); localStorage.setItem("cof-lang", l); localStorage.setItem("cof-theme", t); localStorage.setItem("cof-mode", "advanced"); } sessionStorage.setItem("cof-player-demo", "1"); /* the player opens in demonstration, without its setup dialog */ } catch (e) {} }, [lang || "en", theme || "light"]);
   await p.goto(BASE + url); await p.waitForTimeout(500); return p;
 }
 const hscroll = p => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

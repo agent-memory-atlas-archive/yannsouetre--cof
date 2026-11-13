@@ -36,13 +36,18 @@ with tempfile.TemporaryDirectory(dir=str(W)) as tmp:
         for e in EVIL:
             zo.writestr(zipfile.ZipInfo(e), b"traversal")
     # --- SAFETY-02 input: example 02 + a kept-as-read category with a nudity variant on the child's body photo, in every preset
-    m = json.loads((tmp / "src02/manifest.json").read_text("utf-8"))
-    body = next(a["id"] for a in m["assets"] if "body" in a["id"] and a.get("path"))
-    m["elements"]["x-gallery"] = {"variants": {"g1": {"kind": "photo", "label": "gallery", "nudity": True, "images": [body]}}}
-    for p in m["presets"].values():
-        p.setdefault("slots", {})["x-gallery"] = ["g1"]
-    (tmp / "src02/manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=1), "utf-8")
-    pack(tmp / "src02", tmp / "minor.cof")
+    # (written into the archive by hand: since 1.2.3 `cof pack --force` refuses a file that breaks a hard rule, and this one must)
+    with zipfile.ZipFile(tmp / "base.cof") as zi, zipfile.ZipFile(tmp / "minor.cof", "w") as zo:
+        for it in zi.infolist():
+            data = zi.read(it.filename)
+            if it.filename == "manifest.json":
+                m = json.loads(data)
+                body = next(a["id"] for a in m["assets"] if "body" in a["id"] and a.get("path"))
+                m["elements"]["x-gallery"] = {"variants": {"g1": {"kind": "photo", "label": "gallery", "nudity": True, "images": [body]}}}
+                for p in m["presets"].values():
+                    p.setdefault("slots", {})["x-gallery"] = ["g1"]
+                data = json.dumps(m, ensure_ascii=False, indent=1).encode()
+            zo.writestr(it, data)
 
     with sync_playwright() as p:
         b = p.chromium.launch()
