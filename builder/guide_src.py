@@ -76,7 +76,8 @@ G["fr"] = [
 ]),
 ("Droits et contenus sensibles", [
  ("ul", ["Les droits sont <b>fermés par défaut</b> : vous ouvrez ce que vous autorisez (usage commercial, redistribution, clonage de voix, entraînement…), au besoin preset par preset.",
-         "<b>Personne réelle</b> : le consentement est recommandé, et obligatoire pour la nudité ou le contenu intime.",
+         "<b>Personne réelle</b> — « Fictif ? » a trois réponses : <b>fictif</b> ; <b>personne réelle non publique</b> (consentement requis : sans lui, elle n'est ni jouée ni exportée — le .cof reste possible pour un usage personnel) ; <b>personne réelle publique</b>, déclarée par vous (consentement recommandé : jouée et exportée avec un avertissement, comme une incarnation — caricature, satire). C'est votre déclaration, aucun outil ne la vérifie. Toujours obligatoire : le consentement pour la nudité, le contenu intime, une image générée à sa ressemblance ou une voix ; en dessous de 18 ans, une personne réelle est toujours non publique.",
+         "<b>« C'est ma création originale »</b> : après l'import d'une carte, d'un .charx ou d'un export Character.AI, cochez cette case (en haut de la page) si le personnage est le vôtre ; sinon son origine reste inconnue.",
          "<b>Moins de 18 ans</b> : jamais de nudité ni de contenu intime dans le preset.",
          "Le contenu intime va uniquement dans sa déclinaison « intime », isolée et ignorée par défaut par les lecteurs."]),
 ]),
@@ -161,7 +162,8 @@ G["en"] = [
 ]),
 ("Rights and sensitive content", [
  ("ul", ["Rights are <b>closed by default</b>: you open what you allow (commercial use, redistribution, voice cloning, training…), per preset if needed.",
-         "<b>Real person</b>: consent is recommended, and required for nudity or intimate content.",
+         "<b>Real person</b> — « Fictional? » has three answers: <b>fictional</b>; <b>real non-public person</b> (consent required: without it the character is neither played nor exported — the .cof stays possible for personal use); <b>real public person</b>, declared by you (consent recommended: played and exported with a warning, as an embodiment — caricature, satire). It is your declaration; no tool verifies it. Always required: consent for nudity, intimate content, an image generated in their likeness or a voice; under 18, a real person is always non-public.",
+         "<b>« This is my original creation »</b>: after importing a card, a .charx or a Character.AI export, tick this box (at the top of the page) if the character is yours; otherwise its origin stays unknown.",
          "<b>Under 18</b>: never nudity or intimate content in the preset.",
          "Intimate content goes only in its \"intimate\" variant, kept apart and ignored by readers by default."]),
 ]),
@@ -246,7 +248,8 @@ G["de"] = [
 ]),
 ("Rechte und sensible Inhalte", [
  ("ul", ["Die Rechte sind <b>standardmäßig geschlossen</b>: Sie öffnen, was Sie erlauben (kommerzielle Nutzung, Weitergabe, Stimmklonen, Training…), bei Bedarf pro Preset.",
-         "<b>Reale Person</b>: Einwilligung empfohlen, für Nacktheit oder intime Inhalte erforderlich.",
+         "<b>Reale Person</b> — „Fiktiv?“ hat drei Antworten: <b>fiktiv</b>; <b>reale, nicht öffentliche Person</b> (Einwilligung nötig: ohne sie wird die Figur weder gespielt noch exportiert — die .cof bleibt für den persönlichen Gebrauch möglich); <b>reale öffentliche Person</b>, von Ihnen angegeben (Einwilligung empfohlen: mit einem Hinweis gespielt und exportiert, als Verkörperung — Karikatur, Satire). Das ist Ihre Angabe; kein Werkzeug prüft sie. Immer nötig: die Einwilligung für Nacktheit, intime Inhalte, ein Bild nach ihrem Aussehen oder eine Stimme; unter 18 ist eine reale Person immer nicht öffentlich.",
+         "<b>„Das ist meine eigene Schöpfung“</b>: Haken Sie dieses Kästchen (oben auf der Seite) nach dem Import einer Karte, einer .charx oder eines Character.AI-Exports an, wenn die Figur Ihre ist; sonst bleibt ihre Herkunft unbekannt.",
          "<b>Unter 18</b>: nie Nacktheit oder intime Inhalte im Preset.",
          "Intime Inhalte gehören nur in ihre Variante „intim“, getrennt gehalten und von Lesern standardmäßig ignoriert."]),
 ]),
@@ -331,7 +334,8 @@ G["es"] = [
 ]),
 ("Derechos y contenidos sensibles", [
  ("ul", ["Los derechos están <b>cerrados por defecto</b>: usted abre lo que autoriza (uso comercial, redistribución, clonación de voz, entrenamiento…), preset por preset si hace falta.",
-         "<b>Persona real</b>: el consentimiento es recomendable, y obligatorio para desnudez o contenido íntimo.",
+         "<b>Persona real</b> — «¿Ficticio?» tiene tres respuestas: <b>ficticio</b>; <b>persona real no pública</b> (consentimiento obligatorio: sin él no se interpreta ni se exporta — el .cof sigue siendo posible para uso personal); <b>persona real pública</b>, declarada por ti (consentimiento recomendado: se interpreta y se exporta con un aviso, como una encarnación — caricatura, sátira). Es tu declaración; ninguna herramienta la verifica. Siempre obligatorio: el consentimiento para la desnudez, el contenido íntimo, una imagen generada a su semejanza o una voz; por debajo de 18 años, una persona real siempre es no pública.",
+         "<b>«Es mi creación original»</b>: tras importar una tarjeta, un .charx o una exportación de Character.AI, marca esta casilla (arriba de la página) si el personaje es tuyo; si no, su origen queda desconocido.",
          "<b>Menos de 18 años</b>: nunca desnudez ni contenido íntimo en el preset.",
          "El contenido íntimo va solo en su variante «íntima», aislada e ignorada por defecto por los lectores."]),
 ]),
@@ -416,7 +420,8 @@ G["zh"] = [
 ]),
 ("权利与敏感内容", [
  ("ul", ["权利<b>默认关闭</b>：由您开放所允许的用途（商业使用、再分发、声音克隆、训练……），必要时可按预设设置。",
-         "<b>真实人物</b>：建议取得同意，裸露或私密内容则必须取得同意。",
+         "<b>真实人物</b> ——“虚构？”有三个答案：<b>虚构</b>；<b>非公众真实人物</b>（需要同意：没有同意既不能扮演也不能导出——.cof 仍可供个人使用）；<b>公众真实人物</b>，由你声明（建议取得同意：附带警告扮演和导出，作为一种演绎——漫画式、讽刺）。这是你的声明，任何工具都不会核实。始终需要同意的情形：裸露、私密内容、按其肖像生成的图像或声音；未满 18 岁的真实人物始终视为非公众人物。",
+         "<b>“这是我的原创”</b>：导入卡片、.charx 或 Character.AI 导出后，如果角色是你的，请勾选此框（页面顶部）；否则其来源保持未知。",
          "<b>未满 18 岁</b>：预设中绝不能有裸露或私密内容。",
          "私密内容只能放在其“私密”变体中，单独存放，阅读器默认忽略。"]),
 ]),
@@ -501,7 +506,8 @@ G["ja"] = [
 ]),
 ("権利とセンシティブな内容", [
  ("ul", ["権利は<b>既定で閉じています</b>：許可するもの（商用利用、再配布、声のクローン、学習…）を開きます。必要ならプリセットごとに。",
-         "<b>実在の人物</b>：同意は推奨。ヌードやプライベートな内容では必須。",
+         "<b>実在の人物</b> —「架空？」には 3 つの答えがあります：<b>架空</b>、<b>公人ではない実在の人物</b>（同意が必要：なければ演じることも書き出すこともできません — 個人的な利用のための .cof は作れます）、あなたが宣言する<b>公人である実在の人物</b>（同意を推奨：警告つきで、演じられたもの — 風刺、パロディ — として演じられ書き出されます）。これはあなたの宣言で、どのツールも確認しません。常に同意が必要：ヌード、性的な内容、その容姿から生成する画像、声。18 歳未満の実在の人物は常に公人ではないものとして扱われます。",
+         "<b>「これは私のオリジナル作品です」</b>：カード、.charx、Character.AI のエクスポートを取り込んだ後、キャラクターがあなたのものならこのチェックボックス（ページ上部）をオンにしてください。オフのままだと出所は不明のままです。",
          "<b>18 歳未満</b>：プリセットにヌードやプライベートな内容は一切不可。",
          "プライベートな内容は専用の「プライベート」バリアントにのみ入れ、分離され、リーダーは既定で無視します。"]),
 ]),
