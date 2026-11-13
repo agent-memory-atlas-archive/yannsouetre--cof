@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Content-Security-Policy: scripts and styles are this page's own; images are the file's (blob:, data:). connect-src opens
+<!-- Content-Security-Policy: scripts and styles are this page's own; images, sounds and videos are the file's (blob:, data:). connect-src opens
      HTTPS (the provider you choose: Gemini, OpenAI, Anthropic, OpenRouter, or any OpenAI-compatible endpoint) and localhost (a
      local model). The page only ever calls the provider set in the settings: no address comes from the .cof, and model output is
      shown as text (no link, no image URL), so a crafted file has no way to send anything elsewhere. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>COF Player</title>
 <meta name="description" content="Talk with a character from a .cof file through your own AI key; what it lives can be saved into a new .cof. Runs in your browser.">
 <meta property="og:type" content="website">
@@ -159,6 +159,11 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 .testrow .okk{color:var(--ok)}.testrow .bad{color:var(--err)}
 .demobox{margin-top:14px;padding:10px 12px;border:1px dashed color-mix(in srgb,var(--warn) 60%,var(--line));border-radius:10px}.demobox .hint{margin:6px 0 0}
 .m.err .acts2,.m.note .acts2{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;justify-content:center}.m.err .acts2{justify-content:flex-start}
+.mmrow{margin:10px 0 4px}.mmrow select{width:auto;max-width:100%}.mmrow .hint{margin-top:4px}
+.mm{display:flex;flex-direction:column;gap:8px;margin-top:8px}.mmf{margin:0;display:flex;flex-direction:column;gap:6px}
+.mmi{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-end}.mmf img,.mmf video{max-width:min(380px,100%);border-radius:10px;border:1px solid var(--line);display:block}
+.mmi img:not(:first-child){height:96px;width:auto;max-width:40%;object-fit:cover}.mmf audio{width:min(320px,100%)}
+.mmf figcaption{font-size:12px;color:var(--muted)}.mmf.fid-faded img,.mmf.fid-faded video{filter:saturate(.55) contrast(.9)}.mmf.fid-fragment img,.mmf.fid-fragment video{filter:saturate(.3) blur(1.2px)}
 .m.demo .tx{border-color:color-mix(in srgb,var(--warn) 60%,var(--line));color:var(--ink);background:color-mix(in srgb,var(--warn) 8%,transparent)}
 @media (min-width:901px){
  body{height:100vh;display:flex;flex-direction:column}
@@ -246,6 +251,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <label class="tog"><input type="checkbox" id="togSecrets"> <span data-t="togSecrets">Secrets as context (never quoted)</span></label>
     <label class="tog"><input type="checkbox" id="togDangerous"> <span data-t="togDangerous">“Dangerous” psyche nodes (this player has no tools)</span></label>
     <label class="tog" id="togExplicitRow"><input type="checkbox" id="togExplicit"> <span><span data-t="togExplicit">Explicit memories (adult preset whose rights allow it)</span> <span class="hint" id="explicitNA"></span></span></label>
+    <div class="mmrow"><label class="l" for="setMemMedia" data-t="mmLbl">Memories in pictures</label><select id="setMemMedia"><option value="off" data-t="mm_off">Off</option><option value="shown" data-t="mm_shown">Shown</option><option value="inner" data-t="mm_inner">Inner</option></select><div class="hint" data-t="mmHint"></div></div>
   </fieldset>
   <div class="btns"><button class="btn primary" type="button" data-close data-t="close">Close</button></div>
 </div></div>

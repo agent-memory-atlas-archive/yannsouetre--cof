@@ -502,6 +502,78 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
   }
   ok("review (4): the explorer's « ▶ Ouvrir dans le player » hands the file over (same handshake as the builder) and the player inherits the AI settings");
 
+  // ==== owner's review of 13 Nov. (3): memories with their media — « Souvenirs en images » ==============================
+  {
+    const pg = await newPage({ width: 1440, height: 900 });
+    await open(pg, CLARA);
+    assert.ok(/Memories in pictures/.test(await pg.textContent("#msgs")), "the first opening of a file with memory media says the option exists");
+    assert.strictEqual(await pg.evaluate(() => window.__player.P.ps.memMedia), "off", "default: off");
+    await open(pg, CLARA);
+    assert.ok(!/Memories in pictures/.test(await pg.textContent("#msgs")), "said once per file");
+    await say(pg, "Do you remember your grandmother's house?");
+    assert.strictEqual(await pg.$$eval(".m.cl .mm", x => x.length), 0, "off: no media in the replies");
+    // shown: the evoked memory's media in the reply, captioned; the marker never displayed
+    await pg.evaluate(() => { window.__player.P.ps.memMedia = "shown"; });
+    await say(pg, "Tell me about your grandmother's house again");
+    const shown = await pg.evaluate(() => { const m = [...document.querySelectorAll(".m.cl")].pop(); return { imgs: [...m.querySelectorAll(".mm img")].map(i => i.src.slice(0, 5)), cap: (m.querySelector(".mm figcaption") || {}).textContent || "", tx: m.querySelector(".tx").childNodes[0].textContent, markers: window.__player.P.lastMedia.markers }; });
+    assert.ok(shown.imgs.length >= 1 && shown.imgs.every(s => s === "blob:"), JSON.stringify(shown));
+    assert.ok(/memory · My grandmother's house/.test(shown.cap), shown.cap); assert.ok(!/\[\[/.test(await pg.textContent("#msgs")), "markers are stripped");
+    assert.ok(Object.values(shown.markers).includes("ev1"));
+    await pg.screenshot({ path: path.join(WORK, "hunt-review-memory-shown.png") });
+    // a marker is trusted only when it is one of this turn's own
+    const ev = await pg.evaluate(async () => { const r = await window.__player.evokedMedia("Hi [[m9]] there [[x-1]] and [[ m1 ]]. [[m1]]", { m1: "ev2" }, { pid: "default" }); return { text: r.text, ids: r.mem.map(x => x.id) }; });
+    assert.deepStrictEqual(ev, { text: "Hi there and.", ids: ["ev2"] });
+    assert.deepStrictEqual(await pg.evaluate(async () => (await window.__player.evokedMedia("[[m1]]", {}, { pid: "default" })).mem.length), 0, "no marker of this turn: nothing shown");
+    // the rules, enforced in code (whatever the model writes)
+    const rules = await pg.evaluate(() => {
+      const W = window.__player, P = W.P, m = P.cof.manifest, n1 = P.cof.memories.ev1, n3 = P.cof.memories.ev3, v3 = m.elements.memories.variants.ev3, b = (id, mode, ctx) => W.memMediaBlock(id, mode, ctx || { pid: "default" });
+      const r = {};
+      n3.explicit = "nudity"; v3.nudity = true;
+      r.explicitNoRight = b("ev3", "shown");
+      m.presets.default.permissions_override = { allowSexualUsage: true }; P.flags.explicit = false; r.explicitNoOptIn = b("ev3", "shown");
+      P.flags.explicit = true; r.explicitOk = b("ev3", "shown"); r.explicitMinorScene = b("ev3", "shown", { pid: "default", sceneMinor: true }); r.explicitMinorPreset = b("ev3", "inner", { pid: "en-12" });
+      P.flags.explicit = false; delete m.presets.default.permissions_override; delete n3.explicit; delete v3.nudity;
+      n1.visibility = "personal"; r.personal = b("ev1", "shown"); P.flags.personal = true; r.personalOk = b("ev1", "shown"); P.flags.personal = false; delete n1.visibility;
+      n1.disclosure = "secret"; r.secretShown = b("ev1", "shown"); r.secretInner = b("ev1", "inner"); P.flags.keepSecrets = true; r.secretShownOn = b("ev1", "shown"); r.secretInnerOn = b("ev1", "inner"); P.flags.keepSecrets = false; n1.disclosure = "open";
+      n1.who = (n1.who || []).concat([{ label: { en: "a neighbour" }, real: true, shown: true }]); r.realLabel = b("ev1", "shown"); n1.who.pop();
+      r.plain = b("ev1", "shown");
+      return r; });
+    assert.deepStrictEqual(rules, { explicitNoRight: "explicit", explicitNoOptIn: "explicit", explicitOk: null, explicitMinorScene: "inappropriate-minor", explicitMinorPreset: "inappropriate-minor",
+      personal: "personal", personalOk: null, secretShown: "secret", secretInner: "secret", secretShownOn: "secret", secretInnerOn: null, realLabel: "likeness", plain: null });
+    // the turn: a secret memory selected as context never has its media shown, and the panel says why
+    const left = await pg.evaluate(async () => { const W = window.__player, P = W.P; P.cof.memories.ev1.disclosure = "secret"; P.flags.keepSecrets = true;
+      const sel = W.selectionFor("grandmother house river"); const r = await W.turnMedia(sel, "default", false); P.cof.memories.ev1.disclosure = "open"; P.flags.keepSecrets = false;
+      return { sel: sel.selected.some(s => s.id === "ev1"), markers: Object.values(r.markers), left: r.left }; });
+    assert.ok(left.sel && !left.markers.includes("ev1") && left.left.secret === 1, JSON.stringify(left));
+    // inner: the images go to the model (3 at most, re-encoded JPEG without metadata), never into the conversation
+    await pg.evaluate(() => { window.__player.P.ps.memMedia = "inner"; });
+    await spyComplete(pg);
+    await pg.evaluate(() => { const o = COFAI.__cmp0; COFAI.complete = async x => { window.__cmp.push({ system: x.system, imgs: (x.messages[x.messages.length - 1].images || []).map(i => ({ mime: i.mime, head: atob(i.base64.slice(0, 8)).split("").map(c => c.charCodeAt(0)), exif: atob(i.base64).includes("Exif") })) }); return o(x); }; });
+    const before = await pg.$$eval(".m.cl .mm", x => x.length);
+    await say(pg, "And the electric-sheep dream, the studio?");
+    const inner = await pg.evaluate(() => ({ c: window.__cmp[0], panel: (document.querySelector("#mmInner") || {}).textContent || "" }));
+    assert.ok(inner.c.imgs.length >= 1 && inner.c.imgs.length <= 3, JSON.stringify(inner.c.imgs.length));
+    assert.ok(inner.c.imgs.every(i => i.mime === "image/jpeg" && i.head[0] === 0xff && i.head[1] === 0xd8 && !i.exif), "re-encoded JPEG, no metadata");
+    assert.ok(/character's own memories that come to mind now/.test(inner.c.system));
+    assert.ok(/image\(s\) seen by the character \(not shown\)/.test(inner.panel) && /does not look at images/.test(inner.panel), inner.panel);
+    assert.strictEqual(await pg.$$eval(".m.cl .mm", x => x.length), before, "inner: nothing shown to the user");
+    // a model without vision: said at once, with what to do
+    await pg.evaluate(() => { COFAI.complete = COFAI.__cmp0; COFAI.settings.save({ provider: "local" }); COFAI.settings.save(Object.assign(COFAI.settings.load(), { baseUrl: "http://localhost:9/v1" }));
+      COFAI._fetch = async () => ({ ok: false, status: 400, text: async () => JSON.stringify({ error: { message: "this model does not support image input" } }) }); });
+    await say(pg, "The studio, again?");
+    assert.ok(/does not accept images/.test(await pg.textContent(".m.err")), await pg.textContent(".m.err"));
+    await pg.evaluate(() => { COFAI._fetch = null; COFAI.settings.save({ provider: "mock" }); });
+    await pg.context().close();
+    // a real person shown without « likeness-image » consent: never loaded; with it: loaded
+    const pr = await newPage();
+    await open(pr, F.realChat);
+    assert.strictEqual(await pr.evaluate(() => window.__player.memMediaBlock("ev3", "shown", { pid: "default" })), "likeness");
+    await open(pr, F.realImages);
+    assert.strictEqual(await pr.evaluate(() => window.__player.memMediaBlock("ev3", "shown", { pid: "default" })), null);
+    await pr.context().close();
+  }
+  ok("review (3): memories in pictures — off by default and said once; shown (evoked media, marker of this turn only, stripped); inner (≤ 3 re-encoded images to the model, never shown); explicit / minor / personal / secret / real-person rules in code; a model without vision said");
+
   // ---- PA-24: long unbroken names at 390 px ------------------------------------------------------------------------
   for (const scheme of ["light", "dark"]) {
     const ph = await newPage({ width: 390, height: 844 }, scheme);
