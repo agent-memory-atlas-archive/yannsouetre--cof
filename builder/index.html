@@ -1080,9 +1080,10 @@ main>div,.row>div,.easy-main>div,.easy-icons>div{min-width:0}fieldset{min-width:
     const sp = str(isObj(I0.morphology) ? I0.morphology.species : I0.species, 80); if (sp) I.morphology.species = sp;
     for (const k of ["given_name", "family_name", "nickname"]) { const v = str(I0[k], 80); if (v) I[k] = v; }
     if (GENDERS.includes(I0.gender)) I.gender = I0.gender;
+    let ageUnread = false;   /* an age was written but cannot be read: unknown, whatever the apparent age says (RG BC-02) */
     { const raw = isObj(I0.age) ? I0.age.value : I0.age, a = num(raw);
       if (a !== null && a >= 0) I.age = { value: Math.round(a * 10) / 10, basis: pick(isObj(I0.age) ? I0.age.basis : "", ["canonical", "apparent"], HUMAN_FORM.has(I.morphology.class) ? "canonical" : "apparent") };
-      else if (raw !== undefined && raw !== null && raw !== "") N("ageUnreadable", { v: shown(raw, 40) }); }
+      else if (raw !== undefined && raw !== null && raw !== "") { N("ageUnreadable", { v: shown(raw, 40) }); ageUnread = true; } }
     { const raw = isObj(I0.apparent_age) ? I0.apparent_age.value : I0.apparent_age, a = num(raw);   /* BC-03: how old the character looks (the images' age) */
       if (a !== null && a >= 0) I.apparent_age = Math.round(a * 10) / 10;
       else if (raw !== undefined && raw !== null && raw !== "") N("ageUnreadable", { v: shown(raw, 40) }); }
@@ -1232,7 +1233,7 @@ main>div,.row>div,.easy-main>div,.easy-icons>div{min-width:0}fieldset{min-width:
     } else {
       /* ---- an unknown age on a human shape, with anything sexual: blocked until an age is given (BC-02) */
       let unknown = false;
-      if (HUMAN_FORM.has(I.morphology.class) && ruleAge(d) === null && !["adult", "non-human"].includes(audience)) {
+      if (HUMAN_FORM.has(I.morphology.class) && (ruleAge(d) === null || ageUnread) && !["adult", "non-human"].includes(audience)) {
         const flags = d.preset.content.filter(c => c === "nudity" || c === "sexual"), hits = scan();
         if (flags.length || hits.length) { unknown = true; N("ageUnknown", { v: flags.concat(hits.map(([p, h]) => p + " « " + h.join(", ") + " »")).slice(0, 3).join(" ; ") }, true, true); }
       }
@@ -1459,6 +1460,9 @@ main>div,.row>div,.easy-main>div,.easy-icons>div{min-width:0}fieldset{min-width:
     idRec.language = lang;
     const preset = { label: d.preset.label, identity: "id1", slots, style };
     if (age) preset.age_override = age;
+    /* the apparent age reaches the file even when no image carries it (RG BC-02): the preset's age, basis « apparent », when
+       there is no canonical age or the apparent one is lower (the hard rules use the lower) */
+    if (shown !== null && !(app.f1 && app.f1.age) && !(app.b1 && app.b1.age) && (!age || shown < age.value)) preset.age_override = { value: shown, unit: "years", basis: "apparent" };
     if (primary) preset.primary_image = primary;
     const prompts = {}; if (d.preset.scene) prompts.scene = T(d.preset.language, d.preset.scene); if (d.card && d.card.first_mes) prompts.greeting = T(d.preset.language, d.card.first_mes);
     if (Object.keys(prompts).length) preset.prompts = prompts;

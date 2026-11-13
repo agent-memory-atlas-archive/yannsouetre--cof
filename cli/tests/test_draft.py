@@ -34,6 +34,11 @@ CRAFTED = {
     "unknown_age": {"language": "fr", "identity": {"name": "Ann", "fictional": "false", "morphology": {"class": "humanoid"}, "age": {"value": "quinze ans"}, "ip": {"original": "maybe", "based_on": "Une saga"}},
                     "card": {"description": "Elle fait l’amour."}, "psyche": [{"id": i, "kind": "contradiction", "gist": "g", "links": [{"to": f"psyche/{i + 1}", "type": "conflicts"}, {"to": f"psyche/{i + 2}", "type": "conflicts"}]} for i in range(70)],
                     "memories": [{"id": i, "kind": "moment", "gist": f"g{i}"} for i in range(65)]},
+    # regression check (BC-02 residual): an unreadable canonical age is unknown whatever the apparent age says; the apparent age
+    # alone reaches the file as the preset's age (basis « apparent »)
+    "unreadable_apparent": {"language": "fr", "identity": {"name": "Jo", "fictional": True, "morphology": {"class": "human"}, "age": "15 ans", "apparent_age": 18},
+                            "card": {"description": "Jo undresses slowly."}, "preset": {"content": ["sexual", "nudity"]}},
+    "apparent_only": {"language": "en", "identity": {"name": "Ana", "fictional": True, "morphology": {"class": "human"}, "apparent_age": 30}, "card": {"description": "A potter."}},
     "fictional_unknown": {"language": "en", "identity": {"name": "Q", "fictional": "yes", "morphology": {"class": "human"}, "age": 40}, "rights": {"avatarPermission": "everyone"}},
 }
 
@@ -93,6 +98,11 @@ def test_review_13_november():
     assert [n["code"] for n in notes if n.get("block")] == ["ageUnknown"]
     d, notes = D.normalize(CRAFTED["fictional_unknown"])
     assert [n["code"] for n in notes if n.get("block")] == ["fictionalUnknown"] and d["rights"]["avatarPermission"] == "onlyAuthor"
+    d, notes = D.normalize(CRAFTED["unreadable_apparent"])
+    assert [n["code"] for n in notes if n.get("block")] == ["ageUnknown"] and "ageUnreadable" in {n["code"] for n in notes}
+    d, notes = D.normalize(CRAFTED["apparent_only"])
+    m, _ = D.to_cof(d, now=NOW, id=ID)
+    assert m["presets"]["default"]["age_override"] == {"value": 30, "unit": "years", "basis": "apparent"} and not any(n.get("block") for n in notes)
     for bad in ("15 ans", "fifteen", "0x0F", "\u0661\u0665", True, [15]):
         assert D._num(bad) is None
     assert D.sexual_hits("bra and panties") and not D.sexual_hits("Pornic, near Nantes")
