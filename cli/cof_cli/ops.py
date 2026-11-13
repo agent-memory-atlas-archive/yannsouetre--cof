@@ -558,6 +558,33 @@ def lived_young_listings(m: dict, nodes: dict) -> list[tuple[str, str]]:
     return out
 
 
+def unlist_explicit_from_minors(dst: Path) -> list[tuple[str, str]]:
+    """Unlist every explicit (or nude) memory from the presets under 18 or of unknown age (convert.minor_reason); a memory no
+    preset lists any more is removed whole with its media. `cof extract` runs it whatever the flags (hard rule 1, 1.2.3)."""
+    from .convert import minor_reason
+    from .memories import load_nodes, preset_memories
+    from .model import resolve_variant
+    mp = dst / "manifest.json"
+    m = json.loads(mp.read_text("utf-8"))
+    nodes = load_nodes(dst, m)
+    pairs = []
+    for pid in m.get("presets") or {}:
+        if not minor_reason(m, pid):
+            continue
+        pairs += [(pid, v) for v in preset_memories(m, pid)
+                  if (nodes.get(v) or {}).get("explicit") or (resolve_variant(m, "memories", v) or {}).get("nudity") is True]
+    if not pairs:
+        return []
+    for pid, vid in pairs:
+        unlist_memory(m, vid, pid)
+    listed = {v for p in (m.get("presets") or {}) for v in preset_memories(m, p)}
+    gone = sorted({v for _, v in pairs} - listed)
+    if gone:
+        _drop_memory_variants(dst, m, gone)
+    mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    return pairs
+
+
 def unlist_lived_from_young(dst: Path) -> list[tuple[str, str]]:
     """Unlist every lived memory a young preset must never see (1.2.3); a memory no preset lists any more is removed whole.
     Used by `cof extract` (always: hard rule 1) and `cof memory unlist --lived-young`. Returns the (preset, memory) pairs."""

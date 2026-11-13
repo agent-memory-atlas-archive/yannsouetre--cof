@@ -1336,7 +1336,7 @@ def _consent_scope_of(manifest: dict, pid: str | None) -> list[str] | None:
 
 # validator errors that are hard-rule violations (the others become warnings for a card / PNG / CHARX export unless --strict)
 _HARD_ERROR = re.compile(r"under 18|< 18\b|\(≥ 18\)|18 or (more|over)|unknown age|must declare an age|no known age|severity `illegal`|"
-                         r"allowSexualUsage forbidden|real person|consent scope", re.I)
+                         r"allowSexualUsage forbidden|real person|consent scope|\[rights/consent\]|\[identities/[^\]]*consent\]", re.I)
 
 
 def hard_rule_errors(errors: list[str]) -> list[str]:

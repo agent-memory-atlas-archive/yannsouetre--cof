@@ -375,6 +375,13 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True) -> dict:
                 (rep.errors if sc in ("intimate", "nudity") else rep.warnings).append(msg + (" — nudity or intimate content of a real person (public or private) is never allowed without their explicit consent" if sc in ("intimate", "nudity") else ""))
             if (perms.get("allowTraining") or "none") != "none" and "training" not in scope:
                 rep.warnings.append(f"{who}: real person — allowTraining is {perms.get('allowTraining')} but the consent scope does not include 'training'")
+            exp_ = (own or {}).get("expires") if isinstance(own, dict) else None
+            if exp_ is not None:                                  # an expired consent is no consent: exports, select, player refuse (1.2.3)
+                from datetime import date as _d
+                from .selection import consent_date
+                cd = consent_date(exp_)
+                if cd is None or cd < _d.today().isoformat()[:len(cd)]:
+                    rep.warnings.append(f"{who}: real person — the consent expired ({exp_}) — every export, `cof select` and the player refuse it until a new consent is recorded")
 
     # asset ids unique, files present
     seen = set()
