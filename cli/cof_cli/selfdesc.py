@@ -133,6 +133,35 @@ def _memory_targets(m: dict, iid: str | None, presets: list[str] | None) -> list
     return list(targets)
 
 
+def lived_memory_targets(m: dict, iid: str | None, presets: list[str] | None) -> tuple[list[str], bool]:
+    """The presets a `lived` memory is listed in (1.2.3): it was lived in one present, so it is listed only where it was lived —
+    the `--preset` given, else the default preset of its character (second value True: chosen by default). Never in a young preset
+    (under 18 or of unknown age, selection.young_preset) together with an adult one, and never in a minor preset unless `--preset`
+    names it (it was lived there). A file written by 1.2.2 lists such a memory everywhere: the readers protect themselves."""
+    from .model import ADULT, preset_age, preset_owner
+    from .selection import young_preset
+    P = m.get("presets") or {}
+    if presets:
+        for pid in presets:
+            if pid not in P:
+                raise ValueError(f"unknown preset {pid!r}")
+        young = [p for p in presets if young_preset(m, p)]
+        if young and len(young) < len(presets):
+            raise ValueError(f"a lived memory is lived in one present: {', '.join(young)} (under 18 or of unknown age) and "
+                             f"{', '.join(p for p in presets if p not in young)} (adult) cannot share it — add it to each separately with --preset")
+        return list(dict.fromkeys(presets)), False
+    if not P:
+        return [], True
+    mine = [p for p in P if preset_owner(m, p) == iid]
+    dp = m.get("default_preset")
+    pid = dp if dp in mine else (mine[0] if mine else (dp if dp in P else next(iter(P))))
+    sa = preset_age(m, pid)
+    if sa is not None and sa < ADULT:
+        raise ValueError(f"the default preset {pid!r} is a minor (age {sa:g}): a lived memory is listed in a minor preset only when "
+                         f"--preset names it (it was lived there) — or name the adult preset it was lived in")
+    return [pid], True
+
+
 def _lived_age(src: Path, m: dict, targets: list[str], date: str, present: bool):
     """The age written next to the date of a lived memory (ED-01): the life age of the preset it is listed in (the default preset
     when it is one of them, else the first), as a whole number of years. Without it, a memory dated today would read as after the
@@ -187,7 +216,7 @@ def memory_add(src: Path, *, identity: str | None, kind: str, gists: dict[str, s
     node: dict = {"gist": dict(gists), "nature": ["experienced"]}
     when: dict = {}
     pt: dict = {}
-    targets = _memory_targets(m, iid, presets)
+    targets = lived_memory_targets(m, iid, presets)[0] if origin == "lived" else _memory_targets(m, iid, presets)
     if age is None and date and origin == "lived":
         age = _lived_age(src, m, targets, date, present)
     if age is not None:
@@ -266,6 +295,17 @@ def memory_add(src: Path, *, identity: str | None, kind: str, gists: dict[str, s
         var["media"] = media_ids
     V[vid] = var
     P = m.get("presets") or {}
+    if origin == "lived" and targets:                            # a young preset that inherits a target's memory list keeps its own (1.2.3)
+        from .model import resolve_preset_slots
+        from .selection import young_preset
+        for q in P:
+            if q in targets or "memories" in ((P[q].get("slots") or {})) or not young_preset(m, q):
+                continue
+            r, seen = P[q].get("extends"), {q}
+            while r in P and r not in seen and r not in targets and "memories" not in (P[r].get("slots") or {}):
+                seen.add(r); r = P[r].get("extends")
+            if r in targets:
+                P[q].setdefault("slots", {})["memories"] = list(resolve_preset_slots(m, q).get("memories") or [])
     for pid in targets:
         if pid not in P:
             raise ValueError(f"unknown preset {pid!r}")

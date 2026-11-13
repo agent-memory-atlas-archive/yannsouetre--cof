@@ -601,6 +601,7 @@ def _print_agent_withheld(done: dict) -> None:
     """What an agent / Hermes export kept back for safety (review 13 Nov.)."""
     if done.get("avatar_withheld") == "intimate":
         print("WARN   avatar not exported: an intimate or nude image (an intimate variant of the file refers to it)")
+    _print_lived_young(done)
     n = done.get("explicit_dropped")
     if n:
         why = {"minor": "a minor preset or one of unknown age: never (hard rule 1)",
@@ -608,6 +609,13 @@ def _print_agent_withheld(done: dict) -> None:
         print(f"WARN   left out: {_plural(n, 'explicit memory')} ({why})")
     if done.get("explicit_kept"):
         print(f"WARN   included on request: {_plural(done['explicit_kept'], 'explicit memory')} (their media never) — this export carries them: share it knowingly")
+
+
+def _print_lived_young(done: dict) -> None:
+    """A lived memory of an adult present, listed by a minor or unknown-age preset (files of 1.2.2 list it everywhere): never exported (1.2.3)."""
+    n = done.get("lived_young_dropped")
+    if n:
+        print(f"WARN   left out: {_plural(n, 'lived memory')} lived with an adult preset — this preset is under 18 or of unknown age: never (no flag includes them)")
 
 
 def _print_secrets(done: dict) -> None:
@@ -630,6 +638,7 @@ def _plural(n: int, what: str) -> str:
 def _print_card_info(info: dict) -> None:
     """What a card / png / charx export did with the psyche and the memories (H5-09), and the two warnings of « permissive,
     but it warns »: one line for what was left out (and the flag that includes it), one for what was included on request."""
+    _print_lived_young(info)
     if info.get("skeleton") == "identity":
         print("NOTE   the preset has no personality and no psyche: a card was built from the character alone — name, summary as description, greeting")
     elif info.get("skeleton"):
@@ -701,7 +710,7 @@ def _gists(a) -> dict | None:
     return gists
 
 
-def _add_node(a, what: str, add):
+def _add_node(a, what: str, add, verb: str = "added ", mirror: bool = False):
     """The shared write path of `memory add` and `psyche add`: a copy is edited, validated, and only then written back
     (a .cof is repacked, a folder is overwritten); `add(work)` returns the new node id."""
     from .selfdesc import write_self_description
@@ -727,10 +736,14 @@ def _add_node(a, what: str, add):
         if is_file:
             out = Path(a.out) if a.out else src
             pack(work, out)
-            print(f"added {vid} → {out}")
+            print(f"{verb}{vid} → {out}")
         else:
             shutil.copytree(work, src, dirs_exist_ok=True)
-            print(f"added {vid} in {src}")
+            if mirror:                                                # what the edit removed leaves the folder too (memory unlist)
+                for f in sorted(src.rglob("*"), key=lambda x: -len(x.parts)):
+                    if not (work / f.relative_to(src)).exists() and not f.is_symlink():
+                        f.rmdir() if f.is_dir() else f.unlink()
+            print(f"{verb}{vid} in {src}")
         for w in rep.warnings:
             print(f"WARN   {w}")
         return 0
@@ -752,8 +765,9 @@ def cmd_memory_add(a):
         added: list[str] = []
         def add_all(work):
             nonlocal added
+            where = _lived_where(work, a)
             added = import_agent_memories(work, folder, identity=a.identity, presets=a.preset, source=a.agent_source, lang=a.lang)
-            return ", ".join(added) if added else "(nothing new)"
+            return (", ".join(added) + where) if added else "(nothing new)"
         rc = _add_node(a, "Lived memories", add_all)
         if rc == 0:
             print(f"lived memories added: {len(added)} (personal, origin lived, tagged lived:<host>)")
@@ -765,10 +779,59 @@ def cmd_memory_add(a):
         return 2
     if a.age is not None and not (math.isfinite(a.age) and 0 <= a.age <= 200):
         print("ERROR  --age must be a number of years between 0 and 200", file=sys.stderr); return 2
-    return _add_node(a, "Memory", lambda work: memory_add(
+    return _add_node(a, "Memory", lambda work: (lambda where: memory_add(
         work, identity=a.identity, kind=a.kind, gists=gists, label=a.label, age=a.age, date=a.date, approx=a.approx, where=a.where,
         who=a.who, tags=a.tag, personal=a.personal, origin=a.origin, disclosure=a.disclosure, fidelity=a.fidelity, salience=a.salience,
-        media=[Path(x) for x in (a.media or [])], presets=a.preset, self_shown=a.self_shown, what=a.what))
+        media=[Path(x) for x in (a.media or [])], presets=a.preset, self_shown=a.self_shown, what=a.what) + where)(
+        _lived_where(work, a) if a.origin == "lived" else ""))
+
+
+def _lived_where(work: Path, a) -> str:
+    """Where a lived memory goes (1.2.3: only the preset it was lived in), said in the output; raises on a refused target."""
+    from .selfdesc import lived_memory_targets
+    m = json.loads((work / "manifest.json").read_text("utf-8"))
+    ids = m.get("identities") or {}
+    iid = a.identity or m.get("default_identity") or (next(iter(ids)) if ids else None)
+    targets, by_default = lived_memory_targets(m, iid, a.preset)
+    if not targets:
+        return ""
+    if by_default:
+        return f" (listed in preset {targets[0]}, the character's default preset: a lived memory is listed only where it was lived — --preset <id> to name another)"
+    return f" (listed in preset{'s' if len(targets) > 1 else ''} {', '.join(targets)})"
+
+
+def cmd_memory_unlist(a):
+    """`cof memory unlist`: the fix `cof validate` names for a lived memory listed by a young preset (1.2.3)."""
+    from .ops import _drop_memory_variants, unlist_lived_from_young, unlist_memory
+    if a.lived_young == bool(a.ids):
+        print("ERROR  give memory ids with --preset, or --lived-young", file=sys.stderr); return 2
+    if a.ids and not a.preset:
+        print("ERROR  --preset <id> names the preset to take them out of", file=sys.stderr); return 2
+    said: list[str] = []
+
+    def run(work):
+        if a.lived_young:
+            pairs = unlist_lived_from_young(work)
+        else:
+            from .memories import preset_memories
+            mp = work / "manifest.json"
+            m = json.loads(mp.read_text("utf-8"))
+            V = ((m.get("elements") or {}).get("memories") or {}).get("variants") or {}
+            pairs = []
+            for vid in a.ids:
+                if vid not in V:
+                    raise ValueError(f"unknown memory {vid!r}")
+                for pid in a.preset:
+                    if unlist_memory(m, vid, pid):
+                        pairs.append((pid, vid))
+            listed = {v for p in (m.get("presets") or {}) for v in preset_memories(m, p)}
+            gone = sorted({v for _, v in pairs} - listed)
+            if gone:
+                _drop_memory_variants(work, m, gone)
+            mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+        said.extend(f"{v} from {p}" for p, v in pairs)
+        return "unlisted " + (", ".join(said) or "nothing")
+    return _add_node(a, "Unlisting", run, verb="", mirror=True)
 
 
 def cmd_psyche_add(a):
@@ -973,9 +1036,13 @@ def cmd_extract(a):
             extract_preset(d, Path(a.out), a.preset)
         for n in notes:
             print(f"WARN   {n}")
-        from .ops import strip_card_payloads_dir
+        from .ops import strip_card_payloads_dir, unlist_lived_from_young
         for n in strip_card_payloads_dir(Path(a.out)):
             print(f"WARN   {n}")
+        young = unlist_lived_from_young(Path(a.out))              # hard rule 1, whatever the flags (1.2.3)
+        if young:
+            print("WARN   lived memories lived with an adult preset, unlisted from a preset under 18 or of unknown age: "
+                  + ", ".join(f"{v} from {p}" for p, v in young) + " (never: no flag keeps them)")
         if not getattr(a, "keep_personal", False):           # RFC 0002 § 5.7: personal memories never travel unasked; RFC 0004 § 3 ter: personal psyche nodes likewise
             from .ops import drop_personal_memories
             from .psyche import drop_personal_nodes
@@ -1072,6 +1139,10 @@ def main(argv=None) -> int:
     ma.add_argument("--disclosure", choices=["open", "guarded", "secret"], default="open"); ma.add_argument("--fidelity", choices=["vivid", "clear", "faded", "fragment"], default="clear"); ma.add_argument("--salience", type=int)
     ma.add_argument("--media", action="append", help="image / audio / video / short text file; repeat"); ma.add_argument("--preset", action="append", help="preset(s) that may recall it (default: the character's presets)")
     ma.add_argument("-o", "--out", help="output .cof (default: in place)"); ma.set_defaults(fn=cmd_memory_add)
+    mu = ms.add_parser("unlist", help="take memories out of a preset's list (the node stays for the other presets; removed whole when no preset lists it any more); --lived-young: every lived memory of an adult present that a preset under 18 or of unknown age lists (what `cof validate` warns about)")
+    mu.add_argument("src", help=".cof file or character folder"); mu.add_argument("ids", nargs="*", metavar="ID", help="memory ids (with --preset)")
+    mu.add_argument("--preset", action="append", help="the preset(s) to take them out of; repeat"); mu.add_argument("--lived-young", action="store_true", help="instead of ids: every lived memory a young preset must never see")
+    mu.add_argument("-o", "--out", help="output .cof (default: in place)"); mu.set_defaults(fn=cmd_memory_unlist)
     s = sub.add_parser("psyche", help="psyche (RFC 0004): `psyche add` appends a lived node (the write path of COF.md); `psyche propose` turns a personality into candidate nodes to review; `psyche text` renders the nodes as text")
     ps_ = s.add_subparsers(dest="pcmd", required=True)
     pa = ps_.add_parser("add", help="append one psyche node"); pa.add_argument("src", help=".cof file or character folder")

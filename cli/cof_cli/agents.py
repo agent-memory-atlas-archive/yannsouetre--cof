@@ -140,8 +140,10 @@ def _memory_entries(src: Path, pid: str | None, keep_personal: bool, keep_secret
     manifest = json.loads((src / "manifest.json").read_text("utf-8"))
     pid = pid or default_preset_id(manifest)
     no_explicit = bool(explicit_block(manifest, pid, keep_intimate))     # --keep-intimate AND allowSexualUsage, never a minor (CB-01, CB-16)
+    from .selection import lived_out_of_reach
     nodes = load_nodes(src, manifest)
-    vids = [v for v in preset_memories(manifest, pid) if v in nodes]
+    oor = lived_out_of_reach(manifest, nodes, pid)                # lived with an adult preset, listed by a young one: never (1.2.3)
+    vids = [v for v in preset_memories(manifest, pid) if v in nodes and not oor(v)]
     out = []
     for vid in timeline(manifest, nodes, vids):
         node = nodes[vid]

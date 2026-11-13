@@ -1442,6 +1442,16 @@ def _memory_rules(manifest: dict, src: Path, rep: "Report") -> None:
         if node.get("origin", "authored") == "authored" and node.get("revisions"):
             rep.warnings.append(f"{where}: revisions on an authored node — tools only rewrite lived nodes")
 
+    # a lived memory of an adult present listed by a preset under 18 or of unknown age (1.2.2's `memory add --from-agent` listed
+    # it everywhere): every reader leaves it out there (§ 7 quater 2.6, 1.2.3); the file should not list it
+    from .ops import lived_young_listings
+    young = lived_young_listings(manifest, nodes)
+    for pid_, vid_ in young[:20]:
+        rep.warnings.append(f"memories.{vid_}: lived with an adult preset, listed in a minor preset ({pid_}, under 18 or of unknown age) — "
+                            f"left out there by select, export and extract; fix: cof memory unlist <file> {vid_} --preset {pid_}")
+    if len(young) > 20:
+        rep.warnings.append(f"memories: {len(young) - 20} more lived memories of an adult present listed in a minor preset — fix them all: cof memory unlist <file> --lived-young")
+
     # timeline (RFC 0002 § 4.3, § 6.1): an `after` link against the dates; ages and dates implying different birth years
     def _pts(vid_):
         n_ = nodes.get(vid_) or {}

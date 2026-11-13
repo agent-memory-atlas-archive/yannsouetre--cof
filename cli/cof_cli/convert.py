@@ -515,8 +515,14 @@ def memory_section(src: Path, manifest: dict, pid: str | None, keep_personal: bo
     from .memories import gist_text, load_nodes, preset_memories, text_in, timeline, when_label
     from .model import resolve_variant
     from .model import variant_owner
+    from .selection import lived_out_of_reach
     nodes = load_nodes(src, manifest)
     vids = [v for v in preset_memories(manifest, pid) if v in nodes]
+    oor = lived_out_of_reach(manifest, nodes, pid)                # lived with an adult preset, listed by a young one: never (1.2.3)
+    young = [v for v in vids if oor(v)]
+    if stats is not None:
+        stats["lived_young_dropped"] = len(young)
+    vids = [v for v in vids if v not in young]
     if not vids:
         return "", [], 0
     dropped = 0
@@ -665,6 +671,7 @@ def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal:
                                             drop_explicit=bool(explicit_block(manifest, pid, keep_intimate)))
     done["memory_nodes"], done["personal_dropped"] = len(kept), dropped
     done["secret_dropped"] = mst.get("secret_dropped", 0)
+    done["lived_young_dropped"] = mst.get("lived_young_dropped", 0)
     done["explicit_dropped"] = mst.get("explicit_dropped", 0)
     done["explicit_why"] = explicit_block(manifest, pid, keep_intimate)
     done["explicit_kept"] = sum(1 for _, rv_, n in kept if n.get("explicit") or rv_.get("nudity") is True)
@@ -1270,7 +1277,8 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
             z.writestr(zipfile.ZipInfo(rel, date_time=(1980, 1, 1, 0, 0, 0)), clean, compress_type=zipfile.ZIP_STORED)
         z.writestr("x_cof.json", json.dumps(x_cof, ensure_ascii=False, indent=2))
     return {**info, "assets": len(assets), "images": len(files), "memory_entries": len(entries), "personal_dropped": personal_dropped,
-            "secret_dropped": mst.get("secret_dropped", 0), "explicit_dropped": explicit_dropped, "explicit_rights": explicit_rights,
+            "secret_dropped": mst.get("secret_dropped", 0), "lived_young_dropped": mst.get("lived_young_dropped", 0),
+            "explicit_dropped": explicit_dropped, "explicit_rights": explicit_rights,
             "images_withheld": withheld, "metadata_notes": meta_notes, "images_linked": plan["linked"],
             "kept_on_request": on_request, "not_carried": not_carried, "pid": pid}
 
