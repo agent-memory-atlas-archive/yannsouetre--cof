@@ -306,6 +306,8 @@ def sniff(path: Path) -> str:
                 names = [n for n in z.namelist() if not n.endswith("/") and not n.startswith("__MACOSX/") and not PurePosixPath(n).name.startswith(".")]
         except zipfile.BadZipFile:
             return "unknown"
+        except UnicodeDecodeError:                  # a member name flagged UTF-8 that is not: charx.py refuses it with a clear STOP (CB-28)
+            return "charx"
         if names and all(re.fullmatch(r"(?:.*/)?chat_\d+\.jsonl", n) for n in names):
             return "caitools-tavern-history"
         if "card.json" in names:                    # Character Card V3 § CHARX: card.json at the root (charx.py)

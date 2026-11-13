@@ -386,6 +386,11 @@ def import_charx(path: Path, dest: Path, *, age=None, basis: str = "declared", n
         if k in data and not isinstance(data[k], str):
             notes.append(f"card.json data.{k} is not text — read as empty")
             data[k] = dflt
+    for k in ("tags", "alternate_greetings", "group_only_greetings", "source"):   # lists of text only (regression check, CB-28)
+        if k in data and not (isinstance(data[k], list) and all(isinstance(x, str) for x in data[k])):
+            kept = [x for x in data[k] if isinstance(x, str)] if isinstance(data[k], list) else []
+            notes.append(f"card.json data.{k} is not a list of text — {len(kept)} text value(s) kept, the rest dropped")
+            data[k] = kept
     assets, anotes = resolve_assets(card, members)
     notes += anotes
     data.pop("assets", None)                       # the images become COF assets; the list is kept in manifest.extensions.charx

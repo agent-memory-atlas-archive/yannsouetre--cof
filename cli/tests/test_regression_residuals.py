@@ -78,3 +78,21 @@ def test_pa15_bounded_selection(tmp_path):
     r = select(d, m, pid, context="hello")
     assert time.time() - t < 60
     assert sum(1 for v in r["excluded"].values() if v == "cap") == 10 and any("(cap)" in w for w in r["warnings"])
+
+
+def test_cb28_non_utf8_name_and_card_lists(tmp_path, capsys):
+    """CB-28 residual: a member name flagged UTF-8 that is not is refused by charx.py's clear STOP (not a bare codec error
+    from the sniffing); non-text tags and a non-list alternate_greetings are dropped with a NOTE, the folder conforms."""
+    from tests.test_review_13nov import charx_zip
+    p = charx_zip(tmp_path / "bad.charx", {}, members=[("assets/xé.png", b"\x89PNG")])
+    raw = p.read_bytes().replace("xé".encode("utf-8"), b"x\xff\xfe")
+    p.write_bytes(raw)
+    rc, so, se = cof(capsys, "import", p, "-o", tmp_path / "b")
+    assert rc == 1 and "not valid UTF-8" in se and "codec" not in se and not (tmp_path / "b").exists(), so + se
+    p = charx_zip(tmp_path / "l.charx", {"tags": [1, 2, {}, "kept"], "alternate_greetings": "str"})
+    rc, so, se = cof(capsys, "import", p, "-o", tmp_path / "l")
+    assert rc == 0, so + se
+    assert "data.tags is not a list of text" in so + se and "data.alternate_greetings is not a list of text" in so + se
+    cards = [json.loads(f.read_text("utf-8")) for f in (tmp_path / "l").rglob("card.json")]
+    assert cards and all(c["data"]["tags"] == ["kept"] and c["data"]["alternate_greetings"] == [] for c in cards)
+    assert cof(capsys, "validate", tmp_path / "l")[0] == 0
