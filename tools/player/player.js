@@ -771,6 +771,9 @@ const SEL = COFSELECT, SI = COFSELECT._internal;
 const isObj = x => x !== null && typeof x === "object" && !Array.isArray(x);
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const nowUTC = () => new Date().toISOString().replace(/\.\d+Z$/, "Z");
+const TR_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;   // a message's time, as the transcript writes it (RFC 0006 § 3.3: ISO 8601 UTC)
+const CONV_ID = /^cofp-[0-9a-f]{16}$/;                          // one conversation of the player (front matter `conversation:`, found again on a later save)
+function newConvId() { const a = new Uint8Array(8); try { crypto.getRandomValues(a); } catch (e) { for (let i = 0; i < 8; i++) a[i] = Math.floor(Math.random() * 256); } return "cofp-" + [...a].map(x => x.toString(16).padStart(2, "0")).join(""); }
 /* text from the file that goes into a prompt (PA-04, PA-13, PA-14): NFKC, format / zero-width / bidi characters and controls
    removed, one line; the block it goes into is fenced by a random per-session boundary and every line is prefixed */
 const FORMAT_RE = /[\p{Cf}\u00ad\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0]/gu;
@@ -1384,7 +1387,7 @@ async function send() {
   const text = $("#inp").value.trim();
   if (!text || !P.cof || P.gate.block) return;
   $("#inp").value = "";
-  P.msgs.push({ role: "user", content: text });
+  P.msgs.push({ role: "user", content: text, at: nowUTC() });
   if (P.group) { P.group.auto = 0; renderMsgs(); updateButtons(); saveSession(); return groupAfterUser(); }   // group: who speaks is chosen next
   return replyTurn(text);
 }
@@ -1415,7 +1418,7 @@ async function replyTurn(text) {
     const ev = await evokedMedia((r.text || "").trim(), media.markers, ctx);
     if (ep !== P.epoch) return;
     demoNoteOnce();
-    P.msgs.push(ev.text ? Object.assign({ role: "assistant", content: ev.text }, ev.mem.length ? { mem: ev.mem } : {}) : { role: "error", content: t("emptyReply"), code: "empty", retry: true });
+    P.msgs.push(ev.text ? Object.assign({ role: "assistant", content: ev.text, at: nowUTC() }, ev.mem.length ? { mem: ev.mem } : {}) : { role: "error", content: t("emptyReply"), code: "empty", retry: true });
     renderPanel();
   } catch (e) {
     if (ep !== P.epoch) return;
@@ -1500,13 +1503,13 @@ async function startGroup(pids) {
   P.busy = false; P.abort = null; P.busyText = null;
   const g = groupGate(members);
   P.group = { members, minorScene: !!(g.minor || g.ageUnknown), auto: 0, last: null, sels: {}, media: {}, tab: members[0] };
-  P.pid = members[0]; P.iid = SI.presetOwner(m, members[0]); P.gate = g; P.lastSel = null; P.lastMedia = null; P.epoch++; P.explicitOn = false; P.savedTurns = 0;
+  P.pid = members[0]; P.iid = SI.presetOwner(m, members[0]); P.gate = g; P.lastSel = null; P.lastMedia = null; P.epoch++; P.explicitOn = false; P.savedTurns = 0; P.convId = newConvId();
   if (P.group.minorScene) P.flags.explicit = false;
   P.msgs = [{ role: "note", content: t("grpNote", { names: members.map(speakerName).join(", ") }) }];
   for (const p of members) {                         // the cards' group-only greetings, when present
     const { card } = await personalityText(p); const d = card && isObj(card.data) ? card.data : card || {};
     const gg = Array.isArray(d.group_only_greetings) ? d.group_only_greetings.find(x => typeof x === "string" && x.trim()) : null;
-    if (gg) P.msgs.push({ role: "assistant", speaker: p, greeting: true, content: gg.replace(/\{\{char\}\}/gi, speakerName(p)).replace(/\{\{user\}\}/gi, t("you")).trim() });
+    if (gg) P.msgs.push({ role: "assistant", speaker: p, greeting: true, at: nowUTC(), content: gg.replace(/\{\{char\}\}/gi, speakerName(p)).replace(/\{\{user\}\}/gi, t("you")).trim() });
   }
   fillSelectors(); await renderHeader(); renderNotices(); renderInputHint(); renderMsgs(); renderPanel(); updateButtons(); refreshExplicitToggle();
   return true;
@@ -1549,7 +1552,7 @@ async function groupSpeak(pid) {
     const ev = await evokedMedia(txt, media.markers, ctx);
     if (ep !== P.epoch) return;
     demoNoteOnce();
-    if (ev.text) { P.msgs.push(Object.assign({ role: "assistant", speaker: pid, content: ev.text }, ev.mem.length ? { mem: ev.mem } : {})); G.last = pid; }
+    if (ev.text) { P.msgs.push(Object.assign({ role: "assistant", speaker: pid, content: ev.text, at: nowUTC() }, ev.mem.length ? { mem: ev.mem } : {})); G.last = pid; }
     else P.msgs.push({ role: "error", content: t("emptyReply"), code: "empty", retry: true, speaker: pid });
   } catch (e) {
     if (ep !== P.epoch) return;
@@ -1777,7 +1780,7 @@ function saveSession() {
   const k = P.cof && sessKey(); if (!k) return;
   try {
     let msgs = P.msgs.filter(x => x.role !== "error");
-    const o = { v: 2, gate: gateSig(), explicitOn: !!P.explicitOn, msgs, at: Date.now() };
+    const o = { v: 2, gate: gateSig(), explicitOn: !!P.explicitOn, msgs, at: Date.now(), conv: P.convId, saved: P.savedTurns || 0 };
     let raw = JSON.stringify(o);
     if (raw.length > 4e6) raw = JSON.stringify(Object.assign(o, { msgs: msgs.filter(x => x.role !== "image") }));
     sessionStorage.setItem(k, raw);
@@ -1789,9 +1792,11 @@ function restoreSession() {
     const o = JSON.parse(sessionStorage.getItem(k) || "null");
     if (o && o.v === 2 && o.gate === gateSig() && Array.isArray(o.msgs) && o.msgs.some(x => x && x.role === "user")) {
       P.explicitOn = o.explicitOn === true && !!P.gate.allowSexual;
+      if (CONV_ID.test(String(o.conv || ""))) P.convId = o.conv;
+      P.savedTurns = Math.max(0, Math.floor(Number(o.saved) || 0));
       return o.msgs.filter(x => x && (x.role === "demo" || (["user", "assistant", "image", "note"].includes(x.role) && typeof (x.content ?? x.src) === "string")))
         .map(x => x.role === "demo" ? { role: "demo" } : x.role === "image" ? { role: "image", src: /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(x.src || "") ? x.src : "", alt: String(x.alt || ""), caption: String(x.caption || "") }
-          : { role: x.role, content: String(x.content), greeting: x.greeting === true });
+          : Object.assign({ role: x.role, content: String(x.content), greeting: x.greeting === true }, TR_TIME.test(String(x.at || "")) ? { at: x.at } : {}));
     }
   } catch (e) { }
   return null;
@@ -1817,12 +1822,12 @@ function download(blob, name) { const a = document.createElement("a"); a.href = 
 /* ================================================================ preset switch */
 async function selectPreset(pid, first) {
   leaveGroup();
-  P.pid = pid; P.gate = gateFor(pid); P.lastSel = null; P.epoch++; P.explicitOn = false; P.savedTurns = 0;
+  P.pid = pid; P.gate = gateFor(pid); P.lastSel = null; P.epoch++; P.explicitOn = false; P.savedTurns = 0; P.convId = newConvId();
   P.msgs = [];
   if (!P.gate.block) {
     const restored = restoreSession();
     if (restored) { P.msgs = restored; P.msgs.push({ role: "note", content: t("restored") }); }
-    else { const { card } = await personalityText(pid); const g = greetingOf(pid, card); if (g) P.msgs.push({ role: "assistant", content: g, greeting: true }); }   // shown; sent in the block (PA-13)
+    else { const { card } = await personalityText(pid); const g = greetingOf(pid, card); if (g) P.msgs.push({ role: "assistant", content: g, greeting: true, at: nowUTC() }); }   // shown; sent in the block (PA-13)
   }
   await renderHeader(); renderNotices(); renderInputHint(); renderMsgs(); renderPanel(); updateButtons(); refreshExplicitToggle();
 }
