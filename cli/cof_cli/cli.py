@@ -535,6 +535,8 @@ def cmd_export(a):
             sst: dict = {}
             soul, identity = export_soul(d, pid, keep_personal=kp, keep_dangerous=kd, keep_secrets=ks, stats=sst)      # the --keep-* flags are honoured (CB-29)
             _print_secrets({"psyche_secret_dropped": sst.get("secret", 0), "psyche_secret_kept": sst.get("secret_kept", 0)})
+            if sst.get("inappropriate_dropped"):
+                print(f"WARN   left out: {sst['inappropriate_dropped']} inappropriate psyche node(s) (a minor or unknown-age preset: never)")
             out = out or Path(".")
             out.mkdir(parents=True, exist_ok=True)
             (out / "SOUL.md").write_text(soul, "utf-8")
@@ -549,6 +551,8 @@ def cmd_export(a):
                 print(f"personal memories not exported: {done.get('personal_dropped', 0)}, personal psyche nodes: {done.get('psyche_personal_dropped', 0)} (--keep-personal exports them)")
             if done.get("dangerous_dropped"):
                 print(f"dangerous psyche nodes not exported: {done['dangerous_dropped']} (an agent acts — --keep-dangerous exports them)")
+            if done.get("inappropriate_dropped"):
+                print(f"WARN   left out: {done['inappropriate_dropped']} inappropriate psyche node(s) (a minor or unknown-age preset: never)")
             _print_secrets(done)
         elif fmt == "hermes":
             from .agents import export_hermes
@@ -562,6 +566,8 @@ def cmd_export(a):
                 print(f"personal memories not exported: {done.get('personal_dropped', 0)}, personal psyche nodes: {done.get('psyche_personal_dropped', 0)} (--keep-personal exports them)")
             if done.get("dangerous_dropped"):
                 print(f"dangerous psyche nodes not exported: {done['dangerous_dropped']} (an agent acts — --keep-dangerous exports them)")
+            if done.get("inappropriate_dropped"):
+                print(f"WARN   left out: {done['inappropriate_dropped']} inappropriate psyche node(s) (a minor or unknown-age preset: never)")
             _print_secrets(done)
         elif fmt == "card":
             out = out or Path(f"{_fname(manifest)}.card.json")
@@ -649,7 +655,7 @@ def _print_card_info(info: dict) -> None:
     if info.get("explicit_rights"):
         left.append(_plural(info["explicit_rights"], "explicit memory") + " (the author's rights: allowSexualUsage is not true — no flag includes them)")
     if lo.get("inappropriate"):
-        left.append(_plural(lo["inappropriate"], "inappropriate psyche node") + " (a minor preset: never)")
+        left.append(_plural(lo["inappropriate"], "inappropriate psyche node") + " (a minor or unknown-age preset: never)")
     if lo.get("contradictions"):
         left.append(_plural(lo["contradictions"], "contradiction") + " that lost a side")
     if left:

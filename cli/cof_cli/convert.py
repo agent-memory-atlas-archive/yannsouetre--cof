@@ -410,11 +410,12 @@ def export_soul(src: Path, preset: str | None = None, keep_personal: bool = Fals
     data = json.loads((src / p["card"]).read_text("utf-8")).get("data", {}) if p.get("card") else {}
     psyche = json.loads((src / p["psyche"]).read_text("utf-8")) if p.get("psyche") and (src / p["psyche"]).is_file() else {}
     A = asset_index(manifest)
-    from .psyche import load_nodes as load_psyche, soul_section as psyche_section
+    from .psyche import drop_inappropriate, load_nodes as load_psyche, soul_section as psyche_section
     from .memories import load_nodes as load_memories
-    who, wst = psyche_section(manifest, load_psyche(src, manifest), pid, keep_personal, keep_dangerous, memory_nodes=load_memories(src, manifest), keep_secrets=keep_secrets)
+    psy_all, n_inap = drop_inappropriate(manifest, load_psyche(src, manifest), pid)      # RG-01: minor or unknown age
+    who, wst = psyche_section(manifest, psy_all, pid, keep_personal, keep_dangerous, memory_nodes=load_memories(src, manifest), keep_secrets=keep_secrets)
     if stats is not None:
-        stats.update(wst)
+        stats.update(wst); stats["inappropriate_dropped"] = n_inap
 
     lines = [f"# SOUL.md — {name}", ""]
     if p.get("kind") == "description" and (p.get("text") or "").strip():
@@ -656,8 +657,8 @@ def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal:
                 done["memories" if kind == "memory" else "documents"].append(Path(a["path"]).name)
     # memories category (1.1): MEMORY.md = host memory file (if any) + the canon gists; media of non-explicit nodes
     mst: dict = {}
-    from .psyche import load_nodes as load_psyche, select_nodes
-    psy_nodes = load_psyche(src, manifest)
+    from .psyche import drop_inappropriate, load_nodes as load_psyche, select_nodes
+    psy_nodes, done["inappropriate_dropped"] = drop_inappropriate(manifest, load_psyche(src, manifest), pid)   # RG-01
     psy_kept, pst = select_nodes(manifest, psy_nodes, pid, keep_personal, keep_dangerous)
     shown = {v for v in psy_kept if (psy_nodes.get(v) or {}).get("disclosure") != "secret"}      # SOUL.md tells these (secrets: one line)
     section, kept, dropped = memory_section(src, manifest, pid, keep_personal, keep_secrets, mst, shown_psyche=shown,
@@ -772,11 +773,11 @@ def preset_card(src: Path, manifest: dict, pid: str | None, keep_personal: bool 
     nodes = load_psyche(src, manifest)
     age = preset_age(manifest, pid)
     minor = age is not None and age < ADULT
-    if minor:                                 # conservative (H5-20 open): a card for a minor preset never carries a node its author declared inappropriate
-        bad = [v for v in preset_nodes(manifest, pid) if (nodes.get(v) or {}).get("risk") == "inappropriate"]
-        if bad:
-            info["psyche_left_out"]["inappropriate"] = len(bad)
-            nodes = {k: n for k, n in nodes.items() if k not in bad}
+    # a card for a minor preset, or one of unknown age (RG-01), never carries a node its author declared inappropriate
+    from .psyche import drop_inappropriate
+    nodes, n_inap = drop_inappropriate(manifest, nodes, pid)
+    if n_inap:
+        info["psyche_left_out"]["inappropriate"] = n_inap
     memory_nodes = load_memories(src, manifest)
     who, st = soul_section(manifest, nodes, pid, keep_personal, keep_dangerous, memory_nodes=memory_nodes, keep_secrets=keep_secrets)
     ident = identity_view(manifest, pid) or {}
