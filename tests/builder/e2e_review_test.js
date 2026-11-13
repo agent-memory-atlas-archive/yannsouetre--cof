@@ -123,5 +123,24 @@ function explicitText(d, m) {
     await page.close();
   }
 
+  // ---- ED-15: the player shows a kit portrait, marked as a stand-in, for a character without a picture (not for a minor)
+  {
+    const textOnly = (name, age) => { const src = path.join(WORK, name); fs.rmSync(src, { recursive: true, force: true }); fs.cpSync(path.join(ROOT, "spec", "examples", "01-clara-text-only"), src, { recursive: true });
+      const mp = path.join(src, "manifest.json"), m = rj(mp); m.presets.default.age_override.value = age; wj(mp, m);
+      const out = path.join(WORK, name + ".cof"); const r = py(["-m", "cof_cli.cli", "pack", src, "-o", out]); if (r.status !== 0) throw new Error(r.stdout + r.stderr); fs.rmSync(src, { recursive: true, force: true }); return out; };
+    const adult = textOnly("ed15", 34), minor = textOnly("ed15-minor", 12);
+    for (const [lang, file, want] of [["fr", adult, "image d'attente"], ["en", adult, "stand-in image"], ["ja", adult, "仮の画像"], ["en", minor, null]]) {
+      const pl = await browser.newPage(); pl.errors = []; pl.on("pageerror", e => pl.errors.push(e.message));
+      await pl.addInitScript(l => { try { localStorage.setItem("cof-lang", l); } catch (e) {} }, lang);
+      await pl.goto(`${BASE}/player/`); await pl.waitForTimeout(400);
+      await pl.setInputFiles("#fileOpen", file); await pl.waitForFunction(() => window.__player && window.__player.P.cof, null, { timeout: 60000 }); await pl.waitForTimeout(600);
+      const st = await pl.evaluate(() => ({ kit: document.querySelector("#portrait").classList.contains("kit"), img: !!document.querySelector("#portrait img"), tag: document.querySelector("#portraitTag").hidden ? "" : document.querySelector("#portraitTag").textContent }));
+      if (want) check(st.kit && st.img && st.tag === want, `ED-15: player (${lang}) — no picture: a kit portrait marked « ${st.tag} »`);
+      else check(!st.kit && !st.img && !st.tag, "ED-15: player — a minor preset gets no kit portrait (the kit's figures are adults)");
+      check(pl.errors.length === 0, "ED-15: no page error " + pl.errors.join(" | "));
+      await pl.close();
+    }
+  }
+
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

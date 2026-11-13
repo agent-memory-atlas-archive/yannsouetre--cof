@@ -5,7 +5,7 @@
 /* ================================================================ i18n */
 const LANG_NAMES = { en: "English", fr: "Français", de: "Deutsch", es: "Español", zh: "中文", ja: "日本語" };
 const I18N = { en: {
-  demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", ageYears: "{n}", fictional: "fictional", minorTag: "minor", 
+  demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", ageYears: "{n}", fictional: "fictional", minorTag: "minor", kitTag: "stand-in image", kitTitle: "Stand-in image from the COF kit (CC0): this character has no picture of its own.", 
   tagline: "Talk with a character file", character: "Character", presetLbl: "Preset", open: "Open a .cof", settings: "⚙ Settings", saveLived: "Save what was lived",
   dark: "🌙 Dark", light: "☀️ Light", send: "Send", stop: "Stop", illustrate: "Illustrate", exportMd: "Export (.md)", restart: "Start over", fold: "Fold", unfold: "Unfold",
   footer: "COF Player — part of the Character Open File project. Your conversation stays in this browser tab; messages go only to the provider you choose.",
@@ -87,7 +87,7 @@ const I18N = { en: {
   "message": "Message",
   "rule6": "The new nodes are listed only in the preset you talked with ({preset}).",
 }, fr: {
-  demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", 
+  demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
   tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Réglages", saveLived: "Enregistrer le vécu",
   dark: "🌙 Sombre", light: "☀️ Clair", send: "Envoyer", stop: "Arrêter", illustrate: "Illustrer", exportMd: "Exporter (.md)", restart: "Recommencer", fold: "Replier", unfold: "Déplier",
   footer: "COF Player — un outil du projet Character Open File. La conversation reste dans cet onglet ; les messages ne partent que chez le fournisseur que vous choisissez.",
@@ -169,7 +169,7 @@ const I18N = { en: {
   "message": "Message",
   "rule6": "Les nouveaux nœuds ne sont listés que dans le preset avec lequel vous avez parlé ({preset}).",
 }, de: {
-  demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", ageYears: "{n} Jahre", fictional: "fiktive Figur", minorTag: "minderjährig", 
+  demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", ageYears: "{n} Jahre", fictional: "fiktive Figur", minorTag: "minderjährig", kitTag: "Platzhalterbild", kitTitle: "Platzhalterbild aus dem COF-Kit (CC0): diese Figur hat kein eigenes Bild.", 
   tagline: "Mit einer Figurendatei sprechen", character: "Figur", presetLbl: "Preset", open: ".cof öffnen", settings: "⚙ Einstellungen", saveLived: "Erlebtes speichern",
   dark: "🌙 Dunkel", light: "☀️ Hell", send: "Senden", stop: "Stopp", illustrate: "Illustrieren", exportMd: "Exportieren (.md)", restart: "Neu beginnen", fold: "Einklappen", unfold: "Ausklappen",
   footer: "COF Player — Teil des Projekts Character Open File. Das Gespräch bleibt in diesem Tab; Nachrichten gehen nur an den Anbieter Ihrer Wahl.", builderLink: "Builder", explorerLink: "Explorer",
@@ -242,7 +242,7 @@ const I18N = { en: {
   "message": "Nachricht",
   "rule6": "Die neuen Knoten stehen nur im Preset, mit dem Sie gesprochen haben ({preset}).",
 }, es: {
-  demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", ageYears: "{n} años", fictional: "personaje ficticio", minorTag: "menor", 
+  demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", ageYears: "{n} años", fictional: "personaje ficticio", minorTag: "menor", kitTag: "imagen provisional", kitTitle: "Imagen provisional del kit COF (CC0): este personaje no tiene imagen propia.", 
   tagline: "Conversar con un archivo de personaje", character: "Personaje", presetLbl: "Preset", open: "Abrir un .cof", settings: "⚙ Ajustes", saveLived: "Guardar lo vivido",
   dark: "🌙 Oscuro", light: "☀️ Claro", send: "Enviar", stop: "Detener", illustrate: "Ilustrar", exportMd: "Exportar (.md)", restart: "Empezar de nuevo", fold: "Plegar", unfold: "Desplegar",
   footer: "COF Player — parte del proyecto Character Open File. La conversación se queda en esta pestaña; los mensajes solo van al proveedor que elijas.", builderLink: "Builder", explorerLink: "Explorador",
@@ -315,7 +315,7 @@ const I18N = { en: {
   "message": "Mensaje",
   "rule6": "Los nodos nuevos solo figuran en el preset con el que hablaste ({preset}).",
 }, zh: {
-  demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", ageYears: "{n} 岁", fictional: "虚构角色", minorTag: "未成年", 
+  demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", ageYears: "{n} 岁", fictional: "虚构角色", minorTag: "未成年", kitTag: "占位图", kitTitle: "来自 COF 素材包的占位图（CC0）：此角色没有自己的图片。", 
   tagline: "与角色文件对话", character: "角色", presetLbl: "预设", open: "打开 .cof", settings: "⚙ 设置", saveLived: "保存经历",
   dark: "🌙 深色", light: "☀️ 浅色", send: "发送", stop: "停止", illustrate: "生成插图", exportMd: "导出 (.md)", restart: "重新开始", fold: "收起", unfold: "展开",
   footer: "COF Player — Character Open File 项目的一部分。对话只保存在此标签页中；消息只发送给你选择的服务商。", builderLink: "Builder", explorerLink: "浏览器",
@@ -388,7 +388,7 @@ const I18N = { en: {
   "message": "消息",
   "rule6": "新节点只列在你对话所用的预设中（{preset}）。",
 }, ja: {
-  demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", ageYears: "{n} 歳", fictional: "架空のキャラクター", minorTag: "未成年", 
+  demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", ageYears: "{n} 歳", fictional: "架空のキャラクター", minorTag: "未成年", kitTag: "仮の画像", kitTitle: "COF キットの仮の画像（CC0）：このキャラクターには自分の画像がありません。", 
   tagline: "キャラクターファイルと話す", character: "キャラクター", presetLbl: "プリセット", open: ".cof を開く", settings: "⚙ 設定", saveLived: "体験を保存",
   dark: "🌙 ダーク", light: "☀️ ライト", send: "送信", stop: "停止", illustrate: "挿絵を作る", exportMd: "書き出し (.md)", restart: "最初から", fold: "たたむ", unfold: "ひらく",
   footer: "COF Player — Character Open File プロジェクトの一部。会話はこのタブの中にだけ残り、メッセージはあなたが選んだプロバイダーにだけ送られます。", builderLink: "Builder", explorerLink: "エクスプローラー",
@@ -831,10 +831,28 @@ async function renderHeader() {
   const bits = [iv.summary ? String(iv.summary).split(" / ")[0].slice(0, 90) : "", age !== null ? t("ageYears", { n: age }) : "", iv.fictional === false || P.gate.real ? "" : t("fictional")].filter(Boolean);
   $("#charSub").textContent = bits.join(" · ");
   $("#charSub").removeAttribute("data-t");
-  const ph = $("#portrait"), pi = primaryImage(P.pid);
-  ph.textContent = name.slice(0, 1).toUpperCase();
-  if (pi && !P.gate.block && P.gate.likeness) { const u = await urlOfAsset(pi.a); if (u) { ph.innerHTML = ""; const img = new Image(); img.src = u; img.alt = ""; ph.appendChild(img); } }
+  const ph = $("#portrait"), pi = primaryImage(P.pid), tag = $("#portraitTag");
+  ph.textContent = name.slice(0, 1).toUpperCase(); ph.classList.remove("kit"); ph.removeAttribute("title"); if (tag) { tag.hidden = true; tag.textContent = ""; }
+  let shown = false;
+  if (pi && !P.gate.block && P.gate.likeness) { const u = await urlOfAsset(pi.a); if (u) { ph.innerHTML = ""; const img = new Image(); img.src = u; img.alt = ""; ph.appendChild(img); shown = true; } }
+  const kp = !shown && !P.gate.block ? kitPortrait(P.pid) : null;
+  if (kp) {                                          // no picture of its own: the kit's stand-in, marked as such (ED-15; kit/README)
+    ph.innerHTML = ""; const img = new Image(); img.src = kp.src; img.alt = ""; ph.appendChild(img); ph.classList.add("kit"); ph.title = t("kitTitle");
+    if (tag) { tag.textContent = t("kitTag"); tag.hidden = false; }
+  }
   document.title = name + " · COF Player";
+}
+function kitPortrait(pid) {
+  // the kit portrait matching the character's morphology (and, for a human, presentation and age): never for a minor or a preset of
+  // unknown age with a human form — the kit's human figures are adults (BC-04) — nor when the file has no kit table (KIT_PORTRAITS)
+  if (typeof KIT_PORTRAITS !== "object" || !KIT_PORTRAITS) return null;
+  const m = M(), iv = identityView(pid), g = P.gate || {};
+  const cls = String(((iv.morphology || m.morphology || {}).class) || "human");
+  const humanForm = ["human", "humanoid", "anthropomorphic-animal"].includes(cls);
+  if (g.minor || (humanForm && g.age === null)) return null;
+  let key = cls;
+  if (cls === "human") key = g.age !== null && g.age >= 60 ? "human-elder" : "human-" + ({ female: "feminine", male: "masculine" }[iv.gender] || "androgynous");
+  return KIT_PORTRAITS[key] || KIT_PORTRAITS.other || null;
 }
 function renderNotices() {
   const n = $("#notices");
