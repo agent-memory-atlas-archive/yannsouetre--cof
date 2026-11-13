@@ -446,6 +446,7 @@ def psyche_add(src: Path, *, identity: str | None, kind: str, gists: dict[str, s
         raise ValueError("--self-shown / --age go with --image: they describe what an image shows")
     V[vid] = var
     P = m.get("presets") or {}
+    targets = _memory_targets(m, iid, presets)
     for pid in targets:
         if pid not in P:
             raise ValueError(f"unknown preset {pid!r}")
