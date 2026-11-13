@@ -251,6 +251,8 @@ def cmd_import(a):
         ages = PI.parse_age(a.age)
     except ValueError as e:
         print(f"ERROR  {e}", file=sys.stderr); return 2
+    if getattr(a, "public_figure", False) and not a.real:
+        print("ERROR  --public-figure qualifies a real person: give --real too", file=sys.stderr); return 2
     if a.inspect:
         for s_ in srcs:
             sys.stdout.write(PI.inspect(s_))
@@ -305,6 +307,7 @@ def cmd_import(a):
         return 1
     worst, out_json = 0, []
     for d in dests:
+        _declare_public(a, d)
         r = Report()
         manifest = validate_dir(d, r, recompute=True)
         if manifest:
@@ -328,7 +331,7 @@ def cmd_import(a):
         print(json.dumps({"characters": out_json, "import": {"lines": rep.lines, "ignored": [list(x) for x in rep.ignored], "alerts": rep.alerts}},
                          ensure_ascii=False, indent=2))
         return worst
-    _print_import_report(rep)
+    _print_import_report(rep, a)
     for d in dests:
         try:
             emb = _embodiment_check(json.loads((d / "manifest.json").read_text("utf-8")))
@@ -354,12 +357,45 @@ def _embodiment_check(manifest: dict | None) -> str | None:
     return None
 
 
-def _print_import_report(rep) -> None:
+def _origin_check(a) -> str:
+    """The first line of the « to check » part of every import report (decision of 13 Nov.: « C'est ma création » must be
+    clearly visible)."""
+    if getattr(a, "original", False):
+        return "origin: your own original creation (--original: tags.ip.original true) — you declared it; you are responsible for it"
+    return ("origin: UNKNOWN (tags.ip.original false) — if this character is your own original creation, import it again with --original; "
+            "otherwise the rights holder's terms apply and the player will not embody it")
+
+
+def _person_check(a) -> str | None:
+    if not getattr(a, "real", False):
+        return None
+    if getattr(a, "public_figure", False):
+        return ("a real PUBLIC person, declared by you (--public-figure; not verifiable, you are responsible): played and exported "
+                "without consent with a warning; generated images, intimate content, nudity and voice still need consent")
+    return ("a real NON-PUBLIC person (--real): it can be neither played nor exported without their recorded consent "
+            "(scope conversational-persona); a public figure: `cof rights person --public`")
+
+
+def _declare_public(a, d: Path) -> None:
+    if not getattr(a, "public_figure", False):
+        return
+    from .ops import set_person_status
+    mp = d / "manifest.json"
+    m = json.loads(mp.read_text("utf-8"))
+    ids = m.get("identities") if isinstance(m.get("identities"), dict) else {}
+    set_person_status(m, "public", None if len(ids) <= 1 else m.get("default_identity"))
+    mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+
+
+def _print_import_report(rep, a=None) -> None:
     print("\nimport report")
     for x in rep.lines:
         print(f"  {x}")
     for what, n in rep.ignored:
         print(f"  left out / noted: {what}: {n}")
+    print(f"  CHECK  {_origin_check(a)}")
+    if (pc := _person_check(a)):
+        print(f"  CHECK  {pc}")
     for x in rep.alerts:
         print(f"  CHECK  {x}")
     print("  CHECK  `fictional` and the intellectual property (tags.ip) were not verified; rights left at the conservative defaults "
@@ -380,6 +416,7 @@ def _import_charx(a, src: Path, ages: dict):
         print(f"STOP   {e}", file=sys.stderr); return e.code
     except CharxError as e:
         print(f"ERROR  {e} — nothing written", file=sys.stderr); return 1
+    _declare_public(a, dest)
     r = Report()
     manifest = validate_dir(dest, r, recompute=True)
     if manifest:
@@ -402,6 +439,9 @@ def _import_charx(a, src: Path, ages: dict):
         print(f"  NOT RESTORED  {x}")
     for x in res["notes"]:
         print(f"  NOTE   {x}")
+    print(f"  CHECK  {_origin_check(a)}")
+    if (pc := _person_check(a)):
+        print(f"  CHECK  {pc}")
     for x in res.get("checks") or []:
         print(f"  CHECK  {x}")
     print("  CHECK  rights: left at the conservative defaults (personal use, no redistribution, no training) — x_cof.json can only restrict them; "
@@ -440,6 +480,7 @@ def _import_card(a, src: Path, ages: dict):
     dest = Path(a.out) if a.out else Path(src.stem)
     card_to_cof_dir(card, dest, png=png if a.keep_png else None, age=age, fictional=not a.real, language=a.lang or "en", removed=removed,
                     original=a.original)
+    _declare_public(a, dest)
     rep = Report()
     mf = validate_dir(dest, rep, recompute=True)
     emb = _embodiment_check(mf)
@@ -448,6 +489,10 @@ def _import_card(a, src: Path, ages: dict):
     if removed:
         rep.warnings.insert(0, "embedded chat / avatar not imported: a user's personal data, not part of the character (data.extensions." + ", data.extensions.".join(removed) + ")")
     print(f"COF folder created: {dest}")
+    if not a.json:
+        print(f"  CHECK  {_origin_check(a)}")
+        if (pc := _person_check(a)):
+            print(f"  CHECK  {pc}")
     return _print_report(rep, a.json)
 
 
@@ -477,7 +522,6 @@ def cmd_export(a):
         from .container import inside_file
         from .convert import charx_image_plan, export_hard_rules, export_warnings, hard_rule_errors, intimate_asset_ids, is_intimate_image
         from .model import preset_owner
-        from .selection import consent_problem
         hot = intimate_asset_ids(manifest, d)
         head_id = next((i for i in (first(r, "appearance", "face") or {}).get("images", []) if i in A and A[i].get("subject") == "head" and A[i].get("angle") == "front"), None)
         if not head_id:                                    # as the CHARX icon: the preset's primary image when there is no front head view (CB-25)
@@ -513,9 +557,11 @@ def cmd_export(a):
                 print(f"WARN     {e}")
             if len(other) > 5:
                 print(f"WARN     … {len(other) - 5} more")
-        for w in export_warnings(manifest, pid):
+        from .selection import REFUSED, person_use
+        from .model import preset_age
+        likeness = person_use(manifest, preset_owner(manifest, pid), "images", age=preset_age(manifest, pid))[0] != REFUSED
+        for w in export_warnings(manifest, pid, images=images or (fmt in ("agent", "hermes") and likeness)):
             print(f"WARN   {w}")
-        likeness = consent_problem(manifest, preset_owner(manifest, pid), ["conversational-persona", "likeness-image"]) is None
         if fmt in ("agent", "hermes") and not likeness:
             print("WARN   a real person whose consent lacks 'likeness-image': no avatar and no memory media in this export (hard rule 2)")
         if fmt in ("png", "card"):
@@ -713,7 +759,7 @@ def _refuse_hard(rep: Report, out: Path, what: str, as_json: bool) -> bool:
         return False
     shutil.rmtree(out, ignore_errors=True)
     _print_report(rep, as_json)
-    rules = sorted({"hard rule 2 (real persons)" if re.search(r"real person|consent", e, re.I) else "hard rule 1 (minors)" for e in hard})
+    rules = sorted({"hard rule 2 (real persons)" if re.search(r"real (?:non-)?(?:public )?person|consent", e, re.I) else "hard rule 1 (minors)" for e in hard})
     print(f"ERROR  {what} refused — {', '.join(rules)}: the result would break it ({hard[0]}); nothing written"
           + (" (--all-audiences removes intimate content and nudity)" if what == "extract" and any("hard rule 1" in r for r in rules) else ""), file=sys.stderr)
     return True
@@ -834,6 +880,28 @@ def _lived_where(work: Path, a) -> str:
     if by_default:
         return f" (listed in preset {targets[0]}, the character's default preset: a lived memory is listed only where it was lived — --preset <id> to name another)"
     return f" (listed in preset{'s' if len(targets) > 1 else ''} {', '.join(targets)})"
+
+
+def cmd_rights_person(a):
+    """`cof rights person`: declare a character fictional, a real non-public person (consent required) or a real public
+    person (declared by the author, consent recommended) — decision of 13 Nov. 2026; written as `public_figure` beside
+    `fictional` (docs/IMPLEMENTING.md « Real persons », a 1.2.3 tooling convention)."""
+    from .ops import set_person_status
+    status = "public" if a.public else "private" if a.private else "fictional"
+    def run(work):
+        mp = work / "manifest.json"
+        m = json.loads(mp.read_text("utf-8"))
+        changed = set_person_status(m, status, a.identity)
+        mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+        return {"fictional": "fictional", "private": "a real non-public person (consent required)",
+                "public": "a real public person, declared by you (consent recommended)"}[status] + f" ({', '.join(changed)})"
+    rc = _add_node(a, "Declaration", run, verb="declared ")
+    if rc == 0 and status == "public":
+        print("NOTE   « public » is your declaration: no tool can verify it and you are responsible for it (SPEC § 9.2). Without consent the "
+              "character is played and exported with a warning, as an embodiment (caricature, satire), never as the person's own words; images "
+              "generated from their likeness, intimate content, nudity and a synthetic voice still need their consent scopes; a person under 18 "
+              "is always treated as non-public.")
+    return rc
 
 
 def cmd_memory_unlist(a):
@@ -982,6 +1050,9 @@ def cmd_psyche_text(a):
             for h in hard:
                 print(f"ERROR  {h}", file=sys.stderr)
             return 3
+        from .convert import export_warnings
+        for w in export_warnings(manifest, pid):
+            print(f"WARN   {w}", file=sys.stderr)
         from .memories import load_nodes as load_memories
         text, stats = soul_section(manifest, load_nodes(d, manifest), pid, keep_personal=a.keep_personal, keep_dangerous=a.keep_dangerous, memory_nodes=load_memories(d, manifest), keep_secrets=getattr(a, "keep_secrets", False))
     if stats.get("secret"):
@@ -1209,6 +1280,13 @@ def build_parser() -> argparse.ArgumentParser:
     mu.add_argument("src", help=".cof file or character folder"); mu.add_argument("ids", nargs="*", metavar="ID", help="memory ids (with --preset)")
     mu.add_argument("--preset", action="append", help="the preset(s) to take them out of; repeat"); mu.add_argument("--lived-young", action="store_true", help="instead of ids: every lived memory a young preset must never see")
     mu.add_argument("-o", "--out", help="output .cof (default: in place)"); mu.set_defaults(fn=cmd_memory_unlist)
+    s = sub.add_parser("rights", help="rights: `rights person` declares a character fictional, a real non-public person or a real public person (1.2.3)")
+    rs = s.add_subparsers(dest="rcmd", required=True)
+    rp = rs.add_parser("person", help="the « Fictif ? » answer: --fictional, --private (a real non-public person: consent required to play or export it) or --public (a real public person you declare: played and exported without consent with a warning; generated images, intimate content, nudity and voice still need consent)")
+    rp.add_argument("src", help=".cof file or character folder"); g = rp.add_mutually_exclusive_group(required=True)
+    g.add_argument("--fictional", action="store_true"); g.add_argument("--private", action="store_true"); g.add_argument("--public", action="store_true")
+    rp.add_argument("--identity", help="the character, in a file with several"); rp.add_argument("-o", "--out", help="output .cof (default: in place)")
+    rp.set_defaults(fn=cmd_rights_person)
     s = sub.add_parser("psyche", help="psyche (RFC 0004): `psyche add` appends a lived node (the write path of COF.md); `psyche propose` turns a personality into candidate nodes to review; `psyche text` renders the nodes as text")
     ps_ = s.add_subparsers(dest="pcmd", required=True)
     pa = ps_.add_parser("add", help="append one psyche node"); pa.add_argument("src", help=".cof file or character folder")
@@ -1284,7 +1362,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--age", action="append", metavar="N|NAME=N", help="the character's age (years) — required to keep an avatar; NAME=N for one of several characters")
     s.add_argument("--apparent", action="store_true", help="the --age given is an apparent age (basis apparent), not a declared one")
     s.add_argument("--no-avatar", action="store_true", help="import without the avatar (when no age can be given)")
-    s.add_argument("--real", action="store_true", help="character based on a real person (consent required)")
+    s.add_argument("--real", action="store_true", help="character based on a real person — non-public by default: consent required to play or export it")
+    s.add_argument("--public-figure", action="store_true", help="with --real: a real PUBLIC person, declared by you (not verifiable; you are responsible): played and exported without consent, with a warning")
     s.add_argument("--original", action="store_true", help="the character is your own original creation (tags.ip.original true); without it an imported card or CHARX is of unknown origin (original false)")
     s.add_argument("--lang", help="the language of the conversations and of the memory texts (en, fr, de, es, zh, ja…); default: detected, else en (a plain card: en)")
     s.add_argument("--card-lang", help="platform import: the language of the character's card; default: detected, else --lang")

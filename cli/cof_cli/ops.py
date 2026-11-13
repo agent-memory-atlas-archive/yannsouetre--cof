@@ -81,7 +81,7 @@ def merge_dirs(sources: list[Path], dst: Path) -> dict:
         m = json.loads((src / "manifest.json").read_text("utf-8"))
         prefix = f"m{n}"
         # identities of this file
-        src_ids = m.get("identities") or {m.get("default_identity") or _slug(m.get("name")): {k: m.get(k) for k in ("name", "nickname", "summary", "fictional", "morphology") if m.get(k) is not None}}
+        src_ids = m.get("identities") or {m.get("default_identity") or _slug(m.get("name")): {k: m.get(k) for k in ("name", "nickname", "summary", "fictional", "public_figure", "morphology") if m.get(k) is not None}}
         id_map = {}
         src_default = m.get("default_identity") or next(iter(src_ids))
         for iid, ident in src_ids.items():
@@ -202,9 +202,11 @@ def merge_dirs(sources: list[Path], dst: Path) -> dict:
     out["assets"] = list({a["id"]: a for a in taken_assets.values()}.values())
     out["id"] = ulid_like()
     di = out["identities"][out["default_identity"]]
-    for k in ("name", "nickname", "summary", "fictional", "morphology"):
+    for k in ("name", "nickname", "summary", "fictional", "public_figure", "morphology"):
         if di.get(k) is not None:
             out[k] = di[k]
+        elif k == "public_figure":
+            out.pop(k, None)                              # the root mirrors the default character (1.2.3 convention, « Real persons »)
     out.setdefault("provenance", {})["modified"] = NOW()
     out["provenance"]["source"] = sorted({s for src in sources for s in (json.loads((src / "manifest.json").read_text("utf-8")).get("provenance", {}).get("source") or [])} | {f"cof:{json.loads((src / 'manifest.json').read_text('utf-8')).get('id')}" for src in sources})
     out["provenance"]["generator"] = "cof-cli merge"
@@ -723,9 +725,11 @@ def extract_presets(src: Path, dst: Path, pids: list[str], tags: list[str] | Non
         dp_ident = out_presets[out["default_preset"]].get("identity") or m.get("default_identity")
         if dp_ident in out["identities"]:
             out["default_identity"] = dp_ident
-            for k in ("name", "nickname", "summary", "fictional", "morphology"):
+            for k in ("name", "nickname", "summary", "fictional", "public_figure", "morphology"):
                 if m["identities"][dp_ident].get(k) is not None:
                     out[k] = m["identities"][dp_ident][k]
+                elif k == "public_figure":
+                    out.pop(k, None)
         if len(out["identities"]) == 1:                  # one character left: its rights become the file's
             only = next(iter(out["identities"].values()))
             if only.get("rights"):
@@ -852,3 +856,27 @@ def strip_card_payloads_dir(dst: Path) -> list[str]:
             (dst / rel).write_text(json.dumps(card, ensure_ascii=False, indent=2) + "\n", "utf-8")
             notes.append(f"personality.{vid}: a user's personal data removed from the card (data.extensions." + ", data.extensions.".join(gone) + ")")
     return notes
+
+
+def set_person_status(m: dict, status: str, iid: str | None = None) -> list[str]:
+    """`cof rights person`: the « Fictif ? » answer of one character — `fictional`, `private` (a real non-public person,
+    consent required) or `public` (a real public person declared by the author, consent recommended; decision of 13 Nov.
+    2026). Format 1.2 has no field for « public »: `public_figure: true` beside `fictional` on the character's record (the
+    identity, and the root copy when it is the default character or the file has no identities), the 1.2.3 tooling
+    convention of docs/IMPLEMENTING.md « Real persons ». Returns the records changed ("root", identity ids)."""
+    if status not in ("fictional", "private", "public"):
+        raise ValueError("status is fictional, private or public")
+    ids = m.get("identities") if isinstance(m.get("identities"), dict) else {}
+    if iid is not None and iid not in ids:
+        raise ValueError(f"unknown identity {iid!r}" + (f" (the file has: {', '.join(ids)})" if ids else " (the file has no identities table)"))
+    if iid is None and len(ids) > 1:
+        raise ValueError(f"several characters: name one with --identity ({', '.join(ids)})")
+    target = iid or (next(iter(ids)) if ids else None)
+    recs = ([("root", m)] if not ids or target == m.get("default_identity") or len(ids) == 1 else []) + ([(target, ids[target])] if target else [])
+    for _, r in recs:
+        r["fictional"] = status == "fictional"
+        if status == "public":
+            r["public_figure"] = True
+        else:
+            r.pop("public_figure", None)
+    return [k for k, _ in recs]

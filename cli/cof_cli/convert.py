@@ -755,7 +755,9 @@ def _rights_line(manifest: dict, pid: str | None) -> str:
             f"modification: {p.get('modification')}", f"credit: {p.get('creditNotation')}", f"AI training: {p.get('allowTraining')}"]
     who = []
     if real:
-        who.append("a real person: impersonation " + ("allowed by consent" if p.get("allowImpersonationOfRealPerson") else "not allowed") + ", voice cloning " + ("allowed" if p.get("allowVoiceCloning") else "not allowed"))
+        from .model import preset_age, preset_owner
+        from .selection import person_line, person_status
+        who.append((person_line(person_status(manifest, preset_owner(manifest, pid), age=preset_age(manifest, pid))) or "Real person") + ": impersonation " + ("allowed by consent" if p.get("allowImpersonationOfRealPerson") else "not allowed") + ", voice cloning " + ("allowed" if p.get("allowVoiceCloning") else "not allowed"))
     if licensed and (ip.get("franchise") or ip.get("based_on")):
         who.append("licensed or derived character" + (f" ({ip.get('franchise')})" if ip.get("franchise") else "") + (f", based on {ip.get('based_on')}" if ip.get("based_on") else "") + ": the rights holder's terms apply")
     elif licensed:                                 # `original: false` alone (an imported card…): the origin is not known (RG-02)
@@ -1336,7 +1338,7 @@ def _consent_scope_of(manifest: dict, pid: str | None) -> list[str] | None:
 
 # validator errors that are hard-rule violations (the others become warnings for a card / PNG / CHARX export unless --strict)
 _HARD_ERROR = re.compile(r"under 18|< 18\b|\(≥ 18\)|18 or (more|over)|unknown age|must declare an age|no known age|severity `illegal`|"
-                         r"allowSexualUsage forbidden|real person|consent scope|'age_of_subject_at_consent': (1[0-7]|\d)(\.\d+)?[,}]", re.I)    # last: a consent given under 18, refused by the schema
+                         r"allowSexualUsage forbidden|real (?:non-)?(?:public )?person|consent scope|'age_of_subject_at_consent': (1[0-7]|\d)(\.\d+)?[,}]", re.I)    # last: a consent given under 18, refused by the schema
 
 
 def hard_rule_errors(errors: list[str]) -> list[str]:
@@ -1372,11 +1374,18 @@ def export_hard_rules(manifest: dict, pid: str | None, *, keep_intimate: bool = 
         why = minor_reason(manifest, pid)
         if why:
             out.append(f"hard rule 1 (minors): --keep-intimate refused — {why}; no intimate content or nudity ever leaves with a minor")
-    need = ["conversational-persona"] + (["likeness-image"] if images else [])
-    why = consent_problem(manifest, preset_owner(manifest, pid), need, today)
-    if why:
-        out.append(f"hard rule 2 (real persons): {why} — an export plays the person" + (" and shows their likeness" if images else "")
-                   + "; a real person is never exported without a valid consent (record it first)")
+    from .model import preset_age
+    from .selection import REFUSED, person_use
+    owner, age = preset_owner(manifest, pid), preset_age(manifest, pid)
+    v, why, st = person_use(manifest, owner, "persona", today, age=age)          # the one decision (decision of 13 Nov.)
+    if v == REFUSED:
+        out.append(f"hard rule 2 (real persons): {why} — an export plays the person"
+                   + ("; a non-public real person is never exported without a valid consent (record it first, or — only if true — "
+                      "declare a public figure: `cof rights person --public`)" if st == "private" else "; never without a valid consent"))
+    elif images:
+        v, why, st = person_use(manifest, owner, "images", today, age=age)
+        if v == REFUSED:
+            out.append(f"hard rule 2 (real persons): {why} — the export shows their likeness; never without the consent scope 'likeness-image'")
     ip = (manifest.get("tags") or {}).get("ip") or {}
     what = ip_named(ip)
     if what:
@@ -1387,11 +1396,19 @@ def export_hard_rules(manifest: dict, pid: str | None, *, keep_intimate: bool = 
     return out
 
 
-def export_warnings(manifest: dict, pid: str | None) -> list[str]:
-    """Rights the export does not enforce but says (the reader of the card is responsible for them): `original: false`
-    without a named franchise (an imported card of unknown origin, CB-13/CB-15), a named franchise or source work whose
-    modification is allowed, and a franchise named while `original` is not false (contradictory)."""
+def export_warnings(manifest: dict, pid: str | None, *, images: bool = False, today: str | None = None) -> list[str]:
+    """Rights the export does not enforce but says (the reader of the card is responsible for them): a public figure declared
+    by the author and played (or shown) without consent (decision of 13 Nov.), `original: false` without a named franchise
+    (an imported card of unknown origin, CB-13/CB-15), a named franchise or source work whose modification is allowed, and
+    a franchise named while `original` is not false (contradictory)."""
+    from .model import preset_age, preset_owner
+    from .selection import WARN, person_use
     out = []
+    owner, age = preset_owner(manifest, pid), preset_age(manifest, pid)
+    for use in ("persona",) + (("images",) if images else ()):
+        v, why, _ = person_use(manifest, owner, use, today, age=age)
+        if v == WARN:
+            out.append(why)
     ip = (manifest.get("tags") or {}).get("ip") or {}
     what = ip_named(ip)
     if ip.get("original") is False and not what:
