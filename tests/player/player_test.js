@@ -162,8 +162,11 @@ const server = http.createServer((q, r) => {
   assert.ok(!(await page.textContent("#panel")).includes(bel2Label), "a secret node's label is not shown");
   const sys2 = await page.evaluate(async () => window.__player.buildSystem(window.__player.P.lastSel));
   assert.ok(!sys2.includes("Simplicity is a form of respect"), "a secret node is not sent");
+  // H5-11: the toggle covers psyche nodes as it covers memories: on, the node is context, marked, never shown in the panel
+  const sys3 = await page.evaluate(async () => { const P = window.__player.P; P.flags.keepSecrets = true; const r = await window.__player.buildSystem(window.__player.selectionFor("Simplicity, respect?")); P.flags.keepSecrets = false; return r; });
+  assert.ok(/belief · (core · )?secret — context only, never say or quote it\] Simplicity is a form of respect/.test(sys3), "secrets toggle on: a secret node is sent as marked context");
   await page.evaluate(() => { window.__player.P.cof.psyche.bel2.disclosure = "open"; });
-  ok("secrets: counted in the panel, never shown, never sent (default)");
+  ok("secrets: counted in the panel, never shown, never sent (default); the toggle gives a secret node as marked context, like a memory (H5-11)");
 
   // ---- 4. a warned toggle: confirmation popup ------------------------------------------------------------------
   await page.click("#btnSettings");

@@ -503,7 +503,9 @@ def cmd_export(a):
             out = out or Path(f"{_fname(manifest)}.png")
             out.write_bytes(write_card_to_png(png, card))
         elif fmt == "soul":
-            soul, identity = export_soul(d, pid, keep_personal=kp, keep_dangerous=kd, keep_secrets=ks)      # the --keep-* flags are honoured (CB-29)
+            sst: dict = {}
+            soul, identity = export_soul(d, pid, keep_personal=kp, keep_dangerous=kd, keep_secrets=ks, stats=sst)      # the --keep-* flags are honoured (CB-29)
+            _print_secrets({"psyche_secret_dropped": sst.get("secret", 0), "psyche_secret_kept": sst.get("secret_kept", 0)})
             out = out or Path(".")
             out.mkdir(parents=True, exist_ok=True)
             (out / "SOUL.md").write_text(soul, "utf-8")
@@ -518,8 +520,7 @@ def cmd_export(a):
                 print(f"personal memories not exported: {done.get('personal_dropped', 0)}, personal psyche nodes: {done.get('psyche_personal_dropped', 0)} (--keep-personal exports them)")
             if done.get("dangerous_dropped"):
                 print(f"dangerous psyche nodes not exported: {done['dangerous_dropped']} (an agent acts — --keep-dangerous exports them)")
-            if done.get("secret_dropped"):
-                print(f"{done['secret_dropped']} secret memories left out (use --keep-secrets to include them)")
+            _print_secrets(done)
         elif fmt == "hermes":
             from .agents import export_hermes
             out = out or Path(f"{_fname(manifest)}-hermes")
@@ -532,8 +533,7 @@ def cmd_export(a):
                 print(f"personal memories not exported: {done.get('personal_dropped', 0)}, personal psyche nodes: {done.get('psyche_personal_dropped', 0)} (--keep-personal exports them)")
             if done.get("dangerous_dropped"):
                 print(f"dangerous psyche nodes not exported: {done['dangerous_dropped']} (an agent acts — --keep-dangerous exports them)")
-            if done.get("secret_dropped"):
-                print(f"{done['secret_dropped']} secret memories left out (use --keep-secrets to include them)")
+            _print_secrets(done)
         elif fmt == "card":
             out = out or Path(f"{_fname(manifest)}.card.json")
             out.write_text(json.dumps(card, ensure_ascii=False, indent=2), "utf-8")
@@ -573,6 +573,19 @@ def _print_agent_withheld(done: dict) -> None:
         print(f"WARN   left out: {_plural(n, 'explicit memory')} ({why})")
     if done.get("explicit_kept"):
         print(f"WARN   included on request: {_plural(done['explicit_kept'], 'explicit memory')} (their media never) — this export carries them: share it knowingly")
+
+
+def _print_secrets(done: dict) -> None:
+    """The two warnings about `disclosure: secret` for agent / hermes / soul, worded as the card / png / charx ones (H5-11):
+    left out by default (the flag that includes them), or included on request (marked, never revealed)."""
+    def part(m: int, p: int) -> str:
+        return " and ".join(([_plural(m, "memory")] if m else []) + ([_plural(p, "psyche node")] if p else []))
+    m_out, p_out = done.get("secret_dropped", 0), done.get("psyche_secret_dropped", 0)
+    if m_out or p_out:
+        print(f"WARN   left out: secret {part(m_out, p_out)} (--keep-secrets)")
+    m_in, p_in = done.get("secret_kept", 0), done.get("psyche_secret_kept", 0)
+    if m_in or p_in:
+        print(f"WARN   included on request: secret {part(m_in, p_in)} (marked: the character never reveals them) — this export carries them: share it knowingly")
 
 
 def _plural(n: int, what: str) -> str:
@@ -830,7 +843,11 @@ def cmd_psyche_text(a):
         manifest = json.loads((d / "manifest.json").read_text("utf-8"))
         pid = a.preset or default_preset_id(manifest)
         from .memories import load_nodes as load_memories
-        text, stats = soul_section(manifest, load_nodes(d, manifest), pid, keep_personal=a.keep_personal, keep_dangerous=a.keep_dangerous, memory_nodes=load_memories(d, manifest))
+        text, stats = soul_section(manifest, load_nodes(d, manifest), pid, keep_personal=a.keep_personal, keep_dangerous=a.keep_dangerous, memory_nodes=load_memories(d, manifest), keep_secrets=getattr(a, "keep_secrets", False))
+    if stats.get("secret"):
+        print(f"WARN   left out: {_plural(stats['secret'], 'secret psyche node')} (--keep-secrets)", file=sys.stderr)
+    if stats.get("secret_kept"):
+        print(f"WARN   included on request: {_plural(stats['secret_kept'], 'secret psyche node')} (in « What she never tells »: the character never reveals them) — this text carries them: share it knowingly", file=sys.stderr)
     if not text:
         print("no psyche node to render for this preset", file=sys.stderr); return 1
     if a.out:
@@ -1062,7 +1079,7 @@ def main(argv=None) -> int:
     pp.add_argument("--apply", action="store_true", help="write the accepted candidates (requires --accept)"); pp.add_argument("--accept", metavar="ID,ID|all", help="the candidate ids to write (nothing is written otherwise)")
     pp.add_argument("--out-cof", help="output .cof when applying (default: in place)"); pp.set_defaults(fn=cmd_psyche_propose)
     pt = ps_.add_parser("text", help="psyche → text: the « Who she is » section rendered from the preset's nodes (the inverse of propose); --into-card appends it to the card's personality field")
-    pt.add_argument("src"); pt.add_argument("--preset"); pt.add_argument("--keep-personal", action="store_true"); pt.add_argument("--keep-dangerous", action="store_true")
+    pt.add_argument("src"); pt.add_argument("--preset"); pt.add_argument("--keep-personal", action="store_true"); pt.add_argument("--keep-secrets", action="store_true", help="also render `disclosure: secret` nodes, in a « What she never tells » sub-section (left out by default)"); pt.add_argument("--keep-dangerous", action="store_true")
     pt.add_argument("--out", help="write the markdown here instead of printing it"); pt.add_argument("--into-card", action="store_true", help="append the text to the personality field of the preset's card (never replaces it)")
     pt.add_argument("--out-cof", help="output .cof with --into-card (default: in place)"); pt.set_defaults(fn=cmd_psyche_text)
     s = sub.add_parser("select", help="what a host would inject for one moment (1.2.3, IMPLEMENTING § 7 quater): the preset's memories and psyche nodes, filtered (personal, secret, dangerous, explicit, time, consent), scored and picked under a budget — rendered text, or scores with --json")

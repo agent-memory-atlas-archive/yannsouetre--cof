@@ -380,7 +380,7 @@ def card_to_cof_dir(card: dict, dest: Path, *, png: bytes | None = None, age: in
 
 # ---------- COF directory → SOUL.md / IDENTITY.md ----------
 
-def export_soul(src: Path, preset: str | None = None, keep_personal: bool = False, keep_dangerous: bool = False, keep_secrets: bool = False) -> tuple[str, str]:
+def export_soul(src: Path, preset: str | None = None, keep_personal: bool = False, keep_dangerous: bool = False, keep_secrets: bool = False, stats: dict | None = None) -> tuple[str, str]:
     """SOUL.md and IDENTITY.md of one preset. With a `psyche` category (1.2, RFC 0004 § 3 quinquies) SOUL.md carries a
     "Who she is" section rendered from the nodes the preset holds — personal nodes left out unless `keep_personal`,
     `dangerous` ones unless `keep_dangerous` — and the 1.0 lists (goals, fears, values, behaviours) are then left out of
@@ -401,7 +401,9 @@ def export_soul(src: Path, preset: str | None = None, keep_personal: bool = Fals
     A = asset_index(manifest)
     from .psyche import load_nodes as load_psyche, soul_section as psyche_section
     from .memories import load_nodes as load_memories
-    who, _ = psyche_section(manifest, load_psyche(src, manifest), pid, keep_personal, keep_dangerous, memory_nodes=load_memories(src, manifest), keep_secrets=keep_secrets)
+    who, wst = psyche_section(manifest, load_psyche(src, manifest), pid, keep_personal, keep_dangerous, memory_nodes=load_memories(src, manifest), keep_secrets=keep_secrets)
+    if stats is not None:
+        stats.update(wst)
 
     lines = [f"# SOUL.md — {name}", ""]
     if p.get("kind") == "description" and (p.get("text") or "").strip():
@@ -595,7 +597,8 @@ def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal:
     manifest = json.loads((src / "manifest.json").read_text("utf-8"))
     pid = preset or default_preset_id(manifest)
     out.mkdir(parents=True, exist_ok=True)
-    soul, identity = export_soul(src, pid, keep_personal=keep_personal, keep_dangerous=keep_dangerous)
+    wst: dict = {}
+    soul, identity = export_soul(src, pid, keep_personal=keep_personal, keep_dangerous=keep_dangerous, keep_secrets=keep_secrets, stats=wst)     # secret nodes: the same rule as secret memories (H5-11)
     A = asset_index(manifest)
     hot = intimate_asset_ids(manifest, src)
     by_path = {a.get("path"): a for a in manifest.get("assets") or [] if isinstance(a, dict)}
@@ -654,6 +657,7 @@ def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal:
     done["explicit_why"] = explicit_block(manifest, pid, keep_intimate)
     done["explicit_kept"] = sum(1 for _, rv_, n in kept if n.get("explicit") or rv_.get("nudity") is True)
     done["secret_kept"] = sum(1 for _, _, n in kept if n.get("disclosure") == "secret")
+    done["psyche_secret_dropped"] = wst.get("secret", 0); done["psyche_secret_kept"] = wst.get("secret_kept", 0)
     done["avatar"] = done_av
     done["avatar_withheld"] = "intimate" if (av_file and av_hot) else ("likeness" if (av_file and not likeness) else None)
     done["psyche_nodes"] = len(psy_kept); done["psyche_personal_dropped"] = pst["personal_dropped"]; done["dangerous_dropped"] = pst["dangerous_dropped"]

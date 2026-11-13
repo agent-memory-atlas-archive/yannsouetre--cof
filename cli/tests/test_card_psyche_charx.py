@@ -112,7 +112,8 @@ def test_card_warns_what_it_leaves_out_and_what_it_carries_on_request(tmp_path):
     data = json.loads(out.read_text("utf-8"))["data"]
     line = next(l for l in data["personality"].splitlines() if gist(d, "wound1") in l)
     assert line.rstrip().endswith("secret") or "· secret" in line
-    assert "Lines marked `secret` are secrets she never reveals" in data["personality"]
+    assert "### What she never tells" in data["personality"] and "These are secrets she never reveals" in data["personality"]
+    assert data["personality"].index("### What she never tells") < data["personality"].index(gist(d, "wound1"))          # a secret is never in the open text (H5-11)
     assert "There are things she does not tell." not in data["personality"]
     assert "wound1" in data["extensions"]["cof"]["psyche_nodes"]
     charx = tmp_path / "c.charx"                                                    # the CHARX: secret memories in the lorebook, marked
