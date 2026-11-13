@@ -158,21 +158,37 @@ nothing dangles; `cof validate` accepts both results. `roundtrip_safety.py` (8 c
 control-character entries and a variant path field pointing outside the container — all listed in the Checks, none in the output, `cof validate` OK; and a
 nudity variant of a 10-year-old in a category the builder keeps as read — a Checks error, the build refused (SAFETY-01, SAFETY-02).
 
-## The welcome window and the two modes (COF 1.2.3)
+## The welcome screen, the header and the single AI panel (COF 1.2.3, review of 13 November)
 
 ```
 node tests/builder/welcome_test.js [repo-root] [work-dir]
 ```
 
-Every builder test opens `builder/index.html?nowelcome`: the welcome window, shown at every opening otherwise, would cover the
-page. `welcome_test.js` checks the window itself: shown at the opening, focus on « Vide », Tab kept inside, Escape / × / Enter on
-« Vide » close it in the current mode, the mode switch and the header's refusal window for a file the simple mode cannot show,
-« Assisté » calling `openAssistedCreation` (phase 2) with its « bientôt » note, « Ne plus afficher au démarrage » remembered,
-`?nowelcome` and `#nowelcome`, the 🏠 header button, the doors (the open input, a `.cof` dropped on the window, a Character.AI card and
-history zip through the existing import, a PNG card in simple mode), « Vide » on a started character (asks, then an empty
-character), the six languages (title, « Mode simple / Mode avancé » in the header and the window, header on one line at 1440 px,
-no horizontal scroll at 390 px), a mode stored before 1.2.3 (`cof-mode = easy`), and writes twelve screenshots (1440×900 and
-390×844 top and end, light and dark, fr and en) to `<work-dir>/shots`.
+Every builder test opens `builder/index.html?nowelcome`: the welcome screen, shown at every opening otherwise, covers the page.
+`welcome_test.js` checks the screen itself: a full screen (opaque, the builder's header, form and footer inert), its own top bar
+(language, light / dark, ⚙ Paramétrage; no mode toggle), focus on « Un personnage », « Un personnage » and « Un agent » of equal size
+and the drop zone as tall as both, « Un agent » greyed (« bientôt », version 1.3), step 2 (« ← Retour », « Personnel » preselected,
+« Pro » greyed, Manuel → Mode simple / Mode avancé and « Commencer »), Assisté without an AI setting (the line that says to configure
+the API with ⚙ Paramétrage, its button opening the single panel, « Continuer » disabled until a setting is usable), Escape (back, then
+the form), « Ne plus afficher au démarrage », `?nowelcome` / `#nowelcome`, the doors (the open input, a `.cof` dropped on the screen,
+a Character.AI card and history zip, a PNG card in simple mode); inside the builder: no « Ouvrir un .cof », 🏠 (at once when empty;
+with work in progress the confirmation — Annuler, Revenir à l'accueil, Construire d'abord), the same confirmation for a `.cof` dropped
+on a builder that holds work, the header order (Guide, mode, 🏠, language, theme, ⚙) and its positions unchanged when the mode
+changes, no key field anywhere in the page but the panel's; the six languages, 390 px (steps 1 and 2), and 24 screenshots (step 1,
+step 2 Manuel, step 2 Assisté without API; 1440×900 and 390×844, light and dark, fr and en) in `<work-dir>/shots`.
+
+## The « Fichier final » step and the confirmation before every write (COF 1.2.3, decision C of 13 November)
+
+```
+node tests/builder/exports_test.js [repo-root] [work-dir]
+```
+
+On a copy of example 10: the main line and the « Exporter : » / « Importer : » lines (the word in every label); the popup before
+Construire (personal memories left out by default, dangerous nodes kept in the author's own `.cof` as the build option says, secrets
+locked with the reason, « Le fichier contiendra : » following the boxes; the built file has what was ticked), before the character and
+preset exports, SOUL.md, the PNG card (a portrait flagged nudity left out by default — a neutral background —, kept when ticked, blocked
+on a minor preset) and « ▶ Ouvrir dans le player »; the hard rules refusing SOUL.md and the card (a real person without consent,
+`likeness-image` missing for the card, a licensed character whose licence forbids modification); six languages; 390 px.
 
 ## `.charx` import (COF 1.2.3)
 
