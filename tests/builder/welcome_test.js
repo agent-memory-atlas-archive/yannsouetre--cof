@@ -48,6 +48,13 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   const focusIn = p => p.evaluate(() => !!document.activeElement?.closest("#welcome"));
 
   const step = p => p.evaluate(() => document.querySelector("#welcome.on .wstep")?.dataset.wstep || "");
+  /* T4 (owner, 13 Nov. 19:12): no empty bordered bar at the top after the welcome screen — a `hidden` element is never shown (#importOrigin) */
+  const emptyTop = q => q.evaluate(() => { const io = document.getElementById("importOrigin"); const bad = [];
+    for (const el of document.querySelectorAll("body *")) { const r = el.getBoundingClientRect(); if (!r.height || !r.width || r.top > 260 || el.closest("#welcome,#dlg")) continue;
+      const cs = getComputedStyle(el); if (cs.visibility === "hidden" || !["DIV", "SECTION", "P", "ASIDE"].includes(el.tagName)) continue;
+      const bw = ["Top", "Right", "Bottom", "Left"].some(k => parseFloat(cs["border" + k + "Width"]) > 0 && cs["border" + k + "Style"] !== "none");
+      if (bw && !el.textContent.trim() && !el.querySelector("img,input,select,textarea,button,svg,canvas,video")) bad.push((el.id ? "#" + el.id : el.tagName.toLowerCase()) + "." + el.className); }
+    return { io: io.hidden ? io.getBoundingClientRect().height : -1, bad }; });
   const toCreate = async p => { await p.click("#welcome [data-wtype=character]"); await p.waitForSelector("#welcome .wstep[data-wstep=create]"); };
 
   /* 1. at opening: a screen, keyboard */
@@ -90,6 +97,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   await p.keyboard.press("Escape");
   check(!(await on(p)) && await p.evaluate(() => MODE === "easy" && document.activeElement?.id === "e_name" && localStorage.getItem("cof-mode") === null && !document.querySelector("header").inert), "Escape on step 1: the form, Manuel in the preselected mode (Mode simple when none is stored), focus on the name");
   check(await p.evaluate(() => !document.getElementById("btnOpen") && !!document.getElementById("fileOpen")), "no « Ouvrir un .cof » button in the builder's header any more");
+  { const t4 = await emptyTop(p); check(t4.io === 0 && !t4.bad.length, "Mode simple after the welcome screen: #importOrigin hidden has zero height, no empty bordered box at the top " + JSON.stringify(t4)); }
   await p.click("#btnWelcome"); check(await on(p) && await step(p) === "start", "🏠 on an empty builder: the welcome screen at once");
   await toCreate(p);
   { const gap = await p.evaluate(() => { const l = document.getElementById("wcModeL"), g = l && l.nextElementSibling; return l && g ? Math.round(g.getBoundingClientRect().top - l.getBoundingClientRect().bottom) : -1; });
@@ -97,6 +105,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   await p.click("#welcome [data-wmode=advanced]"); await p.click("[data-wstart]"); await p.waitForTimeout(200);
   check(!(await on(p)) && await p.evaluate(() => MODE === "advanced" && localStorage.getItem("cof-mode") === "advanced"), "Manuel + Mode avancé + « Commencer »: the builder in Mode avancé, remembered");
   check(await p.evaluate(() => document.getElementById("btnMode").textContent) === "Mode simple", "header button reads « Mode simple » in advanced mode");
+  { const t4 = await emptyTop(p); check(t4.io === 0 && !t4.bad.length, "Mode avancé after the welcome screen: #importOrigin hidden has zero height, no empty bordered box at the top " + JSON.stringify(t4)); }
   /* header: order and stability */
   const order = await p.evaluate(() => [...document.querySelector("header").querySelectorAll("button,select")].filter(e => e.offsetParent !== null).map(e => e.id));
   check(order.join(",") === "btnGuide,btnMode,btnWelcome,langSel,btnTheme,btnAiSet", "header: Guide (left of the group), mode first of the right-hand group, 🏠, language, light / dark, ⚙ Paramétrage (" + order.join(",") + ")");

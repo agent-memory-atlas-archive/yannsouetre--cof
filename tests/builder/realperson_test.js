@@ -129,6 +129,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const b64 = fs.readFileSync(card).toString("base64");                    // the path a dropped or opened card takes (routeFiles → importCardFile)
   await page.evaluate(async b64 => { const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], "lou.json", { type: "application/json" }); await importCardFile(f); }, b64);
   await page.waitForSelector("#importOrigin:not([hidden])", { timeout: 15000 });
+  check(await page.evaluate(() => { const b = document.getElementById("importOrigin"); return b.getBoundingClientRect().height > 20 && getComputedStyle(b).display === "flex" && /C'est ma création originale/.test(b.textContent); }), "T4: the origin bar, no longer hidden, is displayed with its content (the global [hidden] rule does not hide it)");
   let bar = await page.evaluate(() => ({ checked: document.querySelector("#io_orig").checked, label: document.querySelector("#importOrigin label").textContent, why: document.querySelector("#io_why").textContent, ip: S.identities[S._originFor].ip }));
   check(!bar.checked && /C'est ma création originale/.test(bar.label) && /origine inconnue/.test(bar.why) && bar.ip === "franchise", "card import: the box is shown, unticked, origin unknown " + JSON.stringify(bar));
   const langBar = await page.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); return document.querySelector("#importOrigin label").textContent.trim(); }));
