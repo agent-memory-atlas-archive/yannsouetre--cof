@@ -86,6 +86,23 @@ async function say(p, text) {
     await p.click("#cfNo"); await p.context().close();
   }
 
+  // ---- UX-25 / UX-30: the assisted proposal's actions stay on screen; {{char}} / {{user}} read as words, kept in the draft
+  for (const [lang, vp, word] of [["ja", { width: 390, height: 844 }, "キャラクター"], ["fr", { width: 1440, height: 900 }, "le personnage"]]) {
+    const p = await page("/builder/", lang, vp);
+    const D = rj(path.join(ROOT, "tools/shared/drafts/ines-marchand.json"));
+    await p.evaluate(d => { COFAI.mock.respond = o => { const st = (((o.messages[0] || {}).content || "").match(/STEP: (\w+)/) || [])[1]; if (!st) return null; const r = COFDRAFT.part(d, st); if (st === "card") { r.card = r.card || {}; r.card.personality = "{{char}} aime {{user}}. " + (r.card.personality || ""); } return r; }; }, D);
+    await p.click('[data-wcreate="assisted"]'); await p.waitForTimeout(300); await p.fill("#welcome textarea", "Ines"); await p.click("[data-astart]");
+    await p.waitForSelector("[data-aaccept]", { timeout: 15000 }); await p.click("[data-aaccept]"); await p.waitForTimeout(300); await p.waitForSelector("[data-aaccept]", { timeout: 15000 });
+    const r = await p.evaluate(() => { const b = document.querySelector("[data-aaccept]").getBoundingClientRect(); return { inView: b.top >= 0 && b.bottom <= innerHeight, txt: [...document.querySelectorAll("#welcome textarea")].map(x => x.value).join(" ") }; });
+    check(r.inView, `UX-25 (${lang}, ${vp.width} px): Accepter / Régénérer / Modifier visible without scrolling`);
+    check(!/\{\{(char|user)\}\}/.test(r.txt) && r.txt.includes(word), `UX-30 (${lang}): the proposal shows « ${word} », not {{char}}`);
+    await p.click("[data-aedit]"); await p.waitForTimeout(200);
+    check((await p.evaluate(() => [...document.querySelectorAll("#welcome textarea")].map(x => x.value).join(" "))).includes("{{char}}"), `UX-30 (${lang}): editing shows the macros as stored, with a line explaining them`);
+    await p.click("[data-aaccept]"); await p.waitForTimeout(400);
+    check(await p.evaluate(() => /^\{\{char\}\} aime \{\{user\}\}/.test(AS.draft.card.personality)), `UX-30 (${lang}): the draft keeps {{char}} / {{user}}`);
+    await p.context().close();
+  }
+
   //@@more@@
 
   check(errors.length === 0, "no page error " + errors.slice(0, 5).join(" | "));
