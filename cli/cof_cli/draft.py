@@ -855,7 +855,7 @@ def to_cof(d: dict, *, now: str, id: str, voice: dict | None = None, generator: 
     rec["fictional"] = I["fictional"]
     rec["morphology"] = dict({"class": I["morphology"]["class"]}, **({"species": I["morphology"]["species"]} if I["morphology"].get("species") else {}))
     if I.get("gender") and I["gender"] != "unspecified":
-        rec["gender"] = I["gender"]
+        rec["gender"] = "non-binary" if I["gender"] == "nonbinary" else I["gender"]   # the draft says « nonbinary », the 1.1 identity schema « non-binary »
     rec["language"] = lang
     preset = {"label": d["preset"]["label"], "identity": "id1", "slots": slots, "style": style}
     if age:

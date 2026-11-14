@@ -642,7 +642,7 @@
     for (const k of ["given_name", "family_name", "nickname"]) if (I[k]) idRec[k] = I[k];
     if (I.summary) idRec.summary = I.summary;
     idRec.fictional = I.fictional; idRec.morphology = Object.assign({ class: I.morphology.class }, I.morphology.species ? { species: I.morphology.species } : {});
-    if (I.gender && I.gender !== "unspecified") idRec.gender = I.gender;
+    if (I.gender && I.gender !== "unspecified") idRec.gender = I.gender === "nonbinary" ? "non-binary" : I.gender;   /* the draft says « nonbinary », the 1.1 identity schema « non-binary » */
     idRec.language = lang;
     const preset = { label: d.preset.label, identity: "id1", slots, style };
     if (age) preset.age_override = age;
@@ -950,7 +950,7 @@
       const I = { name: nmx.full, given_name: nmx.given, family_name: nmx.family || undefined, fictional: true, morphology: { class: "human", species: "human" }, gender: g,
         ip: { original: true, franchise: null, based_on: null }, summary: T.sum, tags: ["demo"], real_person_named: null };
       const am = rnd ? null : (text.match(AGE_RE) || []);
-      if (rnd && /^an adult/.test(rnd[2])) I.age = "adult";
+      if (rnd && /^an adult/.test(rnd[2])) { I.age = "adult"; I.apparent_age = between(24, 45); }
       else if (rnd && /^[0-9]+/.test(rnd[2])) { I.age = { value: parseInt(rnd[2], 10), basis: "canonical" }; I.apparent_age = parseInt(rnd[2], 10); }
       else if (am && am[1]) { I.age = { value: parseInt(am[1], 10), basis: "canonical" }; I.apparent_age = parseInt(am[1], 10); }
       else { const a = between(24, 58); I.age = { value: a, basis: "canonical" }; I.apparent_age = a; }

@@ -1810,7 +1810,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = COFAGE;
     for (const k of ["given_name", "family_name", "nickname"]) if (I[k]) idRec[k] = I[k];
     if (I.summary) idRec.summary = I.summary;
     idRec.fictional = I.fictional; idRec.morphology = Object.assign({ class: I.morphology.class }, I.morphology.species ? { species: I.morphology.species } : {});
-    if (I.gender && I.gender !== "unspecified") idRec.gender = I.gender;
+    if (I.gender && I.gender !== "unspecified") idRec.gender = I.gender === "nonbinary" ? "non-binary" : I.gender;   /* the draft says « nonbinary », the 1.1 identity schema « non-binary » */
     idRec.language = lang;
     const preset = { label: d.preset.label, identity: "id1", slots, style };
     if (age) preset.age_override = age;
@@ -2118,7 +2118,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = COFAGE;
       const I = { name: nmx.full, given_name: nmx.given, family_name: nmx.family || undefined, fictional: true, morphology: { class: "human", species: "human" }, gender: g,
         ip: { original: true, franchise: null, based_on: null }, summary: T.sum, tags: ["demo"], real_person_named: null };
       const am = rnd ? null : (text.match(AGE_RE) || []);
-      if (rnd && /^an adult/.test(rnd[2])) I.age = "adult";
+      if (rnd && /^an adult/.test(rnd[2])) { I.age = "adult"; I.apparent_age = between(24, 45); }
       else if (rnd && /^[0-9]+/.test(rnd[2])) { I.age = { value: parseInt(rnd[2], 10), basis: "canonical" }; I.apparent_age = parseInt(rnd[2], 10); }
       else if (am && am[1]) { I.age = { value: parseInt(am[1], 10), basis: "canonical" }; I.apparent_age = parseInt(am[1], 10); }
       else { const a = between(24, 58); I.age = { value: a, basis: "canonical" }; I.apparent_age = a; }
@@ -6612,6 +6612,9 @@ async function asRandomNoAi(){const o=document.getElementById("welcome");if(o)as
   AS.draft={};AS.notes=[];AS.prog={};AS.plan=null;AS.stageNotes=[];AS.gen=null;AS.err="";AS.busy=true;asRender();
   try{const c=asRandomCtx();if(typeof c.age==="number"&&c.age<18)AS.choices.audience="minor";else if(AS.choices.audience==="minor")AS.choices.audience="";
     const d=COFDRAFT.randomDraft(Object.assign({},c,{lang:LANG}),typeof PSYP_PROFILES==="object"?PSYP_PROFILES:null);const w=d.random;delete d.random;AS.draft=d;AS.rndInfo=w;
+    /* the images' apparent age (else the Checks refuse the kit portrait): a stated adult age, or — « adulte, sans âge précis » — the age the kit
+       figure is drawn at (kit/index.json age_apparent; the kit has adult figures only). Under 18: no kit portrait at all. */
+    {const I=d.identity;if(typeof c.age==="number"&&c.age>=18)I.apparent_age=c.age;else if(I.age==="adult"){const pk=COFDRAFT.kitPick(COFDRAFT.normalize(d,{lang:LANG}).draft,COF_KIT,"");if(pk&&pk.entry&&typeof pk.entry.age==="number"&&pk.entry.age>=18)I.apparent_age=pk.entry.age}}
     AS.extraNotes=[{code:"rnd",msg:t("Tirage n° {s} : {a} ; profil de psyché de l'archétype (Ennéagramme {e}, Myers-Briggs {m}, tables de cof-cli).").replace("{s}",w.seed).replace("{a}",COFDRAFT.archName(w.archetype,LANG)).replace("{e}",w.enneagram).replace("{m}",w.mbti.toUpperCase())},
       {code:"nomem",warn:true,msg:t("Aucun souvenir : ajoutez des souvenirs, ou relancez avec l'IA.")}];
     if(!["fr","en"].includes(LANG))AS.extraNotes.push({code:"lang",msg:t("Les textes du profil de psyché n'existent qu'en anglais et en français : ils sont en anglais, à traduire.")});

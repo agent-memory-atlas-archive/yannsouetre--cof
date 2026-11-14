@@ -61,13 +61,23 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(s2.names.includes("Inès Marchand") && a.names.every(n => s2.names.includes(n)) && s2.ids.length === a.ids.length + 1 && s2.def === a.def && s2.dp === a.dp && s2.loaded === a.loaded, "Ajouter: Inès is a new identity of the file; Clara, the default identity and preset stay (" + JSON.stringify(s2.names) + ")");
   check(s2.presets > a.presets && s2.mem > a.mem && s2.psy > a.psy && dialogs.length === 0, "her presets, memories and psyche nodes added beside Clara's (" + [a.presets, s2.presets, a.mem, s2.mem, a.psy, s2.psy].join("/") + ")");
   check(await p.evaluate(() => MODE === "advanced" && S._step === "identity" && !welcomeIsOn()), "back on the Identity step, advanced mode");
+  /* Aléatoire sans IA (COF 1.2.3, C6): the same four choices; the starter sheet added as one more identity, no key needed */
+  const sB = JSON.parse(await state());
+  await p.click("#btnAddIdentity"); await p.click("#dlg [data-whow=random]"); await p.waitForSelector("#welcome.on [data-arnd=seed]");
+  await p.fill("#welcome [data-arnd=seed]", "777"); await p.click("#welcome [data-astart]");
+  await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
+  const rn = await p.evaluate(() => ({ btn: document.querySelector("#welcome [data-afinish]").textContent, name: AS.draft.identity.name }));
+  check(rn.btn === "Ajouter au fichier" && JSON.stringify(JSON.parse(await state())) === JSON.stringify(sB), "Aléatoire sans IA from « + Ajouter un personnage »: « Ajouter au fichier », the open file untouched until then (" + rn.name + ")");
+  await p.click("#welcome [data-afinish]"); await p.waitForTimeout(800);
+  const s3 = JSON.parse(await state());
+  check(s3.ids.length === sB.ids.length + 1 && s3.names.includes(rn.name) && sB.names.every(n => s3.names.includes(n)) && s3.def === sB.def && s3.psy === sB.psy + 8 && s3.mem === sB.mem, "the drawn sheet is a third identity (8 psyche nodes of its archetype, no memory); the others stay (" + JSON.stringify(s3.names) + ")");
   /* the file builds and validates */
   await p.evaluate(() => { window.__dl.length = 0; go("build"); }); await p.click("#btnBuild"); await p.waitForSelector("#dlg.on .dbtns .primary", { timeout: 15000 }); await p.click("#dlg.on .dbtns .primary");
   await p.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 60000 }).catch(() => {});
   const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); if (!b) return ""; const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
   const out = path.join(WORK, "two.cof"); if (b64) fs.writeFileSync(out, Buffer.from(b64, "base64"));
   const v = b64 ? py(["-m", "cof_cli.cli", "validate", out]) : { stdout: "no file" };
-  check(/^OK/m.test(v.stdout), "the file with two characters builds and passes cof validate " + ((v.stdout || "").match(/ERROR.*$/m) || [""])[0]);
+  check(/^OK/m.test(v.stdout), "the file with three characters builds and passes cof validate " + ((v.stdout || "").match(/ERROR.*$/m) || [""])[0]);
   /* six languages: the chooser */
   for (const [l, h] of [["en", "Add a character"], ["de", "Eine Figur hinzufügen"], ["es", "Añadir un personaje"], ["zh", "添加角色"], ["ja", "キャラクターを追加"]]) {
     await p.evaluate(x => { setLang(x); go("identity"); }, l); await p.click("#btnAddIdentity"); await p.waitForSelector("#dlg.on .wpick");
