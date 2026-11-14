@@ -6570,9 +6570,9 @@ function asCardBoxHtml(){const c=AS.card;
    of the generated drafts: tags.manual, the Checks line « à relire »), no new field in the file. The same checks as the import: minor
    signals (COFAGE; an age the card states), « C'est ma création originale » (unticked: origin unknown, tags.ip.original false), a real
    person the card declares, a licensed character — refused when the card's own COF rights forbid modifying it (hard rule 3). */
-async function asCardRead(f){const n=f.name.toLowerCase();let card=null;
-  if(/\.charx$/.test(n)){const R=await readCharx(f);card=R.card}
-  else{const u8=new Uint8Array(await f.arrayBuffer());if(u8[0]===0x89&&u8[1]===0x50)card=readCardFromPng(u8);else{try{card=JSON.parse(dec.decode(u8))}catch(e){card=null}}}
+async function asCardRead(f){const n=f.name.toLowerCase();let card=null,image=null;
+  if(/\.charx$/.test(n)){const R=await readCharx(f);card=R.card;if(R.icon)image={bytes:R.icon.bytes,mime:R.icon.mime,ext:R.icon.ext,label:"Visage (icône de la carte .charx)"}}
+  else{const u8=new Uint8Array(await f.arrayBuffer());if(u8[0]===0x89&&u8[1]===0x50){card=readCardFromPng(u8);if(card)image={bytes:u8,mime:"image/png",ext:"png",label:"Visage (vignette de la carte)"}}else{try{card=JSON.parse(dec.decode(u8))}catch(e){card=null}}}
   if(!card||typeof card!=="object"||Array.isArray(card))throw new Error(t("Aucune fiche de personnage reconnue dans ce fichier (PNG avec carte, JSON ou CHARX)."));
   if(!card.spec&&!card.data)card={spec:"chara_card_v2",spec_version:"2.0",data:card};const d=card.data&&typeof card.data==="object"&&!Array.isArray(card.data)?card.data:card;
   for(const [k,v] of [["char_name","name"],["char_persona","description"],["char_greeting","first_mes"],["world_scenario","scenario"],["example_dialogue","mes_example"]])if(typeof d[k]==="string"&&d[k].trim()&&!(typeof d[v]==="string"&&d[v].trim()))d[v]=d[k];   /* a CAI Tools card (as the import reads it) */
@@ -6583,7 +6583,7 @@ async function asCardRead(f){const n=f.name.toLowerCase();let card=null;
   const age=typeof cx.age==="number"?cx.age:cx.age&&typeof cx.age.value==="number"?cx.age.value:null;
   const ip=rg.ip&&typeof rg.ip==="object"&&rg.ip.original===false?{franchise:typeof rg.ip.franchise==="string"?rg.ip.franchise:null,based_on:typeof rg.ip.based_on==="string"?rg.ip.based_on:null}:null;
   const mod=rg.permissions&&typeof rg.permissions==="object"?rg.permissions.modification:null;
-  return {file:f.name,fields,texts:COFAGE.cardTexts(card),signals:COFAGE.textsSignals(COFAGE.cardTexts(card)),age,real:rg.fictional===false,ip,refused:!!ip&&!["allowModification","allowModificationRedistribution"].includes(mod)}}
+  return {file:f.name,image,fields,texts:COFAGE.cardTexts(card),signals:COFAGE.textsSignals(COFAGE.cardTexts(card)),age,real:rg.fictional===false,ip,refused:!!ip&&!["allowModification","allowModificationRedistribution"].includes(mod)}}
 function asCardAgeCtx(){const n=typeof AS.authorAge==="number"?AS.authorAge:asSrcAgeNum();return {age:n,adult:n===null&&AS.choices.audience==="adult"}}
 function asCardMinor(){const c=AS.card;return !!c&&typeof c.age==="number"&&c.age<18}   /* K1bis: only the structured age; a text signal is asked about */
 function asCardChecksHtml(){const c=AS.card;const L=[];const work=c.ip?(c.ip.franchise||c.ip.based_on||c.fields.name):"";
@@ -6898,7 +6898,8 @@ async function asMedia(d){const media={};const notes=[];const s=COFAI.settings.l
     notes.push({msg:t("Images générées par le modèle : vérifiez-les (ressemblance, âge apparent, détails) avant tout partage.")})}
   else{if(AS.images&&real)notes.push({hard:true,msg:t("Personne réelle : aucune image générée à sa ressemblance sans consentement — portrait d'attente du kit à la place.")});
     else if(AS.images&&!p.supportsImages)notes.push({msg:t("Ce fournisseur ne fait pas d'images : portrait d'attente du kit à la place.")});
-    if(!pick.minor&&AS.mode==="source"&&AS.src==="card"&&COFDRAFT.ruleAge(d)===null&&HUMAN_FORM.has(I.morphology&&I.morphology.class||"human")){pick.face=null;pick.body=null;notes.push({hard:true,msg:t("Âge inconnu : aucun portrait d'attente (une figure montrée demande un âge). Indiquez l'âge dans le builder, puis ajoutez une image.")})}
+    if(AS.mode==="source"&&AS.src==="card"&&AS.card&&AS.card.image){pick.face=null;pick.body=null}   /* R4: the card's picture is the portrait (added below, as the import does) */
+    else if(!pick.minor&&AS.mode==="source"&&AS.src==="card"&&COFDRAFT.ruleAge(d)===null&&HUMAN_FORM.has(I.morphology&&I.morphology.class||"human")){pick.face=null;pick.body=null;notes.push({hard:true,msg:t("Âge inconnu : aucun portrait d'attente (une figure montrée demande un âge). Indiquez l'âge dans le builder, puis ajoutez une image.")})}
     if(pick.minor)notes.push({hard:true,msg:t("Personnage mineur : le kit n'a que des figures adultes, aucun portrait d'attente — ajoutez votre propre image (âge déclaré).")});}
   /* a kit portrait without a WebP render (palettes other than slate) is rasterised here, as gen_kit.py renders the kit's WebP files
      (512 px long side, quality 0.82): every file the builder writes carries a raster image, so the PNG and CHARX exports and both
@@ -6934,6 +6935,10 @@ async function asApply(withMedia){const src=Object.assign({},AS.draft,{generated
   if(AS.add){AS.addPayload={manifest:JSON.parse(JSON.stringify(manifest)),fm};AS.loaded=true;return d}   /* adding to the open file: kept aside, merged at the end (asFinish) — the open character is never touched */
   resetState();await loadManifest(JSON.parse(JSON.stringify(manifest)),fm,{});S.loadedManifest=null;S._origBytes=new Map();   /* a new character, not an opened file: written as the builder writes it */
   if(creator0&&$("#r_creator"))$("#r_creator").value=creator0;
+  if(withMedia&&cardSrc&&AS.card.image){const im=AS.card.image;const fv=addVariant("appearance",{kind:"face",label:im.label});const av=variants("appearance")[fv];   /* R4: the import's own path (importInto / importCharx) */
+    await onFiles("appearance",fv,av,"image",[new File([im.bytes],"head.front."+im.ext,{type:im.mime})]);
+    const ag=d.identity.age;if(ag&&ag.adult){av.age=18;av.age_basis="declared";av._ageless=true}else if(typeof d.identity.apparent_age==="number"){av.age=d.identity.apparent_age;av.age_basis="apparent"}else if(ag&&typeof ag.value==="number"){av.age=ag.value;av.age_basis="declared"}
+    for(const pid of Object.keys(S.presets)){const sl=S.presets[pid].slots||(S.presets[pid].slots={});sl.appearance=[...new Set([fv].concat(sl.appearance||[]))]}}
   S._draftReview={srcMinorAge:asSourceMinorAge(),noai,card:cardSrc?{name:AS.card.fields.name,file:AS.card.file,np:(d.psyche||[]).length,nm:(d.memories||[]).length}:null,mode:AS.mode,model:AS.gen?(AS.gen.provider+" / "+AS.gen.model):"",notes:AS.notes.slice(),audience:AS.choices.audience||"",apparent:typeof d.identity.apparent_age==="number"?d.identity.apparent_age:null};AS.loaded=true;
   if(d.identity.fictional===false){$("#c_real").value="no";const ci=$("#c_identity");if(ci)ci.value=S.defaultIdentity}
   runChecks();return d}

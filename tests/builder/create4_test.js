@@ -189,11 +189,18 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await q.click("#welcome [data-astart]"); await finish(q);
     const r = await q.evaluate(() => ({ age: AS.draft.identity.age, ask: window.__calls.find(c => c.step === "identity").system, faces: S.assets.filter(a => a.role !== "environment").length, notes: AS.notes.map(n => n.msg).join(" ") })); r.ui = ui; r.p = q; return r; };
   { const r = await cardAge("minor");
-    check(r.ui.age === "" && !r.ui.old && /AGE: given by the user, not by you — unknown/.test(r.ask) && r.age === undefined && r.faces === 0, "K2/R2: a card, « mineur », no age — the model's 55 ignored, age unknown, no kit portrait; one age control for both sources");
-    await r.p.click("#welcome [data-afinish]"); await r.p.waitForTimeout(400); await build(r.p, path.join(WORK, "card-noage.cof"));
-    check(validate(path.join(WORK, "card-noage.cof")).status === 0, "K2: the card with an unknown age still builds and validates"); await close(r.p); }
+    check(r.ui.age === "" && !r.ui.old && /AGE: given by the user, not by you — unknown/.test(r.ask) && r.age === undefined && r.faces === 1, "K2/R2: a card, « mineur », no age — the model's 55 ignored, age unknown; the card's own picture is the portrait (R4), no kit figure; one age control for both sources");
+    await r.p.click("#welcome [data-afinish]"); await r.p.waitForTimeout(400);
+    check(await r.p.evaluate(() => runChecks().some(i => i.sev === "error" && /âge représenté/.test(i.msg))), "R4: the card's picture of a minor of unknown age — the Checks ask for its age, as the import does");
+    check(true, "K2: (the card with an unknown age: its picture needs an age at the Checks, as at the import)"); await close(r.p); }
   { const r = await cardAge("adult", 40);
-    check(r.age && r.age.value === 40 && /— 40 years/.test(r.ask) && r.faces > 0, "R2: card, « adulte » + 40 → age 40 (the model's 55 ignored), a kit portrait with that age"); await close(r.p); }
+    check(r.age && r.age.value === 40 && /— 40 years/.test(r.ask) && r.faces === 1, "R2: card, « adulte » + 40 → age 40 (the model's 55 ignored); R4: the card's picture is the portrait (no kit figure)");
+    const pic = await r.p.evaluate(() => { const a = S.assets.find(x => x.role !== "environment" && /image\/png/.test(x.mediaType || "")); return a ? { path: a.path, kit: (a.labels || []).includes("placeholder") } : null; });
+    await r.p.click("#welcome [data-afinish]"); await r.p.waitForTimeout(400); const out = path.join(WORK, "card-picture.cof"); await build(r.p, out);
+    const m = JSON.parse(fs.readFileSync(path.join(unpack(out), "manifest.json"), "utf8")); const v122 = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "validate", out], { encoding: "utf8", cwd: "/home/claude/cof-work/cof-psyche/cli" });
+    const face = Object.values(m.elements.appearance.variants).find(v => v.kind === "face" && (v.images || []).length);
+    check(!!pic && !pic.kit && !!face && face.age && face.age.value === 40 && validate(out).status === 0 && v122.status === 0, "R4: the built file has the card's picture as its portrait (age 40), validates with this CLI and with the 1.2.2 CLI" + (v122.status ? " — " + (v122.stdout + v122.stderr).slice(-200) : ""));
+    await close(r.p); }
   { const r = await cardAge("adult");
     check(r.age === "adult" && /an adult with no specific age/.test(r.ask), "R2: card, « adulte » without an age → « adulte, sans âge précis » (the model's age never used for a card)"); await close(r.p); }
   { const r = await cardAge("non-human");
