@@ -168,6 +168,52 @@ const py = args => spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cl
     const n = D.normalize({ language: "ja", identity: { name: "葵", fictional: true, morphology: { class: "human" }, age: 30, tags: ["魔法", "alps", "工房"] }, card: { description: "x", first_mes: "y", tags: ["魔法"] } }, { lang: "ja" });
     const nt = n.notes.find(x => x.code === "tagsDropped");
     check(JSON.stringify(n.draft.identity.tags) === '["alps"]' && nt && /^2 件のタグを保持しませんでした（« 魔法 », « 工房 »）/.test(nt.msg), "ED-09: CJK tags dropped with a note, never silently (" + (nt && nt.msg.slice(0, 40)) + ")"); }
+  { /* COF 1.2.3, creation types: levels, the demo provider (mockRespond), the random draw, the no-AI sheet */
+    const L = D.LEVELS;
+    check(L.sketch.psyche.join() === "6,8" && L.standard.memories.join() === "15,20" && L.rich.periods.join() === "5,6" && L.rich.staged && !L.dense && L.rich.memories[1] <= D.CAP.memories && L.rich.psyche[1] <= D.CAP.psyche, "levels: Esquisse / Standard / Riche of the frozen scope, within the draft caps; no Dense");
+    const tgt = D.prompt("psyche", { description: "x", level: "standard" }).messages[0].content, ceil = D.prompt("psyche", { card: { name: "Lou", description: "a" }, level: "standard" }).messages[0].content;
+    check(/12 to 16 nodes/.test(tgt) && /LEVEL: standard \(target\)/.test(tgt) && /AT MOST 16 nodes/.test(ceil) && /Do NOT invent to reach a number/.test(ceil) && /THE SOURCE CARD/.test(ceil), "prompts: a level is a target for a description, a ceiling (never invent to reach a number) for a card");
+    check(/6 to 10 nodes/.test(D.prompt("psyche", { description: "x" }).messages[0].content), "prompts: without a level (Assisté), unchanged");
+    const ask = (step, ctx) => D.mockRespond(D.prompt(step, ctx));
+    const m1 = JSON.stringify(ask("identity", { description: "Une restauratrice de 34 ans", level: "standard" })), m2 = JSON.stringify(ask("identity", { description: "Une restauratrice de 34 ans", level: "standard" }));
+    check(m1 === m2 && JSON.parse(m1).identity.age.value === 34, "mock: deterministic for the same text (a fresh boundary each time), the stated age kept");
+    check(ask("identity", { description: "Une lycéenne de 15 ans" }).identity.age.value === 15, "mock: a description stating a minor's age gives a minor (15)");
+    const steps = ["identity", "card", "psyche", "memories", "preset", "looks"].map(st => D.merge({}, st, ask(st, { description: "x", level: "sketch" })).ok);
+    check(steps.every(Boolean), "mock: every step answered with its part (" + steps.join() + ")");
+    for (const lv of ["sketch", "standard", "rich"]) { const ps = ask("psyche", { description: "x", level: lv }).psyche.length, ms = ask("memories", { description: "x", level: lv }).memories.length;
+      check(ps >= L[lv].psyche[0] && ps <= L[lv].psyche[1] && ms >= L[lv].memories[0] && ms <= L[lv].memories[1], `mock: ${lv} — ${ps} nodes, ${ms} memories, within the level`); }
+    const cp = ask("psyche", { card: { name: "Lou" }, level: "rich" }).psyche.length; check(cp < L.rich.psyche[0], "mock: from a card (ceiling) fewer than the level, never topped up (" + cp + ")");
+    const per = ask("memories", { description: "x", level: "rich", stage: { kind: "periods" } }).memories; check(per.length >= 5 && per.length <= 6 && per.every(m => m.kind === "period"), "mock: the staged « Riche » first answers the life periods only (" + per.length + ")");
+    const mo = ask("memories", { description: "x", level: "rich", stage: { kind: "period", period: { id: "ep2", label: "École" }, count: [7, 9] } }); const ad = D.addPeriodMoments({ memories: per }, { id: "ep2" }, mo);
+    check(mo.memories.length >= 7 && mo.memories.length <= 9 && ad.ok && ad.added === mo.memories.length && ad.draft.memories.slice(per.length).every(m => m.kind === "moment" && m.links.some(l => l.to === "memories/ep2" && l.type === "part-of")), "mock + addPeriodMoments: one period's moments, linked part-of, added after the periods");
+    const rp = D.prompt("identity", { random: { gender: "female", adult: true, archetype: "sage", seed: "42" }, choices: { language: "fr" } });
+    check(/RANDOM DRAW .*gender: female; age: an adult with no specific age.*archetype: sage .*seed: 42/.test(rp.messages[0].content) && /ORIGINAL: invent an ORIGINAL character/.test(rp.system) && !/THE USER'S DESCRIPTION/.test(rp.messages[0].content), "prompts: a random draw passes its options as constraints, asks for an original character");
+    const ri = D.mockRespond(rp).identity; check(ri.gender === "female" && ri.age === "adult" && ri.fictional === true && typeof ri.apparent_age === "number", "mock: the random options obeyed (female, adult with no specific age, an apparent age for the images)");
+    /* fitLevel */
+    const big = { psyche: Array.from({ length: 20 }, (_, i) => ({ id: "v" + i, kind: "value", gist: "g" })), memories: [{ id: "ep1", kind: "period", gist: "p" }].concat(Array.from({ length: 30 }, (_, i) => ({ id: "e" + i, kind: "moment", gist: "m", links: [{ to: "memories/ep1", type: "part-of" }] }))) };
+    const f1 = D.fitLevel(big, "standard", { lang: "fr" });
+    check(f1.draft.psyche.length === 16 && f1.draft.memories.length === 20 && f1.draft.memories[0].kind === "period" && f1.notes.filter(n => n.warn).length === 2 && /16 premiers sont gardés/.test(f1.notes[0].msg), "fitLevel: over the upper bound → trimmed (periods kept first), and said (" + f1.notes.map(n => n.code).join() + ")");
+    const f2 = D.fitLevel({ psyche: big.psyche.slice(0, 3), memories: [] }, "standard", { lang: "en" });
+    check(f2.draft.psyche.length === 3 && f2.notes.map(n => n.code).join() === "levelUnderPsyche,levelUnderMemories" && /accepted as it is/.test(f2.notes[0].msg), "fitLevel: under the lower bound → accepted as it is, and said");
+    const f3 = D.fitLevel({ psyche: big.psyche.slice(0, 3), memories: [] }, "rich", { lang: "fr", ceiling: true });
+    check(f3.notes.length === 1 && f3.notes[0].code === "levelCeiling" && !f3.notes[0].warn, "fitLevel: from a card (ceiling), fewer is right — one information line");
+    /* the random draw and the no-AI sheet */
+    const w1 = D.randomDraw({ seed: "123", gender: "", archetype: "", adult: true }), w2 = D.randomDraw({ seed: "123", gender: "", archetype: "", adult: true }), w3 = D.randomDraw({ seed: "124", gender: "", archetype: "", adult: true });
+    check(JSON.stringify(w1) === JSON.stringify(w2) && JSON.stringify(w1) !== JSON.stringify(w3) && D.ARCH.includes(w1.archetype), "randomDraw: same seed + same options = same draw; another seed, another draw");
+    check(D.randomDraw({ seed: "123", archetype: "ruler" }).archetype === "ruler" && D.randomDraw({ seed: "123", gender: "male" }).gender === "male", "randomDraw: a chosen option is kept");
+    const html = fs.readFileSync(path.join(ROOT, "builder/index.html"), "utf8"); const PROF = JSON.parse(html.match(/\/\*profiles:begin\*\/(.*?)\/\*profiles:end\*\//)[1]);
+    const rd = D.randomDraft({ seed: "1", adult: true, archetype: "sage", lang: "fr" }, PROF); const info = rd.random; delete rd.random;
+    check(rd.psyche.length === 8 && rd.memories.length === 0 && info.enneagram === "5" && info.mbti === "intp" && rd.identity.age === "adult" && rd.identity.fictional === true && rd.identity.ip.original === true && rd.psyche.every(n => n.gist && /random-draw/.test(n.tags.join())), "randomDraft: 8 psyche nodes from the archetype's profile (Enneagram 5 + INTP for the Sage), no memories, an original fictional ageless adult");
+    rd.identity.apparent_age = 26;
+    const v = D.validate(rd, { lang: "fr" }); check(v.ok, "randomDraft: a valid draft (« adult » is a valid age) " + v.errors.map(e => e.msg).join(" | "));
+    const nb = D.normalize(rd, { lang: "fr" }).draft; const pick = D.kitPick(nb, KIT); const media = {};
+    for (const k of ["face", "body", "environment"]) { const pp = pick[k]; if (!pp) continue; media[k] = { bytes: fs.readFileSync(path.join(ROOT, "kit", pp.path)), mediaType: pp.path.endsWith(".svg") ? "image/svg+xml" : "image/webp", style: pp.cof_style, kit: { id: pp.id, generator: pick.generator, license: pick.license } }; }
+    const { manifest, files } = await D.toCof(nb, { media, voice: pick.voice, now: "2026-11-14T00:00:00Z", id: "01KA0000000000000000000001" });
+    const dir = path.join(WORK, "random-1"); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+    for (const [pp, b] of files) { fs.mkdirSync(path.dirname(path.join(dir, pp)), { recursive: true }); fs.writeFileSync(path.join(dir, pp), b); }
+    let r = py(["pack", dir, "-o", dir + ".cof"]); r = r.status ? r : py(["validate", dir + ".cof"]);
+    check(r.status === 0 && manifest.identities.id1.gender === "non-binary", "randomDraft → toCof → cof validate (seed 1, a non-binary draw written « non-binary »)" + (r.status ? " — " + (r.stdout + r.stderr).slice(-400) : ""));
+  }
   console.log(ok ? "\nALL OK" : "\nSOME CHECKS FAILED");
   cleanup();
   process.exit(ok ? 0 : 1);
