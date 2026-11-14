@@ -1892,8 +1892,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = COFAGE;
     ctx = ctx || {};
     const ch = ctx.choices || {};
     const tag = x => (typeof x === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$/.test(x) ? x : null);
-    const lang = tag(ch.language) || tag(ctx.draft && ctx.draft.language) || "en";
-    const lines = [RULES, "", "LANGUAGE: " + lang + " (" + (LANG_NAME[lang] || lang) + "): every text of the character is written in it."];
+    const lang = tag(ch.language) || tag(ctx.draft && ctx.draft.language) || null;
+    /* review K3 (1.2.3): no language chosen and none decided yet → the language of the user's text (the card's, for a card), its tag
+       answered in `language`; the interface language only when the text is too short to tell */
+    const ui = tag(ctx.uiLanguage) || "en";
+    const lines = [RULES, "", lang ? "LANGUAGE: " + lang + " (" + (LANG_NAME[lang] || lang) + "): every text of the character is written in it."
+      : "LANGUAGE: (not chosen) write every text of the character in the language of the user's " + (ctx.card ? "source card" : "description") + ", and give its code in \"language\" (fr, en, de…); if that text is too short to tell, use " + ui + " (" + (LANG_NAME[ui] || ui) + "). FALLBACK: " + ui];
     if (ch.audience === "minor") lines.push("AUDIENCE: the user says the character is a MINOR (under 18): rule 1 applies to everything.");
     else if (ch.audience === "adult") lines.push("AUDIENCE: the user says the character is an adult (18 or more).");
     else if (ch.audience === "non-human") lines.push("AUDIENCE: the user says the character is not human (creature, robot, agent, animal…).");
@@ -2109,7 +2113,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = COFAGE;
   function mockRespond(o) {
     const u = String((o && o.messages && o.messages[0] && o.messages[0].content) || ""), sys = String((o && o.system) || "");
     const step = (u.match(/^STEP: (\w+)/m) || [])[1]; if (!step || !SHAPES[step]) return null;
-    const lang = ((sys.match(/^LANGUAGE: ([A-Za-z]{2})/m) || [])[1] || "en").toLowerCase(); const T = MT[lang] || MT.en;
+    const lang = ((sys.match(/^LANGUAGE: ([A-Za-z]{2})\b/m) || sys.match(/FALLBACK: ([A-Za-z]{2})\b/) || [])[1] || "en").toLowerCase(); const T = MT[lang] || MT.en;   /* not chosen: the demo answers in the interface language */
     const f = (k, v) => { let s = T[k]; for (const [a, b] of Object.entries(v || {})) s = s.split("{" + a + "}").join(String(b)); return s; };
     const lvm = u.match(/^LEVEL: (\w+) \((target|ceiling)\)/m); const L = lvm && LEVELS[lvm[1]] ? LEVELS[lvm[1]] : null, ceiling = !!(lvm && lvm[2] === "ceiling");
     const text = u.split("\n").filter(l => l.startsWith("│ ")).map(l => l.slice(2)).join("\n");
@@ -6747,7 +6751,7 @@ function asReadEdits(o){const st=COFDRAFT.STEPS[AS.step].id;const P=AS.prop;if(!
   const read=(scope,obj)=>scope.querySelectorAll("[data-af]").forEach(el=>{const p=el.dataset.af,ty=el.dataset.at;let v=ty==="bool"?el.checked:el.value;if(ty==="num")v=el.value===""?undefined:Number(el.value);if(ty==="list")v=el.value.split(",").map(x=>x.trim()).filter(Boolean);setP(obj,p,v)});
   if(st==="psyche"||st==="memories")o.querySelectorAll(".aitem").forEach(d=>{const n=(P[st]||[])[+d.dataset.aiI];if(n)read(d,n)});else read(o.querySelector(".aprop"),P)}
 function asCtx(extra){const auto=AS.mode!=="assisted",card=AS.mode==="source"&&AS.src==="card"&&AS.card;
-  return Object.assign({description:AS.mode==="random"||card?"":AS.desc,choices:AS.mode==="random"?Object.assign({},AS.choices,{language:AS.choices.language||LANG}):AS.choices,draft:AS.draft},auto?{level:AS.level,levelMode:card?"ceiling":"target"}:{},card?{card:AS.card.fields}:{},AS.mode==="random"?{random:asRandomCtx()}:{},extra||{})}
+  return Object.assign({uiLanguage:LANG,description:AS.mode==="random"||card?"":AS.desc,choices:AS.mode==="random"?Object.assign({},AS.choices,{language:AS.choices.language||LANG}):AS.choices,draft:AS.draft},auto?{level:AS.level,levelMode:card?"ceiling":"target"}:{},card?{card:AS.card.fields}:{},AS.mode==="random"?{random:asRandomCtx()}:{},extra||{})}
 function asRandomCtx(){const r=AS.rnd;const n=String(r.age).trim()===""?null:Number(r.age);return {gender:r.gender,age:Number.isFinite(n)?n:null,adult:!!r.adult&&!Number.isFinite(n),archetype:r.archetype,seed:COFDRAFT.seedOf(r.seed)}}
 async function asCall(step,extra){AS.ctrl=new AbortController();const pr=COFDRAFT.prompt(step,asCtx(extra));const r=await COFAI.complete(Object.assign(pr,{signal:AS.ctrl.signal}));
   const m=COFDRAFT.merge(AS.draft,step,r.json);if(!m.ok)throw new COFAI.errors.CofAIError(COFAI.errors.BAD_JSON,"the answer does not hold the expected part ("+step+")");return {m,model:r.model}}

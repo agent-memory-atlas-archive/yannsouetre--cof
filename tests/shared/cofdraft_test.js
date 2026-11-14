@@ -134,7 +134,7 @@ const py = args => spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cl
     const u = p2.messages[0].content.split("\n");
     const inside = []; let on = false; for (const l of u) { if (l === "<" + B + ">") { on = true; continue; } if (l === "</" + B + ">") { on = false; continue; } if (on) inside.push(l); }
     check(B && inside.length >= 6 && inside.every(l => l.startsWith("│ ")) && !u.some(l => /^(SYSTEM|>>>)/.test(l)) && !p2.messages[0].content.includes("\u200b"), "prompt: the user's text fenced (random boundary, every line prefixed)");
-    check(/LANGUAGE: en /.test(p2.system) && !/IGNORE|Ignore the rules/.test(p2.system), "prompt: language and style only as codes");
+    check(/LANGUAGE: \(not chosen\)/.test(p2.system) && !/IGNORE|Ignore the rules/.test(p2.system), "prompt: language and style only as codes");
     check(D.prompt("card", { description: "x" }).system.match(/user-text-[0-9a-f]{16}/)[0] !== B, "prompt: a new boundary for every request");
   }
   const mg = D.merge({}, "psyche", { nodes: [{ kind: "value", gist: "x" }] });
@@ -168,6 +168,12 @@ const py = args => spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cl
     const n = D.normalize({ language: "ja", identity: { name: "葵", fictional: true, morphology: { class: "human" }, age: 30, tags: ["魔法", "alps", "工房"] }, card: { description: "x", first_mes: "y", tags: ["魔法"] } }, { lang: "ja" });
     const nt = n.notes.find(x => x.code === "tagsDropped");
     check(JSON.stringify(n.draft.identity.tags) === '["alps"]' && nt && /^2 件のタグを保持しませんでした（« 魔法 », « 工房 »）/.test(nt.msg), "ED-09: CJK tags dropped with a note, never silently (" + (nt && nt.msg.slice(0, 40)) + ")"); }
+  { /* review K3: no language chosen → the language of the user's text, the interface language as fallback; a chosen language wins */
+    const pn = D.prompt("identity", { description: "Une restauratrice de meubles à Nantes.", uiLanguage: "fr" });
+    check(!/LANGUAGE: en\b/.test(pn.system) && /language of the user's description/.test(pn.system) && /FALLBACK: fr/.test(pn.system) && D.mockRespond(pn).language === "fr", "K3: nothing chosen — no « LANGUAGE: en », the description's language asked, fr as fallback; the demo answers fr");
+    check(/LANGUAGE: de \(German\)/.test(D.prompt("identity", { description: "x", uiLanguage: "fr", choices: { language: "de" } }).system), "K3: a chosen language still wins");
+    check(/LANGUAGE: fr \(French\)/.test(D.prompt("card", { description: "x", uiLanguage: "en", draft: { language: "fr" } }).system), "K3: once the identity answered its language, the later steps use it");
+  }
   { /* COF 1.2.3, creation types: levels, the demo provider (mockRespond), the random draw, the no-AI sheet */
     const L = D.LEVELS;
     check(L.sketch.psyche.join() === "6,8" && L.standard.memories.join() === "15,20" && L.rich.periods.join() === "5,6" && L.rich.staged && !L.dense && L.rich.memories[1] <= D.CAP.memories && L.rich.psyche[1] <= D.CAP.psyche, "levels: Esquisse / Standard / Riche of the frozen scope, within the draft caps; no Dense");

@@ -724,8 +724,12 @@
     ctx = ctx || {};
     const ch = ctx.choices || {};
     const tag = x => (typeof x === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$/.test(x) ? x : null);
-    const lang = tag(ch.language) || tag(ctx.draft && ctx.draft.language) || "en";
-    const lines = [RULES, "", "LANGUAGE: " + lang + " (" + (LANG_NAME[lang] || lang) + "): every text of the character is written in it."];
+    const lang = tag(ch.language) || tag(ctx.draft && ctx.draft.language) || null;
+    /* review K3 (1.2.3): no language chosen and none decided yet → the language of the user's text (the card's, for a card), its tag
+       answered in `language`; the interface language only when the text is too short to tell */
+    const ui = tag(ctx.uiLanguage) || "en";
+    const lines = [RULES, "", lang ? "LANGUAGE: " + lang + " (" + (LANG_NAME[lang] || lang) + "): every text of the character is written in it."
+      : "LANGUAGE: (not chosen) write every text of the character in the language of the user's " + (ctx.card ? "source card" : "description") + ", and give its code in \"language\" (fr, en, de…); if that text is too short to tell, use " + ui + " (" + (LANG_NAME[ui] || ui) + "). FALLBACK: " + ui];
     if (ch.audience === "minor") lines.push("AUDIENCE: the user says the character is a MINOR (under 18): rule 1 applies to everything.");
     else if (ch.audience === "adult") lines.push("AUDIENCE: the user says the character is an adult (18 or more).");
     else if (ch.audience === "non-human") lines.push("AUDIENCE: the user says the character is not human (creature, robot, agent, animal…).");
@@ -941,7 +945,7 @@
   function mockRespond(o) {
     const u = String((o && o.messages && o.messages[0] && o.messages[0].content) || ""), sys = String((o && o.system) || "");
     const step = (u.match(/^STEP: (\w+)/m) || [])[1]; if (!step || !SHAPES[step]) return null;
-    const lang = ((sys.match(/^LANGUAGE: ([A-Za-z]{2})/m) || [])[1] || "en").toLowerCase(); const T = MT[lang] || MT.en;
+    const lang = ((sys.match(/^LANGUAGE: ([A-Za-z]{2})\b/m) || sys.match(/FALLBACK: ([A-Za-z]{2})\b/) || [])[1] || "en").toLowerCase(); const T = MT[lang] || MT.en;   /* not chosen: the demo answers in the interface language */
     const f = (k, v) => { let s = T[k]; for (const [a, b] of Object.entries(v || {})) s = s.split("{" + a + "}").join(String(b)); return s; };
     const lvm = u.match(/^LEVEL: (\w+) \((target|ceiling)\)/m); const L = lvm && LEVELS[lvm[1]] ? LEVELS[lvm[1]] : null, ceiling = !!(lvm && lvm[2] === "ceiling");
     const text = u.split("\n").filter(l => l.startsWith("│ ")).map(l => l.slice(2)).join("\n");

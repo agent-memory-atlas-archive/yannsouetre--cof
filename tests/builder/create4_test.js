@@ -115,6 +115,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await p.click("#welcome [data-astart]"); await finish(p);
   const sd = await p.evaluate(() => ({ psy: AS.draft.psyche.length, mem: AS.draft.memories.length, steps: window.__calls.map(c => c.step).join(), lvl: window.__calls.filter(c => c.step === "psyche")[0].user }));
   check(sd.steps === "identity,card,psyche,memories,preset,looks" && /12 to 16 nodes/.test(sd.lvl) && /LEVEL: standard \(target\)/.test(sd.lvl) && sd.psy >= 12 && sd.psy <= 16 && sd.mem >= 15 && sd.mem <= 20, "Ma description, Standard: the six requests, the level a target in the prompt, " + sd.psy + " nodes / " + sd.mem + " memories");
+  { const lg = await p.evaluate(() => ({ any: window.__calls.some(c => /^LANGUAGE: en\b/m.test(c.system)), first: window.__calls[0].system.match(/^LANGUAGE:.*$/m)[0], later: window.__calls[1].system.match(/^LANGUAGE:.*$/m)[0], lang: AS.draft.language }));
+    check(!lg.any && /not chosen.*FALLBACK: fr/.test(lg.first) && /^LANGUAGE: fr \(French\)/.test(lg.later) && lg.lang === "fr", "K3: French interface, French description, no language chosen — no « LANGUAGE: en », the description's language asked (fr as fallback), the later steps in fr, the demo draft in fr"); }
   await p.click("#welcome [data-afinish]"); await p.waitForTimeout(500);
   await build(p, path.join(WORK, "source-desc.cof"));
   { const v = validate(path.join(WORK, "source-desc.cof")); check(v.status === 0, "« Ma description »: the draft builds and passes cof validate" + (v.status ? " — " + v.stdout.slice(-300) : "")); }
