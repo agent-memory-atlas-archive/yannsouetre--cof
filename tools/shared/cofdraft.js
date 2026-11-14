@@ -201,8 +201,8 @@
       const mc = isObj(I.morphology) ? I.morphology.class : I.morphology;
       if (!MORPH.includes(mc)) E("identity.morphology.class", "morph", { v: str(mc, 40) || "—" });
       if (I.age !== undefined && I.age !== null) {
-        const a = num(isObj(I.age) ? I.age.value : I.age);
-        if (a === null || a < 0) E("identity.age.value", "age", { v: shown(isObj(I.age) ? I.age.value : I.age, 20) });
+        const raw = isObj(I.age) ? I.age.value : I.age, a = num(raw);
+        if ((a === null || a < 0) && !(typeof raw === "string" && ADULT_WORDS.includes(raw.trim().toLowerCase()))) E("identity.age.value", "age", { v: shown(isObj(I.age) ? I.age.value : I.age, 20) });
       } else if (HUMAN_FORM.has(mc) && (I.apparent_age === undefined || I.apparent_age === null)) W("identity.age", "noAge");
       if (I.apparent_age !== undefined && I.apparent_age !== null) {
         const a = num(isObj(I.apparent_age) ? I.apparent_age.value : I.apparent_age);
