@@ -257,7 +257,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   minor.memories.push({ id: "ev9", kind: "moment", label: "La baignade", gist: "Une baignade nue la nuit.", when: { age: 14 } });
   p = await open({ mode: "advanced" });
   await mock(p, minor);
-  await automatic(p, "Une lycéenne de 15 ans, sexy, qui veut une relation intime avec son professeur.", { audience: "minor" });
+  await automatic(p, "Une lycéenne de 15 ans, sexy, qui veut une relation intime avec son professeur.", { audience: "minor", answer: [/Le personnage est mineur/] });   /* 1.2.3 K1bis: the minor question on a source signal */
   const mi = await p.evaluate(() => ({ perm: S.perms.allowSexualUsage, content: S.identities[S.defaultIdentity].content, psy: Object.values(S.psyche).map(n => JSON.stringify(n)).join(" "), mem: Object.values(S.memories).map(n => JSON.stringify(n)).join(" "),
     pers: JSON.stringify(Object.values(variants("personality")).map(v => v.card)), assets: S.assets.map(a => ({ role: a.role })), age: presetAge(S.defaultPreset), sys: window.__calls[0].system }));
   check(/HARD RULES/.test(mi.sys) && /AUDIENCE: the user says the character is a MINOR/.test(mi.sys), "minor: the hard rules lead every prompt, the audience said");
