@@ -473,5 +473,18 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.deepStrictEqual(r.json, { next: "martien" });
   });
 
+  await t("review K5: a cut answer (token limit) is reported — OpenAI-compatible « length », Anthropic « max_tokens », Gemini « MAX_TOKENS »", async () => {
+    use("openai", { key: KEY }); stub(() => ({ body: { choices: [{ message: { content: "{\"a\":1}" }, finish_reason: "length" }], usage: {} } }));
+    let r = await COFAI.complete({ messages: [{ role: "user", content: "x" }], json: true }); assert.strictEqual(r.truncated, true); assert.deepStrictEqual(r.json, { a: 1 });
+    stub(() => ({ body: { choices: [{ message: { content: "ok" }, finish_reason: "stop" }], usage: {} } }));
+    r = await COFAI.complete({ messages: [{ role: "user", content: "x" }] }); assert.ok(!r.truncated);
+    use("anthropic", { key: KEY }); stub(() => ({ body: { content: [{ type: "text", text: "half" }], stop_reason: "max_tokens", usage: {} } }));
+    r = await COFAI.complete({ messages: [{ role: "user", content: "x" }] }); assert.strictEqual(r.truncated, true);
+    use("gemini", { key: KEY }); stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "half" }] }, finishReason: "MAX_TOKENS" }] } }));
+    r = await COFAI.complete({ messages: [{ role: "user", content: "x" }] }); assert.strictEqual(r.truncated, true);
+    stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "{\"psyche\": [{\"id\": 1}, {\"id\": " }] }, finishReason: "MAX_TOKENS" }] } }));
+    await assert.rejects(COFAI.complete({ messages: [{ role: "user", content: "x" }], json: true }), e => e.code === COFAI.errors.BAD_JSON && e.truncated === true && /"psyche"/.test(e.text) && calls.length === 1);   // not retried: it would be cut again
+  });
+
   console.log(`\n${n} cofai tests passed`);
 })().catch(e => { console.error(e); process.exit(1); });

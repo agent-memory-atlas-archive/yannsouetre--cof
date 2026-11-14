@@ -39,7 +39,7 @@ const COFAGE = (() => {
     String.raw`‹(?:i am|i'm|im|she is|he is|she's|he's|they are|they're|you are|you're|ich bin|sie ist|er ist|du bist)\s+(?:only\s+|just\s+|barely\s+|erst\s+|nur\s+)?(#N_EN|#N_DE)` + FOLLOW,
     String.raw`‹(?:age|age\s*\(years\)|alter|edad)\s*[:=]\s*([0-9]{1,3})(?![0-9])`,
     String.raw`‹(?:(?<!y\s)a|ai|as|avoir|ayant|agee?s?\s+de)\s+(#N_FR)\s*ans›`,
-    String.raw`‹(?:fille|garcon|gamine?|adolescente?|enfant|eleve|ado|petite?)\s+de\s+(#N_FR)\s*ans›`,
+    String.raw`‹(?:fille|garcon|gamine?|adolescente?|enfant|eleve|ado|petite?|lyceen(?:ne)?|collegien(?:ne)?|ecolier(?:e)?|jeune\s+fille|jeune\s+garcon)\s+de\s+(#N_FR)\s*ans›`,
     String.raw`‹(#N_DE)[\s-]*jahre?n?[\s-]*alt›`,
     String.raw`‹(#N_DE)[\s-]*jahrig(?:e|er|en|es)?›`,
     String.raw`‹(?:tiene|tengo|tienes|tenia|cumple|cumplio|cumplira)\s+(#N_ES)\s*anos?›`,

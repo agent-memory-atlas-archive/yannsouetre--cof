@@ -40,6 +40,8 @@ Au plus 60 souvenirs, 60 nœuds de psyché et 200 notes. Une note marquée `bloc
 
 Tout le reste est permis, avec un avertissement (contenu adulte d'un personnage adulte, nœuds `dangerous` ou `inappropriate`, secrets). Une contradiction relie exactement deux nœuds par `conflicts` (sinon elle est laissée de côté) ; une `rule` est `core` par défaut.
 
+Quand le public est *mineur* (choisi par l'utilisateur, ou imposé par un signal de minorité de la source) et que le plus bas de `age` / `apparent_age` vaut 18 ou plus, **l'âge adulte écrit par le modèle n'est pas gardé** : les deux sont retirés, l'âge est inconnu, une note de règle dure le dit (`ageAdultDropped`, 1.2.3) — l'auteur indique l'âge lui-même. Dans le builder, **le détecteur de signaux de minorité ne fixe jamais l'âge** (« une femme de 34 ans qui a perdu son père à 8 ans » lit 8) : sur un signal dans une source — la description, ou n'importe quel texte d'une carte — l'auteur répond avant tout envoi : *le personnage est mineur* (public *mineur* ; son âge est celui du modèle s'il est inférieur à 18, sinon inconnu) ou *le personnage est adulte* avec un âge obligatoire de 18 ou plus (sa déclaration : public *adulte*, cet âge, et une ligne visible « âge déclaré par l'auteur malgré un signal de minorité » dans les notes et les Contrôles), ou annuler. L'âge COF structuré d'une carte inférieur à 18 n'est pas une détection : le personnage est mineur (le plus bas l'emporte). L'âge d'une carte vient de la carte ou de l'auteur, jamais du modèle.
+
 ## 4. Médias : le kit d'attente ou des images générées
 
 `COFDRAFT.kitPick(brouillon, KIT, public)` choisit le portrait le plus proche du [kit de médias types](../kit/README.fr.md) (classe de morphologie, présentation, âge, mots de la description, style, palette selon le teint), un décor et une voix. Le builder lit les fichiers dans `../kit/` (GitHub Pages ou serveur local ; une page ouverte en `file://` ne peut pas les lire : elle le dit et n'ajoute pas d'image). Les images du kit sont déclarées `CC0-1.0`, *algorithmicMedia*, `labels: ["placeholder", "cof-kit:<id>"]` ; l'étape Contrôles dit « image d'attente du kit » pour chacune.
@@ -50,9 +52,18 @@ Avec « générer les images » coché et un fournisseur qui fait des images, la
 
 `await COFDRAFT.toCof(brouillon, {media, voice, …})` renvoie `{manifest, files}` : le manifeste et les membres JSON qu'écrit le builder. Le builder les charge avec son propre chargeur (`loadManifest`) comme un **nouveau** personnage — tout reste modifiable en Mode avancé, et le build l'écrit comme n'importe quel fichier.
 
-## 6. Les demandes (Assisté et Automatique)
+## 6. Les demandes (Assisté, D'après une source, Aléatoire avec IA)
 
 Six étapes, une demande chacune : `identity` → `card` → `psyche` → `memories` → `preset` → `looks` (apparence et voix). Chaque demande commence par les règles dures, puis la langue et les choix de l'utilisateur, `STEP: <id>`, la forme JSON attendue (l'étape identité demande l'âge apparent), la description (délimitée comme une donnée : frontière aléatoire, chaque ligne préfixée), ce qui est déjà décidé et, pour « Régénérer », la proposition précédente (toutes deux en une ligne JSON, séparateurs de ligne et caractères bidi échappés) et la remarque de l'utilisateur (délimitée). *Assisté* montre chaque partie comme une carte modifiable (Accepter / Régénérer / Modifier / Passer — pas de « Passer » pour l'identité) et remplit les formulaires du builder à chaque acceptation ; *Automatique* enchaîne les six demandes avec une liste d'avancement, en essayant chaque réponse dans le convertisseur aussitôt, puis ouvre le builder sur l'étape Contrôles. Une réponse qui ne peut pas être appliquée ramène à son étape avec une erreur en clair, et « Réessayer » redemande au modèle. Les deux modes demandent confirmation avant de remplacer un personnage en cours.
+
+## 6 bis. Types de création, niveaux, étapes (COF 1.2.3)
+
+Quatre types de création à l'accueil : *Manuel*, *Assisté* (inchangé), *Aléatoire*, *D'après une source* (l'ancien *Automatique*). Aucun ne change le brouillon, son schéma ni le format : tout passe par `validate` → `normalize` → `toCof` → le chargeur du builder → les Contrôles → « Construire ». **Rien n'a été essayé avec un vrai fournisseur** : seulement avec la démo hors ligne (`COFDRAFT.mockRespond`).
+
+- **D'après une source** : *Ma description* ou *une carte de personnage* (PNG, JSON, CHARX). D'après une carte, son texte est gardé tel quel ; l'IA ajoute psyché, souvenirs, preset, apparence et voix, chaque ajout porte l'étiquette `ai-generated` (« généré, à relire »). Mêmes contrôles qu'à l'import : signaux de minorité ou âge < 18 → mineur ; « C'est ma création originale » ; personne réelle déclarée ; carte sous licence interdisant la modification → refusée. Déclaration : *fictif* ou *personne réelle publique* seulement.
+- **Aléatoire** : genre, âge (nombre ou « adulte, sans âge précis »), archétype (`pearson-12` ou au hasard), graine (même graine et mêmes options, même tirage). *Sans IA* : nom par syllabes, profil de psyché de l'archétype (tables de cof-cli : un type Ennéagramme + un type Myers-Briggs, 8 nœuds), kit, **aucun souvenir** ; étiquette `random-draw`. *Avec IA* : les options sont des contraintes.
+- **Niveaux** : *Esquisse* 6–8 nœuds, 5–8 souvenirs, 1–2 périodes ; *Standard* (par défaut) 12–16, 15–20, 3–4 ; *Riche* 25–30, 40–50, 5–6, par étapes ; *Dense* « bientôt ». Cible pour un personnage inventé, plafond d'après une carte. `COFDRAFT.fitLevel` : au-delà du maximum, retiré et dit ; en dessous du minimum, accepté et dit.
+- **Étapes** (*Riche*) : périodes de vie, puis une demande par période ; une étape qui échoue est dite sur sa ligne et dans les notes, le reste est gardé.
 
 ## 7. Exemple complet
 

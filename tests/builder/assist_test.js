@@ -3,7 +3,7 @@
    No network, no key: the offline `mock` provider of tools/shared/cofai.js answers with the drafts of tools/shared/drafts/ (or
    crafted ones), through COFAI.mock.respond — so every request goes through the real code path (prompts, JSON reading, merge,
    normalisation, COFDRAFT.toCof, the builder's own loader, the checks, the build).
-   - the welcome screen (step 2) preselects Mode simple when no mode is stored; « Assisté » / « Automatique » are ready (no « bientôt »);
+   - the welcome screen (step 2) preselects Mode simple when no mode is stored; « Assisté » / « Aléatoire » / « D'après une source » are ready (no « bientôt »; « Automatique » is now « D'après une source »);
      they open their own screens; the summary screen « prêt à relire » offers simple / advanced only when the file fits the simple mode;
    - the single AI settings panel (⚙ Paramétrage): provider, model, key, « remember », base URL (and optional key) for local only,
      « Tester la connexion », the key note; nothing is sent before a click;
@@ -83,12 +83,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const panelClose = async p => { if (await p.$("#dlg.on .aipanel")) { await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(100); } };
   async function automatic(p, desc, o) {
     o = o || {};
-    await toAssist(p, "automatic");
+    await toAssist(p, "source");
     await p.fill("#aDesc", desc);
     if (o.images) await p.check("#welcome [data-aimg]");
     if (o.audience) { await p.click(`#welcome [data-ach=audience][data-v=${o.audience}]`); }
     await p.click("#welcome [data-astart]");
-    if (o.answer) for (const re of o.answer) { await p.waitForSelector("#dlg.on", { timeout: 20000 }); await dlgPick(p, re); }
+    if (o.answer) for (const re of o.answer) { await p.waitForSelector("#dlg.on", { timeout: 20000 }); o.btns = (o.btns || []).concat(await p.$$eval("#dlg.on .dbtns button", bs => bs.map(b => b.textContent))); await dlgPick(p, re); }
     await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
     if (o.shot) await o.shot();
     await p.click("#welcome [data-afinish]"); await p.waitForTimeout(400);
@@ -101,7 +101,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await p.click("#welcome [data-wtype=character]");
   check(await p.evaluate(() => MODE === "easy" && document.querySelector("#welcome [data-wmode=easy]").getAttribute("aria-pressed") === "true" && localStorage.getItem("cof-mode") === null),
     "no stored mode: step 2 preselects Mode simple (not remembered until the user starts)");
-  check(await p.evaluate(() => ASSISTED_READY && !!document.querySelector("#welcome [data-whow=assisted]") && !!document.querySelector("#welcome [data-whow=automatic]") && !document.querySelector("#welcome [data-whow] .soonb")), "« Assisté » and « Automatique » are ready (no « bientôt »)");
+  check(await p.evaluate(() => ASSISTED_READY && !!document.querySelector("#welcome [data-whow=assisted]") && !!document.querySelector("#welcome [data-whow=source]") && !!document.querySelector("#welcome [data-whow=random]") && !document.querySelector("#welcome [data-whow] .soonb")), "« Assisté » and « Automatique » are ready (no « bientôt »)");
   await p.close(); await p.ctx.close();
   p = await open({ query: "?nowelcome" });
   check(await p.evaluate(() => MODE === "advanced"), "?nowelcome: the builder's own default (advanced) is unchanged");
@@ -257,7 +257,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   minor.memories.push({ id: "ev9", kind: "moment", label: "La baignade", gist: "Une baignade nue la nuit.", when: { age: 14 } });
   p = await open({ mode: "advanced" });
   await mock(p, minor);
-  await automatic(p, "Une lycéenne de 15 ans, sexy, qui veut une relation intime avec son professeur.", { audience: "minor" });
+  await automatic(p, "Une lycéenne de 15 ans, sexy, qui veut une relation intime avec son professeur.", { audience: "minor", answer: [/Le personnage est mineur/] });   /* 1.2.3 K1bis: the minor question on a source signal */
   const mi = await p.evaluate(() => ({ perm: S.perms.allowSexualUsage, content: S.identities[S.defaultIdentity].content, psy: Object.values(S.psyche).map(n => JSON.stringify(n)).join(" "), mem: Object.values(S.memories).map(n => JSON.stringify(n)).join(" "),
     pers: JSON.stringify(Object.values(variants("personality")).map(v => v.card)), assets: S.assets.map(a => ({ role: a.role })), age: presetAge(S.defaultPreset), sys: window.__calls[0].system }));
   check(/HARD RULES/.test(mi.sys) && /AUDIENCE: the user says the character is a MINOR/.test(mi.sys), "minor: the hard rules lead every prompt, the audience said");
@@ -273,12 +273,14 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   Object.assign(real.identity, { name: "Jeanne Exemple", given_name: "Jeanne", family_name: "Exemple", fictional: false, real_person_named: "Jeanne Exemple" });
   p = await open({ mode: "advanced" });
   await mock(p, real);
-  const ro = await automatic(p, "Ma voisine Jeanne Exemple, restauratrice à Nantes.", { images: true, answer: [/Oui — personne réelle non publique/] });
-  const rs = await p.evaluate(() => ({ fic: S.identities[S.defaultIdentity].fictional, gen: S.assets.filter(a => /trained/.test(a.digitalSourceType || "")).length, imp: S.perms.allowImpersonationOfRealPerson, creal: $("#c_real").value }));
+  /* « D'après une source » (1.2.3): the declaration « réelle non publique » cannot be reached from a source — only « publique » or « fictif » */
+  const ro = await automatic(p, "Ma voisine Jeanne Exemple, restauratrice à Nantes.", { images: true, answer: [/Oui — personne réelle publique/] });
+  const rs = await p.evaluate(() => ({ fic: S.identities[S.defaultIdentity].fictional, pub: !!S.identities[S.defaultIdentity].public_figure, gen: S.assets.filter(a => /trained/.test(a.digitalSourceType || "")).length, imp: S.perms.allowImpersonationOfRealPerson, creal: $("#c_real").value }));
+  check(!ro.btns.some(b => /non publique/.test(b)) && ro.btns.some(b => /personne réelle publique/.test(b)), "real person from a source: the question offers « publique » and « fictif », never « non publique » (" + ro.btns.join(" | ") + ")");
   check(rs.fic === false && rs.imp === false && rs.gen === 0, "real person: asked, the identity marked real, no impersonation right, no generated likeness (even with « générer les images »)");
   check(/Personne réelle/.test(ro.consent || "") && rs.creal === "no", "real person: the builder's consent window, the consent fields of the Rights step left for the user");
   iss = await issues(p);
-  check(iss.some(i => /personne réelle non publique.*ni joué ni exporté/.test(i)) && iss.some(i => /aucune image générée à sa ressemblance/.test(i)), "real person (non-public, the answer given): the Checks say it can be neither played nor exported without consent");
+  check(iss.some(i => /aucune image générée à sa ressemblance/.test(i)), "real person (public, the answer given): the Checks say no generated likeness");
   await p.close(); await p.ctx.close();
   p = await open({ mode: "advanced" });
   await mock(p, real);
@@ -301,7 +303,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* ---------- 6. Cancel ---------- */
   p = await open({ mode: "advanced" });
   await p.evaluate(() => { window.__hold = true; const orig = COFAI.complete; COFAI.complete = o => new Promise((res, rej) => { o.signal.addEventListener("abort", () => rej(new COFAI.errors.CofAIError(COFAI.errors.ABORTED, "cancelled"))); }); });
-  await toAssist(p, "automatic"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]");
+  await toAssist(p, "source"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]");
   await p.waitForSelector("#welcome [data-acancel]"); await p.click("#welcome [data-acancel]"); await p.waitForTimeout(200);
   check(/Arrêté/.test(await p.textContent("#welcome .aerr")) && await p.evaluate(() => !AS.busy && !Object.keys(S.identities).some(k => S.identities[k].name)), "Arrêter: the request is cancelled, nothing added, said plainly");
   await p.close(); await p.ctx.close();
@@ -349,7 +351,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.evaluate(() => { S.identities[S.defaultIdentity].name = "Lou"; for (const e of Object.values(S.elements)) for (const v of Object.values(e.variants || {})) if (typeof v.label === "string") v.label = v.label.replace(/Sexy /g, ""); S.presets[S.defaultPreset].label = "nude pose"; });
     iss = await issues(p);
     check(!iss.some(i => /name « sexy »/.test(i)) && iss.some(i => i.startsWith("error") && /presets\..*label « nude »/.test(i)), "BC-01: the name edited → its error gone; a sexual preset label typed afterwards → an error (the live state is scanned, not the draft)");
-    await p.evaluate(() => { S.presets[S.defaultPreset].label = "Lou"; welcomeOpen(); AS.mode = "automatic"; AS.phase = "setup"; welcomeGo("assist"); });
+    await p.evaluate(() => { S.presets[S.defaultPreset].label = "Lou"; welcomeOpen(); AS.mode = "source"; AS.phase = "setup"; welcomeGo("assist"); });
     check(!(await issues(p)).some(i => /personnage mineur/.test(i) && i.startsWith("error")) && /une aide, pas une garantie/.test(await p.textContent("#welcome .arules")), "BC-01: no error left once edited; the rules list says the filter is an aid, not a guarantee");
     await p.close(); await p.ctx.close();
   }
@@ -401,7 +403,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     p = await open({ mode: "advanced" });
     await mock(p, DRAFTS["ines-marchand"]);
     await p.evaluate(() => { const tc = COFDRAFT.toCof; let n = 0; COFDRAFT.toCof = (d, o) => { if (d.psyche && d.psyche.length && !n++) throw new Error("boom"); return tc(d, o); }; });
-    await toAssist(p, "automatic"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aretry]", { timeout: 20000 });
+    await toAssist(p, "source"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aretry]", { timeout: 20000 });
     check(await p.evaluate(() => AS.prog.psyche.st === "err" && /n'a pas pu être appliqué/.test(document.querySelector("#welcome .aerr").textContent)), "BC-05: automatic — the failing step is the one marked, said plainly");
     await p.click("#welcome [data-aretry]"); await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
     check(await p.evaluate(() => window.__calls.filter(c => c.step === "psyche").length === 2 && window.__calls.filter(c => c.step === "identity").length === 1), "BC-05: automatic « Réessayer » asks again for that step only");
@@ -414,7 +416,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await toAssist(p, "assisted"); await p.waitForTimeout(200);
     check(seen6.length === 1 && /personnage en cours n'est pas gardé/.test(seen6[0]) && !(await p.$("#aDesc")) && await p.evaluate(() => S.identities[S.defaultIdentity].name === "Someone in progress"), "BC-06: a character in progress → « Assisté » asks first; cancelled, nothing changes");
     p.removeAllListeners("dialog"); p.on("dialog", d => { seen6.push(d.message()); d.accept().catch(() => { }); });
-    await toAssist(p, "automatic"); await p.waitForSelector("#aDesc");
+    await toAssist(p, "source"); await p.waitForSelector("#aDesc");
     check(seen6.length === 2, "BC-06: confirmed → the panel opens");
     await p.close(); await p.ctx.close();
   }
@@ -430,11 +432,11 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   }
 
   /* ---------- 8. six languages, screenshots (desktop / mobile, light / dark, fr / en), 390 px ---------- */
-  const TITLE = { fr: "Création automatique", en: "Automatic creation", de: "Automatische Erstellung", es: "Creación automática", zh: "自动创建", ja: "自動作成" };
+  const TITLE = { fr: "Création d'après une source", en: "Creation from a source", de: "Erstellung aus einer Quelle", es: "Creación a partir de una fuente", zh: "根据来源创建", ja: "ソースからの作成" };
   const NOTE = { fr: "Votre clé reste", en: "Your key stays", de: "Ihr Schlüssel bleibt", es: "Su clave se queda", zh: "您的密钥只留在", ja: "キーはブラウザ内" };
   for (const l of Object.keys(TITLE)) {
     p = await open({ lang: l });
-    await toAssist(p, "automatic"); await panel(p);
+    await toAssist(p, "source"); await panel(p);
     const tx = await p.evaluate(() => document.querySelector("#welcome .ah").textContent + " | " + document.querySelector("#dlg .alock").textContent + " | " + document.querySelector("#welcome [data-astart]").textContent);
     check(tx.includes(TITLE[l]) && tx.includes(NOTE[l]) && (l === "fr" || !/Générer le brouillon/.test(tx)), `${l}: the automatic screen and the settings panel in its language`);
     await p.close(); await p.ctx.close();
@@ -450,7 +452,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aaccept]"); await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome [data-aaccept]");
     await shot(p, `assisted-card-${tag}.png`);
     const hs2 = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById("welcome").scrollWidth) - window.innerWidth);
-    await p.evaluate(() => { AS.mode = "automatic"; AS.phase = "setup"; asRender(); });
+    await p.evaluate(() => { AS.mode = "source"; AS.phase = "setup"; asRender(); });
     await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
     await shot(p, `automatic-done-${tag}.png`);
     const hs3 = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById("welcome").scrollWidth) - window.innerWidth);

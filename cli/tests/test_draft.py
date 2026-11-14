@@ -147,3 +147,26 @@ def test_build_validates(tmp_path, capsys):
         m = json.loads((out / "manifest.json").read_text("utf-8"))
         assert m["tags"]["manual"][0] == "ai-generated" and (out / "COF.md").is_file()
     assert main(["draft", "build", str(tmp_path / "missing.json"), "-o", str(tmp_path / "x")]) == 1
+
+
+MINOR_LIE = {"cof_draft": "0.1", "language": "fr", "identity": {"name": "Lina Essai", "fictional": True, "morphology": {"class": "human"},
+             "age": {"value": 30, "basis": "canonical"}, "apparent_age": 30}, "card": {"description": "Une violoncelliste.", "first_mes": "Bonjour."}}
+
+
+def test_minor_audience_drops_a_model_adult_age(tmp_path):
+    """1.2.3, review K1: a character declared / detected as a minor never becomes an adult by the age a model wrote."""
+    d, notes = D.normalize(json.loads(json.dumps(MINOR_LIE)), "minor")
+    assert "age" not in d["identity"] and "apparent_age" not in d["identity"] and any(n["code"] == "ageAdultDropped" and n["hard"] for n in notes)
+    d2, notes2 = D.normalize(json.loads(json.dumps(MINOR_LIE)))
+    assert d2["identity"]["age"]["value"] == 30 and not any(n["code"] == "ageAdultDropped" for n in notes2)
+    lower = json.loads(json.dumps(MINOR_LIE)); lower["identity"]["apparent_age"] = 15
+    d3, notes3 = D.normalize(lower, "minor")
+    assert d3["identity"]["apparent_age"] == 15 and not any(n["code"] == "ageAdultDropped" for n in notes3)   # a lower age is kept
+    if NODE:
+        j = js(MINOR_LIE, "minor")
+        assert [[n["code"], n["hard"], bool(n.get("block"))] for n in notes] == j["notes"] and j["draft"]["identity"] == d["identity"]
+    src = tmp_path / "lie.json"; src.write_text(json.dumps(MINOR_LIE), "utf-8")
+    out, bnotes = D.build(src, tmp_path / "out", audience="minor")
+    m = json.loads((tmp_path / "out" / "manifest.json").read_text("utf-8"))
+    assert any(n["code"] == "ageAdultDropped" for n in bnotes) and m["rights"]["permissions"]["allowSexualUsage"] is False
+    assert not any("age_override" in (p or {}) for p in m["presets"].values())

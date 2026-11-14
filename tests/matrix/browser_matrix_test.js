@@ -17,6 +17,8 @@
  * them). KEPT cells are the author's own file (the builder's .cof, the player's re-saved file copying the original members byte
  * for byte): the warning is checked, the new bytes are searched. Every cell has an explicit expectation; the lists of outputs are
  * checked against the pages' own buttons, so a new button fails the test until it is added here.
+ * At its end it runs its sibling tests/matrix/creation_matrix_test.js: the builder's creation paths of 1.2.3 (« D'après une source »:
+ * a description, a character card; « Aléatoire » with and without AI) × the same hard rules.
  *   node tests/matrix/browser_matrix_test.js [repo-root] [work-dir] */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
@@ -419,6 +421,11 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   }
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
+  /* the creation paths of 1.2.3 (« D'après une source », « Aléatoire ») × the hard rules: the sibling test, run here */
+  if (!ONLY) { const cw = path.join(WORK, "creation"); const r = spawnSync(process.execPath, [path.join(__dirname, "creation_matrix_test.js"), ROOT, cw], { encoding: "utf8" });
+    const tail = (r.stdout || "").trim().split("\n").slice(-2).join(" / ");
+    check(r.status === 0, "creation paths × hard rules (tests/matrix/creation_matrix_test.js): " + tail + (r.status ? "\n" + (r.stdout || "").split("\n").filter(l => l.startsWith("FAIL")).join("\n") + (r.stderr || "").slice(-400) : ""));
+    if (r.status === 0) console.log("ok   creation paths × hard rules: " + tail); }
   if (OWN_WORK) fs.rmSync(WORK, { recursive: true, force: true });
   console.log(`${cells} cells (${BUILDER_OUT.length} builder outputs + ${PLAYER_OUT.length} player outputs × ${Object.keys(CASES).length} cases)`);
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
