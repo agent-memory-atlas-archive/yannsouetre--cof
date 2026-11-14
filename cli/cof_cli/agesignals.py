@@ -80,7 +80,7 @@ PATTERNS = [
     r"‹(?:age|age\s*\(years\)|alter|edad)\s*[:=]\s*([0-9]{1,3})(?![0-9])",
     # fr
     r"‹(?:(?<!y\s)a|ai|as|avoir|ayant|agee?s?\s+de)\s+(#N_FR)\s*ans›",
-    r"‹(?:fille|garcon|gamine?|adolescente?|enfant|eleve|ado|petite?|lyceen(?:ne)?|collegien(?:ne)?|ecolier(?:e)?|jeune\s+fille|jeune\s+garcon|soeur|frere|fils|niece|neveu|cousine?)\s+de\s+(#N_FR)\s*ans›",
+    r"‹(?:fille|garcon|gamine?|adolescente?|enfant|eleve|ado|petite?|lyceen(?:ne)?|collegien(?:ne)?|ecolier(?:e)?|jeune\s+fille|jeune\s+garcon)\s+de\s+(#N_FR)\s*ans›",
     # de
     r"‹(#N_DE)[\s-]*jahre?n?[\s-]*alt›",
     r"‹(#N_DE)[\s-]*jahrig(?:e|er|en|es)?›",
