@@ -197,6 +197,16 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await r.p.evaluate(() => { S.presets[S.defaultPreset].age_override = 30; });
     check(!(await r.p.evaluate(() => runChecks().some(i => i.sev === "error" && /Âge inconnu/.test(i.msg)))), "K2: once the author gives an adult age, that refusal goes"); await close(r.p); }
 
+  /* ---------- 7 ter. review K4: a forced « mineur » goes with its source; the user's own choice stays ---------- */
+  { const q = await open({}); await aiOn(q); await toScreen(q, "source");
+    await q.fill("#aDesc", "Une fille de 15 ans qui joue du violoncelle."); await q.click("#welcome [data-astart]"); await finish(q);
+    const a1 = await q.evaluate(() => AS.choices.audience);
+    await q.evaluate(() => { AS.phase = "setup"; asRender(); }); await q.fill("#aDesc", "Une restauratrice de meubles."); await q.click("#welcome [data-astart]"); await finish(q);
+    const a2 = await q.evaluate(() => AS.choices.audience);
+    await q.evaluate(() => { AS.phase = "setup"; asRender(); }); await q.click("#welcome [data-ach=audience][data-v=minor]"); await q.fill("#aDesc", "Une restauratrice de meubles."); await q.click("#welcome [data-astart]"); await finish(q);
+    const a3 = await q.evaluate(() => AS.choices.audience);
+    check(a1 === "minor" && a2 === "" && a3 === "minor", "K4: « mineur » forced by a signal is reset for a source without one; chosen by the user, it stays (" + [a1, a2, a3].join(" / ") + ")"); await close(q); }
+
   /* ---------- 8. six languages ---------- */
   const T = { en: ["Random creation", "Creation from a source", "Level of detail"], de: ["Zufällige Erstellung", "Erstellung aus einer Quelle", "Detailstufe"], es: ["Creación aleatoria", "Creación a partir de una fuente", "Nivel de detalle"], zh: ["随机创建", "根据来源创建", "详细程度"], ja: ["ランダム作成", "ソースからの作成", "詳細さのレベル"] };
   for (const [l, [tr, ts, tl]] of Object.entries(T)) {

@@ -6757,11 +6757,11 @@ function asRender(){if(!welcomeIsOn()||WSTEPS[_wcStep]?.id!=="assist")return;con
   const ae=document.activeElement;if((!ae||ae===document.body||!o.contains(ae))&&!document.querySelector("#dlg.on,#busy.on"))(o.querySelector("[data-afocus]")||o.querySelector(".ah"))?.focus({preventScroll:true})}   /* review of 13 Nov., BC-14: the focus never falls to the page */
 function assistBind(o){const q=s=>o.querySelector(s);
   const ta=q("#aDesc");if(ta)ta.oninput=()=>{AS.desc=ta.value};
-  o.querySelectorAll("[data-ach]").forEach(b=>b.onclick=()=>{const k=b.dataset.ach;AS.choices[k]=AS.choices[k]===b.dataset.v?"":b.dataset.v;o.querySelectorAll(`[data-ach="${k}"]`).forEach(x=>x.setAttribute("aria-pressed",String(AS.choices[k]===x.dataset.v)))});
+  o.querySelectorAll("[data-ach]").forEach(b=>b.onclick=()=>{const k=b.dataset.ach;if(k==="audience")AS.audForced=false;AS.choices[k]=AS.choices[k]===b.dataset.v?"":b.dataset.v;o.querySelectorAll(`[data-ach="${k}"]`).forEach(x=>x.setAttribute("aria-pressed",String(AS.choices[k]===x.dataset.v)))});
   o.querySelectorAll("[data-ach-sel]").forEach(s=>s.onchange=()=>{AS.choices[s.dataset.achSel]=s.value});
   const im=q("[data-aimg]");if(im)im.onchange=()=>{AS.images=im.checked};
   const on=(sel,fn)=>o.querySelectorAll(sel).forEach(b=>b.onclick=fn);
-  o.querySelectorAll("[data-asrc]").forEach(b=>b.onclick=()=>{const x=AS_SRCS.find(y=>y.id===b.dataset.asrc);if(x.soon){const n=o.querySelector(".wq .wsoon");if(n){n.hidden=false;n.textContent=t("« {x} » arrive dans une prochaine version (1.2.4).").replace("{x}",t(x.l))}return}const ta=o.querySelector("#aDesc");if(ta)AS.desc=ta.value;AS.src=x.id;AS.err="";asRender();o.querySelector(`[data-asrc="${x.id}"]`)?.focus()});
+  o.querySelectorAll("[data-asrc]").forEach(b=>b.onclick=()=>{const x=AS_SRCS.find(y=>y.id===b.dataset.asrc);if(x.soon){const n=o.querySelector(".wq .wsoon");if(n){n.hidden=false;n.textContent=t("« {x} » arrive dans une prochaine version (1.2.4).").replace("{x}",t(x.l))}return}const ta=o.querySelector("#aDesc");if(ta)AS.desc=ta.value;AS.src=x.id;AS.err="";if(AS.audForced){AS.choices.audience="";AS.audForced=false}asRender();o.querySelector(`[data-asrc="${x.id}"]`)?.focus()});
   o.querySelectorAll("[data-adecl]").forEach(b=>b.onclick=()=>{AS.decl=b.dataset.adecl;o.querySelectorAll("[data-adecl]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.adecl===AS.decl)))});
   o.querySelectorAll("[data-alevel]").forEach(b=>b.onclick=()=>{AS.level=b.dataset.alevel;o.querySelectorAll("[data-alevel]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.alevel===AS.level)))});
   const lvs=o.querySelector("[data-alevelsoon]");if(lvs)lvs.onclick=()=>{const h=o.querySelector("[data-alevelhint]");if(h)h.textContent=t("« Dense » arrive avec les fichiers sources (1.2.4) : un livre, un wiki.")};
@@ -6788,7 +6788,8 @@ async function asStart(retry){if(AS.mode==="random"&&!AS.rnd.ai)return asRandomN
   if(!retry){AS.draft={};AS.step=0;AS.prop=null;AS.notes=[];AS.prog={};AS.loaded=false;AS.plan=null;AS.stageNotes=[];AS.extraNotes=[]}AS.phase="run";AS.err="";
   /* hard rule 1 (COF 1.2.3): a description or a card that states a minor's age or carries a minor signal gives a minor — never raised to adult by a level or an option */
   if(AS.mode==="source"){const sig=AS.src==="card"?(asCardMinor()?(AS.card.signals.length?AS.card.signals:[{match:String(AS.card.age)}]):[]):COFAGE.minorSignals(AS.desc);
-    if(sig.length&&AS.choices.audience!=="minor"){AS.choices.audience="minor";AS.stageNotes.push({code:"minor",hard:true,msg:t("Signal de minorité dans la source ({s}) : le personnage est traité comme mineur.").replace("{s}",COFAGE.signalLine(sig))})}}
+    if(AS.audForced&&!sig.length){AS.choices.audience="";AS.audForced=false}   /* review K4: a value the tool forced goes with its source; one the user chose stays */
+    if(sig.length&&AS.choices.audience!=="minor"){AS.choices.audience="minor";AS.audForced=true;AS.stageNotes.push({code:"minor",hard:true,msg:t("Signal de minorité dans la source ({s}) : le personnage est traité comme mineur.").replace("{s}",COFAGE.signalLine(sig))})}}
   if(AS.mode==="random"){const c=asRandomCtx();if(typeof c.age==="number"&&c.age<18)AS.choices.audience="minor";else if(AS.choices.audience==="minor")AS.choices.audience=""}
   if(AS.mode==="source"&&AS.src==="card"&&AS.card&&!retry){const c=AS.card.fields;AS.draft.card={};for(const k of ["description","personality","scenario","first_mes","mes_example","alternate_greetings","tags"])if(c[k]!=null)AS.draft.card[k]=c[k]}
   if(AS.mode!=="assisted")return asAuto();return asPropose(false)}
