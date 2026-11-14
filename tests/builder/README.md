@@ -238,3 +238,15 @@ text typed later blocks too; validate errors said, unknown age + nudity blocked 
 image age from a canonical 900; no kit portrait for « mineur »; prototype-key links; a failed apply back to its step and « Réessayer »
 asking again (assisted and automatic); the confirmation before Assisté / Automatique; a key kept with its provider on a switch and only
 the selected provider's key reaching the player; no « Passer » on the identity step; the focus on the next card's heading.
+
+## The four creation types and the levels (COF 1.2.3)
+
+```
+node tests/builder/create4_test.js [repo-root] [work-dir]        # SHOTS=<dir> to keep the screenshots
+node tests/matrix/creation_matrix_test.js [repo-root] [work-dir]  # also run at the end of browser_matrix_test.js
+```
+
+Welcome step 2 with Manuel · Assisté · Aléatoire · D'après une source; the source screen (two active sources, three « bientôt », the
+two-value declaration, the level picker); « Ma description » end to end; both level bounds (trim and notice, under and notice); « Riche »
+in stages with a stage cut by the model; « Une carte de personnage » (text kept, additions tagged, ceiling); « Aléatoire » sans IA
+(seed determinism, the sheet) and avec IA; six languages. The matrix: the creation paths × the three hard rules. Demo provider only.

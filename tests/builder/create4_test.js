@@ -1,0 +1,178 @@
+#!/usr/bin/env node
+/* Builder (COF 1.2.3) — the four creation types of the owner's decision of 13 Nov.: Manuel · Assisté · Aléatoire · D'après une source,
+   and the complexity levels (Esquisse, Standard, Riche; Dense « bientôt »). Everything runs with the offline demo provider (`mock`,
+   COFDRAFT.mockRespond, or a crafted responder) through the real code path: prompts, JSON reading, the level check, the converter, the
+   builder's loader, the Checks, the build — no real provider (none can be reached here; real-provider behaviour is untested).
+   - welcome step 2: four tiles, « Automatique » gone; « Aléatoire » continues without an AI setting, « D'après une source » needs one;
+   - the source screen: two active sources, three « bientôt »; the declaration « Fictif » / « Personne réelle publique » only; the level
+     picker (Standard by default, Dense greyed); « Ma description » end to end, built and validated;
+   - the levels: over the upper bound → trimmed with a visible notice; under the lower bound → accepted with a visible notice;
+   - « Riche »: the life periods, then one request per period (progress rows), a stage cut by the model said on its row and in the
+     notes, the rest kept;
+   - « Une carte de personnage »: the card's text kept as it is (no « card » request), additions tagged « ai-generated », the ceiling
+     line, the short text next to the choice, the file built and validated;
+   - « Aléatoire »: the seed (same seed + same options = same draw), « Sans IA » (8 profile nodes, no memory, said; tagged
+     « random-draw », not « ai-generated »; built and validated), « Avec IA » (the options as constraints);
+   - six languages for the new screens; screenshots (fr, 1440 × 900, deviceScaleFactor 2) in <work-dir>/shots or $SHOTS.
+   Usage: node tests/builder/create4_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
+"use strict";
+const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-create4-")));
+const OWN_WORK = !process.argv[3];
+process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
+const SHOTS = process.env.SHOTS ? path.resolve(process.env.SHOTS) : path.join(WORK, "shots"); fs.mkdirSync(SHOTS, { recursive: true });
+let ok = true;
+const check = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); ok = ok && !!c; };
+const py = (a, cwd) => spawnSync(process.env.PYTHON || "python3", a, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0].split("#")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); const b = fs.readFileSync(f); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(b); } catch (e) { s.writeHead(404); s.end(); } });
+
+(async () => {
+  await new Promise(res => server.listen(0, res)); const BASE = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch(); const errors = [];
+  async function open(o) {
+    o = o || {};
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: o.dsf || 1 });
+    await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+    await ctx.addInitScript(x => { try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.clear(); localStorage.setItem("cof-lang", x.lang || "fr"); } } catch (e) { }
+      window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () { }; }, { lang: o.lang });
+    const p = await ctx.newPage(); p.dialogs = [];
+    p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => { p.dialogs.push(d.message()); d.accept().catch(() => { }); });
+    await p.goto(BASE + "/builder/"); await p.waitForTimeout(300); p.ctx = ctx;
+    /* the calls the demo answers, recorded; `extra(step, o, n)` may answer instead (n = the call count of that step) */
+    await p.evaluate(() => { window.__calls = []; COFAI.mock.respond = o => { const m = (o.messages[0] || {}).content || ""; const st = (m.match(/^STEP: (\w+)/m) || [])[1]; if (!st) return null; window.__calls.push({ step: st, user: m, system: o.system }); const x = window.__extra ? window.__extra(st, o, window.__calls.filter(c => c.step === st).length) : undefined; return x !== undefined ? x : COFDRAFT.mockRespond(o); }; });
+    return p;
+  }
+  const extra = (p, fn) => p.evaluate(src => { window.__extra = src ? eval("(" + src + ")") : null; }, fn ? String(fn) : null);
+  const aiOn = p => p.evaluate(() => { COFAI.settings.save(COFAI.settings.load()); _aiTouched = true; if (welcomeIsOn()) welcomeRender(); });
+  const toScreen = async (p, how) => { await p.evaluate(() => { if (!welcomeIsOn()) welcomeOpen(0); welcomeGo("create"); }); await p.click(`#welcome [data-whow=${how}]`); await p.click("#welcome [data-wstart]"); await p.waitForTimeout(150); };
+  const finish = async p => { await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 40000 }); };
+  const summary = p => p.evaluate(() => document.querySelector("#welcome .amain").innerText);
+  const shot = async (p, file) => { const vp = p.viewportSize(); const h = await p.evaluate(() => { const b = document.querySelector("#welcome.on .wbox"); return b ? b.scrollHeight + 80 : 0; }); if (h > vp.height) await p.setViewportSize({ width: vp.width, height: h }); await p.screenshot({ path: path.join(SHOTS, file) }); await p.setViewportSize(vp); };
+  const build = async (p, out) => { await p.evaluate(() => { window.__dl.length = 0; go("build"); }); await p.click("#btnBuild"); await p.waitForSelector("#dlg.on .dbtns .primary", { timeout: 15000 }); await p.click("#dlg.on .dbtns .primary");
+    await p.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 60000 });
+    const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
+    fs.writeFileSync(out, Buffer.from(b64, "base64")); };
+  const validate = f => py(["-m", "cof_cli.cli", "validate", f]);
+  const unpack = f => { const d = path.join(WORK, "unz-" + path.basename(f)); fs.rmSync(d, { recursive: true, force: true }); py(["-m", "cof_cli.cli", "unpack", f, "-o", d]); return d; };
+  const close = async p => { await p.close(); await p.ctx.close(); };
+
+  /* ---------- 1. welcome step 2: the four tiles ---------- */
+  let p = await open({ dsf: 2 });
+  await p.click("#welcome [data-wtype=character]"); await p.waitForTimeout(100);
+  const tiles = await p.evaluate(() => ({ ids: [...document.querySelectorAll("#welcome [data-whow]")].map(b => b.dataset.whow), labels: [...document.querySelectorAll("#welcome [data-whow] b")].map(b => b.textContent), four: !!document.querySelector("#welcome .wpicks.four"), auto: /Automatique/.test(document.querySelector("#welcome").innerText) }));
+  check(tiles.ids.join() === "manual,assisted,random,source" && tiles.labels.join() === "Manuel,Assisté,Aléatoire,D'après une source" && tiles.four && !tiles.auto, "step 2: four tiles Manuel · Assisté · Aléatoire · D'après une source, « Automatique » gone (" + tiles.labels.join(" · ") + ")");
+  await p.click("#welcome [data-whow=source]");
+  check(await p.evaluate(() => document.querySelector("#welcome [data-wstart]").disabled && !!document.querySelector("#welcome [data-aiopen]")), "« D'après une source » without an AI setting: « Continuer » disabled, the line to ⚙ Paramétrage");
+  await p.click("#welcome [data-whow=random]");
+  check(await p.evaluate(() => !document.querySelector("#welcome [data-wstart]").disabled && !!document.querySelector("#welcome [data-wrndhint]")), "« Aléatoire » without an AI setting: « Continuer » enabled (no key needed without AI)");
+  await shot(p, "1-four-tiles-fr-1440.png");
+  /* « Aléatoire » screen */
+  await p.click("#welcome [data-wstart]"); await p.waitForTimeout(150);
+  const rs = await p.evaluate(() => ({ title: document.querySelector("#wcTitle").textContent, seed: document.querySelector("[data-arnd=seed]").value, adult: document.querySelector("[data-arndadult]").checked, arch: document.querySelectorAll("[data-arnd=archetype] option").length, g: [...document.querySelectorAll("[data-arnd=gender] option")].map(o => o.value).join(), noai: document.querySelector("[data-arndai='0']").getAttribute("aria-pressed"), nomem: !!document.querySelector("[data-anomem]") }));
+  check(rs.title === "Création aléatoire" && /^\d+$/.test(rs.seed) && rs.adult && rs.arch === 13 && rs.g === ",female,male,nonbinary" && rs.noai === "true" && rs.nomem, "Aléatoire: a seed shown, « Adulte, sans âge précis » ticked, 12 archetypes + « au hasard », genre, « Sans IA » preselected, « pas de souvenirs » said");
+  await p.fill("[data-arnd=seed]", "4242"); await p.selectOption("[data-arnd=archetype]", "sage");
+  await shot(p, "3-aleatoire-fr-1440.png");
+  await p.fill("[data-arnd=age]", "40"); check(await p.evaluate(() => !document.querySelector("[data-arndadult]").checked), "a typed age unticks « Adulte, sans âge précis »");
+  await p.check("[data-arndadult]"); check(await p.evaluate(() => document.querySelector("[data-arnd=age]").value === ""), "ticking it clears the number");
+  await close(p);
+
+  /* ---------- 2. « Aléatoire » sans IA: the seed, the sheet ---------- */
+  const draw = async (seed, arch, more) => { const q = await open({}); await toScreen(q, "random"); await q.fill("[data-arnd=seed]", seed); if (arch) await q.selectOption("[data-arnd=archetype]", arch); if (more) await more(q);
+    await q.click("#welcome [data-astart]"); await finish(q); const r = await q.evaluate(() => ({ name: AS.draft.identity.name, psy: AS.draft.psyche.map(n => n.kind + ":" + n.gist), mem: AS.draft.memories.length, calls: window.__calls.length })); r.text = await summary(q); r.p = q; return r; };
+  const d1 = await draw("4242", "sage"), d2 = await draw("4242", "sage"), d3 = await draw("4243", "sage");
+  check(d1.name === d2.name && JSON.stringify(d1.psy) === JSON.stringify(d2.psy) && d1.name !== d3.name, "seed: same seed + same options = same draw (" + d1.name + "), another seed another draw (" + d3.name + ")");
+  check(d1.psy.length === 8 && d1.mem === 0 && d1.calls === 0 && /Aucun souvenir : ajoutez des souvenirs, ou relancez avec l'IA/.test(d1.text) && /Ennéagramme 5, Myers-Briggs INTP/.test(d1.text), "Sans IA: 8 psyche nodes of the Sage's profile, no memory and it is said, no request sent");
+  await d2.p.click("#welcome [data-afinish]"); await d2.p.waitForTimeout(500);
+  const ck = await d2.p.evaluate(() => runChecks().map(i => i.sev + ": " + i.msg));
+  check(ck.some(i => /Fiche tirée au hasard, sans IA/.test(i)) && !ck.some(i => /Brouillon généré par IA/.test(i)) && !ck.some(i => i.startsWith("error")), "the Checks: « Fiche tirée au hasard, sans IA », not « généré par IA », no error");
+  await build(d2.p, path.join(WORK, "random-noai.cof"));
+  { const v = validate(path.join(WORK, "random-noai.cof")); const m = JSON.parse(fs.readFileSync(path.join(unpack(path.join(WORK, "random-noai.cof")), "manifest.json"), "utf8"));
+    check(v.status === 0 && m.tags.manual.includes("random-draw") && !m.tags.manual.includes("ai-generated") && m.cof === "1.2", "the drawn sheet builds, cof 1.2, passes cof validate, tagged random-draw (not ai-generated)" + (v.status ? " — " + v.stdout.slice(-300) : "")); }
+  for (const d of [d1, d2, d3]) await close(d.p);
+  { const m = await draw("99", "", async q => { await q.fill("[data-arnd=age]", "15"); });
+    const r = await m.p.evaluate(() => ({ age: AS.draft.identity.age, aud: AS.choices.audience, imgs: S.assets.filter(a => a.role !== "environment").length, perm: S.perms.allowSexualUsage }));
+    check(r.age && r.age.value === 15 && r.aud === "minor" && r.imgs === 0 && r.perm === false, "Sans IA, age 15: a minor (no kit portrait, the kit has adults only; sexual use not allowed)"); await close(m.p); }
+
+  /* ---------- 3. « Aléatoire » avec IA: the options as constraints, the seed ---------- */
+  const rai = async seed => { const q = await open({}); await aiOn(q); await toScreen(q, "random"); await q.fill("[data-arnd=seed]", seed); await q.selectOption("[data-arnd=gender]", "female"); await q.selectOption("[data-arnd=archetype]", "ruler"); await q.click("[data-arndai='1']"); await q.click("[data-alevel=sketch]");
+    await q.click("#welcome [data-astart]"); await finish(q); const r = await q.evaluate(() => ({ name: AS.draft.identity.name, g: AS.draft.identity.gender, age: AS.draft.identity.age, ip: AS.draft.identity.ip, user: window.__calls[0].user, sys: window.__calls[0].system, psy: AS.draft.psyche.length, mem: AS.draft.memories.length })); await close(q); return r; };
+  const a1 = await rai("31"), a2 = await rai("31");
+  check(/RANDOM DRAW .*gender: female; age: an adult with no specific age.*archetype: ruler .*seed: 31/.test(a1.user) && /ORIGINAL: invent an ORIGINAL character/.test(a1.sys), "Avec IA: the options and the seed reach the prompt as constraints, an original character asked for");
+  check(a1.g === "female" && a1.age === "adult" && a1.ip.original === true && a1.name === a2.name && a1.psy >= 6 && a1.psy <= 8 && a1.mem >= 5 && a1.mem <= 8, "Avec IA (demo): female, ageless adult, original, the same seed gives the same character (" + a1.name + "), Esquisse counts (" + a1.psy + "/" + a1.mem + ")");
+
+  /* ---------- 4. « D'après une source »: the screen, « Ma description » end to end ---------- */
+  p = await open({ dsf: 2 }); await aiOn(p); await toScreen(p, "source");
+  const ss = await p.evaluate(() => ({ title: document.querySelector("#wcTitle").textContent, srcs: [...document.querySelectorAll("[data-asrc]")].map(b => b.dataset.asrc + ":" + (b.getAttribute("aria-disabled") === "true" ? "soon" : "on")).join(), decl: [...document.querySelectorAll("[data-adecl]")].map(b => b.dataset.adecl + "=" + b.textContent).join(), lv: [...document.querySelectorAll("[data-alevel]")].map(b => b.dataset.alevel + (b.getAttribute("aria-pressed") === "true" ? "*" : "")).join(), dense: !!document.querySelector("[data-alevelsoon][aria-disabled=true]") && /bientôt — fichier source/i.test(document.querySelector("[data-alevelsoon]").textContent), simple: /\bsimple\b/i.test([...document.querySelectorAll(".alevels b")].map(b => b.textContent).join(" ")) }));
+  check(ss.title === "Création d'après une source" && ss.srcs === "desc:on,card:on,file:soon,link:soon,search:soon", "source screen: « Ma description » and « Une carte de personnage » active, fichier / lien / recherche « bientôt » (" + ss.srcs + ")");
+  check(ss.decl === "fictional=Fictif,public=Personne réelle publique", "the declaration has two choices only: « Fictif », « Personne réelle publique » (" + ss.decl + ")");
+  check(ss.lv === "sketch,standard*,rich" && ss.dense && !ss.simple, "the level picker: Esquisse, Standard (default), Riche; Dense greyed « bientôt — fichier source »; no level called « simple »");
+  await p.click("[data-asrc=file]", { force: true }); check(/1\.2\.4/.test(await p.textContent("#welcome .wq .wsoon")) && await p.evaluate(() => AS.src === "desc"), "a « bientôt » source cannot be chosen: a note says 1.2.4");
+  await p.fill("#aDesc", "Une restauratrice de meubles de 34 ans, à Nantes.");
+  await shot(p, "2-source-niveaux-fr-1440.png");
+  await p.click("#welcome [data-astart]"); await finish(p);
+  const sd = await p.evaluate(() => ({ psy: AS.draft.psyche.length, mem: AS.draft.memories.length, steps: window.__calls.map(c => c.step).join(), lvl: window.__calls.filter(c => c.step === "psyche")[0].user }));
+  check(sd.steps === "identity,card,psyche,memories,preset,looks" && /12 to 16 nodes/.test(sd.lvl) && /LEVEL: standard \(target\)/.test(sd.lvl) && sd.psy >= 12 && sd.psy <= 16 && sd.mem >= 15 && sd.mem <= 20, "Ma description, Standard: the six requests, the level a target in the prompt, " + sd.psy + " nodes / " + sd.mem + " memories");
+  await p.click("#welcome [data-afinish]"); await p.waitForTimeout(500);
+  await build(p, path.join(WORK, "source-desc.cof"));
+  { const v = validate(path.join(WORK, "source-desc.cof")); check(v.status === 0, "« Ma description »: the draft builds and passes cof validate" + (v.status ? " — " + v.stdout.slice(-300) : "")); }
+  await close(p);
+
+  /* ---------- 5. the levels: both bounds ---------- */
+  const lvl = async (fn, level) => { const q = await open({}); await aiOn(q); await extra(q, fn); await toScreen(q, "source"); if (level) await q.click(`[data-alevel=${level}]`); await q.fill("#aDesc", "x"); await q.click("#welcome [data-astart]"); await finish(q);
+    const r = await q.evaluate(() => ({ psy: AS.draft.psyche.length, mem: AS.draft.memories.length, per: AS.draft.memories.filter(m => m.kind === "period").length })); r.text = await summary(q); await close(q); return r; };
+  const over = await lvl((st) => st === "psyche" ? { psyche: Array.from({ length: 22 }, (_, i) => ({ id: "v" + i, kind: "value", label: "V" + i, gist: "Une valeur n° " + i + "." })) } : st === "memories" ? { memories: [1, 2, 3, 4, 5].map(i => ({ id: "ep" + i, kind: "period", label: "P" + i, gist: "Période " + i + ".", when: { from_age: i * 5, to_age: i * 5 + 4 } })).concat(Array.from({ length: 30 }, (_, i) => ({ id: "ev" + i, kind: "moment", label: "M" + i, gist: "Moment " + i + ".", links: [{ to: "memories/ep1", type: "part-of" }] }))) } : undefined);
+  check(over.psy === 16 && over.mem === 20 && over.per === 4 && /22 traits de psyché, au-delà du maximum \(16\)/.test(over.text) && /5 périodes de vie, au-delà du maximum \(4\)/.test(over.text) && /au-delà du maximum \(20\)/.test(over.text), "over the upper bound (22 nodes, 5 periods, 35 memories at Standard): trimmed to 16 / 4 / 20, each trim said on the screen");
+  const under = await lvl((st) => st === "psyche" ? { psyche: [{ id: "v1", kind: "value", label: "V", gist: "Une valeur." }, { id: "f1", kind: "fear", label: "F", gist: "Une peur." }] } : st === "memories" ? { memories: [{ id: "ep1", kind: "period", label: "P", gist: "Une période.", when: { from_age: 20, to_age: 25 } }] } : undefined, "rich");
+  check(under.psy === 2 && /2 traits de psyché, moins que la cible \(25 à 30\)/.test(under.text) && /moins que la cible \(40 à 50\)/.test(under.text), "under the lower bound (Riche): accepted as it is, and said (" + under.psy + " nodes, " + under.mem + " memories)");
+
+  /* ---------- 6. « Riche »: stages, progress, a failed stage ---------- */
+  p = await open({ dsf: 2 }); await aiOn(p);
+  await extra(p, (st, o) => /ONLY MOMENTS OF ONE LIFE PERIOD/.test(o.messages[0].content) && /the period \{"id":"ep3"/.test(o.messages[0].content) ? '{"memories": [{"id": "ep3m1", "kind": "moment", "gist": "coupé' : undefined);
+  await p.evaluate(() => { const c = COFAI.complete; COFAI.complete = async o => { if (/ONLY MOMENTS OF ONE LIFE PERIOD/.test((o.messages[0] || {}).content || "")) await new Promise(r => setTimeout(r, 1200)); return c(o); }; });
+  await toScreen(p, "source"); await p.click("[data-alevel=rich]"); await p.fill("#aDesc", "Une navigatrice de 60 ans, cartographe des îles."); await p.click("#welcome [data-astart]");
+  await p.waitForSelector('#welcome li.ap.run[data-ap="mem:ep2"]', { state: "attached", timeout: 30000 }).catch(async e => { console.log("rows:", await p.evaluate(() => [...document.querySelectorAll("#welcome li.ap")].map(li => li.dataset.ap + ":" + li.className).join(" ") + " | " + AS.err + " | " + AS.phase + " | " + document.querySelector("#welcome .wstep").innerText.slice(0, 300))); throw e; });
+  const prog = await p.evaluate(() => [...document.querySelectorAll("#welcome li.ap")].map(li => li.dataset.ap + ":" + li.className.replace("ap ", "")).join(" "));
+  await shot(p, "4-riche-en-cours-fr-1440.png");
+  check(/periods:done/.test(prog) && /mem:ep1:done/.test(prog) && /mem:ep2:run/.test(prog) && (prog.match(/mem:ep\d/g) || []).length >= 5, "Riche: the life periods first, then one row per period, the progress visible (" + prog.slice(0, 200) + ")");
+  await finish(p);
+  const rich = await p.evaluate(() => ({ calls: window.__calls.map(c => c.step + (/ONLY THE LIFE PERIODS/.test(c.user) ? "[periods]" : /ONLY MOMENTS/.test(c.user) ? "[moments]" : "")), ep3: AS.prog["mem:ep3"], mem: AS.draft.memories, psy: AS.draft.psyche.length, text: document.querySelector("#welcome .amain").innerText }));
+  const per = rich.mem.filter(m => m.kind === "period").length, moments = rich.calls.filter(c => c === "memories[moments]").length;
+  check(rich.calls.includes("memories[periods]") && moments >= per && rich.psy >= 25 && rich.psy <= 30, "Riche: psyche " + rich.psy + " nodes, the periods request, then " + moments + " moment requests for " + per + " periods (a failed one retried once by the JSON reader)");
+  check(rich.ep3 && rich.ep3.st === "err" && /période 3 \/ \d.*échouée \(réponse coupée ou illisible\)/.test(rich.ep3.msg) && /Étape « Souvenirs — période 3 \/ \d » : échouée/.test(rich.text) && !rich.mem.some(m => /^ep3m/.test(m.id)) && rich.mem.some(m => /^ep4m/.test(m.id)), "a stage cut by the model: said on its progress row (state err + message) and in the summary notes, its memories missing, the next stages kept (" + rich.mem.length + " memories)");
+  await close(p);
+
+  /* ---------- 7. « Une carte de personnage » ---------- */
+  p = await open({}); await aiOn(p); await toScreen(p, "source");
+  await p.click("[data-asrc=card]");
+  check(await p.evaluate(() => /Importer reprend la carte telle quelle\. Ici, l'IA part de la carte et invente ce qui manque\./.test(document.querySelector("[data-acardnote]").textContent)), "card: the short text next to the choice (« Importer reprend la carte telle quelle… »)");
+  await p.setInputFiles("[data-acardfile]", path.join(ROOT, "tests/fixtures/platform-import/caitools-card.png")); await p.waitForTimeout(300);
+  check(await p.evaluate(() => /Wren Calloway/.test(document.querySelector("[data-acardname]").textContent) && !!document.querySelector("[data-acardorigbox]") && /ceiling|plafond/.test(document.querySelector("[data-alevelhint]").textContent)), "card read with the builder's reader (PNG): its name, « C'est ma création originale » (unticked), the level said to be a ceiling");
+  await p.click("#welcome [data-astart]"); await finish(p);
+  const cs = await p.evaluate(() => ({ steps: window.__calls.map(c => c.step).join(), card: AS.draft.card, ceil: window.__calls.find(c => c.step === "psyche").user, name: AS.draft.identity.name, tags: AS.draft.psyche.concat(AS.draft.memories).every(n => (n.tags || []).includes("ai-generated")), ip: AS.draft.identity.ip }));
+  const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, "tests/fixtures/platform-import/caitools-card.json"), "utf8"));
+  check(!/card/.test(cs.steps) && cs.card.description === fixture.char_persona && cs.card.first_mes === fixture.char_greeting && cs.name === "Wren Calloway", "card: no « card » request, the card's text kept exactly as it is, its name kept (" + cs.steps + ")");
+  check(/AT MOST 16 nodes/.test(cs.ceil) && /THE SOURCE CARD/.test(cs.ceil) && cs.tags && cs.ip.original === false, "card: the level a ceiling in the prompt, every addition tagged « ai-generated », origin unknown (box unticked: ip.original false)");
+  await p.click("#welcome [data-afinish]"); await p.waitForTimeout(500);
+  const cck = await p.evaluate(() => runChecks().map(i => i.sev + ": " + i.msg));
+  check(cck.some(i => /D'après la carte « Wren Calloway » : son texte est gardé tel quel/.test(i)) && cck.some(i => /plafond, pas une cible/.test(i)), "card: the Checks say what was kept and what the AI added, and the ceiling");
+  await build(p, path.join(WORK, "source-card.cof"));
+  { const v = validate(path.join(WORK, "source-card.cof")); const d = unpack(path.join(WORK, "source-card.cof")); const m = JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8"));
+    const card = JSON.parse(fs.readFileSync(path.join(d, Object.values(m.elements.personality.variants)[0].card), "utf8"));
+    check(v.status === 0 && card.data.description === fixture.char_persona && m.tags.ip.original === false, "card: the file builds, passes cof validate, its card text is the original, tags.ip.original false" + (v.status ? " — " + v.stdout.slice(-300) : "")); }
+  await close(p);
+
+  /* ---------- 8. six languages ---------- */
+  const T = { en: ["Random creation", "Creation from a source", "Level of detail"], de: ["Zufällige Erstellung", "Erstellung aus einer Quelle", "Detailstufe"], es: ["Creación aleatoria", "Creación a partir de una fuente", "Nivel de detalle"], zh: ["随机创建", "根据来源创建", "详细程度"], ja: ["ランダム作成", "ソースからの作成", "詳細さのレベル"] };
+  for (const [l, [tr, ts, tl]] of Object.entries(T)) {
+    const q = await open({ lang: l }); await aiOn(q); await toScreen(q, "random"); const a = await q.textContent("#wcTitle");
+    await q.click("#welcome [data-aback]"); await q.click("#welcome [data-whow=source]"); await q.click("#welcome [data-wstart]"); await q.waitForTimeout(100);
+    const b = await q.evaluate(() => [document.querySelector("#wcTitle").textContent, document.querySelector("#aLvL").textContent, document.querySelector("#welcome").innerText]);
+    check(a === tr && b[0] === ts && b[1] === tl && !/Niveau de détail|Ma description|Déclaration/.test(b[2]), `${l}: « ${a} », « ${b[0]} », « ${b[1]} », no French left on the source screen`); await close(q);
+  }
+  check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
+  await browser.close(); server.close();
+  console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });
