@@ -1225,6 +1225,10 @@ W2 = {
 "Un archétype secondaire ne peut pas être l'archétype principal.": ("A secondary archetype cannot be the primary archetype.","Ein sekundärer Archetyp kann nicht der Hauptarchetyp sein.","Un arquetipo secundario no puede ser el arquetipo principal.","次要原型不能与主要原型相同。","副次的な元型を主な元型と同じにはできません。"),
 "Les deux archétypes secondaires doivent être différents.": ("The two secondary archetypes must be different.","Die beiden sekundären Archetypen müssen verschieden sein.","Los dos arquetipos secundarios deben ser distintos.","两个次要原型必须不同。","2 つの副次的な元型は別々にしてください。"),
 "Le fichier donne {n} archétypes secondaires : les deux premiers sont gardés.": ("The file gives {n} secondary archetypes: the first two are kept.","Die Datei nennt {n} sekundäre Archetypen: die ersten beiden bleiben.","El archivo da {n} arquetipos secundarios: se conservan los dos primeros.","文件给出了 {n} 个次要原型：保留前两个。","ファイルには副次的な元型が {n} 個あります：最初の 2 個を残します。"),
+# ---- retours14 R9: « Monde » greyed on the welcome screen
+"Monde": ("World","Welt","Mundo","世界","世界"),
+"Un univers, ses lieux, ses règles": ("A setting, its places, its rules","Eine Welt, ihre Orte, ihre Regeln","Un universo, sus lugares, sus reglas","一个设定，它的地点与规则","ひとつの世界、その場所と決まりごと"),
+"« {x} » arrive dans une prochaine version. En attendant, créez un personnage : tout reste modifiable.": ("“{x}” comes in a later version. Meanwhile, create a character: everything stays editable.","„{x}“ kommt in einer späteren Version. Erstellen Sie bis dahin eine Figur: alles bleibt bearbeitbar.","«{x}» llegará en una próxima versión. Mientras tanto, cree un personaje: todo sigue siendo editable.","“{x}”将在后续版本中推出。在此之前，请先创建角色：一切都可以修改。","「{x}」は今後のバージョンで登場します。それまではキャラクターを作成してください。すべて後から変更できます。"),
 }
 
 
