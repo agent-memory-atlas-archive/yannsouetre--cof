@@ -166,6 +166,27 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(v.status === 0 && card.data.description === fixture.char_persona && m.tags.ip.original === false, "card: the file builds, passes cof validate, its card text is the original, tags.ip.original false" + (v.status ? " — " + v.stdout.slice(-300) : "")); }
   await close(p);
 
+  /* ---------- 7 bis. review K2: the age of a card comes from the card or the author, never from the model ---------- */
+  const cardAge = async (fill, file) => { const q = await open({}); await aiOn(q); await extra(q, (st) => st === "identity" ? { language: "en", identity: { name: "X", fictional: true, morphology: { class: "human" }, age: { value: 55, basis: "canonical" }, apparent_age: 55 } } : undefined);
+    await toScreen(q, "source"); await q.click("[data-asrc=card]"); await q.setInputFiles("[data-acardfile]", file || path.join(ROOT, "tests/fixtures/platform-import/caitools-card.png")); await q.waitForTimeout(300);
+    const ui = await q.evaluate(() => ({ age: document.querySelector("[data-acardage]").value, adult: document.querySelector("[data-acardadult]").checked, hint: /n'invente pas l'âge d'une carte/.test(document.querySelector(".acardage").textContent) }));
+    if (fill) await fill(q); await q.click("#welcome [data-astart]"); await finish(q);
+    const r = await q.evaluate(() => ({ age: AS.draft.identity.age, ask: window.__calls.find(c => c.step === "identity").system, faces: S.assets.filter(a => a.role !== "environment").length, notes: AS.notes.map(n => n.msg).join(" ") })); r.ui = ui; r.p = q; return r; };
+  { const r = await cardAge();
+    check(r.ui.age === "" && !r.ui.adult && r.ui.hint && /AGE: given by the user, not by you — unknown/.test(r.ask) && r.age === undefined && r.faces === 0 && /Âge inconnu : aucun portrait d'attente/.test(r.notes), "K2: card without age, the model says 55 — the age control empty (box unticked), the prompt says the age is the user's, the age stays unknown, no kit portrait (said)");
+    await r.p.click("#welcome [data-afinish]"); await r.p.waitForTimeout(400); await build(r.p, path.join(WORK, "card-noage.cof"));
+    check(validate(path.join(WORK, "card-noage.cof")).status === 0, "K2: the card with an unknown age still builds and validates"); await close(r.p); }
+  { const r = await cardAge(q => q.fill("[data-acardage]", "40"));
+    check(r.age && r.age.value === 40 && /— 40 years/.test(r.ask) && r.faces > 0, "K2: the author's 40 → age 40 (the model's 55 ignored), a kit portrait with that age"); await close(r.p); }
+  { const r = await cardAge(q => q.check("[data-acardadult]"));
+    check(r.age === "adult" && /an adult with no specific age/.test(r.ask), "K2: « Adulte, sans âge précis » ticked → the ageless marker"); await close(r.p); }
+  { const f = path.join(WORK, "sexy-card.json"); fs.writeFileSync(f, JSON.stringify({ spec: "chara_card_v2", spec_version: "2.0", data: { name: "Mira", description: "Une danseuse sexy et provocante.", personality: "séductrice", first_mes: "Bonsoir." } }));
+    const r = await cardAge(null, f); await r.p.click("#welcome [data-afinish]"); await r.p.waitForTimeout(400);
+    const errs = await r.p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
+    check(r.age === undefined && errs.some(e => /Âge inconnu/.test(e)), "K2: a card with sexual text and an unknown age — the Checks refuse the build until an age is given (as at the import)");
+    await r.p.evaluate(() => { S.presets[S.defaultPreset].age_override = 30; });
+    check(!(await r.p.evaluate(() => runChecks().some(i => i.sev === "error" && /Âge inconnu/.test(i.msg)))), "K2: once the author gives an adult age, that refusal goes"); await close(r.p); }
+
   /* ---------- 8. six languages ---------- */
   const T = { en: ["Random creation", "Creation from a source", "Level of detail"], de: ["Zufällige Erstellung", "Erstellung aus einer Quelle", "Detailstufe"], es: ["Creación aleatoria", "Creación a partir de una fuente", "Nivel de detalle"], zh: ["随机创建", "根据来源创建", "详细程度"], ja: ["ランダム作成", "ソースからの作成", "詳細さのレベル"] };
   for (const [l, [tr, ts, tl]] of Object.entries(T)) {
