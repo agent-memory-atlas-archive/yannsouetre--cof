@@ -88,6 +88,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await d2.p.click("#welcome [data-afinish]"); await d2.p.waitForTimeout(500);
   { const st = await d2.p.evaluate(() => ({ step: S._step, note: (document.getElementById("rndNote") || {}).textContent || "" }));
     check(st.step === "identity" && /Fiche tirée au hasard : \d+ points à relire/.test(st.note) && /voir les Contrôles/.test(st.note), "R5: after « Aléatoire sans IA » the builder opens on « Personnage(s) », with a line to the Checks (" + st.note.slice(0, 60) + ")");
+    const cf = await d2.p.evaluate(() => { const v = Object.values(S.elements.personality.variants).find(x => x.card); return v ? { a: v.card.archetype, g: v.card.goals, f: v.card.fears, val: v.card.values } : null; });
+    check(cf && cf.a === "sage" && cf.g && cf.f && cf.val, "R6: step 1 shows the draw — Archétype « sage », Buts, Craintes and Valeurs filled (" + (cf ? cf.val : "") + ")");
     await d2.p.click("#rndNote [data-rndchecks]"); check(await d2.p.evaluate(() => S._step === "checks"), "R5: the line opens the Checks"); }
   const ck = await d2.p.evaluate(() => runChecks().map(i => i.sev + ": " + i.msg));
   check(ck.some(i => /Fiche tirée au hasard, sans IA/.test(i)) && !ck.some(i => /Brouillon généré par IA/.test(i)) && !ck.some(i => i.startsWith("error")), "the Checks: « Fiche tirée au hasard, sans IA », not « généré par IA », no error");

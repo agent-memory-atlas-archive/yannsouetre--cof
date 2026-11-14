@@ -930,7 +930,12 @@
   function randomDraft(o, profiles) {
     o = o || {}; const lang = /^(fr|en|de|es|zh|ja)$/.test(o.lang) ? o.lang : "en"; const w = randomDraw(o); const an = archName(w.archetype, lang);
     const [en, mb] = ARCH_PROFILE[w.archetype]; const rows = [].concat(((profiles && profiles.enneagram && profiles.enneagram.table) || {})[en] || [], ((profiles && profiles.mbti && profiles.mbti.table) || {})[mb] || []);
-    const seen = {}; const psyche = rows.filter(r => Array.isArray(r) && PSY_KINDS.includes(r[0]) && isObj(r[1])).slice(0, 8).map((r, i) => {
+    /* R6 (owner, 14 Nov.): two lines of the same kind with the same head word (« Authenticity: … » twice) — the second profile's is left out,
+       and the sheet says it has 7 nodes; the head word is read on the English gist (the same in every language) */
+    const headOf = r => str((r[1].en || r[1].fr || ""), 200).split(/[:：]/)[0].trim().toLowerCase();
+    const kept = [], heads = new Set(); let dropped = 0;
+    for (const r of rows.filter(r => Array.isArray(r) && PSY_KINDS.includes(r[0]) && isObj(r[1]))) { const h = r[0] + "|" + headOf(r); if (heads.has(h)) { dropped++; continue; } heads.add(h); kept.push(r); }
+    const seen = {}; const psyche = kept.slice(0, 8).map((r, i) => {
       const g = str(r[1][lang] || r[1].en || "", 600); const k = r[0]; seen[k] = (seen[k] || 0) + 1;
       const label = str(g.split(/[:：.。;,，]/)[0], 60).split(/\s+/).slice(0, 6).join(" ");
       return { id: (PSY_PREFIX[k] || k) + seen[k], kind: k, label, gist: g, strength: 70 - 4 * i, core: i === 0 && k === "value" ? true : undefined, tags: ["random-draw", "profile:enneagram-" + en + "+mbti-" + mb] };
@@ -946,7 +951,16 @@
       psyche, memories: [],
       preset: { label: w.name, style: w.style, language: lang, content: ["none"], environment: w.environment },
       appearance: { presentation: pres, build: w.build }, voice: { gender_presentation: pres },
-      random: { seed: w.seed, gender: w.gender, archetype: w.archetype, enneagram: en, mbti: mb } };
+      random: { seed: w.seed, gender: w.gender, archetype: w.archetype, enneagram: en, mbti: mb, dropped } };
+  }
+
+  /* R6: the personality's structured fields of the builder (Archétype, Buts, Craintes, Valeurs) from the same draw — the same lines as the
+     psyche nodes; values as short words (the head of each value line) */
+  function randomCardFields(draft, archetype) {
+    const P = (draft && Array.isArray(draft.psyche)) ? draft.psyche : [];
+    const lines = k => P.filter(n => n && n.kind === k).map(n => str(n.gist, 600)).filter(Boolean);
+    return { archetype: ARCH.includes(archetype) ? archetype : "", goals: lines("want").join("\n"), fears: lines("fear").join("\n"),
+      values: P.filter(n => n && n.kind === "value").map(n => str(n.gist, 200).split(/[:：]/)[0].trim()).filter(Boolean).join(", ") };
   }
 
   /* ---- the demo provider (`mock`): deterministic answers to every draft request (COF 1.2.3), so that the creation paths run
@@ -1012,5 +1026,5 @@
 
   return { version: VERSION, ADULT, MORPH, PSY_KINDS, STYLES, CONTENT, PERMS, STEPS, CAP, HUMAN_FORM: [...HUMAN_FORM], validate, normalize, toCof, kitPick, kitCompact, prompt, merge, part,
     isMinor, ruleAge, boolish, sexualHits, textsOf, msg, slug, _sha256: sha256,
-    LEVELS, LEVEL_NAME, levelName, fitLevel, addPeriodMoments, salvageArray, ARCH, ARCH_NAME, ARCH_PROFILE, archName, randomDraw, randomDraft, newSeed, seedOf, mockRespond };
+    LEVELS, LEVEL_NAME, levelName, fitLevel, addPeriodMoments, salvageArray, ARCH, ARCH_NAME, ARCH_PROFILE, archName, randomDraw, randomDraft, randomCardFields, newSeed, seedOf, mockRespond };
 });

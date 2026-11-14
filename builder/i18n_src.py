@@ -1217,6 +1217,8 @@ W2 = {
 # ---- retours14 R5: a drawn sheet opens on step 1
 "Fiche tirée au hasard : {n} points à relire": ("Sheet drawn at random: {n} points to review","Zufällig gezogenes Blatt: {n} Punkte zu prüfen","Ficha sorteada al azar: {n} puntos por revisar","随机抽取的卡片：{n} 处待审阅","ランダムに引いたシート：確認すべき点が {n} 件"),
 "voir les Contrôles": ("see the Checks","Prüfungen ansehen","ver los Controles","查看检查","チェックを見る"),
+# ---- retours14 R6
+"Deux lignes des profils disaient la même chose : la fiche a {n} nœuds de psyché.": ("Two lines of the profiles said the same thing: the sheet has {n} psyche nodes.","Zwei Zeilen der Profile sagten dasselbe: das Blatt hat {n} Psyche-Knoten.","Dos líneas de los perfiles decían lo mismo: la ficha tiene {n} nodos de psique.","两份档案中有两行内容相同：卡片有 {n} 个心理节点。","プロファイルの 2 行が同じ内容でした：シートの心理ノードは {n} 個です。"),
 }
 
 
