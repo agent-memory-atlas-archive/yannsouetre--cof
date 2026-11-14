@@ -1214,6 +1214,9 @@ W2 = {
 "Un personnage mineur a moins de 18 ans : corrigez l'âge, ou choisissez « adulte ».": ("A minor character is under 18: correct the age, or choose “adult”.","Eine minderjährige Figur ist unter 18: korrigieren Sie das Alter oder wählen Sie „erwachsen“.","Un personaje menor tiene menos de 18 años: corrija la edad, o elija «adulto».","未成年角色不满 18 岁：请更正年龄，或选择「成年人」。","未成年のキャラクターは 18 歳未満です：年齢を直すか、「成人」を選んでください。"),
 "Un âge de moins de 18 ans n'est pas adulte : corrigez l'âge, ou choisissez « mineur ».": ("An age under 18 is not adult: correct the age, or choose “minor”.","Ein Alter unter 18 ist nicht erwachsen: korrigieren Sie das Alter oder wählen Sie „minderjährig“.","Una edad inferior a 18 años no es adulta: corrija la edad, o elija «menor».","18 岁以下不是成年人：请更正年龄，或选择「未成年」。","18 歳未満は成人ではありません：年齢を直すか、「未成年」を選んでください。"),
 "L'âge écrit par le modèle ({n}) n'est pas gardé : vous avez déclaré un adulte.": ("The age written by the model ({n}) is not kept: you declared an adult.","Das vom Modell geschriebene Alter ({n}) wird nicht übernommen: Sie haben eine erwachsene Figur erklärt.","La edad escrita por el modelo ({n}) no se conserva: usted declaró un adulto.","模型写的年龄（{n}）不予保留：您声明的是成年人。","モデルが書いた年齢（{n}）は採用しません：成人と申告されています。"),
+# ---- retours14 R5: a drawn sheet opens on step 1
+"Fiche tirée au hasard : {n} points à relire": ("Sheet drawn at random: {n} points to review","Zufällig gezogenes Blatt: {n} Punkte zu prüfen","Ficha sorteada al azar: {n} puntos por revisar","随机抽取的卡片：{n} 处待审阅","ランダムに引いたシート：確認すべき点が {n} 件"),
+"voir les Contrôles": ("see the Checks","Prüfungen ansehen","ver los Controles","查看检查","チェックを見る"),
 }
 
 

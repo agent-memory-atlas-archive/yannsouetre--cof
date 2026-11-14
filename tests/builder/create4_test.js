@@ -86,6 +86,9 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(d1.name === d2.name && JSON.stringify(d1.psy) === JSON.stringify(d2.psy) && d1.name !== d3.name, "seed: same seed + same options = same draw (" + d1.name + "), another seed another draw (" + d3.name + ")");
   check(d1.psy.length === 8 && d1.mem === 0 && d1.calls === 0 && /Aucun souvenir : ajoutez des souvenirs, ou relancez avec l'IA/.test(d1.text) && /Ennéagramme 5, Myers-Briggs INTP/.test(d1.text), "Sans IA: 8 psyche nodes of the Sage's profile, no memory and it is said, no request sent");
   await d2.p.click("#welcome [data-afinish]"); await d2.p.waitForTimeout(500);
+  { const st = await d2.p.evaluate(() => ({ step: S._step, note: (document.getElementById("rndNote") || {}).textContent || "" }));
+    check(st.step === "identity" && /Fiche tirée au hasard : \d+ points à relire/.test(st.note) && /voir les Contrôles/.test(st.note), "R5: after « Aléatoire sans IA » the builder opens on « Personnage(s) », with a line to the Checks (" + st.note.slice(0, 60) + ")");
+    await d2.p.click("#rndNote [data-rndchecks]"); check(await d2.p.evaluate(() => S._step === "checks"), "R5: the line opens the Checks"); }
   const ck = await d2.p.evaluate(() => runChecks().map(i => i.sev + ": " + i.msg));
   check(ck.some(i => /Fiche tirée au hasard, sans IA/.test(i)) && !ck.some(i => /Brouillon généré par IA/.test(i)) && !ck.some(i => i.startsWith("error")), "the Checks: « Fiche tirée au hasard, sans IA », not « généré par IA », no error");
   await build(d2.p, path.join(WORK, "random-noai.cof"));
