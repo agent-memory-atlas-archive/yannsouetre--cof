@@ -52,6 +52,7 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
     if (path_ === "desc") { await screen(p, "source"); await p.fill("#aDesc", o.desc || "x"); }
     else if (path_ === "card") { await screen(p, "source"); await p.click("[data-asrc=card]"); await p.setInputFiles("[data-acardfile]", o.card); await p.waitForTimeout(300); }
     else { await screen(p, "random"); if (o.age) await p.fill("[data-arnd=age]", String(o.age)); await p.fill("[data-arnd=seed]", "5"); if (path_ === "rndai") { await p.click("[data-arndai='1']"); await p.click("[data-alevel=sketch]"); } }
+    if ((path_ === "desc" || path_ === "card") && !(await p.$("[data-ach=audience][disabled]"))) await p.click(`#welcome [data-ach=audience][data-v=${o.aud || "adult"}]`);   /* R2: declared by the user (default « adulte », so a text signal raises the question) */
     if (o.decl) await p.click(`[data-adecl=${o.decl}]`);
     if (o.images && await p.$("#welcome [data-aimg]")) await p.check("#welcome [data-aimg]");
     await p.click("#welcome [data-astart]");
@@ -205,7 +206,7 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
     check(st.I && st.I.ip === "franchise" && (!b || (b.m.tags.ip.original === false && /Saga Imaginaire/.test(b.m.tags.ip.franchise || ""))), "HR3 × carte, licence allows modification: marked non-original (« Saga Imaginaire »), the export left to the rights gates");
     await close(p); }
   { const p = await open(); await extra(p, String((st) => st === "identity" ? { language: "fr", identity: { name: "Pell", fictional: true, morphology: { class: "avian", species: "chouette" }, ip: { original: false, franchise: "Saga Imaginaire" } } } : undefined));
-    const st = await run(p, "desc", { desc: "Pell, la chouette de la Saga Imaginaire.", pick: /Oui, sous droits tiers/ });
+    const st = await run(p, "desc", { desc: "Pell, la chouette de la Saga Imaginaire.", aud: "non-human", pick: /Oui, sous droits tiers/ });
     check(st.dlg.some(b => b.some(x => /sous droits tiers/.test(x))) && st.I && st.I.ip === "franchise", "HR3 × Ma description naming a franchise: asked, marked « personnage d'une franchise »");
     await close(p); }
 

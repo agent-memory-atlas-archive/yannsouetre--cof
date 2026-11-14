@@ -51,7 +51,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(!(await p.evaluate(() => welcomeIsOn())) && await state() === s0 && await p.evaluate(() => S._step === "identity"), "« Retour »: back to the open file, unchanged");
   /* D'après une source (ma description): added, nothing of Clara lost */
   await p.click("#btnAddIdentity"); await p.click("#dlg [data-whow=source]"); await p.waitForSelector("#welcome.on #aDesc");
-  await p.fill("#aDesc", "Une restauratrice de meubles à Nantes."); await p.click("#welcome [data-astart]");
+  await p.fill("#aDesc", "Une restauratrice de meubles à Nantes."); await p.click("#welcome [data-ach=audience][data-v=adult]"); await p.click("#welcome [data-astart]");
   await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
   const rd = await p.evaluate(() => ({ btn: document.querySelector("#welcome [data-afinish]").textContent, line: (document.querySelector("#welcome [data-aaddline]") || {}).textContent || "", modes: document.querySelectorAll("#welcome [data-aopen]").length, unchanged: Object.values(S.identities).every(I => I.name !== "Inès Marchand") }));
   check(rd.btn === "Ajouter au fichier" && /rien du personnage ouvert n'est modifié/.test(rd.line) && rd.modes === 0 && rd.unchanged, "the summary: « Ajouter au fichier », the open file not touched yet");
