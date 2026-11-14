@@ -93,6 +93,23 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const r7 = await d2.p.evaluate(() => { for (const v of Object.values(S.elements.voice?.variants || {})) v.age_perceived = "40s"; const msgs = runChecks().map(i => i.msg); return { ageless: Object.keys(S.presets).every(p => agelessOf(p)), bad: msgs.filter(m => /vs voix perçue|\b18 ans\b|âge 18\b|l'âge 18|âge du preset 18/.test(m)) }; });
     check(r7.ageless && !r7.bad.length, "R7: an ageless adult with a voice perceived « 40s » — no age / voice coherence warning, no message prints 18 (" + r7.bad.join(" | ") + ")");
     await d2.p.click("#rndNote [data-rndchecks]"); check(await d2.p.evaluate(() => S._step === "checks"), "R5: the line opens the Checks"); }
+  { /* R8: « Archétypes secondaires » — two optional selects (no more than two), never the primary nor twice the same; Rôle narratif under Valeurs */
+    await d2.p.evaluate(() => { setMode("advanced"); curCat = "personality"; go("elements"); renderTabs(); renderPanel(); }); await d2.p.waitForTimeout(300);
+    const r8 = await d2.p.evaluate(() => ({ n: document.querySelectorAll("[data-arsec]").length, multi: !!document.querySelector('select[data-card="archetype_secondary"]'), opts: document.querySelector('[data-arsec="0"]').options.length }));
+    check(r8.n === 2 && !r8.multi && r8.opts === 13, "R8: two selects « (optionnel) Archétype secondaire 1 / 2 » (12 archetypes + none), no multi-select");
+    const vid = await d2.p.evaluate(() => Object.keys(S.elements.personality.variants).find(k => S.elements.personality.variants[k].card));
+    await d2.p.selectOption('[data-arsec="0"]', "sage"); await d2.p.waitForTimeout(100);
+    const prim = await d2.p.evaluate(() => [document.querySelector('[data-arsec="0"]').value]);
+    await d2.p.selectOption('[data-arsec="0"]', "hero"); await d2.p.selectOption('[data-arsec="1"]', "hero"); await d2.p.waitForTimeout(100);
+    const twice = await d2.p.evaluate(() => document.querySelector('[data-arsec="1"]').value);
+    await d2.p.selectOption('[data-arsec="1"]', "ruler"); await d2.p.waitForTimeout(100);
+    const stored = await d2.p.evaluate(v => S.elements.personality.variants[v].card.archetype_secondary, vid);
+    check(prim[0] === "" && twice === "" && stored === "hero,ruler" && d2.p.dialogs.some(d => /archétype principal/.test(d)) && d2.p.dialogs.some(d => /doivent être différents/.test(d)), "R8: the primary refused, the same twice refused (said), two distinct stored as before (« " + stored + " »)");
+    await d2.p.evaluate(v => { S.elements.personality.variants[v].card.archetype_secondary = "hero,ruler,lover"; renderPanel(); }, vid);
+    const more = await d2.p.evaluate(v => ({ note: (document.querySelector("[data-arsecmore]") || {}).textContent || "", psy: (buildPsyche(S.elements.personality.variants[v]) || {}).archetype }), vid);
+    check(/3 archétypes secondaires : les deux premiers sont gardés/.test(more.note) && more.psy && JSON.stringify(more.psy.secondary) === '["hero","ruler"]', "R8: a file with three keeps the first two, with a visible notice");
+    if (process.env.SHOTS) await d2.p.screenshot({ path: path.join(SHOTS, "r8-secondary-archetypes-fr-1440.png") });
+  }
   const ck = await d2.p.evaluate(() => runChecks().map(i => i.sev + ": " + i.msg));
   check(ck.some(i => /Fiche tirée au hasard, sans IA/.test(i)) && !ck.some(i => /Brouillon généré par IA/.test(i)) && !ck.some(i => i.startsWith("error")), "the Checks: « Fiche tirée au hasard, sans IA », not « généré par IA », no error");
   await build(d2.p, path.join(WORK, "random-noai.cof"));

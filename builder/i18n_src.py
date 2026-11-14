@@ -1219,6 +1219,12 @@ W2 = {
 "voir les Contrôles": ("see the Checks","Prüfungen ansehen","ver los Controles","查看检查","チェックを見る"),
 # ---- retours14 R6
 "Deux lignes des profils disaient la même chose : la fiche a {n} nœuds de psyché.": ("Two lines of the profiles said the same thing: the sheet has {n} psyche nodes.","Zwei Zeilen der Profile sagten dasselbe: das Blatt hat {n} Psyche-Knoten.","Dos líneas de los perfiles decían lo mismo: la ficha tiene {n} nodos de psique.","两份档案中有两行内容相同：卡片有 {n} 个心理节点。","プロファイルの 2 行が同じ内容でした：シートの心理ノードは {n} 個です。"),
+# ---- retours14 R8: two secondary archetypes
+"(optionnel) Archétype secondaire 1": ("(optional) Secondary archetype 1","(optional) Sekundärer Archetyp 1","(opcional) Arquetipo secundario 1","（可选）次要原型 1","（任意）副次的な元型 1"),
+"(optionnel) Archétype secondaire 2": ("(optional) Secondary archetype 2","(optional) Sekundärer Archetyp 2","(opcional) Arquetipo secundario 2","（可选）次要原型 2","（任意）副次的な元型 2"),
+"Un archétype secondaire ne peut pas être l'archétype principal.": ("A secondary archetype cannot be the primary archetype.","Ein sekundärer Archetyp kann nicht der Hauptarchetyp sein.","Un arquetipo secundario no puede ser el arquetipo principal.","次要原型不能与主要原型相同。","副次的な元型を主な元型と同じにはできません。"),
+"Les deux archétypes secondaires doivent être différents.": ("The two secondary archetypes must be different.","Die beiden sekundären Archetypen müssen verschieden sein.","Los dos arquetipos secundarios deben ser distintos.","两个次要原型必须不同。","2 つの副次的な元型は別々にしてください。"),
+"Le fichier donne {n} archétypes secondaires : les deux premiers sont gardés.": ("The file gives {n} secondary archetypes: the first two are kept.","Die Datei nennt {n} sekundäre Archetypen: die ersten beiden bleiben.","El archivo da {n} arquetipos secundarios: se conservan los dos primeros.","文件给出了 {n} 个次要原型：保留前两个。","ファイルには副次的な元型が {n} 個あります：最初の 2 個を残します。"),
 }
 
 
