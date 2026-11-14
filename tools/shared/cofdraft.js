@@ -812,6 +812,20 @@
     else { if (np < L.psyche[0]) N("levelUnderPsyche", { n: np, min: L.psyche[0], max: L.psyche[1] }, true); if (nmem < L.memories[0]) N("levelUnderMemories", { n: nmem, min: L.memories[0], max: L.memories[1] }, true); }
     return { draft: d, notes };
   }
+  /* a cut answer (review K5): the complete items of the cut array `key` — the largest valid prefix — read from the raw text */
+  function salvageArray(text, key) {
+    const t = String(text || ""); const m = t.match(new RegExp('"' + key + '"\\s*:\\s*\\['));
+    let i = m ? m.index + m[0].length : t.indexOf("[") + 1; if (i <= 0) return [];
+    const out = []; let depth = 0, inStr = false, esc = false, start = -1;
+    for (let k = i; k < t.length; k++) {
+      const c = t[k];
+      if (inStr) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') inStr = false; continue; }
+      if (c === '"') { inStr = true; continue; }
+      if (c === "{" || c === "[") { if (depth === 0) start = k; depth++; }
+      else if (c === "}" || c === "]") { if (depth === 0) break; depth--; if (depth === 0 && start >= 0) { try { out.push(JSON.parse(t.slice(start, k + 1))); } catch (e) { } start = -1; } }
+    }
+    return out.filter(isObj);
+  }
   /* a staged « Riche » memory step: the moments of one period, added to what is there (ids made unique, the part-of link ensured) */
   function addPeriodMoments(draft, period, j) {
     const d = isObj(draft) ? clone(draft) : {}; let arr = isObj(j) && Array.isArray(j.memories) ? j.memories : Array.isArray(j) ? j : isObj(j) && Array.isArray(j.nodes) ? j.nodes : null;
@@ -996,5 +1010,5 @@
 
   return { version: VERSION, ADULT, MORPH, PSY_KINDS, STYLES, CONTENT, PERMS, STEPS, CAP, HUMAN_FORM: [...HUMAN_FORM], validate, normalize, toCof, kitPick, kitCompact, prompt, merge, part,
     isMinor, ruleAge, boolish, sexualHits, textsOf, msg, slug, _sha256: sha256,
-    LEVELS, LEVEL_NAME, levelName, fitLevel, addPeriodMoments, ARCH, ARCH_NAME, ARCH_PROFILE, archName, randomDraw, randomDraft, newSeed, seedOf, mockRespond };
+    LEVELS, LEVEL_NAME, levelName, fitLevel, addPeriodMoments, salvageArray, ARCH, ARCH_NAME, ARCH_PROFILE, archName, randomDraw, randomDraft, newSeed, seedOf, mockRespond };
 });

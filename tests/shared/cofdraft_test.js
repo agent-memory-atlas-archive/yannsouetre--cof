@@ -168,6 +168,8 @@ const py = args => spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cl
     const n = D.normalize({ language: "ja", identity: { name: "葵", fictional: true, morphology: { class: "human" }, age: 30, tags: ["魔法", "alps", "工房"] }, card: { description: "x", first_mes: "y", tags: ["魔法"] } }, { lang: "ja" });
     const nt = n.notes.find(x => x.code === "tagsDropped");
     check(JSON.stringify(n.draft.identity.tags) === '["alps"]' && nt && /^2 件のタグを保持しませんでした（« 魔法 », « 工房 »）/.test(nt.msg), "ED-09: CJK tags dropped with a note, never silently (" + (nt && nt.msg.slice(0, 40)) + ")"); }
+  { const sv = D.salvageArray('{"memories": [{"id": "a", "gist": "x ] } y"}, {"id": "b", "links": [{"to": "memories/a"}]}, {"id": "c", "gist": "cou', "memories");
+    check(sv.length === 2 && sv[1].links[0].to === "memories/a" && D.salvageArray("nothing", "psyche").length === 0, "K5: salvageArray keeps the complete items of a cut array (brackets inside strings ignored), nothing from nothing"); }
   { /* review K3: no language chosen → the language of the user's text, the interface language as fallback; a chosen language wins */
     const pn = D.prompt("identity", { description: "Une restauratrice de meubles à Nantes.", uiLanguage: "fr" });
     check(!/LANGUAGE: en\b/.test(pn.system) && /language of the user's description/.test(pn.system) && /FALLBACK: fr/.test(pn.system) && D.mockRespond(pn).language === "fr", "K3: nothing chosen — no « LANGUAGE: en », the description's language asked, fr as fallback; the demo answers fr");

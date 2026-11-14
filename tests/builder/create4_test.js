@@ -146,6 +146,16 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(rich.ep3 && rich.ep3.st === "err" && /période 3 \/ \d.*échouée \(réponse coupée ou illisible\)/.test(rich.ep3.msg) && /Étape « Souvenirs — période 3 \/ \d » : échouée/.test(rich.text) && !rich.mem.some(m => /^ep3m/.test(m.id)) && rich.mem.some(m => /^ep4m/.test(m.id)), "a stage cut by the model: said on its progress row (state err + message) and in the summary notes, its memories missing, the next stages kept (" + rich.mem.length + " memories)");
   await close(p);
 
+  /* ---------- 6 bis. review K5: a cut answer — said, its complete items kept ---------- */
+  p = await open({}); await aiOn(p);
+  await extra(p, (st, o, n) => { if (st === "psyche") { const items = Array.from({ length: 20 }, (_, i) => JSON.stringify({ id: "v" + i, kind: "value", label: "V" + i, gist: "Une valeur n° " + i + "." })); return { __truncated: true, text: '{"psyche": [' + items.join(", ") + ', {"id": "v20", "kind": "fear", "gist": "Une peur cou' }; }
+    if (st === "preset") return { __truncated: true, text: JSON.stringify(COFDRAFT.mockRespond(o)) }; return undefined; });
+  await toScreen(p, "source"); await p.click("[data-alevel=rich]"); await p.fill("#aDesc", "Une navigatrice de 60 ans."); await p.click("#welcome [data-astart]"); await finish(p);
+  { const k = await p.evaluate(() => ({ psy: AS.draft.psyche.length, calls: window.__calls.filter(c => c.step === "psyche").length, prog: AS.prog.psyche, preset: AS.prog.preset, text: document.querySelector("#welcome .amain").innerText }));
+    check(k.psy === 20 && k.calls === 1 && k.prog.st === "done" && /réponse coupée par le modèle — 20 élément\(s\) gardé\(s\)/.test(k.prog.msg) && /20 élément\(s\) gardé\(s\)/.test(k.text), "K5: the Riche psyche cut at the token limit (invalid JSON): its 20 complete nodes kept, not re-asked, said on its row and in the notes");
+    check(k.preset.st === "done" && /réponse coupée par le modèle \(limite de longueur\)/.test(k.preset.msg || "") && /Preset » : réponse coupée/.test(k.text), "K5: a cut answer whose JSON happens to parse is said too (preset)"); }
+  await close(p);
+
   /* ---------- 7. « Une carte de personnage » ---------- */
   p = await open({}); await aiOn(p); await toScreen(p, "source");
   await p.click("[data-asrc=card]");

@@ -378,7 +378,7 @@
         const text = ((c.content || {}).parts || []).map(p => p.text || "").join("");
         if (!text && /SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION/.test(c.finishReason || "")) throw new CofAIError(CODES.SAFETY, "refused by the provider's safety filter (" + c.finishReason + ")", { provider: s.provider });
         const u = b.usageMetadata || {};
-        return { text, usage: { input: u.promptTokenCount || 0, output: u.candidatesTokenCount || 0 }, model: b.modelVersion || s.modelId };
+        return { text, usage: { input: u.promptTokenCount || 0, output: u.candidatesTokenCount || 0 }, model: b.modelVersion || s.modelId, ...(c.finishReason === "MAX_TOKENS" ? { truncated: true } : {}) };
       },
     },
     openai: {
@@ -399,7 +399,7 @@
         if (msg.refusal) throw new CofAIError(CODES.SAFETY, "refused by the model: " + scrub(msg.refusal, s.key), { provider: s.provider });
         if (c.finish_reason === "content_filter" && !msg.content) throw new CofAIError(CODES.SAFETY, "refused by the provider's content filter", { provider: s.provider });
         const u = b.usage || {};
-        return { text: typeof msg.content === "string" ? msg.content : "", usage: { input: u.prompt_tokens || 0, output: u.completion_tokens || 0 }, model: b.model || s.modelId };
+        return { text: typeof msg.content === "string" ? msg.content : "", usage: { input: u.prompt_tokens || 0, output: u.completion_tokens || 0 }, model: b.model || s.modelId, ...(c.finish_reason === "length" ? { truncated: true } : {}) };
       },
     },
     anthropic: {
@@ -416,7 +416,7 @@
         const text = (b.content || []).filter(x => x.type === "text").map(x => x.text).join("");
         if (b.stop_reason === "refusal" && !text) throw new CofAIError(CODES.SAFETY, "refused by the model", { provider: s.provider });
         const u = b.usage || {};
-        return { text, usage: { input: u.input_tokens || 0, output: u.output_tokens || 0 }, model: b.model || s.modelId };
+        return { text, usage: { input: u.input_tokens || 0, output: u.output_tokens || 0 }, model: b.model || s.modelId, ...(b.stop_reason === "max_tokens" ? { truncated: true } : {}) };
       },
     },
   };
@@ -454,6 +454,7 @@
     const said = lastUser ? (lastUser.content.replace(/\(It is now your turn[^)]*\)/g, "").trim().split(/\n\s*\n/).pop() || "").replace(/^\[[^\]\n]{1,80}\]\s*/, "").replace(/\s+/g, " ").trim() : "";
     if (typeof COFAI.mock.respond === "function") {
       const r = COFAI.mock.respond(o);
+      if (r != null && typeof r === "object" && r.__truncated) return { text: String(r.text || ""), truncated: true };   /* a demo / test answer cut at the token limit */
       if (r != null) return typeof r === "string" ? r : JSON.stringify(r);
     }
     if (o.json && /NEXT SPEAKER/.test(o.system || "")) {
@@ -545,8 +546,8 @@
       if (oo.signal && oo.signal.aborted) throw new CofAIError(CODES.ABORTED, "cancelled", { provider: s.provider });
       const nImg = imageCount(normalise(oo.messages, false));
       if (s.provider === "mock") {                     // no vision in the demo: the images are skipped, and the result says so
-        const text = mockComplete(oo);
-        return { text, usage: { input: Math.ceil(((oo.system || "") + oo.messages.map(m => m.content).join("")).length / 4), output: Math.ceil(text.length / 4) }, model: s.modelId, ...(nImg ? { imagesSent: 0, imagesSkipped: nImg } : {}) };
+        const mc = mockComplete(oo), cut = typeof mc === "object" && mc !== null, text = cut ? mc.text : mc;
+        return { text, ...(cut ? { truncated: true } : {}), usage: { input: Math.ceil(((oo.system || "") + oo.messages.map(m => m.content).join("")).length / 4), output: Math.ceil(text.length / 4) }, model: s.modelId, ...(nImg ? { imagesSent: 0, imagesSkipped: nImg } : {}) };
       }
       needConfig(s); needKey(s);
       const ad = ADAPTERS[s.provider];
@@ -561,11 +562,12 @@
     if (!o.json) return r;
     let p = parseJsonLoose(r.text);
     if (p.ok) return Object.assign(r, { json: p.value });
+    if (r.truncated) throw new CofAIError(CODES.BAD_JSON, "the answer was cut at the token limit and is not valid JSON", { provider: s.provider, truncated: true, text: r.text });
     const retry = Object.assign({}, o, { messages: (o.messages || []).concat([{ role: "assistant", content: r.text || "(empty)" },
       { role: "user", content: "Your previous answer was not valid JSON. " + JSON_RULE }]) });
     const r2 = await once(retry);
     p = parseJsonLoose(r2.text);
-    if (!p.ok) throw new CofAIError(CODES.BAD_JSON, "the model did not answer valid JSON, even after one repair request", { provider: s.provider });
+    if (!p.ok) throw new CofAIError(CODES.BAD_JSON, "the model did not answer valid JSON, even after one repair request", { provider: s.provider, truncated: !!r2.truncated, text: (r.text || "").length >= (r2.text || "").length ? r.text : r2.text });
     r2.usage = { input: r.usage.input + r2.usage.input, output: r.usage.output + r2.usage.output };
     return Object.assign(r2, { json: p.value });
   }
