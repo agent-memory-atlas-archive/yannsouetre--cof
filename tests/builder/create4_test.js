@@ -109,6 +109,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(ss.title === "Création d'après une source" && ss.srcs === "desc:on,card:on,file:soon,link:soon,search:soon", "source screen: « Ma description » and « Une carte de personnage » active, fichier / lien / recherche « bientôt » (" + ss.srcs + ")");
   check(ss.decl === "fictional=Fictif,public=Personne réelle publique", "the declaration has two choices only: « Fictif », « Personne réelle publique » (" + ss.decl + ")");
   check(ss.lv === "sketch,standard*,rich" && ss.dense && !ss.simple, "the level picker: Esquisse, Standard (default), Riche; Dense greyed « bientôt — fichier source »; no level called « simple »");
+  { const w = await p.evaluate(() => [...document.querySelectorAll("[data-adecl]")].map(b => Math.round(b.getBoundingClientRect().width))); check(w.length === 2 && w[0] === w[1], "R3: « Fictif » and « Personne réelle publique » have the same width (" + w.join("/") + ")"); }
   await p.click("[data-asrc=file]", { force: true }); check(/1\.2\.4/.test(await p.textContent("#welcome .wq .wsoon")) && await p.evaluate(() => AS.src === "desc"), "a « bientôt » source cannot be chosen: a note says 1.2.4");
   /* R2: adult / minor / non-human is required — « Générer » refused with a plain message while it is empty, nothing sent */
   await p.fill("#aDesc", "Une restauratrice de meubles de 34 ans, à Nantes."); await p.click("#welcome [data-astart]"); await p.waitForTimeout(200);
