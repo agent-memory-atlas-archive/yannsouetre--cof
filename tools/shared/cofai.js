@@ -54,7 +54,7 @@
     /* « Autre service en ligne (compatible OpenAI) » (1.2.3, 13 Nov.): a service that speaks OpenAI's protocol AND accepts calls
        from a web page (a company gateway, a LiteLLM proxy, a compatible service). No default address, no default model: the user
        types both. Its key is BOUND TO ITS ADDRESS: a changed address (another origin) drops the stored key (see settings). */
-    { id: "custom", label: "Other online service (OpenAI-compatible)", needsKey: true, supportsImages: false,
+    { id: "custom", label: "Other online service (OpenAI-compatible)", needsKey: false, optionalKey: true, supportsImages: false,
       defaultModel: "", defaultImageModel: "", vision: true, docsUrl: "", baseUrl: "" },
     { id: "local", label: "Local model (Ollama, LM Studio…)", needsKey: false, supportsImages: false,
       defaultModel: "llama3.1", defaultImageModel: "", vision: true,

@@ -475,7 +475,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     assert.ok((await pg.inputValue("#setKey")) === "" && await pg.isVisible("#baseNote [data-keydropped]"), "custom: another address drops the key, and the dialog says so");
     await pg.click("#btnSetTest"); await pg.waitForTimeout(150);
     sent = await pg.evaluate(() => window.__sent);
-    assert.strictEqual(sent.length, 1, "nothing sent to address B with the key of A");
+    assert.ok(sent.slice(1).every(x => !x.auth), "nothing sent to address B with the key of A (R10: custom's key is optional — B may be tried without any key)");
     assert.strictEqual(await pg.evaluate(() => COFAI.settings.load().key), "");
     await pg.click("#provChips [data-p=openai]"); assert.strictEqual(await pg.inputValue("#setKey"), "sk-openai-only-0123456789", "OpenAI kept its own key");
     await ctx.close();

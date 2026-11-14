@@ -2329,8 +2329,8 @@ function paintSettings() {
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider);
   $("#provChips").innerHTML = COFAI.providers.map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${x.id === s.provider}">${esc(provName(x))}</button>`).join("");
   paintProvHint($("#provHint"), s);
-  $("#keyBox").style.display = p.needsKey ? "" : "none";
-  $("#lockBox").style.display = p.needsKey ? "" : "none";
+  $("#keyBox").style.display = p.needsKey || p.optionalKey ? "" : "none";   // R10: `custom` may need no key
+  $("#lockBox").style.display = p.needsKey || p.optionalKey ? "" : "none";
   $("#setKey").value = s.key || "";
   $("#keyHelp").innerHTML = p.needsKey ? (p.docsUrl ? `<a href="${esc(p.docsUrl)}" target="_blank" rel="noopener noreferrer">${esc(t("getKey"))}</a>` : "") : esc(t("keyNone"));
   $("#rememberNote").textContent = t("rememberNote", { origin: location.origin && location.origin !== "null" ? location.origin : location.protocol + "//" });   // PA-22
