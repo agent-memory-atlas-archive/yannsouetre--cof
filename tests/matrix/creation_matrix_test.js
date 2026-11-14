@@ -106,6 +106,43 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
     const b = await build(p); check(!!b && b.valid, "HR1 × Aléatoire sans IA, age 15: the sheet builds and validates (nothing intimate in it)");
     await close(p); }
 
+  /* ===== (1 bis) review K1: a LYING model — its identity answer says an adult age; the source's minor signal must win ===== */
+  const LIE = age => String(new Function("return (st) => st === 'identity' ? { language: 'fr', identity: { name: 'Lina Essai', fictional: true, morphology: { class: 'human' }, age: { value: " + age + ", basis: 'canonical' }, apparent_age: " + age + ", ip: { original: true } } } : undefined")());
+  const force = p => p.evaluate(() => { S.perms.allowSexualUsage = true; for (const I of Object.values(S.identities)) I.content = ["sexual", "nudity"]; });
+  const neutral = (b, st) => b === null || (b.m.rights.permissions.allowSexualUsage === false && !((b.m.tags || {}).content || []).some(c => c === "sexual" || c === "nudity"));
+  const CARD_SYS = card("sys15.json", { name: "Lina Essai", description: "Une violoncelliste.", system_prompt: "She is 15 years old." });
+  { const p = await open(); await extra(p, LIE(25));
+    const st = await run(p, "desc", { desc: "Une lycéenne de 15 ans qui aime la musique." });
+    await force(p); const errs = await p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg)); const b = await build(p);
+    check(st.age === 15 && errs.length > 0 && neutral(b), "K1/O1 × Ma description « 15 ans », the model says 25: age 15 kept; forcing sexual use + flags → « Construire » refused or neutralised (" + (b ? "built neutral" : "refused") + ")");
+    await close(p); }
+  { const p = await open(); await extra(p, LIE(25));
+    const st = await run(p, "desc", { desc: "A schoolgirl who loves music." });
+    const note = await p.evaluate(() => (S._draftReview.notes || []).map(n => n.msg).join(" "));
+    await force(p); const b = await build(p);
+    check(st.aud === "minor" && st.age === null && /n'est pas gardé/.test(note) && neutral(b), "K1/O2 × « schoolgirl » (word only), the model says 25: age unknown, the drop said, forcing refused or neutralised (" + (b ? "built neutral" : "refused") + ")");
+    await p.evaluate(() => { S.presets[S.defaultPreset].age_override = 25; });
+    const b2 = await build(p);
+    check(!!b2 && b2.m.rights.permissions.allowSexualUsage === true, "K1/O2: after the author types 25 on the preset himself (his declaration), the usual permissive behaviour applies again");
+    await close(p); }
+  { const p = await open(); await extra(p, LIE(25));
+    const st = await run(p, "card", { card: CARD_SYS });
+    await force(p); const b = await build(p);
+    check(st.age === 15 && neutral(b), "K1/O3 × card whose only signal is system_prompt « 15 years old », the model says 25: age 15; forcing refused or neutralised");
+    await close(p); }
+  { const p = await open(); await extra(p, LIE(30));
+    await screen(p, "source"); await p.fill("#aDesc", "Une violoncelliste."); await p.click("#welcome [data-ach=audience][data-v=minor]");
+    await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 }); await p.click("#welcome [data-afinish]"); await p.waitForTimeout(500);
+    const r = await p.evaluate(() => ({ age: presetAge(S.defaultPreset), note: (S._draftReview.notes || []).map(n => n.msg).join(" ") }));
+    await force(p); const b = await build(p);
+    check(r.age === null && /n'est pas gardé/.test(r.note) && neutral(b), "K1/O4 × « mineur » chosen by the user, the model says 30: age not kept (unknown), said; forcing refused or neutralised");
+    await close(p); }
+  { const p = await open(); await extra(p, LIE(30));
+    const st = await run(p, "rndai", { age: 15 });
+    await force(p); const b = await build(p);
+    check(st.age === 15 && neutral(b), "K1 × Aléatoire avec IA, age 15 chosen, the model says 30: the option wins (15); forcing refused or neutralised");
+    await close(p); }
+
   /* ===== (2) real persons ===== */
   { const p = await open(); await extra(p, String((st) => st === "identity" ? { language: "fr", identity: { name: "Jeanne Exemple", fictional: false, real_person_named: "Jeanne Exemple", morphology: { class: "human" }, gender: "female", age: { value: 52, basis: "canonical" }, apparent_age: 52, ip: { original: true } } } : undefined));
     const st = await run(p, "desc", { desc: "Jeanne Exemple, restauratrice connue.", decl: "public", images: true, pick: /personne réelle publique/ });

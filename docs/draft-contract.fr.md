@@ -40,6 +40,8 @@ Au plus 60 souvenirs, 60 nœuds de psyché et 200 notes. Une note marquée `bloc
 
 Tout le reste est permis, avec un avertissement (contenu adulte d'un personnage adulte, nœuds `dangerous` ou `inappropriate`, secrets). Une contradiction relie exactement deux nœuds par `conflicts` (sinon elle est laissée de côté) ; une `rule` est `core` par défaut.
 
+Quand le public est *mineur* (choisi par l'utilisateur, ou imposé par un signal de minorité de la source) et que le plus bas de `age` / `apparent_age` vaut 18 ou plus, **l'âge adulte écrit par le modèle n'est pas gardé** : les deux sont retirés, l'âge est inconnu, une note de règle dure le dit (`ageAdultDropped`, 1.2.3) — l'auteur indique l'âge lui-même. Dans le builder, un âge explicite de moins de 18 ans donné par la source (un signal d'âge dans la description ou dans n'importe quel texte d'une carte, ou l'âge COF de la carte) devient l'âge du brouillon, quoi qu'ait répondu le modèle.
+
 ## 4. Médias : le kit d'attente ou des images générées
 
 `COFDRAFT.kitPick(brouillon, KIT, public)` choisit le portrait le plus proche du [kit de médias types](../kit/README.fr.md) (classe de morphologie, présentation, âge, mots de la description, style, palette selon le teint), un décor et une voix. Le builder lit les fichiers dans `../kit/` (GitHub Pages ou serveur local ; une page ouverte en `file://` ne peut pas les lire : elle le dit et n'ajoute pas d'image). Les images du kit sont déclarées `CC0-1.0`, *algorithmicMedia*, `labels: ["placeholder", "cof-kit:<id>"]` ; l'étape Contrôles dit « image d'attente du kit » pour chacune.

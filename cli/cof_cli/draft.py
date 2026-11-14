@@ -130,6 +130,7 @@ NOTES = {
     "risk": "{n} psyche node(s) with a declared risk (inappropriate or dangerous): kept and flagged; `cof extract --no-risk` removes them.",
     "secret": "{n} secret item(s): kept (a host never reveals them); your call.",
     "tagsDropped": "{n} tag(s) not kept ({ex}): a COF tag is written in lowercase Latin letters, digits and hyphens (a-z, 0-9, -) — add a transliteration if you want it.",
+    "ageAdultDropped": "The adult age written by the model ({v}) is not kept: the character is declared or detected as a minor; give its age yourself (if the detection is wrong, the age you give is your declaration, your responsibility).",
     "ageUnreadable": "Unreadable age “{v}”: it counts as unknown (a number is expected, e.g. 34).",
     "ageAdultRefused": "« Adult, no specific age » refused: a minor signal ({v}; best-effort detection, the author is responsible) — the age stays unknown, give it explicitly.",
     "cap": "{path}: {n} item(s) beyond {max} left out.",
@@ -581,6 +582,13 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
         if why:
             N("ageAdultRefused", True, v=why)
             del I["age"]
+    if audience == "minor":     # a minor by choice or by a source's signal: an ADULT age written by the model is not kept (1.2.3, review K1)
+        vals = [x for x in ((I["age"].get("value") if isinstance(I.get("age"), dict) and not I["age"].get("adult") else None), I.get("apparent_age"))
+                if isinstance(x, (int, float)) and not isinstance(x, bool)]
+        if vals and min(vals) >= ADULT:
+            N("ageAdultDropped", True, v=_out(min(vals)))
+            I.pop("age", None)
+            I.pop("apparent_age", None)
 
     def scan():
         view = {k: ({kk: vv for kk, vv in v.items() if kk != "content"} if k == "preset" else v) for k, v in d.items() if k != "generated"}
