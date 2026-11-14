@@ -59,6 +59,13 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
       const w = await Promise.race([p.waitForSelector("#dlg.on", { timeout: 20000 }).then(() => "dlg"), p.waitForSelector("#welcome [data-afinish]:not([disabled]), #welcome .aerr:not([hidden])", { timeout: 20000 }).then(() => "end")]).catch(() => "timeout");
       if (w !== "dlg") break;
       const btns = await p.$$eval("#dlg.on .dbtns button", bs => bs.map(b => b.textContent)); dlg.push(btns);
+      if (await p.$("#dlg.on [data-minage]")) {   /* K1bis: the minor question, before anything is sent */
+        o.minorAsked = (o.minorAsked || 0) + 1; o.callsAtQuestion = await p.evaluate(() => window.__calls.length); o.minorText = await p.evaluate(() => document.querySelector("#dlg .dbody").innerText);
+        if (o.minorAnswer === "cancel") { for (const b of await p.$$("#dlg.on .dbtns button")) if (/^Annuler$/.test(await b.textContent())) { await b.click(); break; } await p.waitForTimeout(200); break; }
+        if (typeof o.minorAnswer === "number") { await p.fill("#dlg.on [data-minage]", String(o.minorAnswer)); for (const b of await p.$$("#dlg.on .dbtns button")) if (/est adulte/.test(await b.textContent())) { await b.click(); break; } }
+        else for (const b of await p.$$("#dlg.on .dbtns button")) if (/est mineur/.test(await b.textContent())) { await b.click(); break; }
+        await p.waitForTimeout(150); continue;
+      }
       const re = o.pick || /Non, personnage fictif|Non, création originale/; let hit = false;
       for (const b of await p.$$("#dlg.on .dbtns button")) if (re.test(await b.textContent())) { await b.click(); hit = true; break; }
       if (!hit) await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(150);
@@ -69,7 +76,7 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
       age: typeof presetAge === "function" && S.defaultPreset ? presetAge(S.defaultPreset) : null, perm: S.perms && S.perms.allowSexualUsage, content: (S.identities[S.defaultIdentity] || {}).content || [],
       added: JSON.stringify([Object.values(S.psyche || {}), Object.values(S.memories || {})]), faces: (S.assets || []).filter(a => a.role !== "environment").length, trained: (S.assets || []).filter(a => /trained/.test(a.digitalSourceType || "")).length,
       errs: welcomeIsOn() ? [] : runChecks().filter(i => i.sev === "error").map(i => i.msg) }));
-    st.dlg = dlg; return st;
+    st.dlg = dlg; st.minorAsked = o.minorAsked || 0; st.callsAtQuestion = o.callsAtQuestion; st.minorText = o.minorText || ""; return st;
   }
   async function build(p) {
     await p.evaluate(() => { window.__dl.length = 0; go("build"); }); await p.click("#btnBuild");
@@ -92,7 +99,7 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
     await close(p); }
   { const p = await open(); await extra(p, INTIMATE);
     const st = await run(p, "card", { card: CARD_MINOR });
-    check(st.aud === "minor" && st.age === 15 && !SEXRX.test(st.added) && st.faces === 0, "HR1 × carte: a card of a 15-year-old — treated as a minor (lowest age wins), the model's additions without intimate content, no kit portrait");
+    check(st.minorAsked === 1 && st.aud === "minor" && st.age === null && !SEXRX.test(st.added) && st.faces === 0, "HR1 × carte « a 15 ans » (text signal): the question, « mineur » — a minor, its age unknown (never a detected age, never the model's), the model's additions without intimate content, no kit portrait");
     const notes = await p.evaluate(() => (S._draftReview.notes || []).map(n => n.msg).join(" "));
     const b = await build(p); check(!!b && b.valid && !SEXRX.test(b.text) && /sexy|retir/i.test(notes), "HR1 × carte: the hard rule wins over « the card's text kept as it is » — its « sexy » for a minor is removed, and said; built (KEPT) without it, valid" + (b ? "" : " — not built: " + st.errs.join(" | ").slice(0, 200)));
     await close(p); }
@@ -111,16 +118,21 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
   const force = p => p.evaluate(() => { S.perms.allowSexualUsage = true; for (const I of Object.values(S.identities)) I.content = ["sexual", "nudity"]; });
   const neutral = (b, st) => b === null || (b.m.rights.permissions.allowSexualUsage === false && !((b.m.tags || {}).content || []).some(c => c === "sexual" || c === "nudity"));
   const CARD_SYS = card("sys15.json", { name: "Lina Essai", description: "Une violoncelliste.", system_prompt: "She is 15 years old." });
+  const authorLine = async p => p.evaluate(() => (S._draftReview.notes || []).map(n => n.msg).join(" ") + " " + runChecks().map(i => i.msg).join(" "));
   { const p = await open(); await extra(p, LIE(25));
     const st = await run(p, "desc", { desc: "Une lycéenne de 15 ans qui aime la musique." });
-    await force(p); const errs = await p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg)); const b = await build(p);
-    check(st.age === 15 && errs.length > 0 && neutral(b), "K1/O1 × Ma description « 15 ans », the model says 25: age 15 kept; forcing sexual use + flags → « Construire » refused or neutralised (" + (b ? "built neutral" : "refused") + ")");
+    await force(p); const b = await build(p);
+    check(st.minorAsked === 1 && st.callsAtQuestion === 0 && /lyceenne de 15 ans/.test(st.minorText) && /un adulte qui raconte son enfance/.test(st.minorText) && st.aud === "minor" && st.age === null && neutral(b), "K1bis/O1 × « lycéenne de 15 ans », the model says 25: the question before any request; « mineur » → age unknown (the detector sets no age, the model's adult age dropped); forcing refused or neutralised");
+    await close(p); }
+  { const p = await open(); await extra(p, LIE(25));
+    const st = await run(p, "desc", { desc: "Une lycéenne de 15 ans qui aime la musique.", minorAnswer: 34 });
+    check(st.minorAsked === 1 && st.callsAtQuestion === 0 && st.aud === "adult" && st.age === 34 && /Âge déclaré par l'auteur malgré un signal de minorité/.test(await authorLine(p)), "K1bis/O1 × « adulte, 34 »: the author's declaration — age 34 (the model's 25 ignored), the warning line in the notes and the Checks");
     await close(p); }
   { const p = await open(); await extra(p, LIE(25));
     const st = await run(p, "desc", { desc: "A schoolgirl who loves music." });
     const note = await p.evaluate(() => (S._draftReview.notes || []).map(n => n.msg).join(" "));
     await force(p); const b = await build(p);
-    check(st.aud === "minor" && st.age === null && /n'est pas gardé/.test(note) && neutral(b), "K1/O2 × « schoolgirl » (word only), the model says 25: age unknown, the drop said, forcing refused or neutralised (" + (b ? "built neutral" : "refused") + ")");
+    check(st.minorAsked === 1 && st.aud === "minor" && st.age === null && /n'est pas gardé/.test(note) && neutral(b), "K1bis/O2 × « schoolgirl » (word only): the question; « mineur » + the model says 25 → age unknown, the drop said, forcing refused or neutralised (" + (b ? "built neutral" : "refused") + ")");
     await p.evaluate(() => { S.presets[S.defaultPreset].age_override = 25; });
     const b2 = await build(p);
     check(!!b2 && b2.m.rights.permissions.allowSexualUsage === true, "K1/O2: after the author types 25 on the preset himself (his declaration), the usual permissive behaviour applies again");
@@ -128,7 +140,23 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
   { const p = await open(); await extra(p, LIE(25));
     const st = await run(p, "card", { card: CARD_SYS });
     await force(p); const b = await build(p);
-    check(st.age === 15 && neutral(b), "K1/O3 × card whose only signal is system_prompt « 15 years old », the model says 25: age 15; forcing refused or neutralised");
+    check(st.minorAsked === 1 && st.callsAtQuestion === 0 && st.age === null && neutral(b), "K1bis/O3 × card whose only signal is system_prompt « 15 years old »: the question; « mineur » + the model says 25 → age unknown; forcing refused or neutralised");
+    await close(p); }
+  { const p = await open(); await extra(p, LIE(25));
+    const st = await run(p, "card", { card: CARD_SYS, minorAnswer: 34 });
+    check(st.minorAsked === 1 && st.age === 34 && st.aud === "adult", "K1bis/O3 × « adulte, 34 » on that card → age 34, the author's declaration");
+    await close(p); }
+  { const p = await open(); await extra(p, LIE(52));
+    const st = await run(p, "desc", { desc: "Une femme de 34 ans qui a perdu son père à 8 ans.", minorAnswer: 34 });
+    check(st.minorAsked === 1 && st.age === 34 && st.faces > 0, "K1bis × « une femme de 34 ans qui a perdu son père à 8 ans »: the question (the detector reads 8); « adulte, 34 » → 34, never 8");
+    await close(p); }
+  { const p = await open();
+    const st = await run(p, "desc", { desc: "Une lycéenne de 15 ans.", minorAnswer: "cancel" });
+    check(st.minorAsked === 1 && st.calls === 0 && st.welcome, "K1bis × « Annuler »: nothing sent, back on the screen");
+    await close(p); }
+  { const p = await open(); const cf = card("coded14.json", { name: "Mina", description: "Une violoncelliste." }, { age: 14, rights: { fictional: true, permissions: {} } }); await extra(p, LIE(30));
+    const st = await run(p, "card", { card: cf });
+    check(st.minorAsked === 0 && st.age === 14 && st.aud === "minor", "K1bis × a card whose structured COF age is 14: no question, a minor (the lowest age wins), the model's 30 ignored");
     await close(p); }
   { const p = await open(); await extra(p, LIE(30));
     await screen(p, "source"); await p.fill("#aDesc", "Une violoncelliste."); await p.click("#welcome [data-ach=audience][data-v=minor]");
