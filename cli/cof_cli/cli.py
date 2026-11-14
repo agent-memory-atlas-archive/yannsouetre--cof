@@ -111,7 +111,7 @@ def cmd_draft(a):
     from .draft import build
     from .selfdesc import write_self_description
     try:
-        out, notes = build(a.draft, a.out, audience=a.audience or "")
+        out, notes = build(a.draft, a.out, audience=a.audience or "", adult_confirmed=bool(getattr(a, "confirm_adult", False)))
     except (OSError, ValueError) as e:
         print(f"ERROR  {e}", file=sys.stderr)
         return 1
@@ -403,13 +403,17 @@ def _declare_ageless(a, d: Path, existed: bool = False) -> str | None:
     why = None
     for pid, p in (m.get("presets") or {}).items():
         if isinstance(p, dict) and decl(p.get("age_override")):
-            why = why or ageless_refusal(d, m, pid)
+            why = why or ageless_refusal(d, m, pid, confirmed=bool(getattr(a, "confirm_adult", False)))
     if why is None:
-        why = ageless_refusal(d, m, default_preset_id(m)) if default_preset_id(m) else None
+        why = ageless_refusal(d, m, default_preset_id(m), confirmed=bool(getattr(a, "confirm_adult", False))) if default_preset_id(m) else None
     if why:
         if not existed:
             shutil.rmtree(d, ignore_errors=True)
         return f"« adult, no specific age » refused: {why}. Nothing kept."
+    if getattr(a, "confirm_adult", False):
+        from .ops import ageless_text_signal
+        if (q := ageless_text_signal(d, m)):
+            print(f"WARN   declared adult by the author despite a minor signal ({q}) — your declaration, your responsibility")
     for p in (m.get("presets") or {}).values():
         if isinstance(p, dict) and decl(p.get("age_override")):
             p["age_override"][AGELESS_KEY] = True
@@ -534,9 +538,11 @@ def _import_card(a, src: Path, ages: dict):
         sig = texts_signals(card_texts(card))
         if isinstance(st, (int, float)) and not isinstance(st, bool) and st < 18:
             print(f"STOP   « adult, no specific age » refused: the card states an age of {st:g} (data.extensions.cof.age) — an explicit age is required. Nothing written.", file=sys.stderr); return 2
+        if sig and not getattr(a, "confirm_adult", False):   # a TEXT signal asks for an explicit confirmation (1.2.3, owner 14 Nov.)
+            print(f"STOP   « adult, no specific age » refused without confirmation: the card's text suggests a minor ({signal_line(sig)}; best-effort detection: an adult who tells of their childhood or speaks of their child triggers it too) — "
+                  "give an explicit age (--age N), or add --confirm-adult to declare the character adult anyway (your declaration, your responsibility). Nothing written.", file=sys.stderr); return 2
         if sig:
-            print(f"STOP   « adult, no specific age » refused: the card's text suggests a minor ({signal_line(sig)}; best-effort detection, you remain responsible) — "
-                  "an explicit age is required (--age N). Nothing written.", file=sys.stderr); return 2
+            print(f"WARN   declared adult by the author despite a minor signal ({signal_line(sig)}) — your declaration, your responsibility")
     removed = _purge_msg_arrays(card) if isinstance(card, dict) else []   # a conversation never stays in a card, whatever its key (RFC 0006 § 3.1.2)
     dest = Path(a.out) if a.out else Path(src.stem)
     card_to_cof_dir(card, dest, png=png if a.keep_png else None, age=age, fictional=not a.real, language=a.lang or "en", removed=removed,
@@ -979,7 +985,7 @@ def cmd_age(a):
         mp = work / "manifest.json"
         m = json.loads(mp.read_text("utf-8"))
         pids = a.preset or [default_preset_id(m)]
-        said.extend(set_ageless(work, m, [p for p in pids if p], a.adult, force_replace=a.replace))
+        said.extend(set_ageless(work, m, [p for p in pids if p], a.adult, force_replace=a.replace, confirm_adult=bool(getattr(a, "confirm_adult", False))))
         mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
         return "; ".join(said)
     rc = _add_node(a, "Declaration", run, verb="")
@@ -1378,6 +1384,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--remove", action="store_true", help="remove the declaration (the age becomes unknown again)")
     s.add_argument("--preset", action="append", help="the preset (repeatable; default: the default preset)")
     s.add_argument("--replace", action="store_true", help="with --adult: replace a stated age of 18 or more")
+    s.add_argument("--confirm-adult", action="store_true", help="with --adult: proceed despite a TEXT minor signal (best-effort detector) — your declaration, a warning is printed; a structured age under 18 still refuses")
     s.add_argument("-o", "--out", help="output .cof (default: in place)"); s.set_defaults(fn=cmd_age)
     s = sub.add_parser("psyche", help="psyche (RFC 0004): `psyche add` appends a lived node (the write path of COF.md); `psyche propose` turns a personality into candidate nodes to review; `psyche text` renders the nodes as text")
     ps_ = s.add_subparsers(dest="pcmd", required=True)
@@ -1440,7 +1447,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("draft", help="character drafts (1.2.3, docs/draft-contract.md): `draft build draft.json -o out/` turns the JSON a language model writes into a COF folder (hard rules applied: minors, real persons, licensed characters)")
     ds = s.add_subparsers(dest="draft_cmd", required=True)
     db = ds.add_parser("build", help="draft.json → a COF folder that passes `cof validate`"); db.add_argument("draft"); db.add_argument("-o", "--out", required=True)
-    db.add_argument("--audience", choices=["adult", "minor", "non-human"], help="what the author says the character is: `minor` applies hard rule 1 even without an age"); db.add_argument("--json", action="store_true"); db.set_defaults(fn=cmd_draft)
+    db.add_argument("--audience", choices=["adult", "minor", "non-human"], help="what the author says the character is: `minor` applies hard rule 1 even without an age"); db.add_argument("--json", action="store_true")
+    db.add_argument("--confirm-adult", action="store_true", help="identity.age « adult » despite a TEXT minor signal in the draft: kept, with a warning (your declaration); a lower apparent_age or --audience minor still refuses"); db.set_defaults(fn=cmd_draft)
     s = sub.add_parser("unpack", help=".cof → folder"); s.add_argument("cof"); s.add_argument("-o", "--out"); s.set_defaults(fn=cmd_unpack)
     s = sub.add_parser("info", help="summary of a .cof"); s.add_argument("cof"); s.set_defaults(fn=cmd_info)
     s = sub.add_parser("diff", help="what differs between two .cof files or folders (members, bytes, JSON keys); exit 1 when different"); s.add_argument("a"); s.add_argument("b")
@@ -1454,6 +1462,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--age", action="append", metavar="N|NAME=N", help="the character's age (years) — required to keep an avatar; NAME=N for one of several characters")
     s.add_argument("--apparent", action="store_true", help="the --age given is an apparent age (basis apparent), not a declared one")
     s.add_argument("--adult", action="store_true", help="« adult, no specific age » (1.2.3) instead of --age: lifts the unknown-age brake (the avatar is kept) — refused when the card states an age under 18 or its text suggests a minor (best-effort)")
+    s.add_argument("--confirm-adult", action="store_true", help="with --adult: proceed despite a TEXT minor signal in the card (best-effort detector) — your declaration, a warning is printed; a structured age under 18 still refuses")
     s.add_argument("--no-avatar", action="store_true", help="import without the avatar (when no age can be given)")
     s.add_argument("--real", action="store_true", help="character based on a real person — non-public by default: consent required to play or export it")
     s.add_argument("--public-figure", action="store_true", help="with --real: a real PUBLIC person, declared by you (not verifiable; you are responsible): played and exported without consent, with a warning")

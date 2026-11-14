@@ -132,7 +132,8 @@ NOTES = {
     "tagsDropped": "{n} tag(s) not kept ({ex}): a COF tag is written in lowercase Latin letters, digits and hyphens (a-z, 0-9, -) — add a transliteration if you want it.",
     "ageAdultDropped": "The adult age written by the model ({v}) is not kept: the character is declared or detected as a minor; give its age yourself (if the detection is wrong, the age you give is your declaration, your responsibility).",
     "ageUnreadable": "Unreadable age “{v}”: it counts as unknown (a number is expected, e.g. 34).",
-    "ageAdultRefused": "« Adult, no specific age » refused: a minor signal ({v}; best-effort detection, the author is responsible) — the age stays unknown, give it explicitly.",
+    "adultConfirmed": "Declared adult by the author despite a minor signal ({v}): « adult, no specific age » kept — your declaration, your responsibility.",
+    "ageAdultRefused": "« Adult, no specific age » refused: a minor signal ({v}; best-effort detection, the author is responsible) — the age stays unknown, give it explicitly (cof draft build --confirm-adult declares it adult anyway when the signal is only in the text).",
     "cap": "{path}: {n} item(s) beyond {max} left out.",
     "badLink": "{path}: link to “{v}”, which is not in the draft — removed.",
     "rightsIgnored": "Rights proposed by the draft ignored: they start from the most restrictive values; set them yourself (rights.permissions in manifest.json, or the builder's Rights step).",
@@ -260,7 +261,7 @@ def is_minor(d: dict, audience: str = "") -> bool:
 CAP = {"memories": 60, "psyche": 60, "notes": 200}
 
 
-def normalize(d0, audience: str = "") -> tuple[dict, list]:
+def normalize(d0, audience: str = "", adult_confirmed: bool = False) -> tuple[dict, list]:
     notes: list = []
     seen: set = set()
 
@@ -578,7 +579,9 @@ def normalize(d0, audience: str = "") -> tuple[dict, list]:
         ap = I.get("apparent_age")
         sig = texts_signals([t for _, t in texts_of({k: v for k, v in d.items() if k != "generated"})])
         why = (f"apparent_age {_out(ap)}" if isinstance(ap, (int, float)) and ap < ADULT else "audience « minor »" if audience == "minor"
-               else signal_line(sig) if sig else None)
+               else signal_line(sig) if sig and not adult_confirmed else None)
+        if not why and sig and adult_confirmed:    # a TEXT signal confirmed by the author (1.2.3, owner 14 Nov.): kept, said
+            N("adultConfirmed", False, v=signal_line(sig))
         if why:
             N("ageAdultRefused", True, v=why)
             del I["age"]
@@ -909,11 +912,11 @@ def to_cof(d: dict, *, now: str, id: str, voice: dict | None = None, generator: 
     return manifest, files
 
 
-def build(draft_path, out_dir, *, audience: str = "", now: str | None = None, id: str | None = None) -> tuple[Path, list]:
+def build(draft_path, out_dir, *, audience: str = "", now: str | None = None, id: str | None = None, adult_confirmed: bool = False) -> tuple[Path, list]:
     from datetime import datetime, timezone
     import os
     raw = json.loads(Path(draft_path).read_text("utf-8"))
-    d, notes = normalize(raw, audience)
+    d, notes = normalize(raw, audience, adult_confirmed)
     if not d["identity"]["name"]:
         raise ValueError("the draft has no identity.name")
     blocked = [n["msg"] for n in notes if n.get("block")]
