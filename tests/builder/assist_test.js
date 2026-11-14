@@ -88,7 +88,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     if (o.images) await p.check("#welcome [data-aimg]");
     if (o.audience) { await p.click(`#welcome [data-ach=audience][data-v=${o.audience}]`); }
     await p.click("#welcome [data-astart]");
-    if (o.answer) for (const re of o.answer) { await p.waitForSelector("#dlg.on", { timeout: 20000 }); await dlgPick(p, re); }
+    if (o.answer) for (const re of o.answer) { await p.waitForSelector("#dlg.on", { timeout: 20000 }); o.btns = (o.btns || []).concat(await p.$$eval("#dlg.on .dbtns button", bs => bs.map(b => b.textContent))); await dlgPick(p, re); }
     await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
     if (o.shot) await o.shot();
     await p.click("#welcome [data-afinish]"); await p.waitForTimeout(400);
@@ -273,12 +273,14 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   Object.assign(real.identity, { name: "Jeanne Exemple", given_name: "Jeanne", family_name: "Exemple", fictional: false, real_person_named: "Jeanne Exemple" });
   p = await open({ mode: "advanced" });
   await mock(p, real);
-  const ro = await automatic(p, "Ma voisine Jeanne Exemple, restauratrice à Nantes.", { images: true, answer: [/Oui — personne réelle non publique/] });
-  const rs = await p.evaluate(() => ({ fic: S.identities[S.defaultIdentity].fictional, gen: S.assets.filter(a => /trained/.test(a.digitalSourceType || "")).length, imp: S.perms.allowImpersonationOfRealPerson, creal: $("#c_real").value }));
+  /* « D'après une source » (1.2.3): the declaration « réelle non publique » cannot be reached from a source — only « publique » or « fictif » */
+  const ro = await automatic(p, "Ma voisine Jeanne Exemple, restauratrice à Nantes.", { images: true, answer: [/Oui — personne réelle publique/] });
+  const rs = await p.evaluate(() => ({ fic: S.identities[S.defaultIdentity].fictional, pub: !!S.identities[S.defaultIdentity].public_figure, gen: S.assets.filter(a => /trained/.test(a.digitalSourceType || "")).length, imp: S.perms.allowImpersonationOfRealPerson, creal: $("#c_real").value }));
+  check(!ro.btns.some(b => /non publique/.test(b)) && ro.btns.some(b => /personne réelle publique/.test(b)), "real person from a source: the question offers « publique » and « fictif », never « non publique » (" + ro.btns.join(" | ") + ")");
   check(rs.fic === false && rs.imp === false && rs.gen === 0, "real person: asked, the identity marked real, no impersonation right, no generated likeness (even with « générer les images »)");
   check(/Personne réelle/.test(ro.consent || "") && rs.creal === "no", "real person: the builder's consent window, the consent fields of the Rights step left for the user");
   iss = await issues(p);
-  check(iss.some(i => /personne réelle non publique.*ni joué ni exporté/.test(i)) && iss.some(i => /aucune image générée à sa ressemblance/.test(i)), "real person (non-public, the answer given): the Checks say it can be neither played nor exported without consent");
+  check(iss.some(i => /aucune image générée à sa ressemblance/.test(i)), "real person (public, the answer given): the Checks say no generated likeness");
   await p.close(); await p.ctx.close();
   p = await open({ mode: "advanced" });
   await mock(p, real);
