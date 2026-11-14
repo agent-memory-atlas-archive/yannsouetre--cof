@@ -199,7 +199,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
 
   /* ---------- 7 ter. review K4: a forced « mineur » goes with its source; the user's own choice stays ---------- */
   { const q = await open({}); await aiOn(q); await toScreen(q, "source");
-    await q.fill("#aDesc", "Une fille de 15 ans qui joue du violoncelle."); await q.click("#welcome [data-astart]"); await q.waitForSelector("#dlg.on [data-minage]"); await q.click("#dlg.on .dbtns .primary"); await finish(q);
+    await q.fill("#aDesc", "Une fille de 15 ans qui joue du violoncelle."); await q.click("#welcome [data-astart]"); await q.waitForSelector("#dlg.on [data-minage]"); await q.click("#dlg.on .dbtns button:has-text('est mineur')"); await finish(q);
     const a1 = await q.evaluate(() => AS.choices.audience);
     await q.evaluate(() => { AS.phase = "setup"; asRender(); }); await q.fill("#aDesc", "Une restauratrice de meubles."); await q.click("#welcome [data-astart]"); await finish(q);
     const a2 = await q.evaluate(() => AS.choices.audience);

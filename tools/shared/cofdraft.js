@@ -382,7 +382,7 @@
     if (isObj(I.age) && I.age.adult) {                     /* the declaration lifts only the unknown-age brake: refused on a minor signal */
       const sig = AGE ? AGE.textsSignals(textsOf(Object.assign({}, d, { generated: undefined }), "", []).map(x => x[1])) : [];
       const ap = I.apparent_age;
-      const why = typeof ap === "number" && ap < 18 ? "apparent_age " + ap : audience === "minor" ? "audience « minor »" : sig.length ? AGE.signalLine(sig) : null;
+      const why = typeof ap === "number" && ap < 18 ? "apparent_age " + ap : audience === "minor" ? "audience « minor »" : sig.length && !(opts && opts.adultConfirmed) ? AGE.signalLine(sig) : null;   /* a text signal the author answered « adulte » to (builder, 1.2.3): his declaration — the CLI still refuses */
       if (why) { N("ageAdultRefused", { v: why }, true); delete I.age; }
     }
     /* a minor by the user's choice or by a source's signal (audience « minor »): an ADULT age written by the model is not kept (1.2.3, review

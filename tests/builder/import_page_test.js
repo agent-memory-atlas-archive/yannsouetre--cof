@@ -191,7 +191,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   }
 
   /* 4 bis. « Adulte, sans âge précis » (1.2.3, decision A of 13 Nov.): the avatar kept without a number, the marker written, the age
-     field reads « adulte (âge non précisé) »; refused when the card suggests a minor (best-effort detector, COFAGE) */
+     field reads « adulte (âge non précisé) »; a confirmation when the card suggests a minor (best-effort detector, COFAGE; owner, 14 Nov.) */
   {
     const page = await newPage("fr");
     await drop(page, [path.join(FX, "wren.personatext.json")]);
@@ -205,9 +205,11 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const langs = await page.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { document.querySelector("#lang").value = l; document.querySelector("#lang").dispatchEvent(new Event("change")); return document.querySelector('#ageBox [data-t="Adulte, sans âge précis"]').textContent; }));
     check(new Set(langs).size === 5 && langs.every(x => !/Adulte, sans/.test(x)), "the box in five other languages: " + langs.join(" | "));
     await page.evaluate(() => { const S = window.cofImport.ST; S.card = { spec: "chara_card_v2", data: { name: "Mia", description: "Mia is a schoolgirl.", personality: "", scenario: "", first_mes: "", mes_example: "" } }; });
-    await page.uncheck("#adult"); const msgs = []; page.on("dialog", x => { msgs.push(x.message()); x.accept().catch(() => {}); });
+    await page.uncheck("#adult"); const msgs = []; let answer = false; page.removeAllListeners("dialog"); page.on("dialog", x => { msgs.push(x.message()); (answer ? x.accept() : x.dismiss()).catch(() => {}); });
     await page.evaluate(() => document.querySelector("#adult").click()); await page.waitForTimeout(200);
-    check(!(await page.isChecked("#adult")) && msgs.some(x => /schoolgirl/.test(x) && /(refused|refusé|abgelehnt|rechazado|拒)/.test(x)), "refused when the card suggests a minor: " + (msgs[0] || "(no dialog)"));
+    check(!(await page.isChecked("#adult")) && msgs.some(x => /schoolgirl/.test(x)), "a card suggesting a minor asks for a confirmation (owner, 14 Nov.: never a refusal); dismissed → unticked: " + (msgs[0] || "(no dialog)"));
+    answer = true; await page.evaluate(() => document.querySelector("#adult").click()); await page.waitForTimeout(200);
+    check(await page.isChecked("#adult") && msgs.length === 2, "confirmed → « adulte, sans âge précis » set (the author's declaration)");
     fs.rmSync(d.out, { force: true });
     check(page.errors.length === 0, "no page error (" + page.errors.join(" | ") + ")");
     await page.context().close();

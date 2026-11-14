@@ -122,7 +122,7 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
   { const p = await open(); await extra(p, LIE(25));
     const st = await run(p, "desc", { desc: "Une lycéenne de 15 ans qui aime la musique." });
     await force(p); const b = await build(p);
-    check(st.minorAsked === 1 && st.callsAtQuestion === 0 && /lyceenne de 15 ans/.test(st.minorText) && /un adulte qui raconte son enfance/.test(st.minorText) && st.aud === "minor" && st.age === null && neutral(b), "K1bis/O1 × « lycéenne de 15 ans », the model says 25: the question before any request; « mineur » → age unknown (the detector sets no age, the model's adult age dropped); forcing refused or neutralised");
+    check(st.minorAsked === 1 && st.callsAtQuestion === 0 && /« lycéenne de 15 ans »/.test(st.minorText) && /un adulte qui raconte son enfance/.test(st.minorText) && st.aud === "minor" && st.age === null && neutral(b), "K1bis/O1 × « lycéenne de 15 ans », the model says 25: the question before any request; « mineur » → age unknown (the detector sets no age, the model's adult age dropped); forcing refused or neutralised");
     await close(p); }
   { const p = await open(); await extra(p, LIE(25));
     const st = await run(p, "desc", { desc: "Une lycéenne de 15 ans qui aime la musique.", minorAnswer: 34 });
