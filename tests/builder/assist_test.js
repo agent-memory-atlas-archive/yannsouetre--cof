@@ -3,7 +3,7 @@
    No network, no key: the offline `mock` provider of tools/shared/cofai.js answers with the drafts of tools/shared/drafts/ (or
    crafted ones), through COFAI.mock.respond — so every request goes through the real code path (prompts, JSON reading, merge,
    normalisation, COFDRAFT.toCof, the builder's own loader, the checks, the build).
-   - the welcome screen (step 2) preselects Mode simple when no mode is stored; « Assisté » / « Automatique » are ready (no « bientôt »);
+   - the welcome screen (step 2) preselects Mode simple when no mode is stored; « Assisté » / « Aléatoire » / « D'après une source » are ready (no « bientôt »; « Automatique » is now « D'après une source »);
      they open their own screens; the summary screen « prêt à relire » offers simple / advanced only when the file fits the simple mode;
    - the single AI settings panel (⚙ Paramétrage): provider, model, key, « remember », base URL (and optional key) for local only,
      « Tester la connexion », the key note; nothing is sent before a click;
@@ -83,7 +83,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const panelClose = async p => { if (await p.$("#dlg.on .aipanel")) { await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(100); } };
   async function automatic(p, desc, o) {
     o = o || {};
-    await toAssist(p, "automatic");
+    await toAssist(p, "source");
     await p.fill("#aDesc", desc);
     if (o.images) await p.check("#welcome [data-aimg]");
     if (o.audience) { await p.click(`#welcome [data-ach=audience][data-v=${o.audience}]`); }
@@ -101,7 +101,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await p.click("#welcome [data-wtype=character]");
   check(await p.evaluate(() => MODE === "easy" && document.querySelector("#welcome [data-wmode=easy]").getAttribute("aria-pressed") === "true" && localStorage.getItem("cof-mode") === null),
     "no stored mode: step 2 preselects Mode simple (not remembered until the user starts)");
-  check(await p.evaluate(() => ASSISTED_READY && !!document.querySelector("#welcome [data-whow=assisted]") && !!document.querySelector("#welcome [data-whow=automatic]") && !document.querySelector("#welcome [data-whow] .soonb")), "« Assisté » and « Automatique » are ready (no « bientôt »)");
+  check(await p.evaluate(() => ASSISTED_READY && !!document.querySelector("#welcome [data-whow=assisted]") && !!document.querySelector("#welcome [data-whow=source]") && !!document.querySelector("#welcome [data-whow=random]") && !document.querySelector("#welcome [data-whow] .soonb")), "« Assisté » and « Automatique » are ready (no « bientôt »)");
   await p.close(); await p.ctx.close();
   p = await open({ query: "?nowelcome" });
   check(await p.evaluate(() => MODE === "advanced"), "?nowelcome: the builder's own default (advanced) is unchanged");
@@ -301,7 +301,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* ---------- 6. Cancel ---------- */
   p = await open({ mode: "advanced" });
   await p.evaluate(() => { window.__hold = true; const orig = COFAI.complete; COFAI.complete = o => new Promise((res, rej) => { o.signal.addEventListener("abort", () => rej(new COFAI.errors.CofAIError(COFAI.errors.ABORTED, "cancelled"))); }); });
-  await toAssist(p, "automatic"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]");
+  await toAssist(p, "source"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]");
   await p.waitForSelector("#welcome [data-acancel]"); await p.click("#welcome [data-acancel]"); await p.waitForTimeout(200);
   check(/Arrêté/.test(await p.textContent("#welcome .aerr")) && await p.evaluate(() => !AS.busy && !Object.keys(S.identities).some(k => S.identities[k].name)), "Arrêter: the request is cancelled, nothing added, said plainly");
   await p.close(); await p.ctx.close();
@@ -349,7 +349,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.evaluate(() => { S.identities[S.defaultIdentity].name = "Lou"; for (const e of Object.values(S.elements)) for (const v of Object.values(e.variants || {})) if (typeof v.label === "string") v.label = v.label.replace(/Sexy /g, ""); S.presets[S.defaultPreset].label = "nude pose"; });
     iss = await issues(p);
     check(!iss.some(i => /name « sexy »/.test(i)) && iss.some(i => i.startsWith("error") && /presets\..*label « nude »/.test(i)), "BC-01: the name edited → its error gone; a sexual preset label typed afterwards → an error (the live state is scanned, not the draft)");
-    await p.evaluate(() => { S.presets[S.defaultPreset].label = "Lou"; welcomeOpen(); AS.mode = "automatic"; AS.phase = "setup"; welcomeGo("assist"); });
+    await p.evaluate(() => { S.presets[S.defaultPreset].label = "Lou"; welcomeOpen(); AS.mode = "source"; AS.phase = "setup"; welcomeGo("assist"); });
     check(!(await issues(p)).some(i => /personnage mineur/.test(i) && i.startsWith("error")) && /une aide, pas une garantie/.test(await p.textContent("#welcome .arules")), "BC-01: no error left once edited; the rules list says the filter is an aid, not a guarantee");
     await p.close(); await p.ctx.close();
   }
@@ -401,7 +401,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     p = await open({ mode: "advanced" });
     await mock(p, DRAFTS["ines-marchand"]);
     await p.evaluate(() => { const tc = COFDRAFT.toCof; let n = 0; COFDRAFT.toCof = (d, o) => { if (d.psyche && d.psyche.length && !n++) throw new Error("boom"); return tc(d, o); }; });
-    await toAssist(p, "automatic"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aretry]", { timeout: 20000 });
+    await toAssist(p, "source"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aretry]", { timeout: 20000 });
     check(await p.evaluate(() => AS.prog.psyche.st === "err" && /n'a pas pu être appliqué/.test(document.querySelector("#welcome .aerr").textContent)), "BC-05: automatic — the failing step is the one marked, said plainly");
     await p.click("#welcome [data-aretry]"); await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
     check(await p.evaluate(() => window.__calls.filter(c => c.step === "psyche").length === 2 && window.__calls.filter(c => c.step === "identity").length === 1), "BC-05: automatic « Réessayer » asks again for that step only");
@@ -414,7 +414,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await toAssist(p, "assisted"); await p.waitForTimeout(200);
     check(seen6.length === 1 && /personnage en cours n'est pas gardé/.test(seen6[0]) && !(await p.$("#aDesc")) && await p.evaluate(() => S.identities[S.defaultIdentity].name === "Someone in progress"), "BC-06: a character in progress → « Assisté » asks first; cancelled, nothing changes");
     p.removeAllListeners("dialog"); p.on("dialog", d => { seen6.push(d.message()); d.accept().catch(() => { }); });
-    await toAssist(p, "automatic"); await p.waitForSelector("#aDesc");
+    await toAssist(p, "source"); await p.waitForSelector("#aDesc");
     check(seen6.length === 2, "BC-06: confirmed → the panel opens");
     await p.close(); await p.ctx.close();
   }
@@ -430,11 +430,11 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   }
 
   /* ---------- 8. six languages, screenshots (desktop / mobile, light / dark, fr / en), 390 px ---------- */
-  const TITLE = { fr: "Création automatique", en: "Automatic creation", de: "Automatische Erstellung", es: "Creación automática", zh: "自动创建", ja: "自動作成" };
+  const TITLE = { fr: "Création d'après une source", en: "Creation from a source", de: "Erstellung aus einer Quelle", es: "Creación a partir de una fuente", zh: "根据来源创建", ja: "ソースからの作成" };
   const NOTE = { fr: "Votre clé reste", en: "Your key stays", de: "Ihr Schlüssel bleibt", es: "Su clave se queda", zh: "您的密钥只留在", ja: "キーはブラウザ内" };
   for (const l of Object.keys(TITLE)) {
     p = await open({ lang: l });
-    await toAssist(p, "automatic"); await panel(p);
+    await toAssist(p, "source"); await panel(p);
     const tx = await p.evaluate(() => document.querySelector("#welcome .ah").textContent + " | " + document.querySelector("#dlg .alock").textContent + " | " + document.querySelector("#welcome [data-astart]").textContent);
     check(tx.includes(TITLE[l]) && tx.includes(NOTE[l]) && (l === "fr" || !/Générer le brouillon/.test(tx)), `${l}: the automatic screen and the settings panel in its language`);
     await p.close(); await p.ctx.close();
@@ -450,7 +450,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aaccept]"); await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome [data-aaccept]");
     await shot(p, `assisted-card-${tag}.png`);
     const hs2 = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById("welcome").scrollWidth) - window.innerWidth);
-    await p.evaluate(() => { AS.mode = "automatic"; AS.phase = "setup"; asRender(); });
+    await p.evaluate(() => { AS.mode = "source"; AS.phase = "setup"; asRender(); });
     await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
     await shot(p, `automatic-done-${tag}.png`);
     const hs3 = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById("welcome").scrollWidth) - window.innerWidth);

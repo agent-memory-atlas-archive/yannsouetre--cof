@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-/* Builder (COF 1.2.3) — « + Ajouter un personnage » (Identity step) offers Manuel · Assisté · Automatique (owner's request of 13 Nov.):
-   the chooser is built from the same cards as welcome step 2; Manuel adds an empty identity as before; Assisté / Automatique run their
+/* Builder (COF 1.2.3) — « + Ajouter un personnage » (Identity step) offers Manuel · Assisté · Aléatoire · D'après une source (owner's requests of 13 Nov.):
+   the chooser is built from the same cards as welcome step 2; Manuel adds an empty identity as before; Assisté / Aléatoire / D'après une source run their
    screens and the result is ADDED to the open file as a new identity through the merge path of « Importer un personnage (.cof) » (ids
    renumbered, the open character untouched), with no loss confirmation; « Retour » comes back to the open file unchanged. Welcome step 2
    says its choices set the first character only. On a copy of example 10 (Clara) with the offline demo answering the Inès draft;
@@ -38,8 +38,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const s0 = await state();
   /* the chooser */
   await p.click("#btnAddIdentity"); await p.waitForSelector("#dlg.on .wpick");
-  const ch = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, picks: [...document.querySelectorAll("#dlg .wpick")].map(b => b.dataset.whow), cls: !!document.querySelector("#dlg .wpicks.three") }));
-  check(ch.h === "Ajouter un personnage" && ch.picks.join() === "manual,assisted,automatic" && ch.cls, "« + Ajouter un personnage »: a chooser Manuel · Assisté · Automatique, the cards of welcome step 2 (" + ch.picks.join() + ")");
+  const ch = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, picks: [...document.querySelectorAll("#dlg .wpick")].map(b => b.dataset.whow), cls: !!document.querySelector("#dlg .wpicks.four") }));
+  check(ch.h === "Ajouter un personnage" && ch.picks.join() === "manual,assisted,random,source" && ch.cls, "« + Ajouter un personnage »: a chooser Manuel · Assisté · Aléatoire · D'après une source, the cards of welcome step 2 (" + ch.picks.join() + ")");
   await p.click("#dlg [data-whow=manual]"); await p.waitForTimeout(200);
   const s1 = JSON.parse(await state());
   check(s1.ids.length === JSON.parse(s0).ids.length + 1 && dialogs.length === 0, "Manuel: an empty identity added, as before, no confirmation");
@@ -49,8 +49,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(dialogs.length === 0 && /ajouté au fichier ouvert/.test(await p.textContent("#welcome .wscreen .lead")) && /Création assistée/.test(await p.textContent("#wcTitle")), "Assisté: its screen, says the result is added to the open file; no loss confirmation");
   await p.click("#welcome [data-aback]"); await p.waitForTimeout(200);
   check(!(await p.evaluate(() => welcomeIsOn())) && await state() === s0 && await p.evaluate(() => S._step === "identity"), "« Retour »: back to the open file, unchanged");
-  /* Automatique: added, nothing of Clara lost */
-  await p.click("#btnAddIdentity"); await p.click("#dlg [data-whow=automatic]"); await p.waitForSelector("#welcome.on #aDesc");
+  /* D'après une source (ma description): added, nothing of Clara lost */
+  await p.click("#btnAddIdentity"); await p.click("#dlg [data-whow=source]"); await p.waitForSelector("#welcome.on #aDesc");
   await p.fill("#aDesc", "Une restauratrice de meubles à Nantes."); await p.click("#welcome [data-astart]");
   await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
   const rd = await p.evaluate(() => ({ btn: document.querySelector("#welcome [data-afinish]").textContent, line: (document.querySelector("#welcome [data-aaddline]") || {}).textContent || "", modes: document.querySelectorAll("#welcome [data-aopen]").length, unchanged: Object.values(S.identities).every(I => I.name !== "Inès Marchand") }));

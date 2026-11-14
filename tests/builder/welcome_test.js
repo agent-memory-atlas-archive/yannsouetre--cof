@@ -3,7 +3,7 @@
    Shown at every opening, the builder's form NOT behind it (header, form, footer inert; opaque background); its own top bar: language,
    light / dark, ⚙ Paramétrage. Step 1: Créer (« Un personnage », « Un agent » greyed « bientôt · version 1.3 »), Ouvrir un .cof (the drop
    zone as tall as the two create choices), Importer. Step 2 after « Un personnage » (« ← Retour » goes back): Personnel (preselected) or
-   Pro (greyed, 1.3); Manuel → Mode simple / Mode avancé (the stored mode, else simple) and « Commencer »; Assisté / Automatique → without a
+   Pro (greyed, 1.3); Manuel → Mode simple / Mode avancé (the stored mode, else simple) and « Commencer »; Assisté / Aléatoire / D'après une source (four tiles, « Automatique » gone) → without a
    usable AI setting, the line that says to configure the API with ⚙ Paramétrage and the button that opens the single settings panel.
    Keyboard: focus on « Un personnage », Tab kept inside, Escape = back (step 2) or continue with the form (step 1). « Ne plus afficher au
    démarrage »; ?nowelcome / #nowelcome skip it, ?welcome forces it; any file opened or imported goes straight in. Inside the builder: no
@@ -77,7 +77,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   check(await step(p) === "create" && await p.evaluate(() => document.activeElement?.id === "wcTitle"), "Enter on « Un personnage »: step 2, focus on its title");
   const s2 = await p.evaluate(() => ({ back: !!document.querySelector("#welcome [data-wback]"), pers: document.querySelector("[data-wuse=personal]").getAttribute("aria-pressed"), pro: [document.querySelector("[data-wuse=pro]").classList.contains("later"), document.querySelector("[data-wuse=pro]").getAttribute("aria-disabled"), /bientôt · 1\.3/i.test(document.querySelector("[data-wuse=pro]").textContent)], hows: [...document.querySelectorAll("[data-whow]")].map(b => b.dataset.whow + ":" + b.getAttribute("aria-pressed")).join(","), modes: [...document.querySelectorAll("#welcome [data-wmode]")].map(b => b.dataset.wmode + ":" + b.getAttribute("aria-pressed")).join(","), start: document.querySelector("[data-wstart]")?.textContent }));
   check(s2.back && s2.pers === "true" && s2.pro.join() === "true,true,true", "step 2: « ← Retour », « Personnel » preselected, « Pro » greyed « bientôt · 1.3 »");
-  check(s2.hows === "manual:true,assisted:false,automatic:false" && s2.modes === "easy:true,advanced:false" && s2.start === "Commencer", "Manuel preselected, then Mode simple (none stored) / Mode avancé and « Commencer » (" + s2.modes + ")");
+  check(s2.hows === "manual:true,assisted:false,random:false,source:false" && s2.modes === "easy:true,advanced:false" && s2.start === "Commencer", "Manuel preselected, then Mode simple (none stored) / Mode avancé and « Commencer » (" + s2.modes + ")");
   await p.click("[data-wuse=pro]", { force: true }); check(await p.evaluate(() => document.querySelector("[data-wuse=personal]").getAttribute("aria-pressed") === "true" && /1\.3/.test(document.querySelector("#welcome .wq .wsoon").textContent)), "« Pro » cannot be chosen: a note says 1.3");
   await p.click("[data-whow=assisted]");
   const noai = await p.evaluate(() => ({ modes: document.querySelectorAll("#welcome [data-wmode]").length, line: document.querySelector("#welcome .wnoai")?.textContent || "", btn: !!document.querySelector("#welcome .wnoai [data-aiopen]"), dis: document.querySelector("[data-wstart]").disabled }));
