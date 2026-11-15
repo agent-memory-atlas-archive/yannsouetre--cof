@@ -178,7 +178,8 @@ const PLAYER_OUT = ["btnSend", "btnIllustrate", "btnExpMd", "btnExpJsonl", "btnL
 const PLAYER_NOT_OUT = { btnOpen: "opens a file", btnSettings: "settings", btnTheme: "theme", btnFold: "folds the panel", btnRestart: "starts over (asks first)",
   btnResume: "resumes a conversation (input)", btnResFile: "reads a transcript (input)", btnShowKey: "shows the key field", btnSetTest: "tests the provider (a fixed ping, no character content)",
   btnSuDemo: "setup: demo provider", btnSuGo: "setup: save the provider", btnSuMore: "setup: more providers", btnSuTest: "setup: tests the provider (a fixed ping)",
-  btnExport: "opens the export dialog (btnExpMd, btnExpJsonl write)", btnDownload: "the write of btnLived (covered there)" };
+  btnExport: "opens the export dialog (btnExpMd, btnExpJsonl write)", btnDownload: "the write of btnLived (covered there)",
+  btnLogCopy: "copies the technical log (L0: call metadata only — never the key, a prompt or an answer; tests/builder/aisettings_test.js)" };
 function expect(out, c) {
   const rule = CASES[c].rule;
   if (out === "btnGrpStart" && !GROUP[c]) return [NA, `group conversations are tested on the duo fixtures ${Object.values(GROUP).join(", ")} (one per rule): the gate is per participant, the strictest wins`];
