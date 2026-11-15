@@ -48,6 +48,7 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     const rep = await p.evaluate(() => benchReport());
     check(/^COF builder · format 1\.2 · outils 1\.2\.3/.test(rep) && /provider: mock · model: mock-1/.test(rep) && ["desc-sketch", "desc-standard", "desc-age8", "card", "random-ai", "desc-rich"].every(id => rep.includes(" " + id + " — ")) && /---- technical log ----/.test(rep) && /stage /.test(rep) && /checks: /.test(rep), "builder: the report — page version, provider, model, every scenario, stages, checks, the technical log");
     check(!rep.includes(KEY) && !rep.includes(KEY.slice(0, 16)), "builder: the key typed in the settings is nowhere in the report");
+    check((rep.match(/^  consumption: \d+ request\(s\) · tokens in \d+ \/ out \d+/mg) || []).length === 6 && /^TOTAL consumption: \d+ request\(s\)/m.test(rep) && /^total: \d+ request\(s\) · tokens in/m.test(rep), "builder: the report gives the consumption per scenario and in total (M5); the technical log its total");
     const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#bench [data-bdl]")]);
     const zp = await dl.path(); const zb = fs.readFileSync(zp); const names = zipNames(zb);
     check(names.includes("bench-report.txt") && names.filter(n => /\.cof$/.test(n)).length === 6, "builder: one zip with the report and the six .cof files (" + names.length + " entries)");

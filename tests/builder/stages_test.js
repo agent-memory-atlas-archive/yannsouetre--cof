@@ -129,6 +129,14 @@ const DESC = "Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue, qui 
     check(!r.w && !!r.name && /Souvenirs » (passée après une erreur|non lancée)/.test(r.notes), "« Arrêter »: what exists is kept and opened, the missing stages listed (" + r.name + ")");
     await p.ctx.close(); }
 
+  /* M5: what the generation consumed — per stage on its row, in total in the summary (requests, tokens sent / received, images), no price */
+  { const p = await open();
+    await start(p, "sketch"); await idle(p); await answerDialogs(p); await idle(p);
+    const u = await p.evaluate(() => ({ sum: (document.querySelector("#welcome [data-ausage]") || {}).textContent || "", rows: (() => { const d = document.createElement("div"); d.innerHTML = asAutoHtml(); return [...d.querySelectorAll("[data-atok]")].map(x => x.textContent); })(), tot: COFAI.log.usage(asCalls()) }));
+    check(/Consommation : 6 requêtes · [\d\s\u00a0\u202f]+ jetons envoyés · [\d\s\u00a0\u202f]+ reçus · 0 image\(s\)/.test(u.sum) && /Le prix dépend de votre fournisseur/.test(u.sum) && u.rows.length === 6 && u.rows.every(r => /^1 req\. · ↑/.test(r)) && u.tot.input > 0, "M5: the summary says « Consommation : 6 requêtes · X jetons envoyés · Y reçus · 0 image(s) » and « le prix dépend de votre fournisseur »; each stage row its own count (" + u.sum.slice(0, 90) + ")");
+    if (SHOTS) await p.screenshot({ path: path.join(SHOTS, "2-summary-consumption-line-fr-1440.png") });
+    await p.ctx.close(); }
+
   /* M3: an AI draft fills the sheet's structured fields — goals / fears / values from the psyche; archetype, secondary, role, behaviours
      from the model's closed lists (a lying answer outside the lists dropped, never invented); the psyche skipped → goals / fears / values empty */
   const sheet = p => p.evaluate(() => { const v = Object.values(S.elements.personality.variants).find(x => x.card && typeof x.card === "object") || {}; const c = v.card || {}; return { arch: c.archetype || "", sec: c.archetype_secondary || "", role: c.role || "", beh: c.behavior || "", goals: c.goals || "", fears: c.fears || "", values: c.values || "" }; });

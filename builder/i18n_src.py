@@ -1259,6 +1259,12 @@ W2 = {
 "Passer cette étape": ("Skip this stage","Diesen Schritt überspringen","Omitir esta etapa","跳过此步骤","このステップを飛ばす"),
 "Images non générées : {r} — le personnage est complet sans elles ; ajoutez-les à l'étape Éléments.": ("Images not generated: {r} — the character is complete without them; add them at the Elements step.","Bilder nicht erzeugt: {r} — die Figur ist ohne sie vollständig; fügen Sie sie im Schritt Elemente hinzu.","Imágenes no generadas: {r} — el personaje está completo sin ellas; añádalas en la etapa Elementos.","图像未生成：{r} —— 角色没有图像也完整；可在“元素”步骤中添加。","画像は生成されませんでした：{r} — 画像がなくてもキャラクターは完成しています。「要素」ステップで追加してください。"),
 "Brouillon généré : {n} points à relire": ("Generated draft: {n} points to review","Erzeugter Entwurf: {n} Punkte zu prüfen","Borrador generado: {n} puntos que revisar","生成的草稿：{n} 处待检查","生成された下書き：確認する点 {n} 件"),
+# M5: what a generation consumed
+"{r} req.": ("{r} req.","{r} Anfr.","{r} sol.","{r} 次请求","{r} 件"),
+"dont {z} de réflexion": ("of which {z} thinking","davon {z} Denken","de los cuales {z} de razonamiento","其中 {z} 为思考","うち思考 {z}"),
+"{k} image(s)": ("{k} image(s)","{k} Bild(er)","{k} imagen(es)","{k} 张图像","画像 {k} 枚"),
+"Consommation : {r} requêtes · {i} jetons envoyés · {o} reçus": ("Consumption: {r} requests · {i} tokens sent · {o} received","Verbrauch: {r} Anfragen · {i} Token gesendet · {o} empfangen","Consumo: {r} solicitudes · {i} tokens enviados · {o} recibidos","消耗：{r} 次请求 · 发送 {i} 个令牌 · 接收 {o} 个","消費：リクエスト {r} 件 · 送信トークン {i} · 受信 {o}"),
+"Le prix dépend de votre fournisseur.": ("The price depends on your provider.","Der Preis hängt von Ihrem Anbieter ab.","El precio depende de su proveedor.","价格取决于您的服务商。","料金はプロバイダーによって異なります。"),
 }
 
 
