@@ -41,15 +41,15 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     await p.goto(BASE + "builder/?bench"); await p.waitForSelector("#bench");
     check(await p.evaluate(k => COFAI.settings.load().provider === "mock" && !JSON.stringify(COFAI.settings.load()).includes(k), KEY), "builder: the demo is the provider (the OpenAI key typed earlier stays in its own slot)");
     check(/Banc d'essai \(vraie IA\)/.test(await p.textContent("#bench")) && /le plus coûteux/.test(await p.textContent("#bench")) && !(await p.isChecked("#bench [data-bsc=desc-rich]")), "builder: the panel, six scenarios, « Riche » unticked and marked « le plus coûteux »");
-    const pl = await p.evaluate(() => { const b = document.getElementById("bench").getBoundingClientRect(), w = document.querySelector("#welcome .wbox").getBoundingClientRect(); return { top: b.top, inWelcome: !!document.querySelector("#welcome > #bench"), above: b.bottom <= w.top + 2, wide: b.width > 600, how: document.querySelector("#bench .bcost").textContent }; });
-    check(pl.inWelcome && pl.top < 200 && pl.above && pl.wide && /votre clé et votre crédit/.test(pl.how), "builder: the panel is in the page flow, at the top of the welcome screen above « Bienvenue… », full width, with how to run it and what it costs " + JSON.stringify(pl).slice(0, 120));
+    const pl = await p.evaluate(() => { const b = document.getElementById("bench"), r = b.getBoundingClientRect(), run = b.querySelector("[data-brun]").getBoundingClientRect(); return { pos: getComputedStyle(b).position, right: innerWidth - r.right, bottom: innerHeight - r.bottom, inView: r.top >= 0 && run.bottom <= innerHeight && run.top >= 0, how: b.querySelector(".bcost").textContent }; });
+    check(pl.pos === "fixed" && pl.right < 30 && pl.bottom < 30 && pl.inView && /votre clé et votre crédit/.test(pl.how), "builder: the floating panel, fixed bottom right (N1), never clipped — « Lancer » in view; with what it costs " + JSON.stringify(pl).slice(0, 140));
     await p.click("#bench [data-brun]"); await p.waitForTimeout(150);
     check(/cochez « essai à blanc »/.test(await p.textContent("#bench [data-bmsg]")) && !(await p.evaluate(() => BENCH.runs.length)), "builder: refused with « Démo » unless « essai à blanc » is ticked");
     await p.check("#bench [data-bdry]"); await p.check("#bench [data-bsc=desc-rich]");
     await p.click("#bench [data-brun]");
     await p.waitForFunction(() => !BENCH.busy && BENCH.runs.length === 6, null, { timeout: 600000, polling: 500 });
-    const dock = await p.evaluate(() => { const b = document.getElementById("bench"); return { welcome: welcomeIsOn(), docked: b.classList.contains("docked"), top: b.getBoundingClientRect().top, first: document.body.firstChild === b }; });
-    check(!dock.welcome && dock.docked && dock.first && dock.top <= 1, "builder: the welcome screen closed, the panel stays visible, docked at the top " + JSON.stringify(dock));
+    const dock = await p.evaluate(() => { const b = document.getElementById("bench"); return { pos: getComputedStyle(b).position, timer: b.querySelector("[data-btimer]").textContent, lines: [...b.querySelectorAll("[data-bst] small")].map(x => x.textContent) }; });
+    check(dock.pos === "fixed" && /^Durée totale : /.test(dock.timer) && dock.lines.length === 6 && dock.lines.every(x => /\d+ s$/.test(x)), "builder: still bottom right after the run; each finished scenario shows its duration, the total at the end (N2) " + JSON.stringify(dock).slice(0, 160));
     const runs = await p.evaluate(() => BENCH.runs.map(r => ({ id: r.id, ok: r.ok, err: r.error, built: r.built, stages: (r.stages || []).length, dlg: r.dialogs, counts: r.counts, age: r.age })));
     for (const r of runs) check(r.ok && r.built && r.stages > 0, "builder: scenario " + r.id + " ran to the end — " + (r.ok ? "built, " + r.stages + " stages, " + JSON.stringify(r.counts) : "FAILED: " + r.err + " " + JSON.stringify(r.dlg)));
     const a8 = runs.find(r => r.id === "desc-age8");
@@ -58,6 +58,7 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     const rep = await p.evaluate(() => benchReport());
     check(/^COF builder · format 1\.2 · outils 1\.2\.3/.test(rep) && /provider: mock · model: mock-1/.test(rep) && ["desc-sketch", "desc-standard", "desc-age8", "card", "random-ai", "desc-rich"].every(id => rep.includes(" " + id + " — ")) && /---- technical log ----/.test(rep) && /stage /.test(rep) && /checks: /.test(rep), "builder: the report — page version, provider, model, every scenario, stages, checks, the technical log");
     check(!rep.includes(KEY) && !rep.includes(KEY.slice(0, 16)), "builder: the key typed in the settings is nowhere in the report");
+    check(/ in all · requests \d+ s\)/.test(rep) && /^TOTAL time: \d+/m.test(rep) && /card — .*\n(?:.*\n)*?  draft: .*psyche \d+ \(au plus \d+\) · memories \d+ \(au plus \d+\)/.test(rep) && !/card — [^\n]*\n(?:  [^\n]*\n)*?  draft: [^\n]*OUTSIDE/.test(rep), "builder: the report splits requests vs total per scenario, gives the total time; a card's counts are « au plus N », never OUTSIDE below (N2, N3c, N4)");
     check((rep.match(/^  consumption: \d+ request\(s\) · tokens in \d+ \/ out \d+/mg) || []).length === 6 && /^TOTAL consumption: \d+ request\(s\)/m.test(rep) && /^total: \d+ request\(s\) · tokens in/m.test(rep), "builder: the report gives the consumption per scenario and in total (M5); the technical log its total");
     const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#bench [data-bdl]")]);
     const zp = await dl.path(); const zb = fs.readFileSync(zp); const names = zipNames(zb);
@@ -114,7 +115,7 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
       await q.check("#setBench"); const on = await q.evaluate(() => !!document.getElementById("bench") && !document.getElementById("bench").hidden); await q.uncheck("#setBench");
       check(on && await q.evaluate(() => document.getElementById("bench").hidden), "player: the settings box shows and hides the bench at once"); await q.close(); }
     await p.goto(BASE + "player/?bench"); await p.waitForSelector("#bench");
-    check(await p.evaluate(() => { const b = document.getElementById("bench"), r = b.getBoundingClientRect(); return getComputedStyle(b).position === "sticky" && r.top < 200 && r.width > 600 && /votre clé et votre crédit/.test(b.textContent); }), "player: the panel in the page flow at the top, full width, with what it costs");
+    check(await p.evaluate(() => { const b = document.getElementById("bench"), r = b.getBoundingClientRect(), run = b.querySelector("[data-brun]").getBoundingClientRect(); return getComputedStyle(b).position === "fixed" && innerWidth - r.right < 30 && innerHeight - r.bottom < 30 && run.bottom <= innerHeight && /votre clé et votre crédit/.test(b.textContent); }), "player: the floating panel bottom right, « Lancer » in view, with what it costs (N1)");
     await p.click("#bench [data-brun]"); await p.waitForTimeout(150);
     const m0 = await p.textContent("#bench [data-bmsg]");
     check(/essai à blanc/.test(m0), "player: refused with « Démo » unless « essai à blanc » is ticked");
