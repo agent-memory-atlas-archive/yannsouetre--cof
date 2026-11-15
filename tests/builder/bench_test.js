@@ -30,6 +30,12 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     const p0 = await ctx.newPage(); p0.on("pageerror", e => errors.push(e.message));
     await p0.goto(BASE + "builder/"); await p0.waitForTimeout(300);
     check(!(await p0.$("#bench")), "builder: no bench without ?bench");
+    await p0.click("#welcome .wtop [data-aiopen]"); await p0.waitForSelector("#dlg.on [data-aibench]", { state: "attached" });
+    await p0.evaluate(() => { document.querySelector("#dlg details.aiadv").open = true; }); await p0.check("#dlg [data-aibench]");
+    const shown = await p0.evaluate(() => !!document.getElementById("bench") && !document.getElementById("bench").hidden);
+    await p0.uncheck("#dlg [data-aibench]"); const hidden = await p0.evaluate(() => document.getElementById("bench").hidden);
+    check(shown && hidden, "builder: ⚙ Paramétrage → Avancé « Afficher le banc d'essai » shows and hides the panel at once, no reload");
+    await p0.reload(); await p0.waitForTimeout(300); check(!(await p0.$("#bench")), "builder: the choice is not remembered between visits");
     await p0.close();
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
     await p.goto(BASE + "builder/?bench"); await p.waitForSelector("#bench");
@@ -60,6 +66,24 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     await ctx.close();
   }
 
+  /* ---------------- lot 5: the image scenario « Portrait généré (1 image) » — dry run (the demo image), then a refused image ---------------- */
+  if (!process.env.BENCH_NO_BUILDER) {
+    const ctx = await ctxOf();
+    const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+    await p.goto(BASE + "builder/?bench"); await p.waitForSelector("#bench");
+    check(!(await p.isChecked("#bench [data-bsc=portrait-image]")) && /génère une image : coût en plus/.test(await p.textContent("#bench")), "builder: « Portrait généré (1 image) » unticked by default, marked « génère une image : coût en plus »");
+    await p.check("#bench [data-bdry]"); await p.evaluate(() => { document.querySelectorAll("#bench [data-bsc]").forEach(c => { c.checked = c.dataset.bsc === "portrait-image"; }); });
+    await p.click("#bench [data-brun]"); await p.waitForFunction(() => !BENCH.busy && BENCH.runs.length === 1, null, { timeout: 120000, polling: 300 });
+        const r = await p.evaluate(() => ({ img: BENCH.runs[0].image, ok: BENCH.runs[0].ok, rep: benchReport(), files: BENCH.files.map(f => f.name) }));
+    check(r.ok && r.img && r.img.calls.length === 1 && r.img.bytes > 0 && /^image\//.test(r.img.mime) && r.img.portrait && /image call: model mock-image-1 · HTTP demo/.test(r.rep) && /image: image\/svg\+xml · \d+ bytes · portrait in the \.cof: yes/.test(r.rep) && r.files.some(n => /portrait-image-portrait\.svg$/.test(n)),
+      "builder: one image made (the demo's), its model, status, duration, type and size in the report, the portrait in the built .cof, the image in the zip " + JSON.stringify(r.img || {}).slice(0, 160));
+    await p.evaluate(() => { COFAI.image = async () => { throw new COFAI.errors.CofAIError("bad-request", "request refused: models/gemini-old-image is not found"); }; document.querySelectorAll("#bench [data-bsc]").forEach(c => { c.checked = ["portrait-image", "desc-sketch"].includes(c.dataset.bsc); }); });
+    await p.click("#bench [data-brun]"); await p.waitForFunction(() => !BENCH.busy && BENCH.runs.length === 2, null, { timeout: 120000, polling: 300 });
+    const r2 = await p.evaluate(() => ({ runs: BENCH.runs.map(x => ({ id: x.id, ok: x.ok, built: x.built })), rep: benchReport() }));
+    check(r2.runs.every(x => x.built) && /Images non générées : Le modèle pour les images a été refusé/.test(r2.rep) && /portrait in the \.cof: no/.test(r2.rep), "builder: a refused image is reported with the provider's sentence and never stops the scenarios (both built) " + JSON.stringify(r2.runs));
+    await ctx.close();
+  }
+
   /* ---------------- lot 5: one failed scenario never voids the next ones (a stubbed provider: HTTP 400 for the whole first scenario) ---------------- */
   if (!process.env.BENCH_NO_BUILDER) {
     const ctx = await ctxOf();
@@ -85,6 +109,10 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
   if (!process.env.BENCH_NO_PLAYER) {
     const ctx = await ctxOf();
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+    { const q = await ctx.newPage(); await q.goto(BASE + "player/"); await q.waitForSelector("#dlgSetup.on", { timeout: 4000 }).catch(() => {}); if (await q.isVisible("#dlgSetup")) await q.click("#btnSuMore"); else await q.click("#btnSettings");
+      await q.waitForSelector("#dlgSettings.on"); check(!(await q.$("#bench")) && !(await q.isChecked("#setBench")), "player: no bench without ?bench, the box unticked");
+      await q.check("#setBench"); const on = await q.evaluate(() => !!document.getElementById("bench") && !document.getElementById("bench").hidden); await q.uncheck("#setBench");
+      check(on && await q.evaluate(() => document.getElementById("bench").hidden), "player: the settings box shows and hides the bench at once"); await q.close(); }
     await p.goto(BASE + "player/?bench"); await p.waitForSelector("#bench");
     check(await p.evaluate(() => { const b = document.getElementById("bench"), r = b.getBoundingClientRect(); return getComputedStyle(b).position === "sticky" && r.top < 200 && r.width > 600 && /votre clé et votre crédit/.test(b.textContent); }), "player: the panel in the page flow at the top, full width, with what it costs");
     await p.click("#bench [data-brun]"); await p.waitForTimeout(150);

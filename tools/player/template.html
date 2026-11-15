@@ -280,6 +280,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   </div>
   <div id="setTestRow"><div class="testrow"><button class="btn small primary btntest" type="button" id="btnSetTest" data-t="setupTest">Test the connection</button></div><div class="atestres" id="setTestState" role="status" data-ok=""></div></div>
   <div class="testrow"><button class="btn small" type="button" id="btnLogCopy" data-t="logCopy">Copy the technical log</button><span class="hint" id="logCopied" role="status"></span></div><datalist id="aiModelList"></datalist>
+  <label class="tog" id="setBenchRow"><input type="checkbox" id="setBench"> <span data-t="benchShow">Show the test bench (real tries with your key)</span></label>
   <div class="g2" style="margin-top:12px">
     <div><label class="l" for="setBudget" data-t="budget">Memories and nodes per turn</label><input id="setBudget" type="number" min="3" max="60" step="1"></div>
     <div><label class="l" for="setTimeout" data-t="timeoutLbl">Wait for an answer (seconds)</label><input id="setTimeout" type="number" min="10" max="600" step="5"></div>
