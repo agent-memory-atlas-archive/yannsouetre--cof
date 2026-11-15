@@ -82,11 +82,11 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   check(await step(p) === "create" && await p.evaluate(() => document.activeElement?.id === "wcTitle"), "Enter on « Un personnage »: step 2, focus on its title");
   const s2 = await p.evaluate(() => ({ back: !!document.querySelector("#welcome [data-wback]"), pers: document.querySelector("[data-wuse=personal]").getAttribute("aria-pressed"), pro: [document.querySelector("[data-wuse=pro]").classList.contains("later"), document.querySelector("[data-wuse=pro]").getAttribute("aria-disabled"), /bientôt · 1\.3/i.test(document.querySelector("[data-wuse=pro]").textContent)], hows: [...document.querySelectorAll("[data-whow]")].map(b => b.dataset.whow + ":" + b.getAttribute("aria-pressed")).join(","), modes: [...document.querySelectorAll("#welcome [data-wmode]")].map(b => b.dataset.wmode + ":" + b.getAttribute("aria-pressed")).join(","), start: document.querySelector("[data-wstart]")?.textContent }));
   check(s2.back && s2.pers === "true" && s2.pro.join() === "true,true,true", "step 2: « ← Retour », « Personnel » preselected, « Pro » greyed « bientôt · 1.3 »");
-  check(s2.hows === "manual:true,assisted:false,random:false,source:false" && s2.modes === "easy:true,advanced:false" && s2.start === "Commencer", "Manuel preselected, then Mode simple (none stored) / Mode avancé and « Commencer » (" + s2.modes + ")");
+  check(s2.hows === "manual:true,guided:false,random:false,source:false" && s2.modes === "easy:true,advanced:false" && s2.start === "Commencer", "Manuel preselected, then Mode simple (none stored) / Mode avancé and « Commencer » (" + s2.modes + ")");
   await p.click("[data-wuse=pro]", { force: true }); check(await p.evaluate(() => document.querySelector("[data-wuse=personal]").getAttribute("aria-pressed") === "true" && /1\.3/.test(document.querySelector("#welcome .wq .wsoon").textContent)), "« Pro » cannot be chosen: a note says 1.3");
-  await p.click("[data-whow=assisted]");
+  await p.click("[data-whow=source]");
   const noai = await p.evaluate(() => ({ modes: document.querySelectorAll("#welcome [data-wmode]").length, line: document.querySelector("#welcome .wnoai")?.textContent || "", btn: !!document.querySelector("#welcome .wnoai [data-aiopen]"), dis: document.querySelector("[data-wstart]").disabled }));
-  check(noai.modes === 0 && /Aucune IA n'est configurée/.test(noai.line) && /⚙ Paramétrage/.test(noai.line) && /en haut à droite/.test(noai.line) && noai.btn && noai.dis, "Assisté without an AI setting: no simple / advanced choice, the line says to configure the API with ⚙ Paramétrage at the top right, a button, « Continuer » disabled");
+  check(noai.modes === 0 && /Aucune IA n'est configurée/.test(noai.line) && /⚙ Paramétrage/.test(noai.line) && /en haut à droite/.test(noai.line) && noai.btn && noai.dis, "D'après une source without an AI setting: no simple / advanced choice, the line says to configure the API with ⚙ Paramétrage at the top right, a button, « Continuer » disabled");
   await p.click("#welcome .wnoai [data-aiopen]"); await p.waitForSelector("#dlg.on .aipanel");
   check(await p.evaluate(() => /Paramétrage/.test(document.querySelector("#dlg.on h3").textContent) && !!document.querySelector("#dlg [data-ai=provider]") && !!document.querySelector("#dlg [data-aitest]") && /jamais dans le fichier/.test(document.querySelector("#dlg .alock").textContent)), "the button opens the single settings panel (provider, « Tester la connexion », the key never goes into the file)");
   await p.selectOption("#dlg [data-ai=provider]", "openai"); check(await p.evaluate(() => !!document.querySelector("#dlg [data-ai=key]") && /Se souvenir sur cet appareil/.test(document.querySelector("#dlg .arem").textContent)), "per provider: a key field and « Se souvenir sur cet appareil »");
@@ -95,7 +95,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   await p.click("#welcome .wtop [data-aiopen]"); await p.selectOption("#dlg [data-ai=provider]", "mock"); await p.click("#dlg .dbtns button"); await p.waitForTimeout(100);
   check(await p.evaluate(() => !document.querySelector("#welcome .wnoai") && /Démo/.test(document.querySelector("#welcome .waiok").textContent) && !document.querySelector("[data-wstart]").disabled), "the demo chosen in the panel (top bar ⚙): the AI line, « Continuer » enabled");
   await p.click("[data-wstart]"); await p.waitForTimeout(150);
-  check(await step(p) === "assist" && await p.evaluate(() => !!document.querySelector("#welcome #aDesc") && /Création assistée/.test(document.getElementById("wcTitle").textContent) && !document.querySelector("#welcome .aiset")), "« Continuer »: the assisted screen (its own form; no settings form in it)");
+  check(await step(p) === "assist" && await p.evaluate(() => !!document.querySelector("#welcome #aDesc") && /Création d'après une source/.test(document.getElementById("wcTitle").textContent) && !document.querySelector("#welcome .aiset")), "« Continuer »: the assisted screen (its own form; no settings form in it)");
   await p.keyboard.press("Escape"); check(await step(p) === "create", "Escape on the assisted form: back to step 2");
   await p.click("[data-whow=manual]"); await p.keyboard.press("Escape"); check(await step(p) === "start", "Escape on step 2: back to step 1");
   await toCreate(p); await p.click("[data-wback]"); check(await step(p) === "start", "« ← Retour »: step 1");
@@ -189,7 +189,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
     await p.context().close();
     p = await open({ lang: l, vp: { width: 390, height: 844 } });
     const scr = async () => p.evaluate(() => { const b = document.querySelector("#welcome .wbox"); return { page: document.documentElement.scrollWidth, win: document.getElementById("welcome").scrollWidth, box: b.scrollWidth - b.clientWidth, w: innerWidth }; });
-    const sc1 = await scr(); await toCreate(p); await p.click("[data-whow=assisted]"); const sc2 = await scr();
+    const sc1 = await scr(); await toCreate(p); await p.click("[data-whow=source]"); const sc2 = await scr();
     check([sc1, sc2].every(sc => sc.page <= sc.w && sc.win <= sc.w && sc.box <= 0), `${l}: no horizontal scroll at 390 px, step 1 and step 2 (${JSON.stringify([sc1, sc2])})`);
     await p.context().close();
   }
@@ -199,10 +199,10 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
     p = await open({ lang: l, vp: { width: w, height: h }, scheme }); await p.evaluate(() => document.fonts.ready);
     await p.screenshot({ path: path.join(SHOTS, `welcome-${tag}-${scheme}-${l}.png`) });
     await toCreate(p); await p.screenshot({ path: path.join(SHOTS, `welcome-step2-${tag}-${scheme}-${l}.png`) });
-    await p.click("[data-whow=assisted]"); await p.screenshot({ path: path.join(SHOTS, `welcome-step2-noapi-${tag}-${scheme}-${l}.png`) });
+    await p.click("[data-whow=source]"); await p.screenshot({ path: path.join(SHOTS, `welcome-step2-noapi-${tag}-${scheme}-${l}.png`) });
     await p.context().close();
   }
-  check(fs.readdirSync(SHOTS).filter(f => /^welcome-.*\.png$/.test(f)).length === 24, "24 screenshots (step 1, step 2 Manuel, step 2 Assisté without API; 1440×900 and 390×844, light and dark, fr and en) in " + SHOTS);
+  check(fs.readdirSync(SHOTS).filter(f => /^welcome-.*\.png$/.test(f)).length === 24, "24 screenshots (step 1, step 2 Manuel, step 2 D'après une source without API; 1440×900 and 390×844, light and dark, fr and en) in " + SHOTS);
   check(errors.length === 0, "no page errors " + errors.join(" | "));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);

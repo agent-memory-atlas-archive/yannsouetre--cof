@@ -78,7 +78,10 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const manifestOf = f => { const d = path.join(WORK, "unz-" + path.basename(f)); fs.rmSync(d, { recursive: true, force: true }); py(["-m", "cof_cli.cli", "unpack", f, "-o", d]); return JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8")); };
   /* from anywhere: the welcome screen, step 2, the mode of creation, « Continuer » (an AI setting made first when none: the demo) */
   const toAssist = async (p, how) => { await p.evaluate(() => { if (!aiConfigured()) COFAI.settings.save(COFAI.settings.load()); if (!welcomeIsOn()) welcomeOpen(0); if (WSTEPS[_wcStep].id !== "create") welcomeGo("create"); });
-    await p.click(`#welcome [data-whow=${how}]`); await p.click("#welcome [data-wstart]"); await p.waitForTimeout(100);  if (how === "assisted" && await p.$("#welcome [data-ach=audience][data-v=adult][aria-pressed=false]") && !(await p.$("#welcome [data-ach=audience][aria-pressed=true]"))) await p.click("#welcome [data-ach=audience][data-v=adult]"); };   /* L1: Assisté requires the declaration too */
+    /* A (15 Nov.): « Assisté » is no tile any more — it is « D'après une source » · « Ma description » · Déroulement « étape par étape » */
+    await p.click(`#welcome [data-whow=${how === "assisted" ? "source" : how}]`); await p.click("#welcome [data-wstart]"); await p.waitForTimeout(100);
+    if (how === "assisted") { if (await p.$("#welcome [data-asrc=desc][aria-pressed=false]")) { await p.click("#welcome [data-asrc=desc]"); await p.waitForTimeout(60); } if (await p.$("#welcome [data-aflow=steps]")) { await p.click("#welcome [data-aflow=steps]"); await p.waitForTimeout(60); } }
+    if (how === "assisted" && await p.$("#welcome [data-ach=audience][data-v=adult][aria-pressed=false]") && !(await p.$("#welcome [data-ach=audience][aria-pressed=true]"))) await p.click("#welcome [data-ach=audience][data-v=adult]"); };   /* L1: Assisté requires the declaration too */
   const panel = async p => { if (!(await p.$("#dlg.on .aipanel"))) { await p.click("#welcome .wtop [data-aiopen]"); await p.waitForSelector("#dlg.on .aipanel"); } };
   const panelClose = async p => { if (await p.$("#dlg.on .aipanel")) { await p.click("#dlg.on .dbtns button"); await p.waitForTimeout(100); } };
   async function automatic(p, desc, o) {
@@ -102,7 +105,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await p.click("#welcome [data-wtype=character]");
   check(await p.evaluate(() => MODE === "easy" && document.querySelector("#welcome [data-wmode=easy]").getAttribute("aria-pressed") === "true" && localStorage.getItem("cof-mode") === null),
     "no stored mode: step 2 preselects Mode simple (not remembered until the user starts)");
-  check(await p.evaluate(() => ASSISTED_READY && !!document.querySelector("#welcome [data-whow=assisted]") && !!document.querySelector("#welcome [data-whow=source]") && !!document.querySelector("#welcome [data-whow=random]") && !document.querySelector("#welcome [data-whow] .soonb")), "« Assisté » and « Automatique » are ready (no « bientôt »)");
+  check(await p.evaluate(() => ASSISTED_READY && !document.querySelector("#welcome [data-whow=assisted]") && !!document.querySelector("#welcome [data-whow=guided]") && !!document.querySelector("#welcome [data-whow=source]") && !!document.querySelector("#welcome [data-whow=random]") && !document.querySelector("#welcome [data-whow] .soonb")), "« Guidé », « Aléatoire », « D'après une source » ready (no « bientôt »); « Assisté » is no tile any more (an option of the source)");
   await p.close(); await p.ctx.close();
   p = await open({ query: "?nowelcome" });
   check(await p.evaluate(() => MODE === "advanced"), "?nowelcome: the builder's own default (advanced) is unchanged");
@@ -110,8 +113,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   p = await open({ mode: "advanced" });
   await p.click("#welcome [data-wtype=character]");
   check(await p.evaluate(() => MODE === "advanced" && document.querySelector("#welcome [data-wmode=advanced]").getAttribute("aria-pressed") === "true"), "a stored mode is preselected");
-  await p.click("#welcome [data-whow=assisted]");
-  check(await p.evaluate(() => document.querySelector("#welcome [data-wstart]").disabled && /Aucune IA n'est configurée/.test(document.querySelector("#welcome .wnoai").textContent)), "Assisté without any AI setting: said, « Continuer » disabled");
+  await p.click("#welcome [data-whow=source]");
+  check(await p.evaluate(() => document.querySelector("#welcome [data-wstart]").disabled && /Aucune IA n'est configurée/.test(document.querySelector("#welcome .wnoai").textContent)), "D'après une source without any AI setting: said, « Continuer » disabled");
   await panel(p);
   check(await p.evaluate(() => /Votre clé reste dans votre navigateur, jamais dans le fichier/.test(document.querySelector("#dlg .alock").textContent) && !document.querySelector("#welcome .aiset")), "⚙ Paramétrage: the single panel (a dialog, not inside the screen), with the key note");
   await p.selectOption("#dlg [data-ai=provider]", "openai");
@@ -453,11 +456,24 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aaccept]"); await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome [data-aaccept]");
     await shot(p, `assisted-card-${tag}.png`);
     const hs2 = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById("welcome").scrollWidth) - window.innerWidth);
-    await p.evaluate(() => { AS.mode = "source"; AS.phase = "setup"; AS.choices.audience = "adult"; asRender(); });
+    await p.evaluate(() => { AS.mode = "source"; AS.flow = "once"; AS.phase = "setup"; AS.choices.audience = "adult"; asRender(); });
     await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
     await shot(p, `automatic-done-${tag}.png`);
     const hs3 = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById("welcome").scrollWidth) - window.innerWidth);
     if (w === 390) check(hs1 <= 0 && hs2 <= 0 && hs3 <= 0, `${tag}: no horizontal scroll (setup, proposal, progress)`);
+    await p.close(); await p.ctx.close();
+  }
+  { /* A (owner, 15 Nov.): « Déroulement : d'une traite / étape par étape » on « D'après une source » · « Ma description » */
+    p = await open({ mode: "advanced" });
+    await toAssist(p, "source");
+    const f0 = await p.evaluate(() => ({ box: !!document.querySelector("#welcome [data-aflowbox]"), once: document.querySelector("#welcome [data-aflow=once]")?.getAttribute("aria-pressed"), steps: document.querySelector("#welcome [data-aflow=steps]")?.textContent }));
+    check(f0.box && f0.once === "true" && f0.steps === "étape par étape (vous validez chaque étape)", "D'après une source · Ma description: « Déroulement » with « d'une traite » (default) / « étape par étape (vous validez chaque étape) »");
+    await p.fill("#aDesc", "Une restauratrice."); await p.click("#welcome [data-aflow=steps]"); await p.waitForTimeout(60);
+    check((await p.inputValue("#aDesc")) === "Une restauratrice.", "switching the flow keeps the description typed");
+    await p.click("#welcome [data-adecl=public]"); await p.click("#welcome [data-ach=audience][data-v=adult]"); await p.click("#welcome [data-astart]"); await p.waitForTimeout(150);
+    check(await p.evaluate(() => /réservé à un personnage fictif/.test(document.querySelector("#welcome .aerr").textContent) && AS.mode === "source" && AS.phase === "setup"), "« étape par étape » with « Personne réelle publique »: refused before anything is sent (the stepwise run is for a fictional character)");
+    await p.evaluate(() => { AS.src = "card"; asRender(); });
+    check(await p.evaluate(() => !document.querySelector("#welcome [data-aflowbox]")), "source « Une carte de personnage »: no « Déroulement » (always in one go)");
     await p.close(); await p.ctx.close();
   }
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));

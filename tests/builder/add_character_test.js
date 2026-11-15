@@ -39,14 +39,15 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* the chooser */
   await p.click("#btnAddIdentity"); await p.waitForSelector("#dlg.on .wpick");
   const ch = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, picks: [...document.querySelectorAll("#dlg .wpick")].map(b => b.dataset.whow), cls: !!document.querySelector("#dlg .wpicks.four") }));
-  check(ch.h === "Ajouter un personnage" && ch.picks.join() === "manual,assisted,random,source" && ch.cls, "« + Ajouter un personnage »: a chooser Manuel · Assisté · Aléatoire · D'après une source, the cards of welcome step 2 (" + ch.picks.join() + ")");
+  check(ch.h === "Ajouter un personnage" && ch.picks.join() === "manual,random,source" && ch.cls, "« + Ajouter un personnage »: a chooser Manuel · Aléatoire · D'après une source (« Guidé » makes the first character only; « Assisté » is now the stepwise option of the source), the cards of welcome step 2 (" + ch.picks.join() + ")");
   await p.click("#dlg [data-whow=manual]"); await p.waitForTimeout(200);
   const s1 = JSON.parse(await state());
   check(s1.ids.length === JSON.parse(s0).ids.length + 1 && dialogs.length === 0, "Manuel: an empty identity added, as before, no confirmation");
   await p.evaluate(() => { const k = Object.keys(S.identities).find(k => !S.identities[k].name); delete S.identities[k]; renderIdentities(); });
-  /* Assisté, then Retour: unchanged */
-  await p.click("#btnAddIdentity"); await p.click("#dlg [data-whow=assisted]"); await p.waitForSelector("#welcome.on #aDesc");
-  check(dialogs.length === 0 && /ajouté au fichier ouvert/.test(await p.textContent("#welcome .wscreen .lead")) && /Création assistée/.test(await p.textContent("#wcTitle")), "Assisté: its screen, says the result is added to the open file; no loss confirmation");
+  /* D'après une source, then Retour: unchanged (no « Déroulement » when adding: always in one go) */
+  await p.click("#btnAddIdentity"); await p.click("#dlg [data-whow=source]"); await p.waitForSelector("#welcome.on #aDesc");
+  check(!(await p.$("#welcome [data-aflowbox]")), "adding a character: no « étape par étape » (the merged result comes from the one-go run)");
+  check(dialogs.length === 0 && /ajouté au fichier ouvert/.test(await p.textContent("#welcome .wscreen .lead")) && /Création d'après une source/.test(await p.textContent("#wcTitle")), "D'après une source: its screen, says the result is added to the open file; no loss confirmation");
   await p.click("#welcome [data-aback]"); await p.waitForTimeout(200);
   check(!(await p.evaluate(() => welcomeIsOn())) && await state() === s0 && await p.evaluate(() => S._step === "identity"), "« Retour »: back to the open file, unchanged");
   /* D'après une source (ma description): added, nothing of Clara lost */
