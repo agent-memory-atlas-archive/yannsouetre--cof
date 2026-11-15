@@ -281,9 +281,18 @@ def cmd_import(a):
                 print(f"NOTE   {what}: {n}", file=sys.stderr)
             print("nothing imported: no character and no conversation recognised", file=sys.stderr)
             return 1
-        if len(groups) > 1 and "" in ages and getattr(a, "adult", False):
-            print("ERROR  several characters found (" + ", ".join(c.name or "?" for c, _ in groups) + "): --adult applies to one character — import them one by one", file=sys.stderr)
-            return 2
+        if len(groups) > 1 and "" in ages and getattr(a, "adult", False):   # L5 (15 Nov.): every character without an age of its own, listed
+            ages, named = {}, []
+            for c, _ in groups:
+                d_ = c.card.get("data") if isinstance(c.card, dict) and isinstance(c.card.get("data"), dict) else (c.card if isinstance(c.card, dict) else {})
+                ext = d_.get("extensions") if isinstance(d_.get("extensions"), dict) else {}
+                st = ext.get("cof", {}).get("age") if isinstance(ext.get("cof"), dict) else None
+                if isinstance(st, (int, float)) and not isinstance(st, bool):
+                    continue                                          # the card states its own age: kept (an age under 18 is never made adult)
+                ages[(c.name or "").strip().lower()] = 18; named.append(c.name or "?")
+            if not named:
+                print("ERROR  --adult: every character found states its own age — nothing to declare", file=sys.stderr); return 2
+            print("NOTE   --adult (« adult, no specific age ») applies to: " + ", ".join(named))
         if len(groups) > 1 and "" in ages:
             print("ERROR  several characters found (" + ", ".join(c.name or "?" for c, _ in groups) + "): give each age as --age \"NAME=N\"", file=sys.stderr)
             return 2
@@ -314,11 +323,19 @@ def cmd_import(a):
         print(f"ERROR  {e} — nothing written", file=sys.stderr)
         return 1
     worst, out_json = 0, []
+    if getattr(a, "adult", False) and len(dests) > 1:   # L5: a character without an avatar got no age at write time (« no face, no age »): declared here
+        from .model import default_preset_id as _dp
+        for d in dests:
+            mp_ = d / "manifest.json"; m_ = json.loads(mp_.read_text("utf-8")); pid_ = _dp(m_)
+            pr_ = (m_.get("presets") or {}).get(pid_) if pid_ else None
+            if isinstance(pr_, dict) and "age_override" not in pr_ and (str(m_.get("name") or "").strip().lower() in ages):
+                pr_["age_override"] = {"value": 18, "unit": "years", "basis": "declared"}
+                mp_.write_text(json.dumps(m_, ensure_ascii=False, indent=2) + "\n", "utf-8")
     for d in dests:
         if (why := _declare_ageless(a, d)):
             for d2 in dests:
                 shutil.rmtree(d2, ignore_errors=True)
-            print(f"STOP   {why}", file=sys.stderr); return 2
+            print(f"STOP   {d.name}: {why}" if len(dests) > 1 else f"STOP   {why}", file=sys.stderr); return 2
     for d in dests:
         _declare_public(a, d)
         r = Report()
@@ -413,7 +430,7 @@ def _declare_ageless(a, d: Path, existed: bool = False) -> str | None:
     if getattr(a, "confirm_adult", False):
         from .ops import ageless_text_signal
         if (q := ageless_text_signal(d, m)):
-            print(f"WARN   declared adult by the author despite a minor signal ({q}) — your declaration, your responsibility")
+            print(f"WARN   {(m.get('name') or d.name)}: declared adult by the author despite a minor signal ({q}) — your declaration, your responsibility")
     for p in (m.get("presets") or {}).values():
         if isinstance(p, dict) and decl(p.get("age_override")):
             p["age_override"][AGELESS_KEY] = True

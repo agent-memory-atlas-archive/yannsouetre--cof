@@ -86,7 +86,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await page.evaluate(() => { document.getElementById("cohAi").closest("details").open = true; }); await page.click("#cohAi [data-aiopen]"); await page.waitForSelector("#dlg.on .aipanel");
   await page.selectOption("#dlg [data-ai=provider]", "local"); await page.fill("#dlg [data-ai=baseUrl]", BASE + "/"); await page.fill("#dlg [data-ai=model]", "stub-model"); await page.fill("#dlg [data-ai=key]", "sk-test");
   check(await page.evaluate(() => /pas un service à part/.test(document.querySelector("#dlg .aiadv").textContent)), "the panel says under « Avancé » that the coherence gateway is an OpenAI-compatible endpoint, not a separate service");
-  await page.click("#dlg .dbtns .primary"); await page.waitForTimeout(100);
+  await page.click("#dlg .dbtns button"); await page.waitForTimeout(100);
   check(await page.evaluate(() => /stub-model/.test(document.getElementById("cohAi").textContent)), "the Checks step now names the AI in use");
   await page.evaluate(() => go("psyche")); await page.waitForTimeout(200);
   await page.click("#psyList [data-ppropose]"); await page.waitForTimeout(200);

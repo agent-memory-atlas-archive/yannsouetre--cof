@@ -5,10 +5,10 @@
 ▶ [Open the player](https://yannsouetre.github.io/cof/player/) · [Build one](https://yannsouetre.github.io/cof/builder/) · [Changelog](https://github.com/yannsouetre/cof/blob/main/CHANGELOG.md)
 
 > **TODO for the integrator — to be confirmed before release.**
-> - The prompts sent to real providers (OpenAI, Gemini, Anthropic, OpenRouter, another OpenAI-compatible online service, a local model) have **not been tested with real keys** at the time of writing: the player, the assisted and automatic modes and the illustration were exercised with the offline demo provider (`mock`) and with stubbed requests only. Try each provider once, and say here which ones were tried.
-> - **Model ids to check.** The defaults sit in one table in `tools/shared/cofai.js` (currently `gemini-2.5-flash` / `gemini-2.5-flash-image`, `gpt-4.1-mini` / `gpt-image-1`, `claude-sonnet-4-5`, `openai/gpt-4.1-mini` through OpenRouter, `llama3.1` locally). Providers retire ids: check each is still served, or edit the table. Users can always change the model in the settings.
-> - The four creation types (Random, From a source, the levels Sketch / Standard / Rich and the staged Rich generation) were exercised with the demo provider only: their prompts, the ceiling from a card and the staged requests are **untested with a real model**; the level numbers are to be calibrated after that test.
-> - Delete this block when both are done.
+> - **Real providers.** Google Gemini was tried by the owner on 15 Nov. 2026 with his own key: « Tester la connexion » passes with `gemini-3.8-flash`, also from the builder opened by double-click (`file://`). OpenAI, Anthropic, OpenRouter, another OpenAI-compatible online service and a local model have **not been tried with real keys**; the player, the creation modes and the illustration were otherwise exercised with the offline demo provider (`mock`) and stubbed requests. The benches `builder/?bench` and `player/?bench` run the real paths with your own key in your browser and give a report (with the technical log, never the key): run them once per provider and say here which ones passed.
+> - **Default model names checked on 15 Nov. 2026** (`tools/shared/cofai.js`): OpenAI `gpt-6-luna` / `gpt-image-2.6-flare` (`gpt-4.1-mini` deprecated, `gpt-image-1` shut down), Anthropic `claude-sonnet-5-5`, Google `gemini-3.8-flash` (Google itself named it as the replacement of `gemini-2.5-flash` in the owner's real try) and `gemini-3.1-flash-lite-image` for images (the documented replacement of `gemini-2.5-flash-image`, announced for shutdown — **not verified with a real call**), `llama3.1` locally. **To re-check:** OpenRouter's `openai/gpt-4.1-mini`, kept unchanged. A stored setting naming exactly an old default is moved to the new one when read, and the settings dialog says so once. Users can always change the model in the settings; a refusal that names a replacement offers « Utiliser <id> ».
+> - The four creation types (Random, From a source, the levels Sketch / Standard / Rich and the staged Rich generation) were exercised with the demo provider only: their prompts, the ceiling from a card and the staged requests are **untested with a real model** (the bench's six scenarios are made for that test); the level numbers are to be calibrated after it.
+> - Delete this block when these are done.
 
 Until now a COF file described a character; nothing in the project let you meet one. This release adds a page for that, and rounds off the tools around it: the builder learns to start from a description, the exports carry the psyche, and a documented rule says which memories and traits a host should give the model at a given moment.
 
@@ -26,6 +26,8 @@ Personal memories, secrets as context, `dangerous` nodes and explicit memories a
 
 ## The builder
 
+- **Straight to Mode simple.** `builder/?simple` (or the short address `simple/`) opens a new character in Mode simple, no welcome screen; `?lang=fr` (or `en`, `de`, `es`, `zh`, `ja`) sets the language for the visit; switching to Mode avancé keeps everything.
+- **⚙ Settings that help when a key fails.** « Test the connection » is the green button, and its answer a large ✓ or ✗ on its own line, with the reason and what to check; a model name with spaces is refused before anything is sent, with « restore the default model »; after a test that worked, the provider's own list of models is offered as suggestions; when a provider names a replacement model, one click uses it; « Copy the technical log » gives a plain-text record of every call (status, the provider's message, sizes, timing — never the key, the prompts or the answers) to paste into a bug report.
 - **A welcome window** at every opening, with three doors: **Create** (Manual, Assisted, Random or From a source), **Open a .cof**, **Import** (a card PNG or JSON, a `.charx`, a Character.AI export). The same window holds the choice **Simple mode / Advanced mode** — the new names of « easy / advanced version ». A mode remembered before still opens.
 - **Assisted and automatic creation.** Describe the character, optionally choose a language, a style, adult / minor / non-human, original / derived, and connect a provider. *Assisted* goes step by step — identity, card, psyche, memories, preset, appearance and voice — each an editable card you accept, regenerate with a remark, edit or skip. *Automatic* chains the same requests, then opens the builder on the Checks step, marked « to review ». Nothing is sent before you click.
 - **Four ways to create** (decided on 13 November; « Automatic » is gone). *Manual* and *Assisted* as before. **From a source**: your description, or a character card (PNG, JSON, CHARX) — « Import takes the card as it is; here the AI starts from the card and invents what is missing »: the card's text is kept, every addition is tagged « generated, to review », with the import's checks (minor signals, « my original creation », real person, licensed character). The declaration is *fictional* or *real public person* — a real non-public person is never created from a source. **Random**: an original character from a gender, an age, an archetype and a seed (same seed, same draw) — without AI, a short starter sheet (a drawn name, a kit portrait, the archetype's psyche profile, no memories), no key needed; with AI, a full character. File, link and web-search sources are « soon ».
@@ -34,6 +36,14 @@ Personal memories, secrets as context, `dangerous` nodes and explicit memories a
 - **Placeholder images from a kit.** Without an image API, a character still gets a picture: [`kit/`](https://github.com/yannsouetre/cof/tree/main/kit) holds generic portraits and backdrops, procedural vector art released under CC0 (20 portrait entries covering every morphology class, 10 environments, 8 voice profiles as descriptions only — no audio). They are labelled as placeholders, and the Checks say so.
 - **`.charx` import.** The builder reads the Character Card V3 container: the card, its lorebook, the icon as the main face, expressions, backgrounds. A `.charx` that came from COF says so, and gets its memories and psyche back.
 - **Builder → player.** « ▶ Open in the player » on the Build step builds the file and opens it in the player in a new tab.
+
+## Checked with SillyTavern
+
+Verified by the integrator on 15 November 2026 with SillyTavern **1.19.0** (release branch), run locally: the card PNG written by `cof export --format png` (Clara, the psyche rendered into `personality`) imports through SillyTavern's own import — name, V3 spec, description, personality, first message, tags and the `cof` extension all present; the player's « JSONL (type SillyTavern) » export imports through SillyTavern's chat import — the file is stored unchanged and the chat opens with its 7 messages, speakers, user / character sides and dates. **Not verified:** a group conversation's JSONL, and SillyTavern versions other than 1.19.0.
+
+## Test benches
+
+`builder/?bench` and `player/?bench` (linked from nowhere; French and English) run the real paths in your browser with the provider and key of ⚙ Settings — or with the demo as a dry run. The builder bench creates six characters through the screens (description at three levels, a description that mentions a childhood age, a card as source, Random with AI), answering the dialogs with each scenario's declared answers; the player bench talks four turns with Clara, saves what was lived and exports the conversation. Each ends with a ✓ / ✗ table, « Copy the report » (stages, timings, HTTP statuses, counts against the level, notes, Checks, the technical log; never the key) and one zip of the files it produced.
 
 ## `.charx` export and import — the psyche travels with the card
 
@@ -71,7 +81,7 @@ On 13 November three competing hunters read the release — the CLI and exports,
 
 ## Not there yet
 
-- Real-provider testing and model ids: see the TODO block at the top.
+- Real-provider testing (Gemini tried once, the others not yet) and model ids: see the TODO block at the top.
 - The mode and the kit are for starting points: generated characters are « to review », and the content filter for minors is best-effort — the author remains responsible.
 - Voices are descriptions only; there is no audio in the kit.
 - ChatGPT, Claude and Gemini conversation imports are greyed out in the builder (« soon »).

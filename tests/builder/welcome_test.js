@@ -87,9 +87,9 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   await p.click("#welcome .wnoai [data-aiopen]"); await p.waitForSelector("#dlg.on .aipanel");
   check(await p.evaluate(() => /Paramétrage/.test(document.querySelector("#dlg.on h3").textContent) && !!document.querySelector("#dlg [data-ai=provider]") && !!document.querySelector("#dlg [data-aitest]") && /jamais dans le fichier/.test(document.querySelector("#dlg .alock").textContent)), "the button opens the single settings panel (provider, « Tester la connexion », the key never goes into the file)");
   await p.selectOption("#dlg [data-ai=provider]", "openai"); check(await p.evaluate(() => !!document.querySelector("#dlg [data-ai=key]") && /Se souvenir sur cet appareil/.test(document.querySelector("#dlg .arem").textContent)), "per provider: a key field and « Se souvenir sur cet appareil »");
-  await p.click("#dlg .dbtns .primary"); await p.waitForTimeout(100);
+  await p.click("#dlg .dbtns button"); await p.waitForTimeout(100);
   check(/Pas de clé d'API pour OpenAI/.test(await p.textContent("#welcome .wnoai")) && await p.evaluate(() => document.querySelector("[data-wstart]").disabled), "back on step 2: OpenAI without a key is said, still disabled");
-  await p.click("#welcome .wtop [data-aiopen]"); await p.selectOption("#dlg [data-ai=provider]", "mock"); await p.click("#dlg .dbtns .primary"); await p.waitForTimeout(100);
+  await p.click("#welcome .wtop [data-aiopen]"); await p.selectOption("#dlg [data-ai=provider]", "mock"); await p.click("#dlg .dbtns button"); await p.waitForTimeout(100);
   check(await p.evaluate(() => !document.querySelector("#welcome .wnoai") && /Démo/.test(document.querySelector("#welcome .waiok").textContent) && !document.querySelector("[data-wstart]").disabled), "the demo chosen in the panel (top bar ⚙): the AI line, « Continuer » enabled");
   await p.click("[data-wstart]"); await p.waitForTimeout(150);
   check(await step(p) === "assist" && await p.evaluate(() => !!document.querySelector("#welcome #aDesc") && /Création assistée/.test(document.getElementById("wcTitle").textContent) && !document.querySelector("#welcome .aiset")), "« Continuer »: the assisted screen (its own form; no settings form in it)");

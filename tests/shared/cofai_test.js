@@ -152,12 +152,13 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "Bonjour" }] } }], usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 3 } } }));
     const r = await COFAI.complete(conv);
     const c = calls[0];
-    assert.strictEqual(c.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
+    assert.strictEqual(c.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent");
     assert.ok(!c.url.includes(KEY)); assert.strictEqual(c.init.headers["x-goog-api-key"], KEY);
     assert.strictEqual(c.body.systemInstruction.parts[0].text, "You are playing Clara.");
     assert.deepStrictEqual(c.body.contents.map(x => x.role), ["user", "model", "user"], "a neutral user turn before the greeting");
-    assert.strictEqual(c.body.generationConfig.temperature, 0.5); assert.strictEqual(c.body.generationConfig.maxOutputTokens, 300);
-    assert.deepStrictEqual(r, { text: "Bonjour", usage: { input: 12, output: 3 }, model: "gemini-2.5-flash" });
+    assert.strictEqual(c.body.generationConfig.temperature, 0.5); assert.strictEqual(c.body.generationConfig.maxOutputTokens, 4696, "300 asked, plus room for the thinking");
+    assert.deepStrictEqual(c.body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
+    assert.deepStrictEqual(r, { text: "Bonjour", usage: { input: 12, output: 3 }, model: "gemini-3.8-flash" });
     stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "{\"a\":1}" }] } }] } }));
     const j = await COFAI.complete(Object.assign({}, conv, { json: true }));
     assert.strictEqual(calls[0].body.generationConfig.responseMimeType, "application/json"); assert.deepStrictEqual(j.json, { a: 1 });
@@ -172,10 +173,10 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
   await t("gemini image: references inline, image out", async () => {
     stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "here" }, { inlineData: { mimeType: "image/png", data: "iVBOR" } }] } }] } }));
     const r = await COFAI.image({ prompt: "a scene", references: [{ mime: "image/jpeg", base64: "QUJD" }] });
-    assert.strictEqual(calls[0].url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent");
+    assert.strictEqual(calls[0].url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-image:generateContent");
     assert.deepStrictEqual(calls[0].body.contents[0].parts[0], { inlineData: { mimeType: "image/jpeg", data: "QUJD" } });
     assert.strictEqual(calls[0].body.contents[0].parts[1].text, "a scene");
-    assert.deepStrictEqual(r, { mime: "image/png", base64: "iVBOR", model: "gemini-2.5-flash-image" });
+    assert.deepStrictEqual(r, { mime: "image/png", base64: "iVBOR", model: "gemini-3.1-flash-lite-image" });
     stub(() => ({ body: { candidates: [{ finishReason: "IMAGE_SAFETY", content: { parts: [] } }] } }));
     await assert.rejects(COFAI.image({ prompt: "x" }), e => e.code === "safety");
   });
@@ -188,7 +189,7 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.strictEqual(c.url, "https://api.openai.com/v1/chat/completions");
     assert.strictEqual(c.init.headers.authorization, "Bearer " + KEY);
     assert.deepStrictEqual(c.body.messages.map(m => m.role), ["system", "assistant", "user"]);
-    assert.strictEqual(c.body.model, "my-model"); assert.strictEqual(c.body.max_completion_tokens, 300); assert.ok(!("max_tokens" in c.body));
+    assert.strictEqual(c.body.model, "my-model"); assert.strictEqual(c.body.max_completion_tokens, 4696); assert.ok(!("max_tokens" in c.body));
     assert.deepStrictEqual(r, { text: "Hi", usage: { input: 5, output: 1 }, model: "my-model-2026" });
     stub(() => ({ body: { choices: [{ message: { content: "{\"x\":[1]}" } }] } }));
     const j = await COFAI.complete(Object.assign({}, conv, { json: true }));
@@ -209,8 +210,8 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     stub(() => ({ body: { data: [{ b64_json: "iVBOR" }] } }));
     const r = await COFAI.image({ prompt: "p", size: "1024x1024" });
     assert.strictEqual(calls[0].url, "https://api.openai.com/v1/images/generations");
-    assert.deepStrictEqual(calls[0].body, { model: "gpt-image-1", prompt: "p", size: "1024x1024", n: 1 });
-    assert.deepStrictEqual(r, { mime: "image/png", base64: "iVBOR", model: "gpt-image-1" });
+    assert.deepStrictEqual(calls[0].body, { model: "gpt-image-2.6-flare", prompt: "p", size: "1024x1024", n: 1 });
+    assert.deepStrictEqual(r, { mime: "image/png", base64: "iVBOR", model: "gpt-image-2.6-flare" });
     stub(() => ({ body: { data: [{ b64_json: "iVBOR" }] } }));
     await COFAI.image({ prompt: "p", references: [{ mime: "image/png", base64: "QUJD" }] });
     assert.strictEqual(calls[0].url, "https://api.openai.com/v1/images/edits"); assert.ok(calls[0].body instanceof FormData);
@@ -247,7 +248,7 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     use("openrouter", { key: KEY });
     stub(() => ({ body: { choices: [{ message: { content: "ok" } }] } }));
     await COFAI.complete(conv);
-    assert.strictEqual(calls[0].url, "https://openrouter.ai/api/v1/chat/completions"); assert.strictEqual(calls[0].body.max_tokens, 300);
+    assert.strictEqual(calls[0].url, "https://openrouter.ai/api/v1/chat/completions"); assert.strictEqual(calls[0].body.max_tokens, 4696);
     assert.strictEqual(calls[0].init.headers.authorization, "Bearer " + KEY);
     stub(() => ({ status: 402, body: { error: { message: "Insufficient credits" } } }));
     await assert.rejects(COFAI.complete(conv), e => e.code === "quota");
@@ -489,6 +490,98 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     r = await COFAI.complete({ messages: [{ role: "user", content: "x" }] }); assert.strictEqual(r.truncated, true);
     stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "{\"psyche\": [{\"id\": 1}, {\"id\": " }] }, finishReason: "MAX_TOKENS" }] } }));
     await assert.rejects(COFAI.complete({ messages: [{ role: "user", content: "x" }], json: true }), e => e.code === COFAI.errors.BAD_JSON && e.truncated === true && /"psyche"/.test(e.text) && calls.length === 1);   // not retried: it would be cut again
+  });
+
+  await t("L0: a model name with spaces is refused before any request; the model list of each provider (GET, same key headers); a list failure is not a test failure", async () => {
+    assert.strictEqual(COFAI.modelProblem("gemini 2.5 flash"), "spaces"); assert.strictEqual(COFAI.modelProblem("  "), "empty"); assert.strictEqual(COFAI.modelProblem(" gemini-2.5-flash "), "");
+    use("gemini", { key: KEY, model: "gemini 2.5 flash" }); stub(() => ({ body: {} }));
+    await assert.rejects(COFAI.complete({ messages: [{ role: "user", content: "x" }] }), e => e.code === COFAI.errors.CONFIG && e.reason === "model-spaces" && e.example === "gemini-3.8-flash" && /no spaces/.test(e.message));
+    assert.strictEqual(calls.length, 0, "no request was sent");
+    use("gemini", { key: KEY, model: "" });
+    stub(() => ({ body: { models: [{ name: "models/gemini-2.5-flash" }, { name: "models/gemini-2.5-pro" }, { name: "models/bad name" }] } }));
+    let r = await COFAI.listModels();
+    assert.deepStrictEqual(r, { ok: true, models: ["gemini-2.5-flash", "gemini-2.5-pro"] });
+    assert.ok(/\/v1beta\/models\?pageSize=1000$/.test(calls[0].url) && calls[0].init.method === "GET" && calls[0].init.headers["x-goog-api-key"] === KEY && !calls[0].url.includes(KEY));
+    use("openai", { key: KEY }); stub(() => ({ body: { data: [{ id: "gpt-b" }, { id: "gpt-a" }] } }));
+    r = await COFAI.listModels(); assert.deepStrictEqual(r.models, ["gpt-a", "gpt-b"]);
+    assert.strictEqual(calls[0].url, "https://api.openai.com/v1/models"); assert.strictEqual(calls[0].init.headers.authorization, "Bearer " + KEY);
+    use("anthropic", { key: KEY }); stub(() => ({ body: { data: [{ id: "claude-x" }] } }));
+    r = await COFAI.listModels(); assert.deepStrictEqual(r.models, ["claude-x"]);
+    assert.ok(calls[0].url.startsWith("https://api.anthropic.com/v1/models") && calls[0].init.headers["x-api-key"] === KEY && calls[0].init.headers["anthropic-dangerous-direct-browser-access"] === "true");
+    stub(() => ({ status: 500, body: { error: { message: "boom" } } }));
+    r = await COFAI.listModels(); assert.strictEqual(r.ok, false); assert.deepStrictEqual(r.models, []);
+    use("mock"); stub(() => { throw new Error("never for the demo"); });
+    r = await COFAI.listModels(); assert.strictEqual(r.ok, false); assert.strictEqual(calls.length, 0);
+  });
+
+  await t("L0: technical log — every call recorded (status, code, provider message, sizes, JSON outcome, stage); the key, the headers and the prompts never in it", async () => {
+    COFAI.log.clear();
+    const SECRET = "AIzaSyD-THIS-IS-A-SECRET-KEY-42";
+    use("gemini", { key: SECRET, model: "gemini-2.5-flash" });
+    stub(() => ({ status: 400, body: { error: { code: 400, message: "API key not valid. Please pass a valid API key. " + SECRET, status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } } }));
+    await assert.rejects(COFAI.test(), e => e.code === COFAI.errors.BAD_KEY);
+    stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "not json at all, the secret prompt was PROMPT-XYZ" }] }, finishReason: "STOP" }] } }));
+    await assert.rejects(COFAI.complete({ system: "SYSTEM-SECRET-PROMPT", messages: [{ role: "user", content: "PROMPT-XYZ user text" }], json: true, stage: "psyche" }), e => e.code === COFAI.errors.BAD_JSON);
+    const es = COFAI.log.entries();
+    assert.strictEqual(es.length, 3, "the test, the creation call and its repair request");
+    assert.strictEqual(es[0].kind, "test"); assert.strictEqual(es[0].status, 400); assert.strictEqual(es[0].code, "bad-key"); assert.strictEqual(es[0].host, "generativelanguage.googleapis.com");
+    assert.ok(/API key not valid/.test(es[0].message));
+    assert.strictEqual(es[1].kind, "creation"); assert.strictEqual(es[1].stage, "psyche"); assert.strictEqual(es[1].json, "failed"); assert.strictEqual(es[1].finish, "STOP");
+    assert.ok(es[1].reqChars > 20 && es[1].ansChars > 10 && typeof es[1].ms === "number");
+    const txt = COFAI.log.text({ page: "COF builder 1.2.3" });
+    assert.ok(txt.startsWith("COF builder 1.2.3"), txt.slice(0, 40));
+    assert.ok(!txt.includes(SECRET) && !txt.includes(SECRET.slice(0, 20)), "the key never appears");
+    assert.ok(!txt.includes("SYSTEM-SECRET-PROMPT") && !txt.includes("x-goog-api-key"), "no prompt, no header");
+    assert.ok(/answer start \(JSON failed\): not json at all/.test(txt), "the start of an answer whose JSON failed");
+    assert.ok(/HTTP 400 .*error bad-key: the key was refused: API key not valid/.test(txt));
+    // a key that the provider message does not echo, typed for another provider, is scrubbed too
+    const txt2 = COFAI.log.text({ page: "x", keys: ["sk-zzzzzzzzzzzz"] });
+    assert.ok(!txt2.includes(SECRET));
+  });
+
+  await t("L4: default model names of 15 Nov. 2026; a stored setting naming exactly an old default is moved when read, and said", async () => {
+    const d = Object.fromEntries(COFAI.providers.map(p => [p.id, [p.defaultModel, p.defaultImageModel]]));
+    assert.deepStrictEqual(d.openai, ["gpt-6-luna", "gpt-image-2.6-flare"]); assert.deepStrictEqual(d.anthropic, ["claude-sonnet-5-5", ""]);
+    assert.deepStrictEqual(d.gemini, ["gemini-3.8-flash", "gemini-3.1-flash-lite-image"]); assert.deepStrictEqual(d.openrouter, ["openai/gpt-4.1-mini", ""]);
+    store.clear(); sess.clear(); COFAI.settings._reset();
+    store.set("cof-ai-settings", JSON.stringify({ v: 2, provider: "gemini", temperature: 0.8, remember: false, providers: { gemini: { model: "gemini-2.5-flash", imageModel: "gemini-2.5-flash-image" }, openai: { model: "gpt-4.1-mini-2025" }, anthropic: { model: "claude-sonnet-4-5" } } }));
+    const s = COFAI.settings.load();
+    assert.strictEqual(s.model, "gemini-3.8-flash"); assert.strictEqual(s.imageModel, "gemini-3.1-flash-lite-image");
+    const mg = COFAI.settings.migrated();
+    assert.deepStrictEqual(mg.map(x => x.provider + ":" + x.field + ":" + x.from + ">" + x.to).sort(), ["anthropic:model:claude-sonnet-4-5>claude-sonnet-5-5", "gemini:imageModel:gemini-2.5-flash-image>gemini-3.1-flash-lite-image", "gemini:model:gemini-2.5-flash>gemini-3.8-flash"]);
+    assert.ok(/gpt-4\.1-mini-2025/.test(store.get("cof-ai-settings")), "a name that is not exactly an old default is kept");
+    assert.ok(!/gemini-2\.5-flash"/.test(store.get("cof-ai-settings")), "the move is written back");
+    COFAI.settings.save(Object.assign(COFAI.settings.load(), { model: "gemini-2.5-flash" }));
+    assert.strictEqual(COFAI.settings.load().model, "gemini-2.5-flash", "typed again by the user afterwards: kept (only a read from storage moves it)");
+    store.clear(); sess.clear(); COFAI.settings._reset();
+  });
+
+  await t("real key, 15 Nov.: thinking counts inside the output limit — room added, Gemini 3 asked to think « low », thinking tokens reported, a refusal of the field retried without it", async () => {
+    const ok = { candidates: [{ content: { parts: [{ text: "Bonjour" }] } }], usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 3, thoughtsTokenCount: 40 } };
+    use("gemini", { key: KEY, model: "gemini-3.8-flash" }); stub(() => ({ body: ok }));
+    let r = await COFAI.complete({ messages: [{ role: "user", content: "x" }], maxTokens: 8192 });
+    assert.strictEqual(calls[0].body.generationConfig.maxOutputTokens, 20480); assert.deepStrictEqual(r.usage, { input: 12, output: 3, thinking: 40 });
+    r = await COFAI.complete({ messages: [{ role: "user", content: "x" }], maxTokens: 32768 }); assert.strictEqual(calls[1].body.generationConfig.maxOutputTokens, 65536, "capped");
+    assert.ok(/tokens in 12 \/ out 3 \/ thinking 40/.test(COFAI.log.text()), "the technical log gives the token counts");
+    use("gemini", { key: KEY, model: "gemini-2.5-flash" }); stub(() => ({ body: ok }));
+    await COFAI.complete({ messages: [{ role: "user", content: "x" }] }); assert.ok(!("thinkingConfig" in calls[0].body.generationConfig), "only Gemini 3.x gets the field");
+    use("gemini", { key: KEY, model: "gemini-3.9-odd" });
+    stub((u, i, k) => k === 1 ? { status: 400, body: { error: { message: "Unknown name \"thinkingLevel\" at 'generation_config.thinking_config'" } } } : { body: ok });
+    r = await COFAI.complete({ messages: [{ role: "user", content: "x" }] });
+    assert.strictEqual(r.text, "Bonjour"); assert.strictEqual(calls.length, 2); assert.ok(calls[0].body.generationConfig.thinkingConfig); assert.ok(!("thinkingConfig" in calls[1].body.generationConfig));
+    await COFAI.complete({ messages: [{ role: "user", content: "x" }] }); assert.ok(!("thinkingConfig" in calls[2].body.generationConfig), "remembered for the page's life");
+    stub(() => ({ status: 400, body: { error: { message: "Invalid value at 'contents'" } } }));
+    await assert.rejects(COFAI.complete({ messages: [{ role: "user", content: "x" }] }), e => e.code === COFAI.errors.BAD_REQUEST); assert.strictEqual(calls.length, 1, "another refusal is not retried");
+    use("gemini", { key: KEY, model: "gemini-3.8-flash" }); stub(() => ({ body: ok }));
+    await COFAI.test(); assert.strictEqual(calls[0].body.generationConfig.maxOutputTokens, 32); assert.ok(!("thinkingConfig" in calls[0].body.generationConfig), "the connection test stays tiny");
+    use("openai", { key: KEY }); stub(() => ({ body: { choices: [{ message: { content: "Hi" } }], usage: { prompt_tokens: 5, completion_tokens: 101, completion_tokens_details: { reasoning_tokens: 100 } } } }));
+    r = await COFAI.complete({ messages: [{ role: "user", content: "x" }], maxTokens: 1000 });
+    assert.strictEqual(calls[0].body.max_completion_tokens, 6096); assert.deepStrictEqual(r.usage, { input: 5, output: 1, thinking: 100 });
+    use("openrouter", { key: KEY }); stub(() => ({ body: { choices: [{ message: { content: "Hi" } }], usage: {} } }));
+    await COFAI.complete({ messages: [{ role: "user", content: "x" }], maxTokens: 1000 }); assert.strictEqual(calls[0].body.max_tokens, 6096);
+    use("local", { baseUrl: "http://localhost:11434/v1", model: "m" }); stub(() => ({ body: { choices: [{ message: { content: "Hi" } }], usage: {} } }));
+    await COFAI.complete({ messages: [{ role: "user", content: "x" }], maxTokens: 1000 }); assert.strictEqual(calls[0].body.max_tokens, 1000, "a local model keeps the caller's limit");
+    store.clear(); sess.clear(); COFAI.settings._reset();
   });
 
   console.log(`\n${n} cofai tests passed`);

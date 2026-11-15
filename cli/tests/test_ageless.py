@@ -189,3 +189,32 @@ def test_draft_build_confirm_adult(tmp_path, capsys):
         r = subprocess.run(["node", "-e", script, str(ROOT / "tools/shared/cofdraft.js")], input=json.dumps(dr), capture_output=True, text=True, check=True)
         j = json.loads(r.stdout)
         assert j["id"] == d1["identity"] and j["notes"] == [[x["code"], x["hard"], bool(x.get("block"))] for x in n1]   # parity
+
+
+def test_import_adult_several_characters(tmp_path, capsys):
+    """L5 (15 Nov.): `cof import --adult` with several characters — every character without an age of its own is declared « adult,
+    no specific age », and they are listed; a text signal in one of them stops all without --confirm-adult (named), and with it each
+    one with a signal gets its own warning."""
+    a, b = card(tmp_path, "An ancient dragon who guards the pass.", "Ember"), card(tmp_path, "A retired lighthouse keeper.", "Theo")
+    out = tmp_path / "o"
+    assert main(["import", str(a), str(b), "-o", str(out), "--adult"]) == 0
+    o = capsys.readouterr().out
+    assert "applies to: Ember, Theo" in o
+    dirs = sorted(x for x in out.iterdir() if (x / "manifest.json").exists())
+    assert len(dirs) == 2
+    for d in dirs:
+        m = manifest(d)
+        assert m["presets"]["default"]["age_override"] == AGELESS, d.name
+    # one with a text signal: refused without --confirm-adult, nothing kept, the character named
+    c = card(tmp_path, "Lou, 15, a quiet student.", "Lou")
+    out2 = tmp_path / "o2"
+    assert main(["import", str(a), str(c), "-o", str(out2), "--adult"]) == 2
+    err = capsys.readouterr().err
+    assert "refused" in err and "Lou" in err
+    assert not out2.exists() or not any((x / "manifest.json").exists() for x in out2.iterdir())
+    # with --confirm-adult: both declared, a warning for the one with the signal only
+    out3 = tmp_path / "o3"
+    assert main(["import", str(a), str(c), "-o", str(out3), "--adult", "--confirm-adult"]) == 0
+    o = capsys.readouterr().out
+    warns = [l for l in o.splitlines() if l.startswith("WARN") and "declared adult" in l]
+    assert len(warns) == 1 and "Lou" in warns[0], warns
