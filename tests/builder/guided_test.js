@@ -101,19 +101,27 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await p.selectOption("#gq_arch", "sage"); await p.click("#welcome [data-gok]"); await W(p);
   await next(p);
   await pick(p, "yes");
-  await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.selectOption("#welcome [data-gimgkind]", "face"); await p.click("#welcome [data-gimgadd]"); await p.waitForTimeout(700);
-  await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.selectOption("#welcome [data-gimgkind]", "body"); await p.click("#welcome [data-gimgadd]"); await p.waitForTimeout(700);
+  await p.selectOption("#welcome [data-gimgkind]", "face"); await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.waitForTimeout(700);
+  await p.selectOption("#welcome [data-gimgkind]", "body"); await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.waitForTimeout(700);
   const im = await p.evaluate(() => Object.values(S.elements.appearance.variants).filter(v => v._guided).map(v => [v.kind, (v.images || []).length, v.age, !!v._ageless].join(":")).join());
   check(im === "face:1:18:true,body:1:18:true", "two images added in a loop (visage, corps entier), each with the declared age « adulte, sans âge précis » (" + im + ")");
   check(await p.evaluate(() => [...document.querySelectorAll("#welcome [data-gimgkind] option")].map(o => o.value).join() === "face,body,clothing"), "the image question offers visage / corps entier / tenue only (nothing intimate)");
+  await p.selectOption("#welcome [data-gimgkind]", "face"); await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.waitForTimeout(700);
+  check(await p.evaluate(() => Object.values(S.elements.appearance.variants).filter(v => v._guided).map(v => v.kind + ":" + (v.images || []).length).join() === "face:2,body:1" && !runChecks().some(i => i.sev === "error")), "a second face image joins the face variant (angles of one variant; no « two face variants » error)");
   await shot(p, "g3-appearance-fr-1440-dark.png");
   await p.click("#welcome .gcur [data-gok]"); await W(p);
   await next(p);
   /* 4 Voix */
   check((await cur(p)) === "vtimbre" && !!(await p.$("#welcome [data-gskipsec]")), "section Voix (optional): « Passer cette section » offered");
   await ans(p, "vtimbre", "douce, un peu grave"); await ans(p, "vstyle", "posée, des phrases courtes");
-  await p.click("#welcome [data-gmore]"); await W(p); await pick(p, "no");
+  await p.click("#welcome [data-gmore]"); await W(p); await pick(p, "yes");
+  const MP3 = path.join(ROOT, "spec", "examples", "10-clara-mercier", "elements", "voice", "v1", "samples", "clara-mercier.mp3");
+  await p.setInputFiles("#welcome [data-gaudfile]", IMG); await p.waitForTimeout(300);
+  check(/pas un enregistrement audio/.test(await main(p)), "voice sample: an image file is refused in plain words (Mode simple's audio check)");
+  await p.setInputFiles("#welcome [data-gaudfile]", MP3); await p.waitForTimeout(900);
   await shot(p, "g4-voice-fr-1440-dark.png");
+  check(await p.evaluate(() => Object.values(S.elements.voice.variants).map(v => v.kind + ":" + (v.samples || []).length).sort().join() === "described:0,samples:1" && !runChecks().some(i => i.sev === "error")), "voice: the description and one sample (two voice variants of different kinds, no Checks error)");
+  await p.click("#welcome .gcur [data-gok]"); await W(p);
   await next(p);
   /* 5 Souvenirs: a loop, a simple editable list */
   check(/Aucun souvenir pour l'instant/.test(await main(p)) && !!(await p.$("#welcome [data-gskipsec]")), "section Souvenirs: empty list, « Ajouter un souvenir », « Passer cette section »");
@@ -186,7 +194,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(/moins de 18 ans/.test(await main(p)), "a minor of 19: refused in plain words");
   await ans(p, "agem", "12"); await pick(p, "fiction"); await next(p);
   await ans(p, "desc", "Tom, douze ans, collégien rêveur."); await skip(p); await skip(p); await next(p);
-  await pick(p, "yes"); await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.click("#welcome [data-gimgadd]"); await p.waitForTimeout(700);
+  await pick(p, "yes"); await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.waitForTimeout(700);
   check(await p.evaluate(() => Object.values(S.elements.appearance.variants).filter(v => v._guided).every(v => v.age === 12 && v.age_basis === "declared") && ![...document.querySelectorAll("#welcome [data-gimgkind] option")].some(o => /intim|nu/.test(o.value))), "a minor's image carries the declared age 12; no intimate choice anywhere");
   await close(p);
   p = await open({ q: "?guide" });
@@ -213,6 +221,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await p.evaluate(() => { window.COF_LEAVE_GUARD = true; });
   const dlgBefore = p.dialogs.length; await p.reload().catch(() => { }); await p.waitForTimeout(400);
   check(p.dialogs.slice(dlgBefore).some(d => d.startsWith("beforeunload")), "reloading with unbuilt work: the browser's « quitter la page ? » confirmation (COF_LEAVE_GUARD on)");
+  await close(p);
+  p = await open({ q: "?guide" });
+  await p.fill("#gq_name", "Ada"); await p.press("#gq_name", "Enter"); await W(p);
+  await p.evaluate(() => { window.COF_LEAVE_GUARD = true; gOpenAdvanced("identity"); goHome(); }); await p.waitForSelector("#dlg.on");
+  { const d0 = p.dialogs.length; await p.evaluate(() => [...document.querySelectorAll("#dlg.on .dbtns button")].find(b => b.dataset.v === "go").click()); await p.waitForTimeout(600);
+    check(!p.dialogs.slice(d0).some(d => d.startsWith("beforeunload")) && await p.evaluate(() => welcomeIsOn()), "🏠 « Revenir à l'accueil » already confirmed: no second « quitter la page ? »"); }
   await close(p);
   p = await open({ q: "?nowelcome" });
   check(await p.evaluate(() => !leaveGuardOn()), "an untouched builder: no confirmation");

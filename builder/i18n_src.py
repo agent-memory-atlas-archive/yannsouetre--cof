@@ -1351,13 +1351,11 @@ W2 = {
 "Ses images": ("Their pictures","Bilder","Sus imágenes","图片","画像"),
 "images": ("pictures","Bilder","imágenes","图片","画像"),
 "image(s)": ("picture(s)","Bild(er)","imagen(es)","张图片","枚の画像"),
-"Choisissez un fichier, dites ce qu'il montre, puis « Ajouter ». Recommencez pour une autre image.": ("Choose a file, say what it shows, then “Add”. Repeat for another picture.","Wählen Sie eine Datei, sagen Sie, was sie zeigt, dann „Hinzufügen“. Für ein weiteres Bild wiederholen.","Elija un archivo, diga lo que muestra y luego «Añadir». Repita para otra imagen.","选择文件，说明它显示的内容，然后点“添加”。再加一张图片就重复一次。","ファイルを選び、何が写っているかを選んで「追加」。別の画像も同じ手順で。"),
 "Ce qu'elle montre": ("What it shows","Was es zeigt","Lo que muestra","显示的内容","写っているもの"),
 "corps entier": ("full body","ganzer Körper","cuerpo entero","全身","全身"),
 "tenue": ("outfit","Outfit","atuendo","服装","服装"),
 "Âge qu'il paraît sur l'image": ("Age they look in the picture","Scheinbares Alter auf dem Bild","Edad que aparenta en la imagen","图片中看起来的年龄","画像での見た目の年齢"),
 "Pas d'image intime : le mode guidé ne propose que visage, corps entier et tenue.": ("No intimate pictures: the guided mode only offers face, full body and outfit.","Keine intimen Bilder: Der geführte Modus bietet nur Gesicht, ganzen Körper und Outfit.","Ninguna imagen íntima: el modo guiado solo ofrece rostro, cuerpo entero y atuendo.","不含私密图片：引导模式只提供面部、全身和服装。","親密な画像はありません：ガイドモードでは顔・全身・服装のみ。"),
-"Ajouter cette image": ("Add this picture","Dieses Bild hinzufügen","Añadir esta imagen","添加此图片","この画像を追加"),
 "Choisissez d'abord un fichier image.": ("First choose a picture file.","Wählen Sie zuerst eine Bilddatei.","Elija primero un archivo de imagen.","请先选择一个图片文件。","まず画像ファイルを選んでください。"),
 "Ce fichier n'est pas une image.": ("This file is not a picture.","Diese Datei ist kein Bild.","Este archivo no es una imagen.","此文件不是图片。","このファイルは画像ではありません。"),
 "Image refusée :": ("Picture refused:","Bild abgelehnt:","Imagen rechazada:","图片被拒绝：","画像が拒否されました："),
@@ -1385,7 +1383,6 @@ W2 = {
 "Ce qui le fait tenir et avancer : valeurs, peurs, désirs… Facultatif.": ("What keeps them going: values, fears, wants… Optional.","Was die Figur trägt und antreibt: Werte, Ängste, Wünsche… Optional.","Lo que le sostiene y le mueve: valores, miedos, deseos… Opcional.","支撑和推动他的东西：价值观、恐惧、愿望……可选。","支えと原動力：価値観、恐れ、望み…任意。"),
 "Cet âge dépasse l'âge du personnage ({a} ans).": ("This age is above the character's age ({a}).","Dieses Alter liegt über dem Alter der Figur ({a}).","Esta edad supera la edad del personaje ({a} años).","这个年龄超过了角色的年龄（{a} 岁）。","この年齢はキャラクターの年齢（{a}歳）を超えています。"),
 "Choisissez d'abord un fichier audio.": ("First choose an audio file.","Wählen Sie zuerst eine Audiodatei.","Elija primero un archivo de audio.","请先选择一个音频文件。","まず音声ファイルを選んでください。"),
-"Choisissez le fichier, puis « Ajouter ».": ("Choose the file, then “Add”.","Wählen Sie die Datei, dann „Hinzufügen“.","Elija el archivo y luego «Añadir».","选择文件，然后点“添加”。","ファイルを選んで「追加」。"),
 "Comment sonne sa voix ?": ("What does their voice sound like?","Wie klingt die Stimme?","¿Cómo suena su voz?","他的声音听起来怎样？","どんな声ですか？"),
 "Contenu intime (adultes)": ("Intimate content (adults)","Intime Inhalte (Erwachsene)","Contenido íntimo (adultos)","私密内容（成年人）","親密なコンテンツ（成人）"),
 "D'autres peuvent-ils s'en servir pour gagner de l'argent ?": ("May others use it to make money?","Dürfen andere damit Geld verdienen?","¿Pueden otros usarlo para ganar dinero?","别人可以用它来赚钱吗？","他の人がこれで収益を得てもよいですか？"),
@@ -1447,6 +1444,8 @@ W2 = {
 "Quelle forme a-t-il ?": ("What form does it have?","Welche Gestalt hat die Figur?","¿Qué forma tiene?","它是什么形态？","どんな姿ですか？"),
 "Facultatif : aide les outils à le représenter.": ("Optional: helps tools depict it.","Optional: hilft Werkzeugen bei der Darstellung.","Opcional: ayuda a las herramientas a representarlo.","可选：帮助工具呈现它。","任意：ツールが描写するのに役立ちます。"),
 "Personnage mineur : « {l} » contient « {w} » — rien de sexuel pour un mineur (règle absolue 1). Retirez ce passage.": ("Minor character: “{l}” contains “{w}” — nothing sexual for a minor (hard rule 1). Remove this passage.","Minderjährige Figur: „{l}“ enthält „{w}“ — nichts Sexuelles bei Minderjährigen (absolute Regel 1). Entfernen Sie diese Stelle.","Personaje menor: «{l}» contiene «{w}» — nada sexual para un menor (regla absoluta 1). Quite este pasaje.","未成年角色：“{l}”包含“{w}”——未成年人不得有任何性内容（绝对规则 1）。请删除这段文字。","未成年のキャラクター：「{l}」に「{w}」が含まれています — 未成年に性的な内容は一切不可（絶対ルール1）。この箇所を削除してください。"),
+"Dites ce qu'elle montre, puis choisissez le fichier : il est ajouté aussitôt. Recommencez pour une autre image.": ("Say what it shows, then choose the file: it is added at once. Repeat for another picture.","Sagen Sie, was es zeigt, und wählen Sie dann die Datei: Sie wird sofort hinzugefügt. Für ein weiteres Bild wiederholen.","Diga lo que muestra y luego elija el archivo: se añade enseguida. Repita para otra imagen.","先选择它显示的内容，再选择文件：会立即添加。再加一张图片就重复一次。","写っているものを選んでからファイルを選ぶと、すぐに追加されます。別の画像も同じ手順で。"),
+"Choisissez le fichier : il est ajouté aussitôt.": ("Choose the file: it is added at once.","Wählen Sie die Datei: Sie wird sofort hinzugefügt.","Elija el archivo: se añade enseguida.","选择文件：会立即添加。","ファイルを選ぶと、すぐに追加されます。"),
 }
 
 
