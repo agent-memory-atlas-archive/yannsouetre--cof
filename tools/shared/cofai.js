@@ -394,16 +394,26 @@
   const JSON_RULE = "Answer with one JSON object only: no prose before or after, no code fence.";
 
   /* ---- adapters: request shape and response reading, one per provider ---------------------------------------------- */
+  /* Models that « think » before they answer count that thinking INSIDE the output limit (Gemini: « max_output_tokens … including
+   * thought tokens », gemini-3.8-flash thinks at « medium » by default; OpenAI: max_completion_tokens covers the reasoning tokens).
+   * The owner's first real generations (15 Nov. 2026) were cut for that reason: 3 memories kept out of 5–8, a psyche answer lost.
+   * So the limit SENT is the caller's limit plus room for the thinking; the caller's number stays the size asked of the visible
+   * answer. The connection test stays tiny. Gemini 3.x is also asked to think « low » (cheaper, faster; thinking is billed as output);
+   * a provider that refuses that field gets the same request again without it, once, and the model is remembered for the page's life. */
+  const room = o => o.kind === "test" ? o.maxTokens : Math.min(65536, o.maxTokens * 2 + 4096);
+  const NO_THINK_FIELD = new Set();
+  const thinksLow = s => s.provider === "gemini" && /^gemini-3/i.test(s.modelId) && !/image/i.test(s.modelId) && !NO_THINK_FIELD.has(s.modelId);
   const ADAPTERS = {
     gemini: {
       build(s, o) {
         const body = {
           contents: normalise(o.messages, true).map(m => ({ role: m.role === "assistant" ? "model" : "user",
             parts: (m.images || []).map(x => ({ inlineData: { mimeType: x.mime, data: x.base64 } })).concat([{ text: m.content }]) })),
-          generationConfig: { temperature: o.temperature, maxOutputTokens: o.maxTokens },
+          generationConfig: { temperature: o.temperature, maxOutputTokens: room(o) },
         };
         if (o.system) body.systemInstruction = { parts: [{ text: o.system }] };
         if (o.json) body.generationConfig.responseMimeType = "application/json";
+        if (o.kind !== "test" && thinksLow(s)) body.generationConfig.thinkingConfig = { thinkingLevel: "low" };
         return { url: s.base + "/models/" + encodeURIComponent(s.modelId) + ":generateContent",
           init: { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": s.key }, body: JSON.stringify(body) } };
       },
@@ -414,7 +424,7 @@
         const text = ((c.content || {}).parts || []).map(p => p.text || "").join("");
         if (!text && /SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION/.test(c.finishReason || "")) throw new CofAIError(CODES.SAFETY, "refused by the provider's safety filter (" + c.finishReason + ")", { provider: s.provider });
         const u = b.usageMetadata || {};
-        return { text, usage: { input: u.promptTokenCount || 0, output: u.candidatesTokenCount || 0 }, model: b.modelVersion || s.modelId, ...(c.finishReason === "MAX_TOKENS" ? { truncated: true } : {}) };
+        return { text, usage: { input: u.promptTokenCount || 0, output: u.candidatesTokenCount || 0, ...(u.thoughtsTokenCount ? { thinking: u.thoughtsTokenCount } : {}) }, model: b.modelVersion || s.modelId, ...(c.finishReason === "MAX_TOKENS" ? { truncated: true } : {}) };
       },
     },
     openai: {
@@ -422,7 +432,7 @@
         const msgs = (o.system ? [{ role: "system", content: o.system }] : []).concat(normalise(o.messages, false).map(m => m.images ? { role: m.role,
           content: [{ type: "text", text: m.content }].concat(m.images.map(x => ({ type: "image_url", image_url: { url: "data:" + x.mime + ";base64," + x.base64 } }))) } : m));
         const body = { model: s.modelId, messages: msgs, temperature: o.temperature };
-        if (s.provider === "openai") body.max_completion_tokens = o.maxTokens; else body.max_tokens = o.maxTokens;
+        if (s.provider === "openai") body.max_completion_tokens = room(o); else body.max_tokens = s.provider === "openrouter" ? room(o) : o.maxTokens;
         if (o.json) body.response_format = { type: "json_object" };
         const headers = { "content-type": "application/json" };
         if (s.key) headers.authorization = "Bearer " + s.key;
@@ -435,8 +445,8 @@
         s.lastFinish = String(c.finish_reason || "");
         if (msg.refusal) throw new CofAIError(CODES.SAFETY, "refused by the model: " + scrub(msg.refusal, s.key), { provider: s.provider });
         if (c.finish_reason === "content_filter" && !msg.content) throw new CofAIError(CODES.SAFETY, "refused by the provider's content filter", { provider: s.provider });
-        const u = b.usage || {};
-        return { text: typeof msg.content === "string" ? msg.content : "", usage: { input: u.prompt_tokens || 0, output: u.completion_tokens || 0 }, model: b.model || s.modelId, ...(c.finish_reason === "length" ? { truncated: true } : {}) };
+        const u = b.usage || {}, th = Math.min(u.completion_tokens || 0, ((u.completion_tokens_details || {}).reasoning_tokens) || 0);   // reasoning is counted inside completion_tokens
+        return { text: typeof msg.content === "string" ? msg.content : "", usage: { input: u.prompt_tokens || 0, output: (u.completion_tokens || 0) - th, ...(th ? { thinking: th } : {}) }, model: b.model || s.modelId, ...(c.finish_reason === "length" ? { truncated: true } : {}) };
       },
     },
     anthropic: {
@@ -564,6 +574,7 @@
       e.ansChars = s.lastAnswerChars || (r && typeof r.text === "string" ? r.text.length : 0);
       if (r && r.truncated) e.truncated = true;
       if (s.lastFinish) e.finish = s.lastFinish;
+      if (r && r.usage) e.tokens = { input: r.usage.input || 0, output: r.usage.output || 0, thinking: r.usage.thinking || 0 };
       return r;
     } catch (err) {
       e.ms = Date.now() - t0; e.status = (err && err.status) || s.lastStatus || 0; e.ansChars = s.lastAnswerChars || 0;
@@ -585,6 +596,7 @@
     LOG.forEach((e, i) => {
       const f = ["#" + (i + 1), e.time, e.provider, "model " + (e.model ? "« " + e.model + " »" : "-"), "host " + (e.host || "-"), e.kind + (e.stage ? " (" + e.stage + ")" : ""),
         "HTTP " + (e.status || "-"), (e.ms != null ? e.ms + " ms" : "pending"), "request " + e.reqChars + " ch", "answer " + (e.ansChars || 0) + " ch"];
+      if (e.tokens) f.push("tokens in " + e.tokens.input + " / out " + e.tokens.output + (e.tokens.thinking ? " / thinking " + e.tokens.thinking : ""));
       if (e.finish) f.push("finish " + e.finish);
       if (e.truncated) f.push("TRUNCATED");
       if (e.json) f.push("json " + e.json);
@@ -668,7 +680,12 @@
       const ad = ADAPTERS[s.provider];
       const { url, init } = ad.build(s, oo);
       try { const r = ad.read(s, await http(s, url, init, oo.signal)); if (nImg) r.imagesSent = nImg; return r; }
-      catch (e) {                                      // a model without vision refuses the request: said as such
+      catch (e) {
+        if (e && e.code === CODES.BAD_REQUEST && /think/i.test(e.message || "") && oo.kind !== "test" && thinksLow(s)) {   // this model refuses the thinking field: same request without it
+          NO_THINK_FIELD.add(s.modelId);
+          const again = ad.build(s, oo);
+          const r = ad.read(s, await http(s, again.url, again.init, oo.signal)); if (nImg) r.imagesSent = nImg; return r;
+        }                                      // a model without vision refuses the request: said as such
         if (nImg && e && e.code === CODES.BAD_REQUEST && /image|vision|multi.?modal/i.test(e.message || "")) throw new CofAIError(CODES.UNSUPPORTED, "this model does not accept images: " + e.message, { provider: s.provider, images: true });
         throw e;
       }
@@ -687,7 +704,7 @@
     const e2 = holder.e;
     if (e2 && e2 !== e1) { e2.json = p.ok ? "ok (after one repair request)" : "failed"; if (!p.ok) e2.head = scrub(String(r2.text || ""), s.key).slice(0, 300).replace(/\s+/g, " "); }
     if (!p.ok) throw new CofAIError(CODES.BAD_JSON, "the model did not answer valid JSON, even after one repair request", { provider: s.provider, truncated: !!r2.truncated, text: (r.text || "").length >= (r2.text || "").length ? r.text : r2.text });
-    r2.usage = { input: r.usage.input + r2.usage.input, output: r.usage.output + r2.usage.output };
+    { const th = (r.usage.thinking || 0) + (r2.usage.thinking || 0); r2.usage = { input: r.usage.input + r2.usage.input, output: r.usage.output + r2.usage.output, ...(th ? { thinking: th } : {}) }; }
     return Object.assign(r2, { json: p.value });
   }
 

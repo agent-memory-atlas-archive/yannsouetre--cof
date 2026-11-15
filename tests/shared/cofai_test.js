@@ -156,7 +156,8 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.ok(!c.url.includes(KEY)); assert.strictEqual(c.init.headers["x-goog-api-key"], KEY);
     assert.strictEqual(c.body.systemInstruction.parts[0].text, "You are playing Clara.");
     assert.deepStrictEqual(c.body.contents.map(x => x.role), ["user", "model", "user"], "a neutral user turn before the greeting");
-    assert.strictEqual(c.body.generationConfig.temperature, 0.5); assert.strictEqual(c.body.generationConfig.maxOutputTokens, 300);
+    assert.strictEqual(c.body.generationConfig.temperature, 0.5); assert.strictEqual(c.body.generationConfig.maxOutputTokens, 4696, "300 asked, plus room for the thinking");
+    assert.deepStrictEqual(c.body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
     assert.deepStrictEqual(r, { text: "Bonjour", usage: { input: 12, output: 3 }, model: "gemini-3.8-flash" });
     stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "{\"a\":1}" }] } }] } }));
     const j = await COFAI.complete(Object.assign({}, conv, { json: true }));
@@ -188,7 +189,7 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.strictEqual(c.url, "https://api.openai.com/v1/chat/completions");
     assert.strictEqual(c.init.headers.authorization, "Bearer " + KEY);
     assert.deepStrictEqual(c.body.messages.map(m => m.role), ["system", "assistant", "user"]);
-    assert.strictEqual(c.body.model, "my-model"); assert.strictEqual(c.body.max_completion_tokens, 300); assert.ok(!("max_tokens" in c.body));
+    assert.strictEqual(c.body.model, "my-model"); assert.strictEqual(c.body.max_completion_tokens, 4696); assert.ok(!("max_tokens" in c.body));
     assert.deepStrictEqual(r, { text: "Hi", usage: { input: 5, output: 1 }, model: "my-model-2026" });
     stub(() => ({ body: { choices: [{ message: { content: "{\"x\":[1]}" } }] } }));
     const j = await COFAI.complete(Object.assign({}, conv, { json: true }));
@@ -247,7 +248,7 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     use("openrouter", { key: KEY });
     stub(() => ({ body: { choices: [{ message: { content: "ok" } }] } }));
     await COFAI.complete(conv);
-    assert.strictEqual(calls[0].url, "https://openrouter.ai/api/v1/chat/completions"); assert.strictEqual(calls[0].body.max_tokens, 300);
+    assert.strictEqual(calls[0].url, "https://openrouter.ai/api/v1/chat/completions"); assert.strictEqual(calls[0].body.max_tokens, 4696);
     assert.strictEqual(calls[0].init.headers.authorization, "Bearer " + KEY);
     stub(() => ({ status: 402, body: { error: { message: "Insufficient credits" } } }));
     await assert.rejects(COFAI.complete(conv), e => e.code === "quota");
@@ -552,6 +553,34 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.ok(!/gemini-2\.5-flash"/.test(store.get("cof-ai-settings")), "the move is written back");
     COFAI.settings.save(Object.assign(COFAI.settings.load(), { model: "gemini-2.5-flash" }));
     assert.strictEqual(COFAI.settings.load().model, "gemini-2.5-flash", "typed again by the user afterwards: kept (only a read from storage moves it)");
+    store.clear(); sess.clear(); COFAI.settings._reset();
+  });
+
+  await t("real key, 15 Nov.: thinking counts inside the output limit — room added, Gemini 3 asked to think « low », thinking tokens reported, a refusal of the field retried without it", async () => {
+    const ok = { candidates: [{ content: { parts: [{ text: "Bonjour" }] } }], usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 3, thoughtsTokenCount: 40 } };
+    use("gemini", { key: KEY, model: "gemini-3.8-flash" }); stub(() => ({ body: ok }));
+    let r = await COFAI.complete({ messages: [{ role: "user", content: "x" }], maxTokens: 8192 });
+    assert.strictEqual(calls[0].body.generationConfig.maxOutputTokens, 20480); assert.deepStrictEqual(r.usage, { input: 12, output: 3, thinking: 40 });
+    r = await COFAI.complete({ messages: [{ role: "user", content: "x" }], maxTokens: 32768 }); assert.strictEqual(calls[1].body.generationConfig.maxOutputTokens, 65536, "capped");
+    assert.ok(/tokens in 12 \/ out 3 \/ thinking 40/.test(COFAI.log.text()), "the technical log gives the token counts");
+    use("gemini", { key: KEY, model: "gemini-2.5-flash" }); stub(() => ({ body: ok }));
+    await COFAI.complete({ messages: [{ role: "user", content: "x" }] }); assert.ok(!("thinkingConfig" in calls[0].body.generationConfig), "only Gemini 3.x gets the field");
+    use("gemini", { key: KEY, model: "gemini-3.9-odd" });
+    stub((u, i, k) => k === 1 ? { status: 400, body: { error: { message: "Unknown name \"thinkingLevel\" at 'generation_config.thinking_config'" } } } : { body: ok });
+    r = await COFAI.complete({ messages: [{ role: "user", content: "x" }] });
+    assert.strictEqual(r.text, "Bonjour"); assert.strictEqual(calls.length, 2); assert.ok(calls[0].body.generationConfig.thinkingConfig); assert.ok(!("thinkingConfig" in calls[1].body.generationConfig));
+    await COFAI.complete({ messages: [{ role: "user", content: "x" }] }); assert.ok(!("thinkingConfig" in calls[2].body.generationConfig), "remembered for the page's life");
+    stub(() => ({ status: 400, body: { error: { message: "Invalid value at 'contents'" } } }));
+    await assert.rejects(COFAI.complete({ messages: [{ role: "user", content: "x" }] }), e => e.code === COFAI.errors.BAD_REQUEST); assert.strictEqual(calls.length, 1, "another refusal is not retried");
+    use("gemini", { key: KEY, model: "gemini-3.8-flash" }); stub(() => ({ body: ok }));
+    await COFAI.test(); assert.strictEqual(calls[0].body.generationConfig.maxOutputTokens, 32); assert.ok(!("thinkingConfig" in calls[0].body.generationConfig), "the connection test stays tiny");
+    use("openai", { key: KEY }); stub(() => ({ body: { choices: [{ message: { content: "Hi" } }], usage: { prompt_tokens: 5, completion_tokens: 101, completion_tokens_details: { reasoning_tokens: 100 } } } }));
+    r = await COFAI.complete({ messages: [{ role: "user", content: "x" }], maxTokens: 1000 });
+    assert.strictEqual(calls[0].body.max_completion_tokens, 6096); assert.deepStrictEqual(r.usage, { input: 5, output: 1, thinking: 100 });
+    use("openrouter", { key: KEY }); stub(() => ({ body: { choices: [{ message: { content: "Hi" } }], usage: {} } }));
+    await COFAI.complete({ messages: [{ role: "user", content: "x" }], maxTokens: 1000 }); assert.strictEqual(calls[0].body.max_tokens, 6096);
+    use("local", { baseUrl: "http://localhost:11434/v1", model: "m" }); stub(() => ({ body: { choices: [{ message: { content: "Hi" } }], usage: {} } }));
+    await COFAI.complete({ messages: [{ role: "user", content: "x" }], maxTokens: 1000 }); assert.strictEqual(calls[0].body.max_tokens, 1000, "a local model keeps the caller's limit");
     store.clear(); sess.clear(); COFAI.settings._reset();
   });
 
