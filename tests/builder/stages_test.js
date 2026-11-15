@@ -59,6 +59,9 @@ const DESC = "Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue, qui 
     const r = await p.evaluate(() => ({ phase: AS.phase, psy: AS.prog.psyche, mem: AS.prog.memories && AS.prog.memories.st, notes: (AS.notes || []).map(n => n.msg).join(" | ") }));
     check(r.phase === "done" && r.psy.st === "skip" && r.mem === "done" && /Étape « Psyché » passée après une erreur : à compléter dans le builder/.test(r.notes), "skipped: marked « passé », the next stages ran, the note says what is missing");
     await p.click("#welcome [data-afinish]"); await p.waitForTimeout(600);
+    const land = await p.evaluate(() => ({ step: S._step, mode: MODE, note: (document.getElementById("rndNote") || {}).textContent || "" }));
+    check(land.step === "identity" && /🤖 Brouillon généré : \d+ points à relire — voir les Contrôles/.test(land.note), "M2: an AI draft opens on step 1 « Personnage(s) », with the line to the Checks (" + land.note + ")");
+    await p.click("#rndNote [data-rndchecks]"); check(await p.evaluate(() => S._step === "checks"), "M2: the line opens the Checks"); await p.evaluate(() => go("identity"));
     const chk = await p.evaluate(() => (S._draftReview && S._draftReview.notes || []).map(n => n.msg).join(" | ") + " || " + runChecks().map(i => i.msg).join(" | "));
     check(/Psyché » passée après une erreur/.test(chk), "the builder's review notes / Checks carry the missing stage");
     const b = await build(p); check(!!b && b.valid, "the file builds and validates without the psyche stage");

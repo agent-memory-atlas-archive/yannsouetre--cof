@@ -10,7 +10,7 @@
      nothing is sent before a click; the key unremembered goes to sessionStorage, never to localStorage;
    - Assisté: step by step, Accepter / Régénérer (the user's remark reaches the prompt) / Modifier (the edit lands in the forms),
      Passer, Quitter; each accepted part is in the builder's forms at once;
-   - Automatique: the progress list, then the builder on the Checks step, « à relire », kit placeholders said;
+   - Automatique: the progress list, then the builder on step 1 « Personnage(s) » (M2, a line to the Checks), « à relire », kit placeholders said;
    - the kit: the closest portrait (an owl for Pell, an agent glyph for Quill, a feminine slim figure for Inès), labelled placeholder,
      CC0; generated images when asked and the provider makes images;
    - hard rules: a minor with an intimate request (nothing sexual survives; the builder's own checks run on the generated state),
@@ -201,8 +201,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await p.click("#welcome [data-aaccept]");                                                       // looks → media from the kit
   await p.waitForSelector("#welcome [data-afinish]", { timeout: 20000 });
   await p.click("#welcome [data-afinish]"); await p.waitForTimeout(300);
-  const as = await p.evaluate(() => ({ step: S._step, mode: MODE, on: welcomeIsOn(), assets: S.assets.map(a => ({ path: a.path, labels: a.labels, lic: a.license })), voice: Object.values(variants("voice")).map(v => v.kind) }));
-  check(as.step === "checks" && as.mode === "advanced" && !as.on, "the assistant done: the builder in Mode avancé, on the Checks step");
+  const as = await p.evaluate(() => ({ step: S._step, note: (document.getElementById("rndNote") || {}).textContent || "", mode: MODE, on: welcomeIsOn(), assets: S.assets.map(a => ({ path: a.path, labels: a.labels, lic: a.license })), voice: Object.values(variants("voice")).map(v => v.kind) }));
+  check(as.step === "identity" && /Brouillon généré : \d+ points à relire/.test(as.note) && as.mode === "advanced" && !as.on, "the assistant done: the builder in Mode avancé, on step 1 « Personnage(s) » with the line to the Checks (M2)");
   check(as.assets.length === 3 && as.assets.every(a => (a.labels || []).includes("placeholder") && a.lic === "CC0-1.0") && as.assets.some(a => (a.labels || []).some(l => /portrait\.human-feminine-slim\.head/.test(l))), "the kit: Inès gets the feminine slim portrait, body and a backdrop, CC0, labelled placeholder");
   check(JSON.stringify(as.voice) === '["described"]', "voice: the kit's described profile (description only)");
   let iss = await issues(p);
@@ -219,7 +219,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.evaluate(() => { try { localStorage.setItem("cof-creator", "Test Author"); } catch (e) {} });   /* ED-08: the author's name this browser remembers */
     await automatic(p, "(" + name + ")", { shot: name === "pell-night-librarian" ? () => shot(p, "automatic-done-fr-1400.png") : null });
     const st = await p.evaluate(() => ({ step: S._step, name: S.identities[S.defaultIdentity].name, mem: Object.keys(S.memories).length, psy: Object.keys(S.psyche).length, labels: S.assets.flatMap(a => a.labels || []) }));
-    check(st.step === "checks" && st.name === d.identity.name && st.mem === d.memories.length && st.psy === d.psyche.length, `${name}: the automatic draft in the builder (identity, ${st.mem} memories, ${st.psy} psyche nodes), on Checks`);
+    check(st.step === "identity" && st.name === d.identity.name && st.mem === d.memories.length && st.psy === d.psyche.length, `${name}: the automatic draft in the builder (identity, ${st.mem} memories, ${st.psy} psyche nodes), on step 1 « Personnage(s) » (M2)`);
     check(st.labels.some(l => KITPICK[name].test(l)), `${name}: the closest kit portrait (${(st.labels.find(l => /cof-kit:portrait/.test(l)) || "").replace("cof-kit:", "")})`);
     const out = path.join(WORK, name + ".cof"); await build(p, out);
     r = validate(out); check(r.status === 0 && !/WARN|ERROR/.test(r.stdout), `${name}: built by the builder, cof validate OK, no warning` + (r.status || /WARN|ERROR/.test(r.stdout) ? " — " + r.stdout.split("\n").filter(l => /WARN|ERROR/.test(l)).join(" | ").slice(0, 600) : ""));
