@@ -83,6 +83,8 @@
 - **`cof-cli` 1.2.3** (`cof --version`).
 - Tests (lot 4): `tests/builder/aisettings_test.js`, `bench_test.js`, `simple_entry_test.js`, `tests/player/extension_test.js`; `cofai_test` +3; `cli/tests/test_ageless.py` +1, `cli/tests/test_version.py`.
 
+- **Bench — « essai à blanc » really costs nothing** (integrator, 15 November): with a real provider set, the dry run only acknowledged the demo and would have spent real credit; it now runs with the offline demo whatever the settings and puts the user's provider back afterwards. A step's time limit no longer runs while the tab is hidden.
+
 ## 1.2.2 — 2026-11-15 (builder round-trip, tile view, agent hosts)
 
 **Open, edit, build: nothing else moves.** Tooling only, no change to the format: a 1.2.2 tool reads and writes exactly the files a 1.2.0 tool does.

@@ -131,6 +131,22 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     check(names.includes("bench-report.txt") && names.length >= 3 && !zb.includes(Buffer.from(KEY.slice(0, 16))), "player: one zip with the report and the files (" + names.filter(n => !n.includes("/") && n !== "mimetype" && !/\.(json|md|png)$/.test(n) || /bench|lived|transcript|jsonl/.test(n)).join(", ") + "), never the key");
     await ctx.close();
   }
+  /* integrator, 15 Nov.: « essai à blanc » costs nothing WHATEVER provider is set — with a real provider and its key in the settings, the
+     dry run uses the offline demo (no request leaves), the report says so, and the user's provider and key are back afterwards */
+  { const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "fr-FR" }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+    const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+    await p.goto(BASE + "builder/?bench&lang=fr"); await p.waitForSelector("#bench");
+    await p.evaluate(k => { COFAI.settings.save({ provider: "gemini" }); COFAI.settings.save(Object.assign(COFAI.settings.load(), { key: k, model: "gemini-3.8-flash", remember: true })); }, KEY);
+    await p.reload(); await p.waitForSelector("#bench");
+    await p.evaluate(() => { window.__net = 0; COFAI._fetch = async () => { window.__net++; return { ok: false, status: 500, text: async () => "{}" }; }; });
+    for (const b of await p.$$("#bench [data-bsc]")) if ((await b.getAttribute("data-bsc")) !== "desc-sketch") await b.uncheck(); else await b.check();
+    await p.check("#bench [data-bdry]"); await p.click("#bench [data-brun]");
+    await p.waitForFunction(() => !document.querySelector("#bench [data-brun]").disabled && /✓|✗/.test(document.querySelector("#bench [data-bsum]").innerText), null, { timeout: 120000, polling: 300 });
+    const R = await p.evaluate(() => ({ rep: benchReport(), net: window.__net, s: COFAI.settings.load() }));
+    check(R.net === 0 && /^✓ desc-sketch/m.test(R.rep) && /provider: mock · model: mock-1 \(dry run: offline demo, no cost\)/.test(R.rep), "dry run with a real provider set: the offline demo is used, no request leaves, the report says so (" + R.net + " request(s))");
+    check(R.s.provider === "gemini" && R.s.key === KEY && R.s.model === "gemini-3.8-flash" && !R.rep.includes(KEY), "dry run: the user's provider, model and key are back afterwards; the key is not in the report");
+    await ctx.close();
+  }
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close();
   console.log(ok ? "bench: ALL OK" : "bench: FAILURES"); process.exit(ok ? 0 : 1);
