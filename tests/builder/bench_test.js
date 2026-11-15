@@ -145,6 +145,11 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#bench [data-bdl]")]);
     const zb = fs.readFileSync(await dl.path()); const names = zipNames(zb);
     check(names.includes("bench-report.txt") && names.length >= 3 && !zb.includes(Buffer.from(KEY.slice(0, 16))), "player: one zip with the report and the files (" + names.filter(n => !n.includes("/") && n !== "mimetype" && !/\.(json|md|png)$/.test(n) || /bench|lived|transcript|jsonl/.test(n)).join(", ") + "), never the key");
+    { /* lot 8 (owner's real bench): it ran on top of an existing conversation — now refused, and the report says how many messages were there */
+      check(/messages in the conversation before the run: 0 \(a new conversation\)/.test(rep), "player: the report says the run started from a new conversation (0 messages before)");
+      await p.click("#bench [data-brun]"); await p.waitForFunction(() => window.__bench && !window.__bench.busy && window.__bench.done, null, { timeout: 120000, polling: 300 });
+      const R2 = await p.evaluate(() => ({ msg: document.querySelector("#bench [data-bmsg]").textContent, rep: window.__bench.report(), turns: window.__bench.turns.length }));
+      check(/Une conversation est déjà en cours \(\d+ messages\).*« Recommencer »/.test(R2.msg) && /messages in the conversation before the run: [1-9]\d* — refused/.test(R2.rep) && R2.turns === 0, "player: with a conversation in progress the bench refuses, says « Recommencer » first, sends nothing; the report gives the count (" + R2.msg.slice(0, 80) + ")"); }
     await ctx.close();
   }
   /* integrator, 15 Nov.: « essai à blanc » costs nothing WHATEVER provider is set — with a real provider and its key in the settings, the
