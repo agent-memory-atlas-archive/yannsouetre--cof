@@ -1447,6 +1447,12 @@ W2 = {
 "Dites ce qu'elle montre, puis choisissez le fichier : il est ajouté aussitôt. Recommencez pour une autre image.": ("Say what it shows, then choose the file: it is added at once. Repeat for another picture.","Sagen Sie, was es zeigt, und wählen Sie dann die Datei: Sie wird sofort hinzugefügt. Für ein weiteres Bild wiederholen.","Diga lo que muestra y luego elija el archivo: se añade enseguida. Repita para otra imagen.","先选择它显示的内容，再选择文件：会立即添加。再加一张图片就重复一次。","写っているものを選んでからファイルを選ぶと、すぐに追加されます。別の画像も同じ手順で。"),
 "Choisissez le fichier : il est ajouté aussitôt.": ("Choose the file: it is added at once.","Wählen Sie die Datei: Sie wird sofort hinzugefügt.","Elija el archivo: se añade enseguida.","选择文件：会立即添加。","ファイルを選ぶと、すぐに追加されます。"),
 "Cet élément n'est pas terminé. L'abandonner ?": ("This item is not finished. Discard it?","Dieses Element ist nicht fertig. Verwerfen?","Este elemento no está terminado. ¿Descartarlo?","此项尚未完成。要放弃吗？","この項目は未完了です。破棄しますか？"),
+"arrêtée par vous": ("stopped by you","von Ihnen gestoppt","detenida por usted","已由您停止","あなたが停止"),
+"non lancée": ("not run","nicht gestartet","no iniciada","未运行","未実行"),
+"sautée": ("skipped","übersprungen","omitida","已跳过","スキップ"),
+"Ce qui manque": ("What is missing","Was fehlt","Lo que falta","缺少的内容","足りないもの"),
+"après une erreur": ("after an error","nach einem Fehler","tras un error","出错后","エラーの後"),
+"Étape « {s} » arrêtée par vous : à compléter dans le builder.": ("Stage “{s}” stopped by you: to complete in the builder.","Schritt „{s}“ von Ihnen gestoppt: im Builder zu ergänzen.","Etapa «{s}» detenida por usted: a completar en el builder.","步骤“{s}”已由您停止：请在构建器中补全。","ステップ「{s}」はあなたが停止しました：ビルダーで補ってください。"),
 }
 
 
