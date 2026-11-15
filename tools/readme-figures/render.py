@@ -15,6 +15,27 @@ def save_jpeg(png: bytes, path: Path, width: int = 1600):
     im.save(path, quality=86, optimize=True, progressive=True)
 
 
+# Rule for public captures: no age under 18 on screen. Clara's example has a childhood variant, so the explorer capture drops every
+# listed item that states one (age chips, preset rows, the summary line) and stops if one is left (same rule as tools/og-cards).
+MINOR = r"(?:\b(?:age|aged|at|âge|de|à)\s*(?:1[0-7]|[0-9])\b|\b(?:1[0-7]|[0-9])\s*(?:ans|years?|yo)\b)"
+DROP = """([re, sel]) => { const R = new RegExp(re, "i"); let n = 0; for (const e of document.querySelectorAll(sel)) if (R.test(e.innerText || "")) { e.remove(); n++; } return n; }"""
+LEFT = """(re) => { const R = new RegExp(re, "i"), out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const n = w.currentNode, e = n.parentElement, r = e && e.getBoundingClientRect(); if (r && r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && R.test(n.textContent)) out.push(n.textContent.trim().slice(0, 40)); } return out; }"""
+
+
+async def explorer_shot(br):
+    """The explorer with Clara opened, light theme, English, with no age under 18 on screen."""
+    shots = await br.new_page(viewport={"width": 1440, "height": 900}, color_scheme="light")
+    await shots.add_init_script("try { localStorage.setItem('cof-theme', 'light'); localStorage.setItem('cofv-lang', 'en'); } catch (e) {}")
+    await shots.goto(f"{BASE}/viewer/"); await shots.click("#btnClara"); await shots.wait_for_selector(".pcard", timeout=20000); await shots.wait_for_timeout(4000)
+    gone = await shots.evaluate(DROP, [MINOR, "button.chip, button.pcard, .hero p.text"]); await shots.wait_for_timeout(300)
+    left = await shots.evaluate(LEFT, MINOR)
+    if left: raise SystemExit("explorer: an age under 18 is still on screen: " + " ; ".join(left))
+    print("explorer:", gone, "item(s) stating an age under 18 removed before the capture")
+    save_jpeg(await shots.screenshot(), OUT / "cof-explorer.jpg", 1440)
+    return shots
+
+
 ONLY = set(sys.argv[1:]) or {"figures", "clip", "explorer", "builder"}
 
 
@@ -41,8 +62,7 @@ async def main():
                 await clip.evaluate(f"render({t})"); save_jpeg(await clip.screenshot(), OUT / f"cof-{name}.jpg")
         shots = await br.new_page(viewport={"width": 1440, "height": 900}, color_scheme="light")
         if "explorer" in ONLY:
-            await shots.goto(f"{BASE}/viewer/#clara"); await shots.wait_for_selector(".pcard", timeout=20000); await shots.wait_for_timeout(1500)
-            save_jpeg(await shots.screenshot(), OUT / "cof-explorer.jpg", 1440)
+            shots = await explorer_shot(br)
         if "builder" in ONLY:   # simple mode (« Mode simple », 1.2.3): a card, a photo and a voice sample dropped, the age given; ?nowelcome skips the welcome window
             ex = ROOT / "spec/examples"
             await shots.goto(f"{BASE}/builder/?nowelcome"); await shots.wait_for_timeout(1200)
