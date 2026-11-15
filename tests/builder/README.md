@@ -158,6 +158,28 @@ nothing dangles; `cof validate` accepts both results. `roundtrip_safety.py` (8 c
 control-character entries and a variant path field pointing outside the container — all listed in the Checks, none in the output, `cof validate` OK; and a
 nudity variant of a 10-year-old in a category the builder keeps as read — a Checks error, the build refused (SAFETY-01, SAFETY-02).
 
+## « Guidé », the manual step-by-step mode (COF 1.2.3, owner's request of 15 November)
+
+```
+node tests/builder/guided_test.js [repo-root] [work-dir]
+```
+
+The whole guided creation of Clara (the « Guidé » tile and its line; section 1 focused on the name, its label tied to the field;
+Enter validates and folds the answer to « … Clara Mercier ✎ »; adult without an age = « adulte, sans âge précis », stored as the
+advanced mode stores it; « Aller plus loin » closed by default; a summary reopens on a click; the left column à faire / en cours /
+faite; two images in a loop with the declared age; voice; two memories and one inner-life trait in their editable lists; rights;
+Fichier: the Checks, the note « Une fois le .cof construit… », the build) — the file validates with this CLI and with the released
+1.2.2 CLI (`../cof-psyche/cli`, or `COF_REL_CLI`; skipped with a line when absent) and holds every answer; « Ouvrir dans le mode
+avancé » shows every field; `builder/?guide`; a real person → the message and the advanced mode on « Personnage(s) »; a minor's age
+required (19 refused); the minor-signal question when a description carries a signal (« mineur » → back to the age); a Checks error
+with « corriger »; the leave-page confirmation (armed with unbuilt work, the browser's `beforeunload` dialog when
+`window.COF_LEAVE_GUARD = true`, nothing on an untouched builder, armed in the other modes too); 390 px without horizontal scroll;
+the six languages. Screenshots (dark, one light, phone) in `<work-dir>/shots` or `$SHOTS`.
+
+The creation matrix (`tests/matrix/creation_matrix_test.js`) has a « Guidé » column: the declaration required; a declared minor
+— images face / full body / outfit only, no sexual-use question, a sexual word in any guided text refuses the build (« corriger »),
+corrected → built, valid, nothing intimate; the minor-signal question; non-human (age optional).
+
 ## The welcome screen, the header and the single AI panel (COF 1.2.3, review of 13 November)
 
 ```
@@ -168,14 +190,14 @@ Every builder test opens `builder/index.html?nowelcome`: the welcome screen, sho
 `welcome_test.js` checks the screen itself: a full screen (opaque, the builder's header, form and footer inert), its own top bar
 (language, light / dark, ⚙ Paramétrage; no mode toggle), focus on « Un personnage », « Un personnage » and « Un agent » of equal size
 and the drop zone as tall as both, « Un agent » greyed (« bientôt », version 1.3), step 2 (« ← Retour », « Personnel » preselected,
-« Pro » greyed, Manuel → Mode simple / Mode avancé and « Commencer »), Assisté without an AI setting (the line that says to configure
+« Pro » greyed, Manuel → Mode simple / Mode avancé and « Commencer »), D'après une source without an AI setting (the line that says to configure
 the API with ⚙ Paramétrage, its button opening the single panel, « Continuer » disabled until a setting is usable), Escape (back, then
 the form), « Ne plus afficher au démarrage », `?nowelcome` / `#nowelcome`, the doors (the open input, a `.cof` dropped on the screen,
 a Character.AI card and history zip, a PNG card in simple mode); inside the builder: no « Ouvrir un .cof », 🏠 (at once when empty;
 with work in progress the confirmation — Annuler, Revenir à l'accueil, Construire d'abord), the same confirmation for a `.cof` dropped
 on a builder that holds work, the header order (Guide, mode, 🏠, language, theme, ⚙) and its positions unchanged when the mode
 changes, no key field anywhere in the page but the panel's; the six languages, 390 px (steps 1 and 2), and 24 screenshots (step 1,
-step 2 Manuel, step 2 Assisté without API; 1440×900 and 390×844, light and dark, fr and en) in `<work-dir>/shots`.
+step 2 Manuel, step 2 D'après une source without API; 1440×900 and 390×844, light and dark, fr and en) in `<work-dir>/shots`.
 
 ## Adding a character to the open file (COF 1.2.3)
 
@@ -184,7 +206,7 @@ node tests/builder/add_character_test.js [repo-root] [work-dir]
 ```
 
 On a copy of example 10 with the offline demo answering the Inès draft: welcome step 2 says its choices set the first character;
-« + Ajouter un personnage » opens Manuel · Assisté · Automatique (the step-2 cards); Manuel adds an empty identity; Assisté then « Retour »
+« + Ajouter un personnage » opens Manuel · Aléatoire · D'après une source (the step-2 cards, « Guidé » left out); Manuel adds an empty identity; D'après une source then « Retour »
 leaves the file unchanged; Automatique adds Inès as a new identity beside Clara (her presets, memories, psyche; Clara, the default
 identity and preset unchanged), no loss confirmation; the two-character file passes `cof validate`; the chooser in six languages.
 
@@ -227,7 +249,7 @@ No network, no key: the offline `mock` provider answers with the drafts of `tool
 `COFAI.mock.respond`, so every request goes through the real code path (prompts, JSON reading, merge, `COFDRAFT.normalize`,
 `COFDRAFT.toCof`, the builder's own loader, the checks, the build). Checks `inline_builder.py --check`; the welcome window's Mode simple
 preselection; the AI settings (per-provider keys, sessionStorage vs « remember », base URL for local only, nothing sent before a click);
-Assisté (accept, regenerate with a remark, edit, remove a node, skip, leave) with the forms filled at each step; Automatique for the three
+the stepwise run — since 15 Nov. « D'après une source » · « Ma description » · Déroulement « étape par étape », the former « Assisté » tile (accept, regenerate with a remark, edit, remove a node, skip, leave) with the forms filled at each step; the « Déroulement » choice itself (default « d'une traite », the description kept when switching, refused with « Personne réelle publique », absent for the card source); Automatique for the three
 drafts, built and accepted by `cof validate` with no warning (`--write-fixtures` refreshes `tests/fixtures/drafts/`); the kit choice;
 generated images; the hard rules (a minor with an intimate request — and the builder's own checks on the generated state —, a real person
 named, a namesake, a franchise named); the errors (no key, HTTP 429, network refusal, invalid JSON); Stop; « Ouvrir dans le player » (the
