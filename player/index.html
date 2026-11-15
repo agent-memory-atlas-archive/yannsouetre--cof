@@ -416,7 +416,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
    * MODEL IDS MUST BE CHECKED AT EACH RELEASE. Checked on 15 Nov. 2026 (L4, owner's real tries): OpenAI gpt-4.1-mini deprecated
    * and gpt-image-1 shut down → gpt-6-luna / gpt-image-2.6-flare; Anthropic claude-sonnet-4-5 → claude-sonnet-5-5; Google answered
    * « gemini-2.5-flash is no longer available to new users … use gemini-3.8-flash » (owner, 15 Nov.) and announces the shutdown of
-   * gemini-2.5-flash-image, documented replacement gemini-3.1-flash-lite-image (NOT verified with a real call). OpenRouter's
+   * gemini-2.5-flash-image, documented replacement gemini-3.1-flash-lite-image — VERIFIED on 15 Nov. 2026 with the owner's key (HTTP 200, 3.1 s, image/jpeg 711 kB, landed as the portrait). OpenRouter's
    * openai/gpt-4.1-mini is kept: TO RE-CHECK (OpenRouter relays OpenAI's models under its own names). They are only defaults: the
    * user can type any model id in the settings (model / image model); a stored setting naming exactly an old default is moved to
    * the new one when read (OLD_DEFAULTS below), and the settings dialog says so once. */
@@ -790,7 +790,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
         };
         if (o.system) body.systemInstruction = { parts: [{ text: o.system }] };
         if (o.json) body.generationConfig.responseMimeType = "application/json";
-        if (o.kind !== "test" && thinksLow(s)) body.generationConfig.thinkingConfig = { thinkingLevel: "low" };
+        if (thinksLow(s)) body.generationConfig.thinkingConfig = { thinkingLevel: "low" };   /* lot 7 (P5): the test too — it ended « MAX_TOKENS · TRUNCATED » */
         return { url: s.base + "/models/" + encodeURIComponent(s.modelId) + ":generateContent",
           init: { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": s.key }, body: JSON.stringify(body) } };
       },
@@ -1048,7 +1048,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     const o = opts || {};
     const s = effective();
     if (s.provider === "mock") return { ok: true, model: s.modelId, demo: true };
-    const r = await complete({ kind: "test", system: "", messages: [{ role: "user", content: "Reply with the single word OK." }], maxTokens: 32, temperature: 0, timeoutMs: o.timeoutMs || 30000, signal: o.signal });
+    const r = await complete({ kind: "test", system: "", messages: [{ role: "user", content: "Reply with the single word OK." }], maxTokens: 256, temperature: 0, timeoutMs: o.timeoutMs || 30000, signal: o.signal });
     return { ok: true, model: r.model };
   }
   async function completeInner(o, s) {
@@ -1069,7 +1069,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
       const { url, init } = ad.build(s, oo);
       try { const r = ad.read(s, await http(s, url, init, oo.signal)); if (nImg) r.imagesSent = nImg; return r; }
       catch (e) {
-        if (e && e.code === CODES.BAD_REQUEST && /think/i.test(e.message || "") && oo.kind !== "test" && thinksLow(s)) {   // this model refuses the thinking field: same request without it
+        if (e && e.code === CODES.BAD_REQUEST && /think/i.test(e.message || "") && thinksLow(s)) {   // this model refuses the thinking field: same request without it
           NO_THINK_FIELD.add(s.modelId);
           const again = ad.build(s, oo);
           const r = ad.read(s, await http(s, again.url, again.init, oo.signal)); if (nImg) r.imagesSent = nImg; return r;

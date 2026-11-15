@@ -1453,6 +1453,16 @@ W2 = {
 "Ce qui manque": ("What is missing","Was fehlt","Lo que falta","缺少的内容","足りないもの"),
 "après une erreur": ("after an error","nach einem Fehler","tras un error","出错后","エラーの後"),
 "Étape « {s} » arrêtée par vous : à compléter dans le builder.": ("Stage “{s}” stopped by you: to complete in the builder.","Schritt „{s}“ von Ihnen gestoppt: im Builder zu ergänzen.","Etapa «{s}» detenida por usted: a completar en el builder.","步骤“{s}”已由您停止：请在构建器中补全。","ステップ「{s}」はあなたが停止しました：ビルダーで補ってください。"),
+"{n} liens retirés : ils visaient des traits absents du brouillon": ("{n} links removed: they pointed to traits missing from the draft","{n} Verknüpfungen entfernt: Sie zeigten auf Züge, die im Entwurf fehlen","{n} enlaces retirados: apuntaban a rasgos ausentes del borrador","已移除 {n} 个链接：它们指向草稿中不存在的特质","{n} 件のリンクを削除しました：下書きにない特性を指していました"),
+"{n} valeurs inconnues remplacées par la valeur par défaut": ("{n} unknown values replaced by the default","{n} unbekannte Werte durch den Standardwert ersetzt","{n} valores desconocidos sustituidos por el valor por defecto","{n} 个未知值已替换为默认值","{n} 件の不明な値を既定値に置き換えました"),
+"souvenirs": ("memories","Erinnerungen","recuerdos","段回忆","件の思い出"),
+"traits de psyché": ("psyche traits","Psyche-Züge","rasgos de psique","个心理特质","件の心理特性"),
+"éléments": ("items","Elemente","elementos","项","件の項目"),
+"{e} point(s) à corriger avant de construire.": ("{e} point(s) to fix before building.","{e} Punkt(e) vor dem Erstellen zu korrigieren.","{e} punto(s) que corregir antes de construir.","构建前需修正 {e} 处。","作成前に直す点が {e} 件。"),
+"{w} point(s) à relire.": ("{w} point(s) to review.","{w} Punkt(e) zum Durchsehen.","{w} punto(s) que revisar.","{w} 处需查看。","確認する点が {w} 件。"),
+"À corriger": ("To fix","Zu korrigieren","A corregir","需修正","直すもの"),
+"À relire": ("To review","Zum Durchsehen","A revisar","需查看","確認するもの"),
+"Pour information": ("For information","Zur Information","Para información","仅供参考","参考情報"),
 }
 
 
