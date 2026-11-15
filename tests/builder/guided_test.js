@@ -95,6 +95,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check((await cur(p)) === "name" && (await p.inputValue("#gq_name")) === "Clara Mercier", "a click on a summary reopens its question with the answer");
   await p.fill("#gq_name", "Clara Mercier"); await p.press("#gq_name", "Enter"); await W(p);
   await next(p);
+  check(await p.evaluate(() => document.querySelector("#welcome [data-gscore]").textContent === "1 section sur 8"), "C8: the guided header shows progress in plain words (« " + await p.evaluate(() => document.querySelector("#welcome [data-gscore]").textContent) + " »), no percentage");
   check(await p.evaluate(() => document.querySelector("#welcome .gnav li").className === "done" && document.querySelector("#welcome .gnav li:nth-child(2)").className === "cur"), "section 1 « faite » (✓), section 2 « en cours »");
   await ans(p, "desc", "Clara est restauratrice de tableaux à Lyon, curieuse et patiente.");
   await ans(p, "pers", "Calme, précise, un humour sec.");
@@ -190,6 +191,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* « Ouvrir dans le mode avancé » keeps every field */
   await p.click("#welcome [data-gadv]"); await p.waitForTimeout(250);
   const adv = await p.evaluate(() => ({ on: welcomeIsOn(), mode: MODE, name: document.querySelector("#identityList [data-i=name]")?.value, sum: document.querySelector("#identityList [data-i=summary]")?.value, g: document.querySelector("#identityList [data-i=gender]")?.value, card: (Object.values(S.elements.personality.variants).find(v => v.kind === "card") || {}).card, imgs: Object.values(S.elements.appearance.variants).filter(v => (v.images || []).length).length, age: S.presets[S.defaultPreset]._ageless }));
+  check(await p.evaluate(() => /\d+ %/.test(document.querySelector("#hdrScore").textContent)), "C6: after « Ouvrir dans le mode avancé », the header's completeness is computed (« " + await p.evaluate(() => document.querySelector("#hdrScore").textContent) + " »)");
   check(!adv.on && adv.mode === "advanced" && adv.name === "Clara Mercier" && adv.sum === "Restauratrice de tableaux à Lyon." && adv.g === "female" && adv.card.first_mes === "Bonjour ! Vous venez pour le tableau ?" && adv.card.archetype === "sage" && adv.imgs === 2 && adv.age === true, "« Ouvrir dans le mode avancé »: the advanced mode shows every answer (identity, sheet, images, the age declaration)");
   await close(p);
 
