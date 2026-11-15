@@ -170,6 +170,15 @@ const DESC = "Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue, qui 
     check(!c.goals && !c.fears && !c.values, "M3: the psyche skipped — Buts, Craintes, Valeurs left empty (no invention)");
     await p.ctx.close(); }
 
+  /* lot 6 (N5): the prompts state the age as the upper bound; an item dated after it (a lying answer) is clamped, kept, said in the notes */
+  { const p = await open();
+    await extra(p, (st, o) => { if (st === "psyche") { const r = COFDRAFT.mockRespond(o); r.psyche[0].since_age = 99; return r; } if (st === "memories") { const r = COFDRAFT.mockRespond(o); const m = r.memories.find(x => x.when && typeof x.when.age === "number"); if (m) m.when.age = 98; return r; } return undefined; });
+    await p.evaluate(() => { window.__users = []; const c0 = COFAI.mock.respond; COFAI.mock.respond = o => { window.__users.push((o.messages[0] || {}).content || ""); return c0(o); }; });
+    await start(p, "sketch"); await idle(p); await answerDialogs(p); await idle(p);
+    const r = await p.evaluate(() => ({ ask: window.__users.filter(u => /^STEP: (psyche|memories)/m.test(u)).every(u => /AGE NOW: the character is 41 — every dated item/.test(u)), psy: Math.max(...(AS.draft.psyche || []).map(x => x.since_age || 0)), mem: Math.max(...(AS.draft.memories || []).map(x => (x.when && (x.when.age || x.when.to_age)) || 0)), notes: (AS.notes || []).map(n => n.msg).join(" | ") }));
+    check(r.ask && r.psy <= 41 && r.mem <= 41 && /élément\(s\) daté\(s\) après l'âge du personnage \(41 ans\) : ramené\(s\) à 41 ans/.test(r.notes), "N5: the psyche and memories requests say « AGE NOW: 41 »; a trait at 99 and a memory at 98 are clamped to 41, said in the notes " + JSON.stringify({ psy: r.psy, mem: r.mem }));
+    await p.ctx.close(); }
+
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.join(" | ") : ""));
   await browser.close(); server.close();
   console.log(ok ? "stages: ALL OK" : "stages: FAILURES"); process.exit(ok ? 0 : 1);

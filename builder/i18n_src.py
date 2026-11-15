@@ -1272,6 +1272,7 @@ W2 = {
 "Ce nom est celui du modèle de texte : il ne sait probablement pas dessiner.": ("This name is the text model's: it probably cannot draw.","Dieser Name ist der des Textmodells: Es kann vermutlich nicht zeichnen.","Este nombre es el del modelo de texto: probablemente no sabe dibujar.","这是文本模型的名称：它很可能不会绘图。","これはテキストモデルの名前です。おそらく絵は描けません。"),
 "Différent du modèle de texte : laissez la valeur proposée si vous ne savez pas.": ("Different from the text model: leave the proposed value if you are not sure.","Anders als das Textmodell: Lassen Sie den vorgeschlagenen Wert, wenn Sie unsicher sind.","Distinto del modelo de texto: deje el valor propuesto si no está seguro.","与文本模型不同：如不确定，请保留建议值。","テキストモデルとは別です。わからなければ提案された値のままにしてください。"),
 "Afficher le banc d'essai (essais réels avec votre clé)": ("Show the test bench (real tries with your key)","Prüfstand anzeigen (echte Versuche mit Ihrem Schlüssel)","Mostrar el banco de pruebas (pruebas reales con su clave)","显示测试台（使用您的密钥进行真实测试）","テストベンチを表示（あなたのキーで実際に試す）"),
+"{n} élément(s) daté(s) après l'âge du personnage ({a} ans) : ramené(s) à {a} ans.": ("{n} item(s) dated after the character's age ({a}): brought back to {a}.","{n} Element(e) nach dem Alter der Figur ({a}) datiert: auf {a} zurückgesetzt.","{n} elemento(s) fechado(s) después de la edad del personaje ({a} años): llevado(s) a {a} años.","{n} 个条目的日期晚于角色年龄（{a} 岁）：已调整为 {a} 岁。","キャラクターの年齢（{a} 歳）より後の日付の項目 {n} 件：{a} 歳に戻しました。"),
 }
 
 
