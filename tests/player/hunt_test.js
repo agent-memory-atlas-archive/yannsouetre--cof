@@ -495,12 +495,12 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     assert.ok(/mécaniques/.test(await pg.textContent("#dlgSetup .demobox")), "the demonstration is described as mechanical replies");
     assert.ok(await pg.$eval("#btnSuGo", b => b.disabled), "« Converser » waits for a test that worked");
     await pg.click("#btnSuTest"); assert.ok(/Collez d'abord la clé/.test(await pg.textContent("#suState")));
-    await pg.evaluate(() => { window.__tests = 0; COFAI._fetch = async (url, init) => { window.__tests++; return { ok: true, status: 200, text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: "OK" }] } }] }) }; }; });
+    await pg.evaluate(() => { window.__tests = 0; COFAI._fetch = async (url, init) => { if (init.method !== "GET") window.__tests++; return { ok: true, status: 200, text: async () => JSON.stringify({ candidates: [{ content: { parts: [{ text: "OK" }] } }] }) }; }; });
     await pg.fill("#suKey", "AIzaTEST-not-a-real-key-0001"); await pg.click("#btnSuTest");
-    await pg.waitForFunction(() => /fonctionne/.test(document.querySelector("#suState").textContent));
-    assert.strictEqual(await pg.evaluate(() => window.__tests), 1, "one tiny real call");
+    await pg.waitForFunction(() => /Connexion réussie/.test(document.querySelector("#suState").textContent));
+    assert.strictEqual(await pg.evaluate(() => window.__tests), 1, "one tiny real call (L0: then the model list, a GET)");
     assert.ok(!(await pg.$eval("#btnSuGo", b => b.disabled))); await pg.click("#btnSuGo");
-    assert.ok(!(await pg.isVisible("#dlgSetup"))); assert.ok(/^Google Gemini · gemini-2\.5-flash$/.test(await pg.textContent("#modelState")), await pg.textContent("#modelState"));
+    assert.ok(!(await pg.isVisible("#dlgSetup"))); assert.ok(/^✓ Google Gemini · gemini-2\.5-flash$/.test(await pg.textContent("#modelState")), await pg.textContent("#modelState"));
     await pg.reload(); await pg.waitForTimeout(400);
     assert.ok(!(await pg.isVisible("#dlgSetup")), "a model set and its last test worked: no dialog on the next opening");
     // a timeout said in the conversation with « Réessayer », then the retry works

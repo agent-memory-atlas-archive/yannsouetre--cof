@@ -167,6 +167,14 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 .mstate:hover{border-color:var(--teal)}.mstate.demo{border-color:#e0a54a;color:#ffd08a;background:rgba(224,165,74,.12)}.mstate.untested{color:#e7dcc4}
 .testrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 0}.testrow .hint{min-width:0;overflow-wrap:anywhere}
 .testrow .okk{color:var(--ok)}.testrow .bad{color:var(--err)}
+/* L0 (15 Nov.): the test result on its own full-width line, a mark nobody can miss; reason and hint in normal text width */
+.atestres{display:block;width:100%;margin:8px 0 0;padding:8px 10px;border:1px solid var(--line,#555);border-radius:8px}.atestres .atestmark{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700;flex-wrap:wrap}
+.atestres .atestmark b{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;font-size:20px;color:#fff;background:#777;flex:none}
+.atestres[data-ok="1"]{border-color:#2fa84f}.atestres[data-ok="1"] .atestmark{color:#4cc46b}.atestres[data-ok="1"] .atestmark b{background:#2fa84f}
+.atestres[data-ok="0"]{border-color:#d9443a}.atestres[data-ok="0"] .atestmark{color:#ff6b60}.atestres[data-ok="0"] .atestmark b{background:#d9443a}
+.atestres[data-ok=""] .atestmark{font-size:14px;font-weight:600;opacity:.85}.atestres p{margin:6px 0 0;font-size:13px;white-space:normal;overflow-wrap:anywhere}
+.mhelp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:4px}.mhelp .bad{color:var(--err)}.linkbtn{background:none;border:0;padding:0;color:var(--teal,#4cc3b5);text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
+.mstate.failed{border-color:#d9443a;color:#ff8a80}.mstate.ok{border-color:#2fa84f}
 .demobox{margin-top:14px;padding:10px 12px;border:1px dashed color-mix(in srgb,var(--warn) 60%,var(--line));border-radius:10px}.demobox .hint{margin:6px 0 0}
 .m.err .acts2,.m.note .acts2{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;justify-content:center}.m.err .acts2{justify-content:flex-start}
 .spkbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.spkl{font-size:13px;font-weight:600}.spks{color:var(--muted)}
@@ -258,18 +266,19 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <p class="hint provhint" id="provHint" hidden></p>
   <div class="g2">
     <div id="keyBox"><label class="l" for="setKey" data-t="key">API key</label><div class="keyrow"><input id="setKey" type="password" autocomplete="off" spellcheck="false"><button class="btn small" type="button" id="btnShowKey" data-t="show">Show</button></div><div class="hint" id="keyHelp"></div></div>
-    <div><label class="l" for="setModel" data-t="model">Model</label><input id="setModel" type="text" spellcheck="false"><div class="hint" data-t="modelsNote">Model ids are defaults: check them with your provider.</div></div>
+    <div><label class="l" for="setModel" data-t="model">Model</label><input id="setModel" type="text" spellcheck="false" autocomplete="off"><div class="mhelp"><span class="hint bad" id="setModelProb" role="alert" hidden></span><button type="button" class="linkbtn" id="setModelReset" hidden></button><span class="hint" id="setModelCount" hidden></span></div><div class="hint" data-t="modelsNote">Model ids are defaults: check them with your provider.</div></div>
   </div>
   <div class="lock" id="lockBox"><span aria-hidden="true">🔒</span><span><span data-t="keyLock">The key stays in your browser, never in the file. Unticked, it is forgotten when the page closes.</span><label><input type="checkbox" id="setRemember"> <span data-t="remember">Remember on this device</span></label><span class="hint" id="rememberNote" style="display:block;margin-top:4px"></span></span></div>
   <div class="g2">
     <div id="baseBox"><label class="l" for="setBase" id="baseLbl">Base URL (OpenAI-compatible)</label><input id="setBase" type="text" spellcheck="false" autocomplete="off" placeholder="http://localhost:11434/v1"><div class="hint" id="baseNote" role="status" hidden></div></div>
-    <div><label class="l" for="setImgModel" data-t="imageModel">Image model</label><input id="setImgModel" type="text" spellcheck="false"></div>
+    <div><label class="l" for="setImgModel" data-t="imageModel">Image model</label><input id="setImgModel" type="text" spellcheck="false"><div class="hint" data-t="imageModelHint">This is not the conversation model: it is only used to draw the illustrations.</div></div>
   </div>
   <div class="g2" style="margin-top:12px">
     <div><label class="l" for="setTemp"><span data-t="temp">Conversation temperature</span><span data-t="colonSep">: </span><b id="tempV"></b></label><input id="setTemp" type="range" min="0" max="1.5" step="0.1"></div>
     <div><label class="l" for="setSelTemp"><span data-t="selTemp">Selection temperature</span><span data-t="colonSep">: </span><b id="selTempV"></b></label><input id="setSelTemp" type="range" min="0" max="15" step="1"><div class="rng"><span data-t="selTempLo">0 · always the best scored</span><span data-t="selTempHi">15 · varied draw</span></div></div>
   </div>
-  <div class="testrow" id="setTestRow"><button class="btn small" type="button" id="btnSetTest" data-t="setupTest">Test the connection</button><span class="hint" id="setTestState" role="status"></span></div>
+  <div id="setTestRow"><div class="testrow"><button class="btn small" type="button" id="btnSetTest" data-t="setupTest">Test the connection</button></div><div class="atestres" id="setTestState" role="status" data-ok=""></div></div>
+  <div class="testrow"><button class="btn small" type="button" id="btnLogCopy" data-t="logCopy">Copy the technical log</button><span class="hint" id="logCopied" role="status"></span></div><datalist id="aiModelList"></datalist>
   <div class="g2" style="margin-top:12px">
     <div><label class="l" for="setBudget" data-t="budget">Memories and nodes per turn</label><input id="setBudget" type="number" min="3" max="60" step="1"></div>
     <div><label class="l" for="setTimeout" data-t="timeoutLbl">Wait for an answer (seconds)</label><input id="setTimeout" type="number" min="10" max="600" step="5"></div>
@@ -295,10 +304,10 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <p class="hint provhint" id="suProvHint" hidden></p>
   <div class="g2">
     <div id="suKeyBox"><label class="l" for="suKey" data-t="key">API key</label><input id="suKey" type="password" autocomplete="off" spellcheck="false"><div class="hint" id="suKeyHelp"></div></div>
-    <div><label class="l" for="suModel" data-t="model">Model</label><input id="suModel" type="text" spellcheck="false"><div class="hint" id="suBaseBox"><label class="l" for="suBase" style="margin-top:8px" id="suBaseLbl">Base URL</label><input id="suBase" type="text" spellcheck="false" autocomplete="off" placeholder="http://localhost:11434/v1"><div class="hint" id="suBaseNote" role="status" hidden></div></div></div>
+    <div><label class="l" for="suModel" data-t="model">Model</label><input id="suModel" type="text" spellcheck="false" autocomplete="off"><div class="mhelp"><span class="hint bad" id="suModelProb" role="alert" hidden></span><button type="button" class="linkbtn" id="suModelReset" hidden></button><span class="hint" id="suModelCount" hidden></span></div><div class="hint" id="suBaseBox"><label class="l" for="suBase" style="margin-top:8px" id="suBaseLbl">Base URL</label><input id="suBase" type="text" spellcheck="false" autocomplete="off" placeholder="http://localhost:11434/v1"><div class="hint" id="suBaseNote" role="status" hidden></div></div></div>
   </div>
   <label class="tog" id="suRememberRow"><input type="checkbox" id="suRemember"> <span data-t="remember">Remember on this device</span></label>
-  <div class="testrow"><button class="btn" type="button" id="btnSuTest" data-t="setupTest">Test the connection</button><span class="hint" id="suState" role="status"></span></div>
+  <div class="testrow"><button class="btn" type="button" id="btnSuTest" data-t="setupTest">Test the connection</button></div><div class="atestres" id="suState" role="status" data-ok=""></div>
   <div class="demobox"><button class="btn" type="button" id="btnSuDemo" data-t="setupDemo">Try the demonstration</button><p class="hint" data-t="setupDemoNote">…</p></div>
   <div class="btns"><button class="btn" type="button" id="btnSuMore" data-t="setupMore">All settings</button><button class="btn primary" type="button" id="btnSuGo" disabled data-t="setupGo">Talk</button></div>
 </div></div>

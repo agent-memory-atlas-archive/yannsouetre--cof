@@ -292,16 +292,27 @@
       throw new CofAIError(CODES.NETWORK, "network error or CORS refusal", { provider: s.provider, hint: networkHint(s.provider, s.base), hintCode: networkHintCode(s.provider), baseUrl: OWN_URL(s.provider) ? s.base : "" });
     }
     let body = null, text = "";
+    s.lastStatus = res.status;
     try { text = await res.text(); body = text ? JSON.parse(text) : null; } catch (e) { body = null; }
+    s.lastAnswerChars = text.length;
     if (!res.ok) throw httpError(s, res.status, body, text);
     if (body === null) throw new CofAIError(CODES.SERVER, "the provider answered something that is not JSON", { provider: s.provider, status: res.status });
     return body;
+  }
+  /* a refusal that names a replacement model (owner's second real try, 15 Nov.: « This model models/gemini-2.5-flash is no longer
+     available to new users. Please update your code to use models/gemini-3.8-flash … »): the id, or "" */
+  function replacementModel(msg) {
+    const m = /\buse\s+(?:the\s+)?(?:model\s+)?[«"'`]?(?:models\/)?([A-Za-z0-9][A-Za-z0-9._:\/-]{1,80}[A-Za-z0-9])[»"'`]?(?:\s+instead)?/i.exec(String(msg || ""));
+    if (!m) return "";
+    const id = m[1];
+    return /[0-9]/.test(id) && /[-.]/.test(id) && !/^(https?|the|a|an|this|your|it)$/i.test(id) ? id : "";
   }
   function httpError(s, status, body, text) {
     const err = body && (body.error || body);
     const msg = scrub((err && (err.message || err.error || (typeof err === "string" ? err : ""))) || text || ("HTTP " + status), s.key);
     const blob = JSON.stringify(body || {}) + " " + (text || "");
     const extra = { provider: s.provider, status };
+    const rep = replacementModel(msg); if (rep) extra.suggestModel = rep;   // « … use models/<id> » / « use <id> instead »: the page offers « Utiliser <id> »
     if (status === 401 || /API_KEY_INVALID|invalid[_ ]api[_ ]key|invalid x-api-key|authentication_error|Incorrect API key/i.test(blob))
       return new CofAIError(CODES.BAD_KEY, "the key was refused: " + msg, extra);
     if (status === 403) return new CofAIError(CODES.BAD_KEY, "access refused (key without the right to this model or this API): " + msg, extra);
@@ -318,7 +329,12 @@
     "http-url": "the address must start with https:// (a server on this computer: use « Local model »)",
     "url-credentials": "the address must not contain a user name or a password: put the key in the key field",
     "no-model": "no model: type the name of the model in the settings" };
-  function needConfig(s) {
+  /* a model name never holds a space (« gemini 2.5 flash » is refused by the provider with a misleading message): said before any request */
+  function modelProblem(name) { const v = String(name == null ? "" : name).trim(); return !v ? "empty" : /\s/.test(v) ? "spaces" : ""; }
+  function needConfig(s, image) {
+    const m = image ? s.imageModel : s.model;
+    if (m && modelProblem(m) === "spaces") throw new CofAIError(CODES.CONFIG, "a model name has no spaces, for example " + ((image ? s.p.defaultImageModel : s.p.defaultModel) || "gemini-2.5-flash"),
+      { provider: s.provider, reason: "model-spaces", example: (image ? s.p.defaultImageModel : s.p.defaultModel) || "gemini-2.5-flash" });
     if (s.provider !== "custom") return;
     const reason = customUrlProblem(s.baseUrl) || (s.modelId ? "" : "no-model");
     if (reason) throw new CofAIError(CODES.CONFIG, CONFIG_MSG[reason], { provider: s.provider, reason });
@@ -375,6 +391,7 @@
       read(s, b) {
         if (b.promptFeedback && b.promptFeedback.blockReason) throw new CofAIError(CODES.SAFETY, "refused by the provider's safety filter (" + b.promptFeedback.blockReason + ")", { provider: s.provider });
         const c = (b.candidates || [])[0] || {};
+        s.lastFinish = String(c.finishReason || "");
         const text = ((c.content || {}).parts || []).map(p => p.text || "").join("");
         if (!text && /SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION/.test(c.finishReason || "")) throw new CofAIError(CODES.SAFETY, "refused by the provider's safety filter (" + c.finishReason + ")", { provider: s.provider });
         const u = b.usageMetadata || {};
@@ -396,6 +413,7 @@
       read(s, b) {
         const c = (b.choices || [])[0] || {};
         const msg = c.message || {};
+        s.lastFinish = String(c.finish_reason || "");
         if (msg.refusal) throw new CofAIError(CODES.SAFETY, "refused by the model: " + scrub(msg.refusal, s.key), { provider: s.provider });
         if (c.finish_reason === "content_filter" && !msg.content) throw new CofAIError(CODES.SAFETY, "refused by the provider's content filter", { provider: s.provider });
         const u = b.usage || {};
@@ -414,6 +432,7 @@
       },
       read(s, b) {
         const text = (b.content || []).filter(x => x.type === "text").map(x => x.text).join("");
+        s.lastFinish = String(b.stop_reason || "");
         if (b.stop_reason === "refusal" && !text) throw new CofAIError(CODES.SAFETY, "refused by the model", { provider: s.provider });
         const u = b.usage || {};
         return { text, usage: { input: u.input_tokens || 0, output: u.output_tokens || 0 }, model: b.model || s.modelId, ...(b.stop_reason === "max_tokens" ? { truncated: true } : {}) };
@@ -506,6 +525,81 @@
     return { mime: "image/svg+xml", base64: b64, model: "mock-image-1" };
   }
 
+  /* ---- technical log (1.2.3): every call of the page's life, in memory only -------------------------------------------
+   * One entry per request: time, provider, model, host of the address, kind, HTTP status, error code and provider message,
+   * duration, truncated, finish reason, sizes in characters of the request and the answer, JSON outcome and stage (creation).
+   * NEVER the key, never a header value, never a prompt or an answer (only the first 300 characters of an answer whose JSON
+   * did not parse). COFAI.logText() scrubs every key the settings hold once more before anything leaves. */
+  const LOG = [], LOG_MAX = 300;
+  const hostOf = u => { const x = parseUrl(tidyUrl(u)); return x && x.host ? x.host.toLowerCase() : ""; };
+  async function logged(s, kind, meta, run) {
+    const e = { time: new Date().toISOString(), provider: s.provider, model: kind === "image" ? s.imageModelId : kind === "models" ? "" : s.modelId,
+      host: s.provider === "mock" ? "(demo, offline)" : hostOf(s.base), kind, stage: String((meta && meta.stage) || "").slice(0, 80), reqChars: (meta && meta.reqChars) || 0 };
+    s.lastStatus = 0; s.lastAnswerChars = 0; s.lastFinish = "";
+    LOG.push(e); if (LOG.length > LOG_MAX) LOG.shift();
+    if (meta && meta.holder) meta.holder.e = e;
+    const t0 = Date.now();
+    try {
+      const r = await run();
+      e.ms = Date.now() - t0; e.status = s.lastStatus || (s.provider === "mock" ? "demo" : 0);
+      e.ansChars = s.lastAnswerChars || (r && typeof r.text === "string" ? r.text.length : 0);
+      if (r && r.truncated) e.truncated = true;
+      if (s.lastFinish) e.finish = s.lastFinish;
+      return r;
+    } catch (err) {
+      e.ms = Date.now() - t0; e.status = (err && err.status) || s.lastStatus || 0; e.ansChars = s.lastAnswerChars || 0;
+      e.code = (err && err.code) || "error"; e.message = scrub(String((err && err.message) || err), s.key).slice(0, 300);
+      throw err;
+    }
+  }
+  function allKeys(extra) {
+    const out = [];
+    try { const c = current || (settings.load(), current); for (const sl of Object.values((c && c.providers) || {})) if (sl && sl.key) out.push(String(sl.key)); } catch (e) { }
+    for (const k of extra || []) if (k) out.push(String(k).trim());
+    return out.filter(k => k.length >= 4);
+  }
+  function logText(opts) {
+    const o = opts || {};
+    const lines = [(o.page || "COF") + " — technical log / journal technique (COFAI " + COFAI.version + ")",
+      "copied: " + new Date().toISOString() + " · calls recorded: " + LOG.length + " (never the key, never the prompts or the answers)"];
+    if (o.provider) lines.push("settings: provider " + o.provider + (o.model ? " · model « " + o.model + " »" : "") + (o.host ? " · host " + o.host : ""));
+    LOG.forEach((e, i) => {
+      const f = ["#" + (i + 1), e.time, e.provider, "model " + (e.model ? "« " + e.model + " »" : "-"), "host " + (e.host || "-"), e.kind + (e.stage ? " (" + e.stage + ")" : ""),
+        "HTTP " + (e.status || "-"), (e.ms != null ? e.ms + " ms" : "pending"), "request " + e.reqChars + " ch", "answer " + (e.ansChars || 0) + " ch"];
+      if (e.finish) f.push("finish " + e.finish);
+      if (e.truncated) f.push("TRUNCATED");
+      if (e.json) f.push("json " + e.json);
+      if (e.code) f.push("error " + e.code + ": " + e.message);
+      lines.push(f.join(" · "));
+      if (e.head) lines.push("    answer start (JSON failed): " + e.head);
+    });
+    if (!LOG.length) lines.push("(no call yet)");
+    let text = lines.join("\n");
+    for (const k of allKeys(o.keys)) text = text.split(k).join("[key removed]");
+    return text;
+  }
+  const log = { entries: () => LOG.map(e => Object.assign({}, e)), text: logText, clear() { LOG.length = 0; } };
+
+  /* ---- model list (after a test that worked): suggestions under « Modèle »; a failure here is never a test failure ---------- */
+  async function listModels(opts) {
+    const o = opts || {};
+    const s = effective(o.settings);
+    if (s.provider === "mock") return { ok: false, code: "demo", models: [] };
+    const tm = withTimeout(o.signal, o.timeoutMs || 20000);
+    try {
+      needConfig(s); needKey(s);
+      const h = {}; let url;
+      if (s.provider === "gemini") { url = s.base + "/models?pageSize=1000"; h["x-goog-api-key"] = s.key; }
+      else if (s.provider === "anthropic") { url = s.base + "/models?limit=1000"; Object.assign(h, { "x-api-key": s.key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }); }
+      else { url = s.base + "/models"; if (s.key) h.authorization = "Bearer " + s.key; }
+      const b = await logged(s, "models", { reqChars: 0 }, () => http(s, url, { method: "GET", headers: h }, tm.signal));
+      const raw = Array.isArray(b && b.data) ? b.data : Array.isArray(b && b.models) ? b.models : [];
+      const list = raw.map(m => String((m && (m.id || m.name)) || "").replace(/^models\//, "").trim()).filter(x => x && x.length < 200 && !/\s/.test(x));
+      return { ok: true, models: Array.from(new Set(list)).sort().slice(0, 2000) };
+    } catch (e) { return { ok: false, code: (e && e.code) || "error", models: [] }; }
+    finally { tm.done(); }
+  }
+
   /* ---- complete --------------------------------------------------------------------------------------------------- */
   function withTimeout(signal, ms) {                // one signal for the caller's Stop and the timeout
     ms = Math.floor(Number(ms) || 0);
@@ -535,14 +629,16 @@
     const o = opts || {};
     const s = effective();
     if (s.provider === "mock") return { ok: true, model: s.modelId, demo: true };
-    const r = await complete({ system: "", messages: [{ role: "user", content: "Reply with the single word OK." }], maxTokens: 32, temperature: 0, timeoutMs: o.timeoutMs || 30000, signal: o.signal });
+    const r = await complete({ kind: "test", system: "", messages: [{ role: "user", content: "Reply with the single word OK." }], maxTokens: 32, temperature: 0, timeoutMs: o.timeoutMs || 30000, signal: o.signal });
     return { ok: true, model: r.model };
   }
   async function completeInner(o, s) {
     o.temperature = o.temperature == null ? s.temperature : Math.min(2, Math.max(0, Number(o.temperature) || 0));
     o.maxTokens = Math.max(16, Math.min(32768, Math.floor(Number(o.maxTokens) || 1024)));
     if (o.json && s.provider !== "anthropic") o.system = [o.system, JSON_RULE].filter(Boolean).join("\n\n");   // OpenAI's json_object wants the word JSON in the prompt
-    const once = async (oo) => {
+    const holder = {}, kind = o.kind || (o.stage ? "creation" : "text");
+    const once = oo => logged(s, kind, { stage: o.stage, holder, reqChars: (oo.system || "").length + (oo.messages || []).reduce((n, m) => n + String((m && m.content) || "").length, 0) }, () => onceInner(oo));
+    const onceInner = async (oo) => {
       if (oo.signal && oo.signal.aborted) throw new CofAIError(CODES.ABORTED, "cancelled", { provider: s.provider });
       const nImg = imageCount(normalise(oo.messages, false));
       if (s.provider === "mock") {                     // no vision in the demo: the images are skipped, and the result says so
@@ -561,12 +657,16 @@
     const r = await once(o);
     if (!o.json) return r;
     let p = parseJsonLoose(r.text);
-    if (p.ok) return Object.assign(r, { json: p.value });
+    const e1 = holder.e;
+    if (p.ok) { if (e1) e1.json = "ok"; return Object.assign(r, { json: p.value }); }
+    if (e1) { e1.json = "failed"; e1.head = scrub(String(r.text || ""), s.key).slice(0, 300).replace(/\s+/g, " "); }
     if (r.truncated) throw new CofAIError(CODES.BAD_JSON, "the answer was cut at the token limit and is not valid JSON", { provider: s.provider, truncated: true, text: r.text });
     const retry = Object.assign({}, o, { messages: (o.messages || []).concat([{ role: "assistant", content: r.text || "(empty)" },
       { role: "user", content: "Your previous answer was not valid JSON. " + JSON_RULE }]) });
     const r2 = await once(retry);
     p = parseJsonLoose(r2.text);
+    const e2 = holder.e;
+    if (e2 && e2 !== e1) { e2.json = p.ok ? "ok (after one repair request)" : "failed"; if (!p.ok) e2.head = scrub(String(r2.text || ""), s.key).slice(0, 300).replace(/\s+/g, " "); }
     if (!p.ok) throw new CofAIError(CODES.BAD_JSON, "the model did not answer valid JSON, even after one repair request", { provider: s.provider, truncated: !!r2.truncated, text: (r.text || "").length >= (r2.text || "").length ? r.text : r2.text });
     r2.usage = { input: r.usage.input + r2.usage.input, output: r.usage.output + r2.usage.output };
     return Object.assign(r2, { json: p.value });
@@ -584,8 +684,11 @@
     if (!String(o.prompt).trim()) throw new CofAIError(CODES.BAD_REQUEST, "an image needs a prompt", { provider: s.provider });
     const refs = (o.references || []).filter(r => r && r.base64 && /^image\//.test(r.mime || "")).slice(0, 4);
     if (o.signal && o.signal.aborted) throw new CofAIError(CODES.ABORTED, "cancelled", { provider: s.provider });
+    return logged(s, "image", { stage: o.stage, reqChars: String(o.prompt).length }, () => imageInner(o, s, refs));
+  }
+  async function imageInner(o, s, refs) {
     if (s.provider === "mock") return mockImage(Object.assign({}, o, { references: refs }));
-    needKey(s);
+    needConfig(s, true); needKey(s);
     if (s.provider === "gemini") {
       const parts = refs.map(r => ({ inlineData: { mimeType: r.mime, data: r.base64 } })).concat([{ text: o.prompt }]);
       const body = { contents: [{ role: "user", parts }], generationConfig: { responseModalities: ["IMAGE", "TEXT"] } };
@@ -616,7 +719,7 @@
     throw new CofAIError(CODES.UNSUPPORTED, "no image support for " + s.p.label, { provider: s.provider });
   }
 
-  const COFAI = { version: "1.2.3", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES,
+  const COFAI = { version: "1.2.3", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES, listModels, modelProblem, replacementModel, log,
     parseJsonLoose, customUrlProblem, isLoopback, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise, _scrub: scrub };
   return COFAI;
 });

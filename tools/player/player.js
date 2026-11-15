@@ -990,6 +990,13 @@ Object.assign(I18N.de, {"customLbl": "Anderer Onlinedienst (OpenAI-kompatibel)",
 Object.assign(I18N.es, {"customLbl": "Otro servicio en línea (compatible con OpenAI)","customShort": "Otro servicio","baseUrlCustom": "Dirección del servicio (obligatoria)","modelName": "nombre del modelo (obligatorio)","provHint_openrouter": "Una sola clave da acceso a Mistral, DeepSeek, Qwen, Llama… Esos servicios rechazan las llamadas que vienen directamente de una página web; OpenRouter las acepta.","provHint_custom": "Para un servicio que habla el protocolo de OpenAI y acepta llamadas desde una página web (pasarela de empresa, proxy LiteLLM, servicio compatible).","customLoop": "¿Un servidor en este ordenador? «Modelo local» está hecho para eso.","customKeyDropped": "La dirección ha cambiado: se ha olvidado la clave guardada para la dirección anterior. Escribe la clave de este servicio.","customBound": "La clave está ligada a esta dirección: si la dirección cambia, la clave se olvida.","hint_custom": "Muchos servicios rechazan las llamadas que vienen directamente de una página web: prueba OpenRouter, que retransmite la mayoría de los modelos. Revisa también la dirección, tu conexión, un bloqueador de anuncios o un proxy de empresa.","err_config": "Los ajustes no están completos.","cfg_no-url": "Indica la dirección del servicio (https://…) en los ajustes.","cfg_bad-url": "La dirección del servicio no es una dirección web (https://…).","cfg_http-url": "La dirección debe empezar por https:// (para un servidor en este ordenador, elige «Modelo local»).","cfg_url-credentials": "La dirección no debe contener ni nombre de usuario ni contraseña: pon la clave en el campo «Clave de API».","cfg_no-model": "Indica el nombre del modelo en los ajustes: este servicio no tiene modelo por defecto."});
 Object.assign(I18N.zh, {"customLbl": "其他在线服务（兼容 OpenAI）","customShort": "其他服务","baseUrlCustom": "服务地址（必填）","modelName": "模型名称（必填）","provHint_openrouter": "一个密钥即可使用 Mistral、DeepSeek、Qwen、Llama…… 这些服务拒绝直接来自网页的调用；OpenRouter 接受。","provHint_custom": "适用于使用 OpenAI 协议并接受网页调用的服务（企业网关、LiteLLM 代理、兼容服务）。","customLoop": "服务器在这台电脑上？请使用“本地模型”。","customKeyDropped": "地址已更改：为旧地址保存的密钥已被清除。请输入此服务的密钥。","customBound": "密钥与此地址绑定：地址一旦更改，密钥即被清除。","hint_custom": "许多服务拒绝直接来自网页的调用：请试试 OpenRouter，它可转接大多数模型。另请检查地址、网络连接、广告拦截器或公司代理。","err_config": "设置尚不完整。","cfg_no-url": "请在设置中填写服务地址（https://…）。","cfg_bad-url": "服务地址不是网址（https://…）。","cfg_http-url": "地址必须以 https:// 开头（若服务器在这台电脑上，请选择“本地模型”）。","cfg_url-credentials": "地址中不得包含用户名或密码：请将密钥填入“API 密钥”字段。","cfg_no-model": "请在设置中填写模型名称：此服务没有默认模型。"});
 Object.assign(I18N.ja, {"customLbl": "その他のオンラインサービス（OpenAI 互換）","customShort": "その他のサービス","baseUrlCustom": "サービスのアドレス（必須）","modelName": "モデル名（必須）","provHint_openrouter": "1 つのキーで Mistral、DeepSeek、Qwen、Llama… を利用できます。これらのサービスはウェブページから直接の呼び出しを拒否しますが、OpenRouter は受け付けます。","provHint_custom": "OpenAI のプロトコルに対応し、ウェブページからの呼び出しを受け付けるサービス向けです（社内ゲートウェイ、LiteLLM プロキシ、互換サービス）。","customLoop": "このコンピューター上のサーバーですか？「ローカルモデル」がそのためのものです。","customKeyDropped": "アドレスが変わりました。以前のアドレス用に保存したキーは消去されました。このサービスのキーを入力してください。","customBound": "キーはこのアドレスに結び付いています。アドレスが変わるとキーは消去されます。","hint_custom": "多くのサービスはウェブページから直接の呼び出しを拒否します。ほとんどのモデルを中継する OpenRouter をお試しください。アドレス、接続、広告ブロッカー、社内プロキシも確認してください。","err_config": "設定が完了していません。","cfg_no-url": "設定でサービスのアドレス（https://…）を入力してください。","cfg_bad-url": "サービスのアドレスがウェブアドレス（https://…）ではありません。","cfg_http-url": "アドレスは https:// で始める必要があります（このコンピューター上のサーバーなら「ローカルモデル」を選んでください）。","cfg_url-credentials": "アドレスにユーザー名やパスワードを含めないでください。キーは「API キー」欄に入力してください。","cfg_no-model": "設定でモデル名を入力してください。このサービスには既定のモデルがありません。"});
+/* L0 (15 Nov.): the connection test result (✓ / ✗ / not tested), the model-name check, the provider's model list, the technical log */
+Object.assign(I18N.en, {"useModel": "Use {id}", "testOk": "Connection successful", "testRefused": "Connection refused", "testNever": "not tested", "testPrev": "Result of the last test of these settings.", "modelSpaces": "A model name has no spaces, for example {ex}", "modelEmpty": "the field is empty", "modelReset": "restore the default model", "modelResetHint": "Click « restore the default model » under the Model field, or correct the name.", "modelNotListed": "The key is valid, but this model is not in the provider's list.", "modelListed": "Suggestions: the provider's list of models ({n}).", "testFailHint": "First check the « Model » field (an exact name, no spaces), then the key. The technical log helps to understand what the provider answered.", "logCopy": "Copy the technical log", "logCopied": "Log copied: paste it into your message.", "logCopyFail": "Copying failed: select the text by hand.", "imageModel": "Model for images (illustrations, optional)", "imageModelHint": "This is not the conversation model: it is only used to draw the illustrations.", "cfg_model-spaces": "a model name has no spaces: correct the « Model » field in ⚙ Settings."});
+Object.assign(I18N.fr, {"useModel": "Utiliser {id}", "testOk": "Connexion réussie", "testRefused": "Connexion refusée", "testNever": "non testé", "testPrev": "Résultat du dernier test de ces réglages.", "modelSpaces": "Un nom de modèle n'a pas d'espaces, par exemple {ex}", "modelEmpty": "le champ est vide", "modelReset": "remettre le modèle par défaut", "modelResetHint": "Cliquez sur « remettre le modèle par défaut » sous le champ Modèle, ou corrigez le nom.", "modelNotListed": "La clé est valide, mais ce modèle n'est pas dans la liste du fournisseur.", "modelListed": "Suggestions : la liste des modèles du fournisseur ({n}).", "testFailHint": "Vérifiez d'abord le champ « Modèle » (un nom exact, sans espaces), puis la clé. Le journal technique aide à comprendre ce que le fournisseur a répondu.", "logCopy": "Copier le journal technique", "logCopied": "Journal copié : collez-le dans votre message.", "logCopyFail": "La copie a échoué : sélectionnez le texte à la main.", "imageModel": "Modèle pour les images (illustrations, facultatif)", "imageModelHint": "Ce n'est pas le modèle de la conversation : il ne sert qu'à dessiner les illustrations.", "cfg_model-spaces": "un nom de modèle n'a pas d'espaces : corrigez le champ « Modèle » dans ⚙ Paramétrage."});
+Object.assign(I18N.de, {"useModel": "{id} verwenden", "testOk": "Verbindung erfolgreich", "testRefused": "Verbindung abgelehnt", "testNever": "nicht getestet", "testPrev": "Ergebnis des letzten Tests dieser Einstellungen.", "modelSpaces": "Ein Modellname enthält keine Leerzeichen, zum Beispiel {ex}", "modelEmpty": "das Feld ist leer", "modelReset": "Standardmodell wiederherstellen", "modelResetHint": "Klicken Sie unter dem Feld Modell auf « Standardmodell wiederherstellen » oder korrigieren Sie den Namen.", "modelNotListed": "Der Schlüssel ist gültig, aber dieses Modell steht nicht in der Liste des Anbieters.", "modelListed": "Vorschläge: die Modellliste des Anbieters ({n}).", "testFailHint": "Prüfen Sie zuerst das Feld « Modell » (ein exakter Name, ohne Leerzeichen), dann den Schlüssel. Das technische Protokoll zeigt, was der Anbieter geantwortet hat.", "logCopy": "Technisches Protokoll kopieren", "logCopied": "Protokoll kopiert: Fügen Sie es in Ihre Nachricht ein.", "logCopyFail": "Kopieren fehlgeschlagen: Markieren Sie den Text von Hand.", "imageModel": "Modell für Bilder (Illustrationen, optional)", "imageModelHint": "Das ist nicht das Gesprächsmodell: Es zeichnet nur die Illustrationen.", "cfg_model-spaces": "ein Modellname enthält keine Leerzeichen: korrigieren Sie das Feld « Modell » in ⚙ Einstellungen."});
+Object.assign(I18N.es, {"useModel": "Usar {id}", "testOk": "Conexión correcta", "testRefused": "Conexión rechazada", "testNever": "sin probar", "testPrev": "Resultado de la última prueba de estos ajustes.", "modelSpaces": "Un nombre de modelo no tiene espacios, por ejemplo {ex}", "modelEmpty": "el campo está vacío", "modelReset": "restablecer el modelo predeterminado", "modelResetHint": "Haga clic en « restablecer el modelo predeterminado » bajo el campo Modelo, o corrija el nombre.", "modelNotListed": "La clave es válida, pero este modelo no está en la lista del proveedor.", "modelListed": "Sugerencias: la lista de modelos del proveedor ({n}).", "testFailHint": "Compruebe primero el campo « Modelo » (un nombre exacto, sin espacios) y luego la clave. El registro técnico ayuda a entender lo que respondió el proveedor.", "logCopy": "Copiar el registro técnico", "logCopied": "Registro copiado: péguelo en su mensaje.", "logCopyFail": "La copia ha fallado: seleccione el texto a mano.", "imageModel": "Modelo para las imágenes (ilustraciones, opcional)", "imageModelHint": "No es el modelo de la conversación: solo sirve para dibujar las ilustraciones.", "cfg_model-spaces": "un nombre de modelo no tiene espacios: corrija el campo « Modelo » en ⚙ Ajustes."});
+Object.assign(I18N.zh, {"useModel": "使用 {id}", "testOk": "连接成功", "testRefused": "连接被拒绝", "testNever": "未测试", "testPrev": "这些设置上次测试的结果。", "modelSpaces": "模型名称不含空格，例如 {ex}", "modelEmpty": "该字段为空", "modelReset": "恢复默认模型", "modelResetHint": "点击“模型”字段下方的“恢复默认模型”，或更正名称。", "modelNotListed": "密钥有效，但该模型不在服务商的列表中。", "modelListed": "建议：服务商的模型列表（{n}）。", "testFailHint": "请先检查“模型”字段（准确的名称，不含空格），再检查密钥。技术日志有助于了解服务商的回复。", "logCopy": "复制技术日志", "logCopied": "日志已复制：请粘贴到您的消息中。", "logCopyFail": "复制失败：请手动选择文本。", "imageModel": "图像模型（插图，可选）", "imageModelHint": "这不是对话所用的模型：它只用于绘制插图。", "cfg_model-spaces": "模型名称不含空格：请在 ⚙ 设置中更正“模型”字段。"});
+Object.assign(I18N.ja, {"useModel": "{id} を使う", "testOk": "接続に成功しました", "testRefused": "接続が拒否されました", "testNever": "未テスト", "testPrev": "この設定の前回のテスト結果です。", "modelSpaces": "モデル名に空白は入りません。例：{ex}", "modelEmpty": "欄が空です", "modelReset": "既定のモデルに戻す", "modelResetHint": "「モデル」欄の下の「既定のモデルに戻す」を押すか、名前を直してください。", "modelNotListed": "キーは有効ですが、このモデルはプロバイダーの一覧にありません。", "modelListed": "候補：プロバイダーのモデル一覧（{n}）。", "testFailHint": "まず「モデル」欄（正確な名前、空白なし）を、次にキーを確認してください。技術ログでプロバイダーの応答がわかります。", "logCopy": "技術ログをコピー", "logCopied": "ログをコピーしました。メッセージに貼り付けてください。", "logCopyFail": "コピーできませんでした。手動で選択してください。", "imageModel": "画像用モデル（イラスト、任意）", "imageModelHint": "会話のモデルではありません。イラストを描くためだけに使います。", "cfg_model-spaces": "モデル名に空白は入りません。⚙ 設定の「モデル」欄を直してください。"});
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
@@ -1437,7 +1444,10 @@ function renderModelState() {                       // always visible next to �
   const demo = s.provider === "mock", untested = !demo && !COFAI.settings.tested() && !P.inherited;
   b.classList.toggle("demo", demo); b.classList.toggle("untested", untested);
   const short = s.provider === "local" ? t("localLbl").split(" (")[0] : s.provider === "custom" ? t("customShort") : (p.label || s.provider);
-  b.textContent = demo ? t("stDemo") : `${short} · ${s.model || p.defaultModel || ""}${untested ? " · " + t("stUntested") : ""}`;
+  const failed = !demo && AI_LAST[s.provider] === false && !COFAI.settings.tested();
+  const tested = !demo && COFAI.settings.tested();     // settings inherited from the builder or the explorer, not tested here: no mark
+  b.classList.toggle("failed", failed); b.classList.toggle("ok", tested);
+  b.textContent = demo ? t("stDemo") : `${failed ? "✗ " : tested ? "✓ " : ""}${short} · ${s.model || p.defaultModel || ""}${failed ? " · " + t("testRefused") : untested ? " · " + t("testNever") : ""}`;
   b.title = demo ? t("stDemoTip") : t("stTip");
 }
 function renderInputHint() {
@@ -2335,7 +2345,8 @@ function paintSettings() {
   $("#keyHelp").innerHTML = p.needsKey ? (p.docsUrl ? `<a href="${esc(p.docsUrl)}" target="_blank" rel="noopener noreferrer">${esc(t("getKey"))}</a>` : "") : esc(t("keyNone"));
   $("#rememberNote").textContent = t("rememberNote", { origin: location.origin && location.origin !== "null" ? location.origin : location.protocol + "//" });   // PA-22
   $("#setRemember").checked = !!s.remember;
-  $("#setModel").value = s.model || ""; $("#setModel").placeholder = p.defaultModel || t("modelName");
+  $("#setModel").value = s.model || (p.id !== "mock" ? p.defaultModel || "" : ""); $("#setModel").placeholder = p.defaultModel || t("modelName");   // L0: the default is shown in the field (an empty field is refused)
+  paintModelHelp("set", p);
   $("#setImgModel").value = s.imageModel || ""; $("#setImgModel").placeholder = p.defaultImageModel || "—"; $("#setImgModel").disabled = !p.supportsImages;
   paintBase($("#baseBox"), $("#setBase"), $("#baseLbl"), $("#baseNote"), s);
   $("#setTemp").value = s.temperature; $("#tempV").textContent = String(s.temperature);
@@ -2383,7 +2394,9 @@ function bindSettings() {
   $("#setKey").oninput = e => saveAi({ key: e.target.value.trim() });
   $("#btnShowKey").onclick = () => { const k = $("#setKey"); k.type = k.type === "password" ? "text" : "password"; $("#btnShowKey").textContent = k.type === "password" ? t("show") : t("hide"); };
   $("#setRemember").onchange = e => saveAi({ remember: e.target.checked });
-  $("#setModel").oninput = e => saveAi({ model: e.target.value });
+  $("#setModel").oninput = e => { saveAi({ model: e.target.value }); paintModelHelp("set"); };
+  $("#setModelReset").onclick = () => resetModel("set");
+  $("#btnLogCopy").onclick = async () => { const ok = await copyText(aiLogText()); $("#logCopied").textContent = t(ok ? "logCopied" : "logCopyFail"); };
   $("#setImgModel").oninput = e => saveAi({ imageModel: e.target.value });
   $("#setBase").onchange = e => { saveAi({ baseUrl: e.target.value }); paintSettings(); };   // saved when left: the key of « Autre service » is bound to its address
   $("#setTemp").oninput = e => { saveAi({ temperature: Number(e.target.value) }); $("#tempV").textContent = e.target.value; };
@@ -2391,6 +2404,7 @@ function bindSettings() {
   $("#setMemMedia").onchange = e => { P.ps.memMedia = ["off", "shown", "inner"].includes(e.target.value) ? e.target.value : "off"; savePs(); paintMode(); };
   $("#setTimeout").onchange = e => { P.ps.timeout = Math.min(600, Math.max(10, Math.floor(Number(e.target.value) || 60))); e.target.value = P.ps.timeout; savePs(); };
   $("#btnSetTest").onclick = () => runTest($("#setTestState"), $("#btnSetTest"));
+  $("#setTestState").onclick = e => useModel(e, "set");
   $("#setBudget").onchange = e => { P.ps.budget = Math.min(60, Math.max(3, Math.floor(Number(e.target.value) || 12))); e.target.value = P.ps.budget; savePs(); };
   const toggles = { togPersonal: "personal", togSecrets: "keepSecrets", togDangerous: "dangerous", togExplicit: "explicit" };
   for (const [id, flag] of Object.entries(toggles)) {
@@ -2403,18 +2417,87 @@ function bindSettings() {
   }
 }
 /* ---- the connection test and the setup dialog (owner's review of 13 Nov.: nobody said a model was needed) ---- */
-function paintTestState(el, extra) {
+/* L0 (15 Nov.): the result on its own full-width line — ✓ « Connexion réussie » / ✗ « Connexion refusée » / « non testé » — then the
+   reason and a hint in normal text width; the header chip uses the same marks */
+const AI_MODELS = {}, AI_LAST = {};                  // per provider, for the page's life: the provider's model list; the last test result (true / false)
+function testResHtml(r) {
+  if (!r) return `<div class="atestmark"><b>○</b><span>${esc(t("testNever"))}</span></div>`;
+  if (r.busy) return `<div class="atestmark"><b>…</b><span>${esc(t("setupTesting"))}</span></div>`;
+  return `<div class="atestmark"><b>${r.ok ? "✓" : "✗"}</b><span>${esc(t(r.ok ? "testOk" : "testRefused"))}</span>${r.model ? `<span class="hint">${esc(r.model)}</span>` : ""}</div>` +
+    (r.why ? `<p class="atestwhy">${esc(r.why)}</p>` : "") + (r.suggest ? `<p class="atestsuggest"><button type="button" class="btn small primary" data-usemodel="${esc(r.suggest)}">${esc(t("useModel", { id: r.suggest }))}</button></p>` : "") + (r.hint ? `<p class="atesthint hint">${esc(r.hint)}</p>` : "") + (r.prev ? `<p class="hint">${esc(t("testPrev"))}</p>` : "");
+}
+function paintTestState(el, r) {
   if (!el) return;
   const s = COFAI.settings.load();
-  if (extra) { el.innerHTML = extra; return; }
-  el.innerHTML = s.provider !== "mock" && COFAI.settings.tested() ? `<span class="okk">✓ ${esc(t("setupOk", { model: s.model || (COFAI.provider(s.provider) || {}).defaultModel || "" }))}</span>` : "";
+  if (!r) r = s.provider !== "mock" && COFAI.settings.tested() ? { ok: true, prev: true } : null;
+  el.dataset.ok = !r || r.busy ? "" : r.ok ? "1" : "0";
+  el.innerHTML = testResHtml(r);
+}
+function modelProblemText(v, p, live) {
+  const pr = COFAI.modelProblem(v);
+  if (pr === "spaces" || (!live && pr === "empty" && p.id !== "mock" && p.id !== "custom")) return t("modelSpaces", { ex: p.defaultModel || "gemini-2.5-flash" }) + (pr === "empty" ? " (" + t("modelEmpty") + ")" : "");
+  return "";
+}
+function paintModelHelp(pre, p) {
+  p = p || COFAI.provider(COFAI.settings.load().provider) || {};
+  const inp = $("#" + pre + "Model"), prob = $("#" + pre + "ModelProb"), rs = $("#" + pre + "ModelReset"), cnt = $("#" + pre + "ModelCount");
+  if (!inp) return;
+  const list = AI_MODELS[p.id] || [];
+  if (list.length) { $("#aiModelList").innerHTML = list.map(m => `<option value="${esc(m)}">`).join(""); inp.setAttribute("list", "aiModelList"); } else inp.removeAttribute("list");
+  if (prob) { const tx = modelProblemText(inp.value, p, true); prob.textContent = tx; prob.hidden = !tx; }
+  if (rs) { rs.hidden = !p.defaultModel || p.id === "mock"; rs.textContent = t("modelReset") + " (" + (p.defaultModel || "") + ")"; }
+  if (cnt) { cnt.hidden = !list.length; cnt.textContent = list.length ? t("modelListed", { n: list.length }) : ""; }
+}
+/* « Utiliser <id> »: the replacement model the provider's refusal named fills the field, and the test runs again */
+function useModel(e, pre) {
+  const b = e.target.closest && e.target.closest("[data-usemodel]"); if (!b) return;
+  $("#" + pre + "Model").value = b.dataset.usemodel; saveAi({ model: b.dataset.usemodel }); paintModelHelp(pre);
+  if (pre === "su") $("#btnSuTest").click(); else $("#btnSetTest").click();
+}
+function resetModel(pre) {
+  const p = COFAI.provider(COFAI.settings.load().provider) || {}; if (!p.defaultModel) return;
+  $("#" + pre + "Model").value = p.defaultModel; saveAi({ model: p.defaultModel }); paintModelHelp(pre, p);
+  paintTestState($(pre === "su" ? "#suState" : "#setTestState"));
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) { const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e2) { } ta.remove(); return ok; }
+}
+function aiLogText() {
+  const s = COFAI.settings.load(); let host = ""; try { if (s.baseUrl) host = new URL(s.baseUrl).host; } catch (e) { }
+  const txt = COFAI.log.text({ page: "COF player · tools " + COFAI.version, provider: s.provider, model: s.model, host, keys: [s.key, $("#setKey") && $("#setKey").value, $("#suKey") && $("#suKey").value] });
+  window.__cofLastLog = txt; return txt;
 }
 async function runTest(el, btn) {
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};
-  if (p.needsKey && !s.key) { paintTestState(el, `<span class="bad">${esc(t("setupNeedKey"))}</span>`); return false; }
-  btn.disabled = true; paintTestState(el, esc(t("setupTesting")));
-  try { const r = await COFAI.test({ timeoutMs: Math.min(P.ps.timeout, 30) * 1000 }); paintTestState(el, `<span class="okk">✓ ${esc(t("setupOk", { model: r.model || s.model || p.defaultModel }))}</span>`); return true; }
-  catch (e) { paintTestState(el, `<span class="bad">${esc(t("setupFail", { msg: errParts(e).content }))}</span>`); return false; }
+  const field = el && el.id === "suState" ? $("#suModel") : $("#setModel");
+  const typed = field ? field.value : s.model;
+  const mp = modelProblemText(typed, p, false);
+  if (mp) { AI_LAST[s.provider] = false; paintTestState(el, { ok: false, why: mp, hint: p.defaultModel ? t("modelResetHint") : "" }); renderInputHint(); return false; }   // refused before any request
+  if (field && p.id !== "mock" && String(typed).trim() !== String(s.model || "").trim()) saveAi({ model: String(typed).trim() });   // the default shown in the field is the model tested
+  if (p.needsKey && !s.key) { AI_LAST[s.provider] = false; paintTestState(el, { ok: false, why: t("setupNeedKey") }); return false; }
+  btn.disabled = true; paintTestState(el, { busy: true });
+  try {
+    const r = await COFAI.test({ timeoutMs: Math.min(P.ps.timeout, 30) * 1000 });
+    AI_LAST[s.provider] = true;
+    const res = { ok: true, model: r.model || typed || p.defaultModel };
+    paintTestState(el, res);
+    if (s.provider !== "mock") {
+      const L = await COFAI.listModels();               // a failure of the list is not a test failure
+      if (L.ok && L.models.length) {
+        AI_MODELS[s.provider] = L.models;
+        const want = String(COFAI.settings.load().model || "").trim() || p.defaultModel;
+        if (want && !L.models.includes(want)) res.why = t("modelNotListed") + " (" + want + ")";
+        paintTestState(el, res); paintModelHelp(el && el.id === "suState" ? "su" : "set", p);
+      }
+    }
+    return true;
+  }
+  catch (e) {
+    AI_LAST[s.provider] = false;
+    const said = errParts(e).content, pm = e && e.message && e.code !== COFAI.errors.ABORTED ? String(e.message).slice(0, 300) : "";   // the provider's own sentence stays visible
+    paintTestState(el, { ok: false, why: t("setupFail", { msg: said }) + (pm && !said.includes(pm) ? " (" + pm + ")" : ""), suggest: e && e.suggestModel && !COFAI.modelProblem(e.suggestModel) ? e.suggestModel : "", hint: t("testFailHint") }); return false;
+  }
   finally { btn.disabled = false; renderInputHint(); }
 }
 const demoChosen = () => { try { return sessionStorage.getItem("cof-player-demo") === "1"; } catch (e) { return false; } };
@@ -2430,7 +2513,8 @@ function paintSetup() {
   $("#suKeyBox").style.display = p.needsKey ? "" : "none"; $("#suRememberRow").style.display = p.needsKey ? "" : "none";
   $("#suKey").value = s.key || ""; $("#suRemember").checked = !!s.remember;
   $("#suKeyHelp").innerHTML = p.needsKey && p.docsUrl ? `<a href="${esc(p.docsUrl)}" target="_blank" rel="noopener noreferrer">${esc(t("getKey"))}</a>` : "";
-  $("#suModel").value = s.model || ""; $("#suModel").placeholder = p.defaultModel || t("modelName");
+  $("#suModel").value = s.model || p.defaultModel || ""; $("#suModel").placeholder = p.defaultModel || t("modelName");
+  paintModelHelp("su", p);
   paintBase($("#suBaseBox"), $("#suBase"), $("#suBaseLbl"), $("#suBaseNote"), s);
   $("#btnSuGo").disabled = !COFAI.settings.usable();
   paintTestState($("#suState"));
@@ -2439,7 +2523,9 @@ function openSetup() { P.setupPrev = COFAI.settings.load().provider; paintSetup(
 function bindSetup() {
   $("#suChips").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; if (b.dataset.p !== COFAI.settings.load().provider) { saveAi({ provider: b.dataset.p, model: "", imageModel: "" }); paintSetup(); } };
   $("#suKey").oninput = e => { saveAi({ key: e.target.value.trim() }); $("#btnSuGo").disabled = !COFAI.settings.usable(); paintTestState($("#suState")); };
-  $("#suModel").oninput = e => { saveAi({ model: e.target.value }); $("#btnSuGo").disabled = !COFAI.settings.usable(); paintTestState($("#suState")); };
+  $("#suModel").oninput = e => { saveAi({ model: e.target.value }); $("#btnSuGo").disabled = !COFAI.settings.usable(); paintTestState($("#suState")); paintModelHelp("su"); };
+  $("#suModelReset").onclick = () => resetModel("su");
+  $("#suState").onclick = e => useModel(e, "su");
   $("#suBase").onchange = e => { saveAi({ baseUrl: e.target.value }); paintSetup(); };   // saved when left (the key of « Autre service » is bound to its address)
   $("#suRemember").onchange = e => saveAi({ remember: e.target.checked });
   $("#btnSuTest").onclick = async () => { const ok = await runTest($("#suState"), $("#btnSuTest")); $("#btnSuGo").disabled = !ok; if (ok) $("#btnSuGo").focus(); };

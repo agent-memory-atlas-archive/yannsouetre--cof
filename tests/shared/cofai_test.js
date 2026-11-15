@@ -491,5 +491,52 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     await assert.rejects(COFAI.complete({ messages: [{ role: "user", content: "x" }], json: true }), e => e.code === COFAI.errors.BAD_JSON && e.truncated === true && /"psyche"/.test(e.text) && calls.length === 1);   // not retried: it would be cut again
   });
 
+  await t("L0: a model name with spaces is refused before any request; the model list of each provider (GET, same key headers); a list failure is not a test failure", async () => {
+    assert.strictEqual(COFAI.modelProblem("gemini 2.5 flash"), "spaces"); assert.strictEqual(COFAI.modelProblem("  "), "empty"); assert.strictEqual(COFAI.modelProblem(" gemini-2.5-flash "), "");
+    use("gemini", { key: KEY, model: "gemini 2.5 flash" }); stub(() => ({ body: {} }));
+    await assert.rejects(COFAI.complete({ messages: [{ role: "user", content: "x" }] }), e => e.code === COFAI.errors.CONFIG && e.reason === "model-spaces" && e.example === "gemini-2.5-flash" && /no spaces/.test(e.message));
+    assert.strictEqual(calls.length, 0, "no request was sent");
+    use("gemini", { key: KEY, model: "" });
+    stub(() => ({ body: { models: [{ name: "models/gemini-2.5-flash" }, { name: "models/gemini-2.5-pro" }, { name: "models/bad name" }] } }));
+    let r = await COFAI.listModels();
+    assert.deepStrictEqual(r, { ok: true, models: ["gemini-2.5-flash", "gemini-2.5-pro"] });
+    assert.ok(/\/v1beta\/models\?pageSize=1000$/.test(calls[0].url) && calls[0].init.method === "GET" && calls[0].init.headers["x-goog-api-key"] === KEY && !calls[0].url.includes(KEY));
+    use("openai", { key: KEY }); stub(() => ({ body: { data: [{ id: "gpt-b" }, { id: "gpt-a" }] } }));
+    r = await COFAI.listModels(); assert.deepStrictEqual(r.models, ["gpt-a", "gpt-b"]);
+    assert.strictEqual(calls[0].url, "https://api.openai.com/v1/models"); assert.strictEqual(calls[0].init.headers.authorization, "Bearer " + KEY);
+    use("anthropic", { key: KEY }); stub(() => ({ body: { data: [{ id: "claude-x" }] } }));
+    r = await COFAI.listModels(); assert.deepStrictEqual(r.models, ["claude-x"]);
+    assert.ok(calls[0].url.startsWith("https://api.anthropic.com/v1/models") && calls[0].init.headers["x-api-key"] === KEY && calls[0].init.headers["anthropic-dangerous-direct-browser-access"] === "true");
+    stub(() => ({ status: 500, body: { error: { message: "boom" } } }));
+    r = await COFAI.listModels(); assert.strictEqual(r.ok, false); assert.deepStrictEqual(r.models, []);
+    use("mock"); stub(() => { throw new Error("never for the demo"); });
+    r = await COFAI.listModels(); assert.strictEqual(r.ok, false); assert.strictEqual(calls.length, 0);
+  });
+
+  await t("L0: technical log — every call recorded (status, code, provider message, sizes, JSON outcome, stage); the key, the headers and the prompts never in it", async () => {
+    COFAI.log.clear();
+    const SECRET = "AIzaSyD-THIS-IS-A-SECRET-KEY-42";
+    use("gemini", { key: SECRET, model: "gemini-2.5-flash" });
+    stub(() => ({ status: 400, body: { error: { code: 400, message: "API key not valid. Please pass a valid API key. " + SECRET, status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } } }));
+    await assert.rejects(COFAI.test(), e => e.code === COFAI.errors.BAD_KEY);
+    stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "not json at all, the secret prompt was PROMPT-XYZ" }] }, finishReason: "STOP" }] } }));
+    await assert.rejects(COFAI.complete({ system: "SYSTEM-SECRET-PROMPT", messages: [{ role: "user", content: "PROMPT-XYZ user text" }], json: true, stage: "psyche" }), e => e.code === COFAI.errors.BAD_JSON);
+    const es = COFAI.log.entries();
+    assert.strictEqual(es.length, 3, "the test, the creation call and its repair request");
+    assert.strictEqual(es[0].kind, "test"); assert.strictEqual(es[0].status, 400); assert.strictEqual(es[0].code, "bad-key"); assert.strictEqual(es[0].host, "generativelanguage.googleapis.com");
+    assert.ok(/API key not valid/.test(es[0].message));
+    assert.strictEqual(es[1].kind, "creation"); assert.strictEqual(es[1].stage, "psyche"); assert.strictEqual(es[1].json, "failed"); assert.strictEqual(es[1].finish, "STOP");
+    assert.ok(es[1].reqChars > 20 && es[1].ansChars > 10 && typeof es[1].ms === "number");
+    const txt = COFAI.log.text({ page: "COF builder 1.2.3" });
+    assert.ok(txt.startsWith("COF builder 1.2.3"), txt.slice(0, 40));
+    assert.ok(!txt.includes(SECRET) && !txt.includes(SECRET.slice(0, 20)), "the key never appears");
+    assert.ok(!txt.includes("SYSTEM-SECRET-PROMPT") && !txt.includes("x-goog-api-key"), "no prompt, no header");
+    assert.ok(/answer start \(JSON failed\): not json at all/.test(txt), "the start of an answer whose JSON failed");
+    assert.ok(/HTTP 400 .*error bad-key: the key was refused: API key not valid/.test(txt));
+    // a key that the provider message does not echo, typed for another provider, is scrubbed too
+    const txt2 = COFAI.log.text({ page: "x", keys: ["sk-zzzzzzzzzzzz"] });
+    assert.ok(!txt2.includes(SECRET));
+  });
+
   console.log(`\n${n} cofai tests passed`);
 })().catch(e => { console.error(e); process.exit(1); });
