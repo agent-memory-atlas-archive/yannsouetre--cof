@@ -78,7 +78,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const manifestOf = f => { const d = path.join(WORK, "unz-" + path.basename(f)); fs.rmSync(d, { recursive: true, force: true }); py(["-m", "cof_cli.cli", "unpack", f, "-o", d]); return JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8")); };
   /* from anywhere: the welcome screen, step 2, the mode of creation, « Continuer » (an AI setting made first when none: the demo) */
   const toAssist = async (p, how) => { await p.evaluate(() => { if (!aiConfigured()) COFAI.settings.save(COFAI.settings.load()); if (!welcomeIsOn()) welcomeOpen(0); if (WSTEPS[_wcStep].id !== "create") welcomeGo("create"); });
-    await p.click(`#welcome [data-whow=${how}]`); await p.click("#welcome [data-wstart]"); await p.waitForTimeout(100); };
+    await p.click(`#welcome [data-whow=${how}]`); await p.click("#welcome [data-wstart]"); await p.waitForTimeout(100);  if (how === "assisted" && await p.$("#welcome [data-ach=audience][data-v=adult][aria-pressed=false]") && !(await p.$("#welcome [data-ach=audience][aria-pressed=true]"))) await p.click("#welcome [data-ach=audience][data-v=adult]"); };   /* L1: Assisté requires the declaration too */
   const panel = async p => { if (!(await p.$("#dlg.on .aipanel"))) { await p.click("#welcome .wtop [data-aiopen]"); await p.waitForSelector("#dlg.on .aipanel"); } };
   const panelClose = async p => { if (await p.$("#dlg.on .aipanel")) { await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(100); } };
   async function automatic(p, desc, o) {
@@ -453,7 +453,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aaccept]"); await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome [data-aaccept]");
     await shot(p, `assisted-card-${tag}.png`);
     const hs2 = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById("welcome").scrollWidth) - window.innerWidth);
-    await p.evaluate(() => { AS.mode = "source"; AS.phase = "setup"; asRender(); }); await p.click("#welcome [data-ach=audience][data-v=adult]");
+    await p.evaluate(() => { AS.mode = "source"; AS.phase = "setup"; AS.choices.audience = "adult"; asRender(); });
     await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
     await shot(p, `automatic-done-${tag}.png`);
     const hs3 = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById("welcome").scrollWidth) - window.innerWidth);

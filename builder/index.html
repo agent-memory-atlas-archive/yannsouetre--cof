@@ -6627,7 +6627,7 @@ function asCardBind(o){const pick=o.querySelector("[data-acardpick]"),inp=o.quer
 /* hard rule 1 (review K1, then K1bis): the detector never sets an age. A card's structured COF age under 18 wins (the lowest age);
    an age the author declared in the minor question (asMinorQuestion) replaces the model's. */
 function asSourceMinorAge(){return AS.mode==="source"&&AS.src==="card"&&AS.card&&typeof AS.card.age==="number"&&AS.card.age<18?AS.card.age:null}   /* K1bis: only the card's structured COF age — the detector never sets an age */
-function asSourceAge(d){if(AS.mode!=="source"||!d.identity||typeof d.identity!=="object")return;const I=d.identity,card=AS.src==="card",aud=AS.choices.audience;
+function asSourceAge(d){if((AS.mode!=="source"&&AS.mode!=="assisted")||!d.identity||typeof d.identity!=="object")return;const I=d.identity,card=AS.mode==="source"&&AS.src==="card",aud=AS.choices.audience;
   const n=typeof AS.authorAge==="number"?AS.authorAge:asSrcAgeNum();const mv=I.age&&typeof I.age==="object"&&typeof I.age.value==="number"?I.age.value:null;
   if(card){delete I.age;delete I.apparent_age}
   const set=v=>{I.age={value:v,basis:"canonical"};I.apparent_age=v};
@@ -6649,7 +6649,7 @@ function asCardIdentity(d){if(!(AS.mode==="source"&&AS.src==="card"&&AS.card))re
 }
 /* R2 (owner, 14 Nov.): adult or minor is always declared by the user — required on the source screen, with an optional age; a card whose
    COF age is under 18 locks « mineur » */
-function asCardLocked(){return AS.src==="card"&&AS.card&&typeof AS.card.age==="number"&&AS.card.age<18}
+function asCardLocked(){return AS.mode==="source"&&AS.src==="card"&&AS.card&&typeof AS.card.age==="number"&&AS.card.age<18}
 function asWhoHtml(){const lk=asCardLocked();if(lk){AS.choices.audience="minor";AS.audForced=true}const c=AS.choices.audience;
   return `<section class="wq awho" aria-labelledby="aWhoL"><h3 id="aWhoL">${t("Personnage")} *</h3><div class="arow"><div class="seg" role="group" aria-labelledby="aWhoL">${[["adult","adulte"],["minor","mineur"],["non-human","non humain"]].map(([v,l])=>`<button type="button" data-ach="audience" data-v="${v}" aria-pressed="${c===v}" ${lk&&v!=="minor"?"disabled":""}>${t(l)}</button>`).join("")}</div>
     <label class="inline">${t("Âge (optionnel)")} <input type="number" min="0" max="9999" step="1" data-asrcage value="${esc(AS.srcAge||"")}" style="max-width:100px" ${lk?"disabled":""}></label></div>
@@ -6717,7 +6717,7 @@ function assistHtml(){const A=AS.mode!=="assisted";const setup=AS.phase==="setup
   else if(setup&&AS.mode==="random")main=asRandomSetupHtml();
   else if(setup){const st=aiState();const canImg=st.ok&&st.p&&st.p.supportsImages;
     main=`<div class="aform"><label class="alab" for="aDesc">${t(A?"Décrivez votre personnage":"Décrivez votre personnage en quelques lignes")}</label><textarea id="aDesc" rows="4" maxlength="4000" placeholder="${esc(t("Ex. : une restauratrice de meubles de 34 ans, installée à Nantes ; patiente, un peu bougonne, elle adore les outils anciens."))}">${esc(AS.desc)}</textarea>
-    ${asChoicesHtml()}
+    ${asWhoHtml()}${asChoicesHtml(true)}
     ${canImg?`<label class="inline aimg"><input type="checkbox" data-aimg ${AS.images?"checked":""}> ${t("Générer les images avec le fournisseur")} <span class="hint">— ${t("sinon : le portrait d'attente le plus proche du kit (CC0), à remplacer")}</span></label>`:`<p class="hint aimg">${t("Images : le portrait d'attente le plus proche du kit (CC0), à remplacer. Pour générer les images, choisissez un fournisseur qui en fait (Gemini, OpenAI) dans ⚙ Paramétrage.")}</p>`}
     ${aiNeedHtml(false)}${asRulesHtml()}
     <p class="aerr" role="alert" ${AS.err?"":"hidden"}>${esc(AS.err)}</p>
@@ -6824,21 +6824,21 @@ function asCtx(extra){const auto=AS.mode!=="assisted",card=AS.mode==="source"&&A
 function asRandomCtx(){const r=AS.rnd;const n=String(r.age).trim()===""?null:Number(r.age);return {gender:r.gender,age:Number.isFinite(n)?n:null,adult:!!r.adult&&!Number.isFinite(n),archetype:r.archetype,seed:COFDRAFT.seedOf(r.seed)}}
 async function asCall(step,extra){AS.ctrl=new AbortController();const pr=COFDRAFT.prompt(step,asCtx(extra));const r=await COFAI.complete(Object.assign(pr,{signal:AS.ctrl.signal}));
   const m=COFDRAFT.merge(AS.draft,step,r.json);if(!m.ok)throw new COFAI.errors.CofAIError(COFAI.errors.BAD_JSON,"the answer does not hold the expected part ("+step+")");return {m,model:r.model}}
-function asPreflight(){const s=COFAI.settings.load(),p=COFAI.provider(s.provider);if(AS.mode==="source"){const a=AS.choices.audience,n=asSrcAgeNum();if(!a)return t("Indiquez si le personnage est adulte, mineur ou non humain : c'est vous qui le déclarez, l'IA ne peut pas le déduire.");
+function asPreflight(){const s=COFAI.settings.load(),p=COFAI.provider(s.provider);if(AS.mode==="source"||AS.mode==="assisted"){const a=AS.choices.audience,n=asSrcAgeNum();if(!a)return t("Indiquez si le personnage est adulte, mineur ou non humain : c'est vous qui le déclarez, l'IA ne peut pas le déduire.");
     if(a==="minor"&&n!==null&&n>=18)return t("Un personnage mineur a moins de 18 ans : corrigez l'âge, ou choisissez « adulte ».");if(a==="adult"&&n!==null&&n<18)return t("Un âge de moins de 18 ans n'est pas adulte : corrigez l'âge, ou choisissez « mineur ».")}
   if(AS.mode==="source"&&AS.src==="card"){if(!AS.card)return t("Choisissez d'abord une carte de personnage (PNG, JSON ou CHARX).");if(AS.card.refused)return t("Cette carte ne peut pas servir de source : sa licence ne permet pas de modifier le personnage.")}else if(AS.mode!=="random"&&!AS.desc.trim())return t("Décrivez d'abord le personnage (quelques lignes suffisent).");if(p.id==="custom"&&(COFAI.customUrlProblem(s.baseUrl)||!s.model))return aiCfgText(COFAI.customUrlProblem(s.baseUrl)||"no-model");if(p.needsKey&&!s.key)return asErrText({code:COFAI.errors.NO_KEY});return ""}
 async function asStart(retry){if(AS.mode==="random"&&!AS.rnd.ai)return asRandomNoAi();const o=document.getElementById("welcome");if(o&&AS.mode==="random")asRandomRead(o);const ta=o?.querySelector("#aDesc");if(ta)AS.desc=ta.value;AS.err=asPreflight();if(AS.err){asRender();return}
   /* hard rule 1, review K1bis (owner, 14 Nov.): on a minor signal in a source the AUTHOR decides, before anything is sent; the detector never sets the age */
-  let minorNote=null;if(AS.mode==="source"&&!retry){minorNote=await asMinorQuestion();if(minorNote===false){AS.phase="setup";asRender();return}}
+  let minorNote=null;if((AS.mode==="source"||AS.mode==="assisted")&&!retry){minorNote=await asMinorQuestion();if(minorNote===false){AS.phase="setup";asRender();return}}
   const s=COFAI.settings.load();AS.gen={provider:s.provider,model:s.model||COFAI.provider(s.provider).defaultModel,mode:AS.mode==="assisted"?"assisted":"automatic",date:new Date().toISOString().slice(0,10)};
-  if(!retry){AS.draft={};AS.step=0;AS.prop=null;AS.notes=[];AS.prog={};AS.loaded=false;AS.plan=null;AS.stageNotes=minorNote?[minorNote]:[];AS.extraNotes=[]}AS.phase="run";AS.err="";
+  if(!retry){AS.draft={};AS.step=0;AS.prop=null;AS.notes=[];AS.prog={};AS.loaded=false;AS.plan=null;AS.stageNotes=minorNote?[minorNote]:[];AS.extraNotes=AS.mode==="assisted"?AS.stageNotes:[]}AS.phase="run";AS.err="";
   if(AS.mode==="random"){const c=asRandomCtx();if(typeof c.age==="number"&&c.age<18)AS.choices.audience="minor";else if(AS.choices.audience==="minor")AS.choices.audience=""}
   if(AS.mode==="source"&&AS.src==="card"&&AS.card&&!retry){const c=AS.card.fields;AS.draft.card={};for(const k of ["description","personality","scenario","first_mes","mes_example","alternate_greetings","tags"])if(c[k]!=null)AS.draft.card[k]=c[k]}
   if(AS.mode!=="assisted")return asAuto();return asPropose(false)}
 /* the question (K1bis): returns a note to keep, null (nothing to ask), or false (cancelled — nothing sent). A card's own COF age under
    18 is no detection: a minor, no choice. « mineur » → audience minor (the model's adult age is then dropped by normalize); « adulte » + N
    (18 or more, required; « Adulte, sans âge précis » is not offered: refused on a signal) → the author's declaration: audience adult, age N. */
-async function asMinorQuestion(){AS.authorAge=null;AS.adultConfirmed=false;const card=AS.src==="card";
+async function asMinorQuestion(){AS.authorAge=null;AS.adultConfirmed=false;const card=AS.mode==="source"&&AS.src==="card";
   if(asCardLocked()){AS.choices.audience="minor";return {code:"minor",hard:true,msg:t("La carte déclare un âge de {n} ans : le personnage est mineur.").replace("{n}",AS.card.age)}}
   if(AS.choices.audience==="minor")return null;   /* R2: declared « mineur » — no question */
   const texts=card?(AS.card?AS.card.texts||[]:[]):[AS.desc||""];const sig=card?(AS.card?AS.card.signals:[]):COFAGE.minorSignals(AS.desc||"");if(!sig.length)return null;
@@ -6870,7 +6870,7 @@ async function adultQuestion(quote,opts){opts=opts||{};let err="";
     return {age:Math.floor(n)}}}
 async function asPropose(regen){const st=COFDRAFT.STEPS[AS.step];const o=document.getElementById("welcome");const nt=o?.querySelector("#aNote");if(nt)AS.note=nt.value;
   const prev=regen&&AS.prop?COFDRAFT.part(AS.prop,st.id):null;AS.busy=true;AS.err="";AS.editing=false;asRender();
-  try{const {m}=await asCall(st.id,{previous:prev,note:regen?AS.note:""});AS.prop=COFDRAFT.part(m.draft,st.id);if(st.id==="identity")AS.prop.language=m.draft.language||AS.choices.language||"en";AS.note=""}
+  try{const {m}=await asCall(st.id,{previous:prev,note:regen?AS.note:""});AS.prop=COFDRAFT.part(m.draft,st.id);if(st.id==="identity"){AS.prop.language=m.draft.language||AS.choices.language||"en";asSourceAge(AS.prop)}   /* L1: the declared adult / minor and the author's age, as « D'après une source » */AS.note=""}
   catch(e){AS.err=asErrText(e);if(e&&e.code===COFAI.errors.ABORTED){AS.err=t("Annulé. « Réessayer » relance la demande ; rien n'a été ajouté.")}}
   finally{AS.busy=false;AS.ctrl=null;asRender()}}
 function asApplyErr(e){if(e&&e.code&&Object.values(COFAI.errors).includes(e.code))return asErrText(e);return t("Ce brouillon n'a pas pu être appliqué au builder. « Réessayer » redemande cette étape au modèle ; rien d'autre n'a changé.")+(e&&e.message?" ("+String(e.message).slice(0,160)+")":"")}
@@ -6941,7 +6941,7 @@ async function asApply(withMedia){const src=Object.assign({},AS.draft,{generated
   const n=COFDRAFT.normalize(src,{lang:LANG,audience:AS.choices.audience,adultConfirmed:!!AS.adultConfirmed});let d=n.draft;
   if(AS.choices.style&&!(AS.draft.preset&&AS.draft.preset.style))d.preset.style=AS.choices.style;
   let mm={media:{},voice:null,notes:[]};if(withMedia)mm=await asMedia(d);else if(d.voice)mm.voice=COFDRAFT.kitPick(d,COF_KIT,AS.choices.audience).voice;
-  AS.notes=v.errors.map(e=>({code:"invalid",warn:true,msg:e.msg})).concat(AS.mode!=="assisted"?AS.extraNotes||[]:[],n.notes,mm.notes);
+  AS.notes=v.errors.map(e=>({code:"invalid",warn:true,msg:e.msg})).concat(AS.extraNotes||[],n.notes,mm.notes);
   /* the author (ED-08, draft contract: « only creator is kept »): the draft's rights.creator, else what the Rights step held, else the name this
      browser remembers from the Rights step — a model never writes it, and an empty creator with creditNotation « required » credits nobody */
   const creator0=String((d.rights&&d.rights.creator)||$("#r_creator")?.value?.trim()||(()=>{try{return localStorage.getItem("cof-creator")||""}catch(e){return ""}})()).slice(0,120);

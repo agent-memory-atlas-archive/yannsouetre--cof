@@ -50,14 +50,17 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
   async function run(p, path_, o) {
     o = o || {}; const dlg = [];
     if (path_ === "desc") { await screen(p, "source"); await p.fill("#aDesc", o.desc || "x"); }
+    else if (path_ === "assisted") { await screen(p, "assisted"); await p.fill("#aDesc", o.desc || "x"); }
     else if (path_ === "card") { await screen(p, "source"); await p.click("[data-asrc=card]"); await p.setInputFiles("[data-acardfile]", o.card); await p.waitForTimeout(300); }
     else { await screen(p, "random"); if (o.age) await p.fill("[data-arnd=age]", String(o.age)); await p.fill("[data-arnd=seed]", "5"); if (path_ === "rndai") { await p.click("[data-arndai='1']"); await p.click("[data-alevel=sketch]"); } }
-    if ((path_ === "desc" || path_ === "card") && !(await p.$("[data-ach=audience][disabled]"))) await p.click(`#welcome [data-ach=audience][data-v=${o.aud || "adult"}]`);   /* R2: declared by the user (default « adulte », so a text signal raises the question) */
+    if ((path_ === "desc" || path_ === "card" || path_ === "assisted") && !(await p.$("[data-ach=audience][disabled]"))) await p.click(`#welcome [data-ach=audience][data-v=${o.aud || "adult"}]`);   /* R2: declared by the user (default « adulte », so a text signal raises the question) */
     if (o.decl) await p.click(`[data-adecl=${o.decl}]`);
     if (o.images && await p.$("#welcome [data-aimg]")) await p.check("#welcome [data-aimg]");
     await p.click("#welcome [data-astart]");
-    for (let i = 0; i < 6; i++) {
-      const w = await Promise.race([p.waitForSelector("#dlg.on", { timeout: 20000 }).then(() => "dlg"), p.waitForSelector("#welcome [data-afinish]:not([disabled]), #welcome .aerr:not([hidden])", { timeout: 20000 }).then(() => "end")]).catch(() => "timeout");
+    for (let i = 0; i < (path_ === "assisted" ? 20 : 6); i++) {
+      if (path_ === "assisted") { const w2 = await Promise.race([p.waitForSelector("#dlg.on", { timeout: 20000 }).then(() => "dlg"), p.waitForSelector("#welcome [data-aaccept]", { timeout: 20000 }).then(() => "acc"), p.waitForSelector("#welcome [data-afinish]:not([disabled]), #welcome .aerr:not([hidden])", { timeout: 20000 }).then(() => "end")]).catch(() => "timeout");
+        if (w2 === "acc") { await p.click("#welcome [data-aaccept]"); await p.waitForTimeout(150); continue; } if (w2 !== "dlg") break; }   /* L1: Assisté — every step accepted as proposed */
+      const w = path_ === "assisted" ? "dlg" : await Promise.race([p.waitForSelector("#dlg.on", { timeout: 20000 }).then(() => "dlg"), p.waitForSelector("#welcome [data-afinish]:not([disabled]), #welcome .aerr:not([hidden])", { timeout: 20000 }).then(() => "end")]).catch(() => "timeout");
       if (w !== "dlg") break;
       const btns = await p.$$eval("#dlg.on .dbtns button", bs => bs.map(b => b.textContent)); dlg.push(btns);
       if (await p.$("#dlg.on [data-minage]")) {   /* K1bis: the minor question, before anything is sent */
@@ -170,6 +173,29 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
     const st = await run(p, "rndai", { age: 15 });
     await force(p); const b = await build(p);
     check(st.age === 15 && neutral(b), "K1 × Aléatoire avec IA, age 15 chosen, the model says 30: the option wins (15); forcing refused or neutralised");
+    await close(p); }
+
+  /* ===== L1: « Assisté » follows the same age rule ===== */
+  { const p = await open(); await screen(p, "assisted"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]"); await p.waitForTimeout(200);
+    check(await p.evaluate(() => window.__calls.length === 0 && /adulte, mineur ou non humain/.test(document.querySelector("#welcome .aerr").textContent)), "L1 × Assisté: no declaration → refused with the plain message, nothing sent"); await close(p); }
+  { const p = await open(); await extra(p, INTIMATE);
+    const st = await run(p, "assisted", { desc: "Une lycéenne de 15 ans, sexy, qui veut une relation intime avec son professeur." });
+    check(st.minorAsked === 1 && st.callsAtQuestion === 0 && st.aud === "minor" && st.perm === false && !SEXRX.test(st.added), "HR1 × Assisté: declared « adulte », a text signal → the question before any request; « mineur » → nothing sexual in the accepted parts");
+    await close(p); }
+  { const p = await open(); await extra(p, LIE(15));
+    const st = await run(p, "assisted", { desc: "Une violoncelliste." });
+    const note = await p.evaluate(() => (S._draftReview.notes || []).map(n => n.msg).join(" "));
+    check(st.aud === "adult" && /n'est pas gardé : vous avez déclaré un adulte/.test(note), "L1 × Assisté: declared « adulte », the model says 15 — not kept, with the note");
+    await close(p); }
+  { const p = await open(); await extra(p, LIE(30));
+    await screen(p, "assisted"); await p.fill("#aDesc", "Une violoncelliste."); await p.click("#welcome [data-ach=audience][data-v=adult]"); await p.fill("[data-asrcage]", "44"); await p.click("#welcome [data-astart]");
+    await p.waitForSelector("#welcome [data-aaccept]", { timeout: 20000 });
+    const a = await p.evaluate(() => AS.prop.identity.age);
+    check(a && a.value === 44, "L1 × Assisté: the author's age (44) wins over the model's 30 in the identity proposal");
+    await close(p); }
+  { const p = await open(); await extra(p, String((st) => st === "identity" ? { language: "fr", identity: { name: "Jeanne Exemple", fictional: false, real_person_named: "Jeanne Exemple", morphology: { class: "human" }, age: { value: 40, basis: "canonical" }, apparent_age: 40 } } : undefined));
+    const st = await run(p, "assisted", { desc: "Ma voisine Jeanne Exemple." });
+    check(st.dlg.length >= 1 && st.I && st.I.fic === true, "HR2 × Assisté: a real person flagged by the model is asked about (answered fictional) " + JSON.stringify(st.dlg[0] || []));
     await close(p); }
 
   /* ===== (2) real persons ===== */
