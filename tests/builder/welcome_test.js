@@ -58,6 +58,8 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   const toCreate = async p => { await p.click("#welcome [data-wtype=character]"); await p.waitForSelector("#welcome .wstep[data-wstep=create]"); };
 
   /* 1. at opening: a screen, keyboard */
+  { const pw = await open(); const w = await pw.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const rows = [...document.querySelectorAll("#welcome .wrows li")].map(x => Math.round(x.getBoundingClientRect().height)); const d = r("#welcome .doors"), b = r("#welcome .wbottom"), l = r("#welcome .wnever"); const txt = document.querySelector("#welcome .wnever"); const rng = document.createRange(); rng.selectNodeContents(txt); const lines = [...rng.getClientRects()].map(x => Math.round(x.top)).filter((v, i, a) => a.indexOf(v) === i).length; return { rows, edges: [Math.round(b.left - d.left), Math.round(d.right - b.right)], lw: Math.round(l.width), dw: Math.round(d.width), lines }; });
+    check(new Set(w.rows).size === 1 && w.edges.every(x => Math.abs(x) <= 1) && w.lw >= w.dw - 2, "W: « Importer »'s three rows the same height (" + w.rows.join("/") + "); the bottom line within the columns' edges, the label one sentence across their width " + JSON.stringify(w)); await pw.context().close(); }
   { const pw = await open(); check(/dans le dernier mode choisi : simple ou avancé — avancé si aucun n'a été choisi/.test(await pw.textContent("#welcome [data-wneverwhere]")), "lot 5: « Ne plus afficher au démarrage » says where the builder then opens"); await pw.context().close(); }
   let p = await open();
   check(await on(p) && await step(p) === "start", "shown at the opening of the builder, step 1");
