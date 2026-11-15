@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COF Builder · Mode simple</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://yannsouetre.github.io/cof/builder/?simple">
+<!-- COF 1.2.3 (L2): a short address for the builder's Mode simple. No copy of the builder here: this page only sends to
+     ../builder/?simple, carrying the query (?lang=fr…) and the hash. -->
+<meta http-equiv="refresh" content="0; url=../builder/?simple">
+<script>
+(function () {
+  var q = location.search.replace(/^\?/, "").split("&").filter(function (x) { return x && !/^simple(=|$)/.test(x) && !/^mode=/.test(x); });
+  location.replace("../builder/?" + ["simple"].concat(q).join("&") + location.hash);
+})();
+</script>
+<style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:32px 16px;background:#fff;color:#222}@media (prefers-color-scheme:dark){body{background:#16171a;color:#eee}a{color:#8ab4ff}}</style>
+</head>
+<body>
+<p>Ouverture du builder COF en mode simple… / Opening the COF builder in simple mode…</p>
+<p><a href="../builder/?simple">builder/?simple</a></p>
+</body>
+</html>
