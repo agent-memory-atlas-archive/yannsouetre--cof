@@ -1,0 +1,260 @@
+#!/usr/bin/env node
+/* Builder (COF 1.2.3, owner 15 Nov.) — « Guidé »: the manual step-by-step mode (no AI). One screen per section, one question at a time,
+   answered questions folded into a one-line summary that reopens on a click, « Aller plus loin » for the optional ones (closed by
+   default), « Section suivante / précédente », the left column of sections (à faire / en cours / faite). The whole creation is built and
+   the file validates with the released 1.2.2 CLI (../cof-psyche/cli when present, else skipped with a line) and with this CLI.
+   Also: the « Guidé » tile on the welcome (order Manuel · Guidé · Aléatoire · D'après une source), builder/?guide, « Ouvrir dans le mode
+   avancé » keeps every field, a real person / a licensed character → the advanced mode, the minor-signal question, a declared minor
+   (age required; nothing intimate offered), the Checks errors with « corriger », keyboard (Enter validates a one-line field, focus
+   moves on, labels tied to fields), and the leave-page confirmation (beforeunload; off under automation unless COF_LEAVE_GUARD).
+   Usage: node tests/builder/guided_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
+"use strict";
+const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-guided-")));
+const OWN_WORK = !process.argv[3];
+process.on("exit", () => { if (OWN_WORK && !process.env.KEEP) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
+const SHOTS = process.env.SHOTS ? path.resolve(process.env.SHOTS) : path.join(WORK, "shots"); fs.mkdirSync(SHOTS, { recursive: true });
+const REL_CLI = process.env.COF_REL_CLI || path.join(ROOT, "..", "cof-psyche", "cli");
+let ok = true;
+const check = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); ok = ok && !!c; };
+const py = (a, cwd) => spawnSync(process.env.PYTHON || "python3", a, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });
+const IMG = path.join(ROOT, "spec", "examples", "10-clara-mercier", "elements", "appearance", "a1", "body.front.jpg");
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0].split("#")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); const b = fs.readFileSync(f); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(b); } catch (e) { s.writeHead(404); s.end(); } });
+
+(async () => {
+  await new Promise(res => server.listen(0, res)); const BASE = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch(); const errors = [];
+  async function open(o) {
+    o = o || {};
+    const ctx = await browser.newContext({ viewport: o.vp || { width: 1440, height: 900 }, deviceScaleFactor: o.dsf || 1, colorScheme: o.scheme || "dark" });
+    await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+    await ctx.addInitScript(x => { try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.clear(); localStorage.setItem("cof-lang", x.lang || "fr"); } } catch (e) { }
+      window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () { }; }, { lang: o.lang });
+    const p = await ctx.newPage(); p.dialogs = [];
+    p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => { p.dialogs.push(d.type() + ":" + d.message()); d.accept().catch(() => { }); });
+    await p.goto(BASE + "/builder/" + (o.q || "")); await p.waitForTimeout(300); p.ctx = ctx; return p;
+  }
+  const close = async p => { await p.close(); await p.ctx.close(); };
+  const W = p => p.waitForTimeout(80);
+  const main = p => p.evaluate(() => document.querySelector("#welcome .gmain")?.innerText || "");
+  const cur = p => p.evaluate(() => document.querySelector("#welcome .gcur")?.dataset.gcur || "");
+  const ans = async (p, id, v) => { await p.fill("#gq_" + id, v); await p.click("#welcome [data-gok]"); await W(p); };
+  const pick = async (p, v) => { await p.click(`#welcome .gcur [data-gch="${v}"]`); await W(p); };
+  const skip = async p => { await p.click("#welcome .gcur [data-gskip]"); await W(p); };
+  const next = async p => { await p.click("#welcome [data-gnext]"); await W(p); };
+  const shot = async (p, file) => { const vp = p.viewportSize(); const h = await p.evaluate(() => { const b = document.querySelector("#welcome.on .wbox"); return b ? b.scrollHeight + 120 : 0; }); if (h > vp.height) await p.setViewportSize({ width: vp.width, height: h }); await p.screenshot({ path: path.join(SHOTS, file) }); await p.setViewportSize(vp); };
+  const getCof = async (p, out) => { await p.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 60000 });
+    const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
+    fs.writeFileSync(out, Buffer.from(b64, "base64")); };
+  const buildGuided = async (p, out) => { await p.click("#welcome [data-gbuild]"); await p.waitForSelector("#dlg.on", { timeout: 5000 });
+    const first = await p.evaluate(() => document.querySelector("#dlg.on .dbody").innerText);
+    p.buildDlgs = [];
+    for (let i = 0; i < 80; i++) { if (await p.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; const b = await p.$("#dlg.on .dbtns .primary"); if (b) { p.buildDlgs.push(await p.evaluate(() => document.querySelector("#dlg.on h3").textContent)); await b.click(); } await p.waitForTimeout(250); }
+    await getCof(p, out); return first; };
+  const unpack = f => { const d = path.join(WORK, "unz-" + path.basename(f)); fs.rmSync(d, { recursive: true, force: true }); py(["-m", "cof_cli.cli", "unpack", f, "-o", d]); return d; };
+
+  /* ---------- 1. the welcome tile, then the whole guided creation ---------- */
+  let p = await open({ dsf: 2 });
+  await p.click("#welcome [data-wtype=character]"); await W(p);
+  const tiles = await p.evaluate(() => ({ ids: [...document.querySelectorAll("#welcome [data-whow]")].map(b => b.dataset.whow).join(), h: document.querySelector("#welcome [data-whow=guided] span")?.textContent }));
+  check(tiles.ids === "manual,guided,random,source" && tiles.h === "Pas à pas : des questions simples, un écran par section. Sans IA.", "welcome: tiles Manuel · Guidé · Aléatoire · D'après une source, « Guidé » with its line (" + tiles.ids + ")");
+  await p.click("#welcome [data-whow=guided]"); await W(p);
+  check(await p.evaluate(() => !document.querySelector("#welcome [data-wmode]") && !!document.querySelector("#welcome [data-wguidehint]")), "« Guidé »: no AI line, no simple / advanced choice, « Commencer »");
+  await p.click("#welcome [data-wstart]"); await p.waitForTimeout(200);
+  const s0 = await p.evaluate(() => ({ step: WSTEPS[_wcStep].id, focus: document.activeElement?.id, lab: document.querySelector('label[for="gq_name"]')?.textContent, nav: [...document.querySelectorAll("#welcome .gnav li")].map(l => l.className).join(), more: document.querySelector("#welcome [data-gmore]")?.getAttribute("aria-expanded"), adv: !!document.querySelector("#welcome [data-gadv]"), score: !!document.querySelector("#welcome [data-gscore]") }));
+  check(s0.step === "guide" && s0.focus === "gq_name" && s0.lab === "Comment s'appelle-t-il ou elle ?", "section 1 opens on the name question, focused, its label tied to the field");
+  check(/^cur(,todo)+$/.test(s0.nav) && s0.more === "false" && s0.adv && s0.score, "left column: section 1 « en cours », the others « à faire » (not clickable); « Aller plus loin » closed; header: completeness and « Ouvrir dans le mode avancé »");
+  check(await p.evaluate(() => document.querySelector("#welcome [data-gnext]").disabled), "« Section suivante » disabled while a required question is open");
+  /* keyboard: Enter validates the one-line field, the focus moves to the next question */
+  await p.fill("#gq_name", "Clara Mercier"); await p.press("#gq_name", "Enter"); await p.waitForTimeout(120);
+  const k = await p.evaluate(() => ({ sum: document.querySelector('#welcome [data-gedit="name"]')?.innerText.replace(/\s+/g, " ").trim(), foc: document.activeElement?.dataset.gch, cur: document.querySelector("#welcome .gcur")?.dataset.gcur }));
+  check(k.sum === "Comment s'appelle-t-il ou elle ? Clara Mercier ✎" && k.cur === "aud" && k.foc === "adult", "Enter: the name folds to one line « … Clara Mercier ✎ », the next question (adulte / mineur / non humain) opens, focused (" + JSON.stringify(k) + ")");
+  check((await main(p)).includes("C'est vous qui le déclarez"), "the declaration question says the tool does not guess");
+  await pick(p, "adult");
+  await skip(p);   /* no age: « adulte, sans âge précis » */
+  check((await main(p)).includes("adulte, sans âge précis"), "an adult without an age: « adulte, sans âge précis »");
+  check(await p.evaluate(() => S.presets[S.defaultPreset]._ageless === true && S.presets[S.defaultPreset].age_override === 18 && S.identities[S.defaultIdentity].morph === "human"), "stored as the advanced mode stores it (preset age 18, declared, ageless)");
+  await pick(p, "fiction");
+  await p.click("#welcome [data-gmore]"); await W(p);
+  const more = await main(p);
+  check(/Son genre/.test(more) && (await p.evaluate(() => document.querySelector("#welcome [data-gmore]").getAttribute("aria-expanded"))) === "true", "« Aller plus loin » opens the optional questions (genre, langue, résumé)");
+  await p.selectOption("#gq_gender", "female"); await p.click("#welcome [data-gok]"); await W(p);
+  await p.selectOption("#gq_lang", "fr"); await p.click("#welcome [data-gok]"); await W(p);
+  await ans(p, "summary", "Restauratrice de tableaux à Lyon.");
+  await shot(p, "g1-identity-more-fr-1440-dark.png");
+  /* an answered question reopens on a click, and keeps the others */
+  await p.click('#welcome [data-gedit="name"]'); await W(p);
+  check((await cur(p)) === "name" && (await p.inputValue("#gq_name")) === "Clara Mercier", "a click on a summary reopens its question with the answer");
+  await p.fill("#gq_name", "Clara Mercier"); await p.press("#gq_name", "Enter"); await W(p);
+  await next(p);
+  check(await p.evaluate(() => document.querySelector("#welcome .gnav li").className === "done" && document.querySelector("#welcome .gnav li:nth-child(2)").className === "cur"), "section 1 « faite » (✓), section 2 « en cours »");
+  await ans(p, "desc", "Clara est restauratrice de tableaux à Lyon, curieuse et patiente.");
+  await ans(p, "pers", "Calme, précise, un humour sec.");
+  await shot(p, "g2-personality-fr-1440-dark.png");
+  await ans(p, "first", "Bonjour ! Vous venez pour le tableau ?");
+  await p.click("#welcome [data-gmore]"); await W(p);
+  await ans(p, "scen", "Son atelier, un mardi de pluie.");
+  for (const id of ["ex", "goals", "fears", "values"]) await skip(p);
+  await p.selectOption("#gq_arch", "sage"); await p.click("#welcome [data-gok]"); await W(p);
+  await next(p);
+  await pick(p, "yes");
+  await p.selectOption("#welcome [data-gimgkind]", "face"); await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.waitForTimeout(700);
+  await p.selectOption("#welcome [data-gimgkind]", "body"); await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.waitForTimeout(700);
+  const im = await p.evaluate(() => Object.values(S.elements.appearance.variants).filter(v => v._guided).map(v => [v.kind, (v.images || []).length, v.age, !!v._ageless].join(":")).join());
+  check(im === "face:1:18:true,body:1:18:true", "two images added in a loop (visage, corps entier), each with the declared age « adulte, sans âge précis » (" + im + ")");
+  check(await p.evaluate(() => [...document.querySelectorAll("#welcome [data-gimgkind] option")].map(o => o.value).join() === "face,body,clothing"), "the image question offers visage / corps entier / tenue only (nothing intimate)");
+  await p.selectOption("#welcome [data-gimgkind]", "face"); await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.waitForTimeout(700);
+  check(await p.evaluate(() => Object.values(S.elements.appearance.variants).filter(v => v._guided).map(v => v.kind + ":" + (v.images || []).length).join() === "face:2,body:1" && !runChecks().some(i => i.sev === "error")), "a second face image joins the face variant (angles of one variant; no « two face variants » error)");
+  await shot(p, "g3-appearance-fr-1440-dark.png");
+  await p.click("#welcome .gcur [data-gok]"); await W(p);
+  await next(p);
+  /* 4 Voix */
+  check((await cur(p)) === "vtimbre" && !!(await p.$("#welcome [data-gskipsec]")), "section Voix (optional): « Passer cette section » offered");
+  await ans(p, "vtimbre", "douce, un peu grave"); await ans(p, "vstyle", "posée, des phrases courtes");
+  await p.click("#welcome [data-gmore]"); await W(p); await pick(p, "yes");
+  const MP3 = path.join(ROOT, "spec", "examples", "10-clara-mercier", "elements", "voice", "v1", "samples", "clara-mercier.mp3");
+  await p.setInputFiles("#welcome [data-gaudfile]", IMG); await p.waitForTimeout(300);
+  check(/pas un enregistrement audio/.test(await main(p)), "voice sample: an image file is refused in plain words (Mode simple's audio check)");
+  await p.setInputFiles("#welcome [data-gaudfile]", MP3); await p.waitForTimeout(900);
+  await shot(p, "g4-voice-fr-1440-dark.png");
+  check(await p.evaluate(() => Object.values(S.elements.voice.variants).map(v => v.kind + ":" + (v.samples || []).length).sort().join() === "described:0,samples:1" && !runChecks().some(i => i.sev === "error")), "voice: the description and one sample (two voice variants of different kinds, no Checks error)");
+  await p.click("#welcome .gcur [data-gok]"); await W(p);
+  await next(p);
+  /* 5 Souvenirs: a loop, a simple editable list */
+  check(/Aucun souvenir pour l'instant/.test(await main(p)) && !!(await p.$("#welcome [data-gskipsec]")), "section Souvenirs: empty list, « Ajouter un souvenir », « Passer cette section »");
+  await p.click("#welcome [data-gloopadd]"); await W(p); await pick(p, "moment"); await ans(p, "mtitle", "Le premier atelier");
+  await ans(p, "mwhen", "30"); await ans(p, "mwhat", "Elle ouvre son atelier rue Mercière, un matin de pluie."); await ans(p, "mwho", "Paul");
+  check(await p.evaluate(() => document.querySelector("#welcome [data-gsave]")?.textContent === "Enregistrer ce souvenir" && /Quand \? 30 ans/.test(document.querySelector('#welcome [data-gedit="mwhen"]').innerText.replace(/\s+/g, " "))), "the memory's answers folded (« Quand ? 30 ans »), « Enregistrer ce souvenir »");
+  await shot(p, "g5-memories-fr-1440-dark.png");
+  await p.click("#welcome [data-gsave]"); await W(p);
+  await p.click("#welcome [data-gloopadd]"); await W(p); await pick(p, "period"); await ans(p, "mtitle", "Les années Beaux-Arts"); await ans(p, "mwhen", "à vingt ans, à Paris"); await ans(p, "mwhat", "Elle apprend la restauration."); await skip(p);
+  await p.click("#welcome [data-gsave]"); await W(p);
+  const ml = await p.evaluate(() => [...document.querySelectorAll("#welcome .gloop li span")].map(x => x.textContent).join(" | "));
+  check(ml === "Le premier atelier | Les années Beaux-Arts · période" && await p.evaluate(() => Object.keys(S.memories).length === 2), "two memories in the list (moment, période) — « modifier », « retirer » (" + ml + ")");
+  await p.click("#welcome [data-gloopedit]"); await W(p);
+  check(/Le premier atelier/.test(await main(p)) && /Paul/.test(await main(p)), "« modifier » reopens the memory with its answers folded");
+  await p.click("#welcome [data-gsave]"); await W(p);
+  await next(p);
+  /* 6 Vie intérieure */
+  check(await p.evaluate(() => { const b = document.querySelector("#welcome [data-gloopadd]"); return !!b; }), "section Vie intérieure: « Ajouter un trait »");
+  await p.click("#welcome [data-gloopadd]"); await W(p);
+  const kinds = await p.evaluate(() => [...document.querySelectorAll("#gq_pkind option")].slice(1, 6).map(o => o.value).join());
+  check(kinds === "value,fear,want,belief,habit", "the five most common kinds first, in plain words (" + kinds + ")");
+  await p.selectOption("#gq_pkind", "value"); await p.click("#welcome [data-gok]"); await W(p); await ans(p, "ptext", "Elle ne supporte pas le mensonge.");
+  await shot(p, "g6-psyche-fr-1440-dark.png");
+  await next(p);   /* « Section suivante » with a complete item open: it is saved, never lost */
+  check(await p.evaluate(() => Object.keys(S.psyche).length === 1 && G.sec === 6), "leaving Vie intérieure with a complete trait not yet « Enregistrer »: saved, not lost");
+  await p.click('#welcome [data-gsec="5"]'); await W(p); await p.click("#welcome [data-gloopadd]"); await W(p); await p.selectOption("#gq_pkind", "fear"); await p.click("#welcome [data-gok]"); await W(p);
+  check(await p.evaluate(() => document.querySelector("#welcome [data-gnext]").disabled), "an unfinished trait: « Section suivante » waits");
+  { const d0 = p.dialogs.length; await p.click('#welcome [data-gsec="6"]'); await W(p);
+    check(p.dialogs.slice(d0).some(d => /n'est pas terminé/.test(d)) && await p.evaluate(() => Object.keys(S.psyche).length === 1 && G.sec === 6), "leaving it through the left column: asked first (« L'abandonner ? »), then dropped — the saved trait kept"); }
+  /* 7 Droits */
+  await ans(p, "rcredit", "Yann S."); await pick(p, "no"); await pick(p, "yes"); await pick(p, "no");
+  check(await p.evaluate(() => S.perms.commercialUsage === "personalNonProfit" && S.perms.allowRedistribution === true && S.perms.allowTraining === "none" && $("#r_creator").value === "Yann S."), "section Droits: crédit, usage commercial non, redistribution oui, entraînement d'IA non (the builder's own fields)");
+  check(!/intime|sexuel/i.test(await main(p)), "no intimate-content question in the guided rights");
+  await shot(p, "g7-rights-fr-1440-dark.png");
+  await next(p);
+  const fl = await main(p);
+  check(/Aucune erreur/.test(fl) && /clara-mercier\.cof/.test(fl), "section Fichier: the Checks in plain words (no error), the file name");
+  await shot(p, "g8-file-fr-1440-dark.png");
+  const out = path.join(WORK, "guided.cof"); const firstDlg = await buildGuided(p, out);
+  check(/Une fois le \.cof construit, vous pourrez le modifier dans le mode avancé \(Ouvrir un \.cof\)\./.test(firstDlg), "« Construire le fichier »: first the note « Une fois le .cof construit… (Ouvrir un .cof). », then the builder's build dialog");
+  let v = py(["-m", "cof_cli.cli", "validate", out]);
+  check(v.status === 0, "the built file validates with this CLI " + (v.status ? (v.stdout + v.stderr).slice(-300) : ""));
+  if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { v = py(["-m", "cof_cli.cli", "validate", out], REL_CLI); check(v.status === 0, "the built file validates with the released 1.2.2 CLI " + (v.status ? (v.stdout + v.stderr).slice(-300) : "")); }
+  else console.log("skip released 1.2.2 CLI not found at " + REL_CLI);
+  { const d = unpack(out); const m = JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8")); const I = m.identities[m.default_identity] || {}; const ps = Object.values(m.elements.personality.variants);
+    const card = ps.find(x => x.kind === "card"); const cardJ = card && card.card ? (typeof card.card === "string" ? JSON.parse(fs.readFileSync(path.join(d, card.card), "utf8")) : card.card) : null;
+    const desc = JSON.stringify(cardJ || card || {});
+    check(I.name === "Clara Mercier" && I.gender === "female" && I.summary === "Restauratrice de tableaux à Lyon." && I.fictional === true, "in the file: name, gender, summary, fictional");
+    check(/restauratrice de tableaux/.test(desc) && /humour sec/.test(desc) && /tableau \?/.test(desc) && /mardi de pluie/.test(desc), "in the file: the sheet (description, caractère, premier message, scénario)");
+    const all = JSON.stringify(m) + fs.readdirSync(d, { recursive: true }).filter(f => /\.json$/.test(f)).map(f => fs.readFileSync(path.join(d, f), "utf8")).join("");
+    check(/Le premier atelier/.test(all) && /Les années Beaux-Arts/.test(all) && /rue Merci\\u00e8re|rue Mercière/.test(all) && /ne supporte pas le mensonge/.test(all) && /"douce",\s*"un peu grave"/.test(all) && /posée, des phrases courtes/.test(all), "in the file: the two memories, the inner-life trait, the voice description");
+    check(m.rights && m.rights.permissions.allowRedistribution === true && /Yann S\./.test(JSON.stringify(m.metadata)), "in the file: the rights (redistribution yes) and the credit");
+    check(Object.values(m.elements.appearance.variants).filter(x => x.kind === "face" || x.kind === "body").length === 2 && (m.languages || []).includes("fr"), "in the file: the two appearance variants and the language");
+  }
+  check(await p.evaluate(() => !leaveGuardOn()), "after the build, leaving asks nothing (the work is in the file)");
+  /* « Ouvrir dans le mode avancé » keeps every field */
+  await p.click("#welcome [data-gadv]"); await p.waitForTimeout(250);
+  const adv = await p.evaluate(() => ({ on: welcomeIsOn(), mode: MODE, name: document.querySelector("#identityList [data-i=name]")?.value, sum: document.querySelector("#identityList [data-i=summary]")?.value, g: document.querySelector("#identityList [data-i=gender]")?.value, card: (Object.values(S.elements.personality.variants).find(v => v.kind === "card") || {}).card, imgs: Object.values(S.elements.appearance.variants).filter(v => (v.images || []).length).length, age: S.presets[S.defaultPreset]._ageless }));
+  check(!adv.on && adv.mode === "advanced" && adv.name === "Clara Mercier" && adv.sum === "Restauratrice de tableaux à Lyon." && adv.g === "female" && adv.card.first_mes === "Bonjour ! Vous venez pour le tableau ?" && adv.card.archetype === "sage" && adv.imgs === 2 && adv.age === true, "« Ouvrir dans le mode avancé »: the advanced mode shows every answer (identity, sheet, images, the age declaration)");
+  await close(p);
+
+  /* ---------- 2. builder/?guide; real person / licensed → advanced; a declared minor; the signal question ---------- */
+  p = await open({ q: "?guide" });
+  check(await p.evaluate(() => welcomeIsOn() && WSTEPS[_wcStep].id === "guide" && document.activeElement?.id === "gq_name"), "builder/?guide opens « Guidé » on a new character");
+  await p.fill("#gq_name", "Léa"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "adult"); await skip(p); await pick(p, "real");
+  const lim = await p.evaluate(() => ({ t: document.querySelector('#welcome [data-ginfo="limit"]')?.innerText || "", next: document.querySelector("#welcome [data-gnext]").disabled }));
+  check(/Pour une personne réelle ou un personnage sous licence, le consentement et les droits se règlent dans le mode avancé/.test(lim.t) && lim.next, "a real person: the message, « Section suivante » closed, a button to the advanced mode");
+  await p.click('#welcome [data-ginfo="limit"] [data-gact]'); await p.waitForTimeout(200);
+  check(await p.evaluate(() => !welcomeIsOn() && MODE === "advanced" && S._step === "identity" && S.identities[S.defaultIdentity].fictional === false && S.identities[S.defaultIdentity].name === "Léa"), "the button opens the advanced mode on « Personnage(s) », the person marked real, the name kept");
+  await close(p);
+  p = await open({ q: "?guide" });
+  await p.fill("#gq_name", "Tom"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "minor");
+  check((await cur(p)) === "agem" && (await p.evaluate(() => !document.querySelector("#welcome .gcur [data-gskip]"))), "a minor: the age is required (no « Passer »)");
+  await ans(p, "agem", "19");
+  check(/moins de 18 ans/.test(await main(p)), "a minor of 19: refused in plain words");
+  await ans(p, "agem", "12"); await pick(p, "fiction"); await next(p);
+  await ans(p, "desc", "Tom, douze ans, collégien rêveur."); await skip(p); await skip(p); await next(p);
+  await pick(p, "yes"); await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.waitForTimeout(700);
+  check(await p.evaluate(() => Object.values(S.elements.appearance.variants).filter(v => v._guided).every(v => v.age === 12 && v.age_basis === "declared") && ![...document.querySelectorAll("#welcome [data-gimgkind] option")].some(o => /intim|nu/.test(o.value))), "a minor's image carries the declared age 12; no intimate choice anywhere");
+  await close(p);
+  p = await open({ q: "?guide" });
+  await p.fill("#gq_name", "Nina"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "adult"); await skip(p); await pick(p, "fiction"); await next(p);
+  await p.fill("#gq_desc", "Nina est une lycéenne de seize ans."); await p.click("#welcome [data-gok]"); await p.waitForTimeout(250);
+  const sig = await p.evaluate(() => ({ on: document.querySelector("#dlg.on") ? document.querySelector("#dlg.on .dbody").innerText : "" }));
+  check(/seize ans|lycéenne/.test(sig.on), "« adulte, sans âge précis » and a minor signal in the description: the builder's question « Personnage mineur ? » quoting the passage");
+  await p.evaluate(() => { const b = [...document.querySelectorAll("#dlg.on .dbtns button")].find(x => /mineur/i.test(x.textContent)); b && b.click(); }); await p.waitForTimeout(250);
+  check(await p.evaluate(() => G.sec === 0 && document.querySelector("#welcome .gcur")?.dataset.gcur === "agem" && !S.presets[S.defaultPreset]._ageless), "answered « mineur »: back to Identité, the age asked, « sans âge précis » dropped");
+  await close(p);
+
+  /* ---------- 3. a Checks error with « corriger »; the leave-page confirmation ---------- */
+  p = await open({ q: "?guide" });
+  await p.fill("#gq_name", "Zed"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "nonhuman"); await skip(p); await skip(p); await pick(p, "fiction"); await next(p);
+  await ans(p, "desc", "Un robot jardinier."); await skip(p); await skip(p); await next(p); await pick(p, "no"); await skip(p);
+  /* the name emptied behind the mode's back: the Checks show the error, « corriger » reopens the name */
+  await p.evaluate(() => { S.identities[S.defaultIdentity].name = ""; G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); });
+  const ce = await p.evaluate(() => ({ t: document.querySelector("#welcome .gchecks")?.innerText || "", dis: document.querySelector("#welcome [data-gbuild]").disabled, fix: !!document.querySelector("#welcome [data-gfix]") }));
+  check(/à corriger/.test(ce.t) && ce.dis && ce.fix, "Fichier with a Checks error: listed first, « Construire le fichier » disabled, « corriger » next to it");
+  await shot(p, "g8b-file-error-fr-1440-dark.png");
+  await p.click("#welcome [data-gfix]"); await W(p);
+  check(await p.evaluate(() => G.sec === 0 && document.querySelector("#welcome .gcur")?.dataset.gcur === "name"), "« corriger » reopens the question (the name, section Identité)");
+  check(await p.evaluate(() => leaveGuardOn()), "unbuilt work: the leave-page guard is armed");
+  await p.evaluate(() => { window.COF_LEAVE_GUARD = true; });
+  const dlgBefore = p.dialogs.length; await p.reload().catch(() => { }); await p.waitForTimeout(400);
+  check(p.dialogs.slice(dlgBefore).some(d => d.startsWith("beforeunload")), "reloading with unbuilt work: the browser's « quitter la page ? » confirmation (COF_LEAVE_GUARD on)");
+  await close(p);
+  p = await open({ q: "?guide" });
+  await p.fill("#gq_name", "Ada"); await p.press("#gq_name", "Enter"); await W(p);
+  await p.evaluate(() => { window.COF_LEAVE_GUARD = true; gOpenAdvanced("identity"); goHome(); }); await p.waitForSelector("#dlg.on");
+  { const d0 = p.dialogs.length; await p.evaluate(() => [...document.querySelectorAll("#dlg.on .dbtns button")].find(b => b.dataset.v === "go").click()); await p.waitForTimeout(600);
+    check(!p.dialogs.slice(d0).some(d => d.startsWith("beforeunload")) && await p.evaluate(() => welcomeIsOn()), "🏠 « Revenir à l'accueil » already confirmed: no second « quitter la page ? »"); }
+  await close(p);
+  p = await open({ q: "?nowelcome" });
+  check(await p.evaluate(() => !leaveGuardOn()), "an untouched builder: no confirmation");
+  await p.fill("#identityList [data-i=name]", "Ada").catch(() => { }); await p.evaluate(() => { const e = document.querySelector("#e_name"); if (e && e.offsetParent) { e.value = "Ada"; e.dispatchEvent(new Event("input", { bubbles: true })); S.identities[S.defaultIdentity].name = "Ada"; } });
+  check(await p.evaluate(() => leaveGuardOn()), "the other modes too: a typed name arms the guard");
+  await close(p);
+
+  /* ---------- 4. phone 390 px: section 1 without horizontal scroll ---------- */
+  p = await open({ q: "?guide", vp: { width: 390, height: 844 }, dsf: 2 });
+  check(await p.evaluate(() => document.documentElement.scrollWidth <= 391 && document.querySelector("#welcome .wbox").scrollWidth <= 391), "phone 390 px: section 1 without horizontal scroll");
+  await p.screenshot({ path: path.join(SHOTS, "g1-identity-fr-390-dark.png") });
+  await close(p);
+  p = await open({ q: "?guide", scheme: "light", dsf: 2 });
+  await p.fill("#gq_name", "Clara Mercier"); await p.press("#gq_name", "Enter"); await W(p);
+  await p.screenshot({ path: path.join(SHOTS, "g1-identity-fr-1440-light.png") });
+  await close(p);
+
+  /* ---------- 5. six languages: the questions and the section names translated ---------- */
+  { const EXP = { en: ["What is their name?", "Inner life"], de: ["Wie heißt die Figur?", "Innenleben"], es: ["¿Cómo se llama?", "Vida interior"], zh: ["他或她叫什么名字？", "内心世界"], ja: ["名前は何ですか？", "内面"] };
+    for (const [lang, [q, sec]] of Object.entries(EXP)) { p = await open({ q: "?guide", lang }); const r = await p.evaluate(() => ({ q: document.querySelector('label[for="gq_name"]')?.textContent, nav: document.querySelector("#welcome .gnav")?.innerText || "", btn: document.querySelector("#welcome [data-gadv]")?.textContent }));
+      check(r.q === q && r.nav.includes(sec) && r.btn !== "Ouvrir dans le mode avancé", lang + ": « Guidé » translated (" + r.q + " · " + sec + ")"); await close(p); } }
+
+  check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
+  await browser.close(); server.close();
+  console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -63,7 +63,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   let p = await open({ dsf: 2 });
   await p.click("#welcome [data-wtype=character]"); await p.waitForTimeout(100);
   const tiles = await p.evaluate(() => ({ ids: [...document.querySelectorAll("#welcome [data-whow]")].map(b => b.dataset.whow), labels: [...document.querySelectorAll("#welcome [data-whow] b")].map(b => b.textContent), four: !!document.querySelector("#welcome .wpicks.four"), auto: /Automatique/.test(document.querySelector("#welcome").innerText) }));
-  check(tiles.ids.join() === "manual,assisted,random,source" && tiles.labels.join() === "Manuel,Assisté,Aléatoire,D'après une source" && tiles.four && !tiles.auto, "step 2: four tiles Manuel · Assisté · Aléatoire · D'après une source, « Automatique » gone (" + tiles.labels.join(" · ") + ")");
+  check(tiles.ids.join() === "manual,guided,random,source" && tiles.labels.join() === "Manuel,Guidé,Aléatoire,D'après une source" && tiles.four && !tiles.auto, "step 2: four tiles Manuel · Guidé · Aléatoire · D'après une source, « Automatique » gone (" + tiles.labels.join(" · ") + ")");
   await p.click("#welcome [data-whow=source]");
   check(await p.evaluate(() => document.querySelector("#welcome [data-wstart]").disabled && !!document.querySelector("#welcome [data-aiopen]")), "« D'après une source » without an AI setting: « Continuer » disabled, the line to ⚙ Paramétrage");
   await p.click("#welcome [data-whow=random]");
