@@ -463,6 +463,22 @@
       d.appearance && d.appearance.description, d.appearance && d.appearance.build, d.appearance && d.appearance.hair, d.card && d.card.description, d.preset && d.preset.scene, d.preset && d.preset.environment];
     return parts.filter(Boolean).join(" ").toLowerCase();
   }
+  /* an age band of a voice profile (« 20s », « 40s », « elderly », « 70 ») → a representative age; null for « ageless » or unknown */
+  function bandAge(b) { const s = String(b == null ? "" : b).toLowerCase(); if (/elder|old|âg|senior/.test(s)) return 72; const m = s.match(/(\d{1,3})(s?)/); if (!m) return null; const n = +m[1]; return m[2] === "s" && n % 10 === 0 ? n + 5 : n; }
+  const VOICE_W = { fr: { of: "Voix de {n} — décrite ({g}, {a})", kit: "voix du kit, décrite seulement", g: { feminine: "féminine", masculine: "masculine", androgynous: "androgyne", neutral: "neutre", nonhuman: "non humaine" }, a: { 20: "vingtaine", 30: "trentaine", 40: "quarantaine", 50: "cinquantaine", 60: "soixantaine", 72: "âgée", x: "sans âge" } },
+    en: { of: "Voice of {n} — described ({g}, {a})", kit: "kit voice, description only", g: { feminine: "feminine", masculine: "masculine", androgynous: "androgynous", neutral: "neutral", nonhuman: "non-human" }, a: { 20: "20s", 30: "30s", 40: "40s", 50: "50s", 60: "60s", 72: "elderly", x: "ageless" } },
+    de: { of: "Stimme von {n} — beschrieben ({g}, {a})", kit: "Kit-Stimme, nur beschrieben", g: { feminine: "weiblich", masculine: "männlich", androgynous: "androgyn", neutral: "neutral", nonhuman: "nicht menschlich" }, a: { 20: "Zwanziger", 30: "Dreißiger", 40: "Vierziger", 50: "Fünfziger", 60: "Sechziger", 72: "älter", x: "alterslos" } },
+    es: { of: "Voz de {n} — descrita ({g}, {a})", kit: "voz del kit, solo descrita", g: { feminine: "femenina", masculine: "masculina", androgynous: "andrógina", neutral: "neutra", nonhuman: "no humana" }, a: { 20: "veintena", 30: "treintena", 40: "cuarentena", 50: "cincuentena", 60: "sesentena", 72: "mayor", x: "sin edad" } },
+    zh: { of: "{n}的声音 — 仅描述（{g}，{a}）", kit: "素材包声音，仅描述", g: { feminine: "女性化", masculine: "男性化", androgynous: "中性", neutral: "中性", nonhuman: "非人类" }, a: { 20: "二十多岁", 30: "三十多岁", 40: "四十多岁", 50: "五十多岁", 60: "六十多岁", 72: "年长", x: "无年龄" } },
+    ja: { of: "{n}の声 — 説明のみ（{g}、{a}）", kit: "キットの声、説明のみ", g: { feminine: "女性的", masculine: "男性的", androgynous: "中性的", neutral: "ニュートラル", nonhuman: "人間以外" }, a: { 20: "20代", 30: "30代", 40: "40代", 50: "50代", 60: "60代", 72: "年配", x: "年齢なし" } } };
+  /* lot 7 (P3): the label of a generated voice comes from the generated profile and the character, never from a kit entry */
+  function voiceLabel(name, canonical, lang, kitLabel, generated) {
+    const W = VOICE_W[lang] || VOICE_W[String(lang || "").slice(0, 2)] || VOICE_W.en; const c = canonical || {};
+    if (!generated && kitLabel) return kitLabel + " — " + W.kit;
+    const ba = bandAge(c.age_perceived); const band = ba === null ? (/ageless/.test(String(c.age_perceived || "")) ? W.a.x : "") : W.a[ba >= 70 ? 72 : Math.max(20, Math.min(60, Math.floor(ba / 10) * 10))];
+    const g = W.g[c.gender_presentation] || ""; const inner = [g, band].filter(Boolean).join(lang === "zh" ? "，" : lang === "ja" ? "、" : ", ");
+    return W.of.replace("{n}", name || "?").replace(/ ?[(（]\{g\}[,，、] ?\{a\}[)）]/, inner ? (lang === "zh" || lang === "ja" ? "（" + inner + "）" : " (" + inner + ")") : "");
+  }
   function kitPick(draft, KIT0, audience) {
     const KIT = kitCompact(KIT0);
     const d = draft, I = d.identity || {}, A = d.appearance || {}, cls = (I.morphology || {}).class || "human";
@@ -504,7 +520,9 @@
         if (gp && c.gender_presentation === gp) sc += 30;
         if (!HUMAN_FORM.has(cls) && c.gender_presentation === "nonhuman") { sc += 20; if ((v.kit.tags || []).includes(cls)) sc += 15; if (cls === "other" && (v.kit.tags || []).includes("agent")) sc += 15; }
         if (HUMAN_FORM.has(cls) && c.gender_presentation === "nonhuman") sc -= 40;
-        if (age !== null && HUMAN_FORM.has(cls)) { const elder = c.age_perceived === "elderly"; if (age >= 60 ? elder : !elder) sc += 15; }
+        /* lot 7 (P3): the nearest age band, not only « elderly or not » (a 41-year-old got the 70-year-old voice through a shared timbre word) */
+        const want = age !== null ? age : bandAge(V.age_perceived);
+        if (want !== null && HUMAN_FORM.has(cls)) { const ba = bandAge(c.age_perceived); if (ba !== null) sc += 30 - Math.min(40, Math.abs(ba - want)); }
         if (V.pitch && c.pitch && c.pitch.range === V.pitch) sc += 8;
         for (const t of V.timbre || []) if ((c.timbre || []).includes(String(t).toLowerCase())) sc += 10;
         if (sc > bs) { bs = sc; bv = v; }
@@ -634,7 +652,7 @@
       if (V.description) prof.prompt_renderings = { generic: V.description };
       if (kv) prof.kit = Object.assign({}, kv.kit, { id: kv.id });
       files.set("elements/voice/v1/profile.json", json(prof));
-      const lbl = (kv && kv.label ? (kv.label[lang] || kv.label.en) : "Voice") + " — description only";
+      const lbl = voiceLabel(I.name, canonical, lang, kv && kv.label ? (kv.label[lang] || kv.label.en) : "", !!d.voice);
       elements.voice = { variants: { v1: { kind: "described", label: lbl, language: d.preset.language || lang, profile: "elements/voice/v1/profile.json" } } };
       slots.voice = ["v1"];
     }
@@ -1064,7 +1082,7 @@ IDS AND LINKS (lot 7: links to undefined ids are removed by the tool): every id 
     return null;
   }
 
-  return { levelAfterClean, version: VERSION, ADULT, MORPH, PSY_KINDS, STYLES, CONTENT, PERMS, STEPS, CAP, HUMAN_FORM: [...HUMAN_FORM], validate, normalize, toCof, kitPick, kitCompact, prompt, merge, part,
+  return { levelAfterClean, voiceLabel, bandAge, version: VERSION, ADULT, MORPH, PSY_KINDS, STYLES, CONTENT, PERMS, STEPS, CAP, HUMAN_FORM: [...HUMAN_FORM], validate, normalize, toCof, kitPick, kitCompact, prompt, merge, part,
     isMinor, ruleAge, boolish, sexualHits, textsOf, msg, slug, _sha256: sha256,
     LEVELS, LEVEL_NAME, levelName, ROLES, sheetFields, clampToAge, fitLevel, addPeriodMoments, salvageArray, ARCH, ARCH_NAME, ARCH_PROFILE, archName, randomDraw, randomDraft, randomCardFields, newSeed, seedOf, mockRespond };
 });

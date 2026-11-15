@@ -1463,6 +1463,8 @@ W2 = {
 "À corriger": ("To fix","Zu korrigieren","A corregir","需修正","直すもの"),
 "À relire": ("To review","Zum Durchsehen","A revisar","需查看","確認するもの"),
 "Pour information": ("For information","Zur Information","Para información","仅供参考","参考情報"),
+"Preset {p} : la voix « {v} » paraît avoir environ {n} ans, le personnage en a {a} — plus de 15 ans d'écart : choisissez une autre voix ou corrigez sa description.": ("Preset {p}: the voice “{v}” sounds about {n}, the character is {a} — more than 15 years apart: choose another voice or correct its description.","Preset {p}: Die Stimme „{v}“ klingt nach etwa {n} Jahren, die Figur ist {a} — mehr als 15 Jahre Unterschied: Wählen Sie eine andere Stimme oder korrigieren Sie ihre Beschreibung.","Preset {p}: la voz «{v}» aparenta unos {n} años, el personaje tiene {a} — más de 15 años de diferencia: elija otra voz o corrija su descripción.","预设 {p}：声音“{v}”听起来约 {n} 岁，而角色为 {a} 岁——相差超过 15 岁：请选择其他声音或修改其描述。","プリセット {p}：声「{v}」は約 {n} 歳に聞こえますが、キャラクターは {a} 歳です — 15 歳以上の差：別の声を選ぶか、説明を直してください。"),
+"Voix : profil du kit « {k} » pris comme base (présentation et tranche d'âge les plus proches), complété par la description de l'IA.": ("Voice: the kit profile “{k}” used as a base (the closest presentation and age band), completed by the AI's description.","Stimme: das Kit-Profil „{k}“ als Grundlage (nächste Darstellung und Altersgruppe), ergänzt durch die Beschreibung der KI.","Voz: el perfil del kit «{k}» como base (la presentación y la franja de edad más cercanas), completado con la descripción de la IA.","声音：以素材包档案“{k}”为基础（最接近的表现与年龄段），并以 AI 的描述补充。","声：キットのプロフィール「{k}」をベースに（最も近い表現と年齢帯）、AI の説明で補いました。"),
 }
 
 

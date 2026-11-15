@@ -81,6 +81,15 @@ const DESC = "Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue, qui 
     const r2 = await p.evaluate(() => COFDRAFT.levelAfterClean({ psyche: new Array(26).fill(0).map((_, i) => ({ id: "v" + i })) }, { psyche: new Array(24).fill(0) }, "rich", { lang: "fr" }).map(x => x.msg));
     check(r2.length === 1 && /24 traits de psyché après le nettoyage \(2 retirés.*\(25 à 30\)/.test(r2[0]), "Riche: 26 written, 24 left → the note (the owner's « 24 for 25–30 »)");
     await p.ctx.close(); }
+  /* P3: the voice label follows the generated profile and the character (Margaux, 41), the kit base chosen by the nearest age band */
+  { const p = await open();
+    await extra(p, (st, o) => st === "looks" ? Object.assign(COFDRAFT.mockRespond(o), { voice: { description: "Une voix chaude et posée.", gender_presentation: "feminine", age_perceived: "40s", pitch: "medium", rate: "medium", timbre: ["warm"], register: "posée" } }) : st === "identity" ? (() => { const r = COFDRAFT.mockRespond(o); r.identity.age = { value: 41, basis: "canonical" }; r.identity.gender = "female"; delete r.identity.apparent_age; return r; })() : undefined);
+    await start(p, "sketch"); await idle(p); await answerDialogs(p); await idle(p); await p.click("#welcome [data-afinish]"); await p.waitForTimeout(500);
+    const v = await p.evaluate(() => { const x = Object.values(S.elements.voice.variants)[0]; return { label: x.label, kit: x._prof && x._prof.kit && x._prof.kit.id, notes: (S._draftReview.notes || []).map(n => n.msg).join(" | "), warn: runChecks().filter(i => /la voix .* paraît avoir/.test(i.msg)).length }; });
+    check(/^Voix de .+ — décrite \(féminine, quarantaine\)$/.test(v.label) && v.kit !== "warm-elder-feminine" && /profil du kit « .+ » pris comme base/.test(v.notes) && v.warn === 0, "P3: a generated voice is labelled from its profile and the character (« " + v.label + " »), its kit base by the nearest age band (" + v.kit + "), said in the notes; no warning");
+    const w = await p.evaluate(() => { const x = Object.values(S.elements.voice.variants)[0]; x.label = "Aînée chaleureuse, féminine (70 ans) — description only"; x.age_perceived = "elderly"; return runChecks().filter(i => /la voix .* paraît avoir environ 72 ans, le personnage en a 41/.test(i.msg)).map(i => i.sev); });
+    check(w.length >= 1 && w.every(x => x === "major"), "P3: a voice whose band is 15+ years away from the character's age → a warning (« À relire »)");
+    await p.ctx.close(); }
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
   console.log(ok ? "checks_group: ALL OK" : "checks_group: FAILURES"); process.exit(ok ? 0 : 1);
