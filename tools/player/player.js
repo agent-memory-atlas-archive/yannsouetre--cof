@@ -22,7 +22,7 @@ const I18N = { en: {
   // </ux-13nov>
   demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", revUp: "the view grows stronger: strength {from} → {to} (+{d} out of 100)", revDown: "the view weakens: strength {from} → {to} (−{d} out of 100)", revSame: "same strength ({from} out of 100), new wording", agelessAdult: "adult (age not stated)", ageYears: "{n}", fictional: "fictional", minorTag: "minor", kitTag: "stand-in image", kitTitle: "Stand-in image from the COF kit (CC0): this character has no picture of its own.", 
   tagline: "Talk with a character file", character: "Character", presetLbl: "Preset", open: "Open a .cof", settings: "⚙ Settings", saveLived: "Save what was lived",
-  dark: "🌙 Dark", light: "☀️ Light", send: "Send", stop: "Stop", illustrate: "Illustrate", exportMd: "Export (.md)", restart: "Start over", fold: "Fold", unfold: "Unfold",
+  dark: "🌙 Dark", light: "☀️ Light", send: "Send", stop: "Stop", illustrate: "Illustrate", illuDone: "Scene illustrated ✓", mmHasImages: "🖼 has pictures — show them",  illuAgain: "Illustrate again",  exportMd: "Export (.md)", restart: "Start over", fold: "Fold", unfold: "Unfold",
   footer: "COF Player — part of the Character Open File project. Your conversation stays in this browser tab; messages go only to the provider you choose.",
   builderLink: "Builder", explorerLink: "Explorer",
   landTitle: "Drop a .cof file here", landText: "The player lets a character from a COF file talk with you, through your own AI provider and key. At each turn it chooses what the character has in mind — memories and psyche — and at the end it can write what the character lived into a new .cof. Nothing goes through a COF server.",
@@ -37,9 +37,9 @@ const I18N = { en: {
   illuRefused: "Not illustrated: this preset is a minor and the scene reads as intimate.", illuCaption: "Illustration · {model} · not added to the file",
   r_portrait: "portrait", r_front: "front view", r_expression: "expression",
   thinking: "{name} is writing…", restored: "Conversation restored from this session.",
-  settingsTitle: "Settings", settingsSub: "None of this is written into the .cof file.", provider: "Text provider", key: "API key", show: "Show", hide: "Hide",
-  getKey: "Get a key", keyNone: "No key needed.", remember: "Remember on this device", keyLock: "The key stays in your browser, never in the file. Unticked, it is forgotten when the page closes.",
-  model: "Model", imageModel: "Image model", baseUrl: "Base URL (OpenAI-compatible)", modelsNote: "Model ids are defaults: check them with your provider.",
+  settingsTitle: "Settings", settingsSub: "None of this is written into the .cof file.", provider: "AI provider", key: "API key", show: "Show", hide: "Hide",
+  getKey: "Get a key", keyNone: "No key needed.", chooseProv: "— choose a provider —", imgUntested: "image model: not tested", imgTestedOk: "image model: already worked in this browser ✓",  advancedLbl: "Advanced", demoNoTest: "Demo: nothing to test (offline, no key).",   remember: "Remember on this device", keyLock: "The key stays in your browser, never in the file. Unticked, it is forgotten when the page closes.",
+  model: "Model", imageModel: "Model for images (illustrations, optional)", baseUrl: "Base URL (OpenAI-compatible)", modelsNote: "Model ids are defaults: check them with your provider.",
   temp: "Conversation temperature", selTemp: "Variety of what comes to mind", selTempLo: "0 · always the best scored", selTempHi: "15 · varied draw", budget: "Memories and nodes per turn",
   contentTitle: "Content — the file's safe defaults", togPersonal: "Personal memories — I am the person they are about", togSecrets: "Secrets as context (never quoted)",
   togDangerous: "“Dangerous” psyche nodes (this player has no tools)", togExplicit: "Explicit memories (adult preset whose rights allow it)", explicitNA: "— only for adult presets whose author allows it", close: "Close",
@@ -119,7 +119,7 @@ const I18N = { en: {
   // </ux-13nov>
   demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", revUp: "le point de vue se renforce : force {from} → {to} (+{d} sur 100)", revDown: "le point de vue s'affaiblit : force {from} → {to} (−{d} sur 100)", revSame: "même force ({from} sur 100), nouvelle formulation", agelessAdult: "adulte (âge non précisé)", ageYears: "{n} ans", fictional: "personnage fictif", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
   tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Paramétrage", saveLived: "Enregistrer le vécu",
-  dark: "🌙 Sombre", light: "☀️ Clair", send: "Envoyer", stop: "Arrêter", illustrate: "Illustrer", exportMd: "Exporter (.md)", restart: "Recommencer", fold: "Replier", unfold: "Déplier",
+  dark: "🌙 Sombre", light: "☀️ Clair", send: "Envoyer", stop: "Arrêter", illustrate: "Illustrer", illuDone: "Scène illustrée ✓", mmHasImages: "🖼 a des images — les montrer",  illuAgain: "Illustrer à nouveau",  exportMd: "Exporter (.md)", restart: "Recommencer", fold: "Replier", unfold: "Déplier",
   footer: "COF Player — un outil du projet Character Open File. La conversation reste dans cet onglet ; les messages ne partent que chez le fournisseur que vous choisissez.",
   builderLink: "Builder", explorerLink: "Explorateur",
   landTitle: "Déposez un fichier .cof ici", landText: "Le player fait converser avec vous un personnage d'un fichier COF, avec votre propre fournisseur d'IA et votre clé. À chaque tour, il choisit ce que le personnage a en tête — souvenirs et psyché — et à la fin il peut écrire ce que le personnage a vécu dans un nouveau .cof. Rien ne passe par un serveur COF.",
@@ -134,9 +134,9 @@ const I18N = { en: {
   illuRefused: "Pas d'illustration : ce preset est mineur et la scène paraît intime.", illuCaption: "Illustration · {model} · non ajoutée au fichier",
   r_portrait: "portrait", r_front: "de face", r_expression: "expression",
   thinking: "{name} écrit…", restored: "Conversation reprise depuis cette session.",
-  settingsTitle: "Paramétrage", settingsSub: "Rien de tout cela n'est écrit dans le fichier .cof.", provider: "Fournisseur de texte", key: "Clé d'API", show: "Afficher", hide: "Masquer",
-  getKey: "Obtenir une clé", keyNone: "Pas de clé nécessaire.", remember: "La garder sur cet appareil", keyLock: "La clé reste dans votre navigateur, jamais dans le fichier. Décochée, elle est oubliée à la fermeture de la page.",
-  model: "Modèle", imageModel: "Modèle d'images", baseUrl: "URL de base (compatible OpenAI)", modelsNote: "Les noms de modèles sont des valeurs par défaut : vérifiez-les chez votre fournisseur.",
+  settingsTitle: "Paramétrage", settingsSub: "Rien de tout cela n'est écrit dans le fichier .cof.", provider: "Fournisseur d'IA", key: "Clé d'API", show: "Afficher", hide: "Masquer",
+  getKey: "Obtenir une clé", keyNone: "Pas de clé nécessaire.", chooseProv: "— choisir un fournisseur —", imgUntested: "modèle d'images : non testé", imgTestedOk: "modèle d'images : a déjà fonctionné dans ce navigateur ✓",  advancedLbl: "Avancé", demoNoTest: "Démonstration : rien à tester (hors ligne, sans clé).",   remember: "La garder sur cet appareil", keyLock: "La clé reste dans votre navigateur, jamais dans le fichier. Décochée, elle est oubliée à la fermeture de la page.",
+  model: "Modèle", imageModel: "Modèle pour les images (illustrations, facultatif)", baseUrl: "URL de base (compatible OpenAI)", modelsNote: "Les noms de modèles sont des valeurs par défaut : vérifiez-les chez votre fournisseur.",
   temp: "Température de la conversation", selTemp: "Variété de ce qui revient en tête", selTempLo: "0 · toujours les mieux notés", selTempHi: "15 · tirage varié", budget: "Souvenirs et nœuds par tour",
   contentTitle: "Contenu — les réglages prudents du fichier", togPersonal: "Souvenirs personnels — je suis la personne dont ils parlent", togSecrets: "Secrets comme contexte (jamais cités)",
   togDangerous: "Nœuds de psyché « dangereux » (ce player n'a aucun outil)", togExplicit: "Souvenirs explicites (preset adulte dont les droits le permettent)", explicitNA: "— réservé aux presets adultes dont l'auteur l'autorise", close: "Fermer",
@@ -216,7 +216,7 @@ const I18N = { en: {
   // </ux-13nov>
   demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", revUp: "die Sicht wird stärker: Stärke {from} → {to} (+{d} von 100)", revDown: "die Sicht wird schwächer: Stärke {from} → {to} (−{d} von 100)", revSame: "gleiche Stärke ({from} von 100), neue Formulierung", agelessAdult: "erwachsen (Alter nicht angegeben)", ageYears: "{n} Jahre", fictional: "fiktive Figur", minorTag: "minderjährig", kitTag: "Platzhalterbild", kitTitle: "Platzhalterbild aus dem COF-Kit (CC0): diese Figur hat kein eigenes Bild.", 
   tagline: "Mit einer Figurendatei sprechen", character: "Figur", presetLbl: "Preset", open: ".cof öffnen", settings: "⚙ Einstellungen", saveLived: "Erlebtes speichern",
-  dark: "🌙 Dunkel", light: "☀️ Hell", send: "Senden", stop: "Stopp", illustrate: "Illustrieren", exportMd: "Exportieren (.md)", restart: "Neu beginnen", fold: "Einklappen", unfold: "Ausklappen",
+  dark: "🌙 Dunkel", light: "☀️ Hell", send: "Senden", stop: "Stopp", illustrate: "Illustrieren", illuDone: "Szene illustriert ✓", mmHasImages: "🖼 hat Bilder — zeigen",  illuAgain: "Erneut illustrieren",  exportMd: "Exportieren (.md)", restart: "Neu beginnen", fold: "Einklappen", unfold: "Ausklappen",
   footer: "COF Player — Teil des Projekts Character Open File. Das Gespräch bleibt in diesem Tab; Nachrichten gehen nur an den Anbieter Ihrer Wahl.", builderLink: "Builder", explorerLink: "Explorer",
   landTitle: ".cof-Datei hier ablegen", landText: "Der Player lässt eine Figur aus einer COF-Datei mit Ihnen sprechen — über Ihren eigenen KI-Anbieter und Schlüssel. In jeder Runde wählt er, was die Figur im Kopf hat (Erinnerungen und Psyche), und am Ende kann er das Erlebte in eine neue .cof schreiben. Nichts läuft über einen COF-Server.",
   landDemo: "Kein Schlüssel? Der Anbieter „Demo“ funktioniert offline: mechanische Antworten, aber der ganze Ablauf (Auswahl, Illustration, Speichern) funktioniert.", example: "Beispiel: Clara Mercier",
@@ -229,9 +229,9 @@ const I18N = { en: {
   illuTitle: "Szene illustrieren", illuNoRef: "kein Referenzbild in diesem Preset", illuBusy: "Illustriere…", illuNoProv: "{provider} erzeugt keine Bilder: wählen Sie Gemini, OpenAI oder die Demo.",
   illuRefused: "Nicht illustriert: Dieses Preset ist minderjährig und die Szene wirkt intim.", illuCaption: "Illustration · {model} · nicht zur Datei hinzugefügt",
   r_portrait: "Porträt", r_front: "Frontal", r_expression: "Ausdruck", thinking: "{name} schreibt…", restored: "Gespräch aus dieser Sitzung wiederhergestellt.",
-  settingsTitle: "Einstellungen", settingsSub: "Nichts davon wird in die .cof-Datei geschrieben.", provider: "Textanbieter", key: "API-Schlüssel", show: "Zeigen", hide: "Verbergen",
-  getKey: "Schlüssel holen", keyNone: "Kein Schlüssel nötig.", remember: "Auf diesem Gerät merken", keyLock: "Der Schlüssel bleibt in Ihrem Browser, nie in der Datei. Ohne Häkchen wird er beim Schließen der Seite vergessen.",
-  model: "Modell", imageModel: "Bildmodell", baseUrl: "Basis-URL (OpenAI-kompatibel)", modelsNote: "Modellnamen sind Vorgaben: prüfen Sie sie bei Ihrem Anbieter.",
+  settingsTitle: "Einstellungen", settingsSub: "Nichts davon wird in die .cof-Datei geschrieben.", provider: "KI-Anbieter", key: "API-Schlüssel", show: "Zeigen", hide: "Verbergen",
+  getKey: "Schlüssel holen", keyNone: "Kein Schlüssel nötig.", chooseProv: "— einen Anbieter wählen —", imgUntested: "Bildmodell: nicht getestet", imgTestedOk: "Bildmodell: hat in diesem Browser schon funktioniert ✓",  advancedLbl: "Erweitert", demoNoTest: "Demo: nichts zu testen (offline, ohne Schlüssel).",   remember: "Auf diesem Gerät merken", keyLock: "Der Schlüssel bleibt in Ihrem Browser, nie in der Datei. Ohne Häkchen wird er beim Schließen der Seite vergessen.",
+  model: "Modell", imageModel: "Modell für Bilder (Illustrationen, optional)", baseUrl: "Basis-URL (OpenAI-kompatibel)", modelsNote: "Modellnamen sind Vorgaben: prüfen Sie sie bei Ihrem Anbieter.",
   temp: "Gesprächstemperatur", selTemp: "Vielfalt dessen, was in den Sinn kommt", selTempLo: "0 · immer die Bestbewerteten", selTempHi: "15 · abwechslungsreich", budget: "Erinnerungen und Knoten pro Runde",
   contentTitle: "Inhalt — die sicheren Vorgaben der Datei", togPersonal: "Persönliche Erinnerungen — ich bin die Person, um die es geht", togSecrets: "Geheimnisse als Kontext (nie zitiert)",
   togDangerous: "„Gefährliche“ Psyche-Knoten (dieser Player hat keine Werkzeuge)", togExplicit: "Explizite Erinnerungen (erwachsenes Preset, wenn die Rechte es erlauben)", explicitNA: "— nur für erwachsene Presets, deren Autor es erlaubt", close: "Schließen",
@@ -304,7 +304,7 @@ const I18N = { en: {
   // </ux-13nov>
   demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", revUp: "el punto de vista se refuerza: fuerza {from} → {to} (+{d} sobre 100)", revDown: "el punto de vista se debilita: fuerza {from} → {to} (−{d} sobre 100)", revSame: "misma fuerza ({from} sobre 100), nueva formulación", agelessAdult: "adulto (edad no indicada)", ageYears: "{n} años", fictional: "personaje ficticio", minorTag: "menor", kitTag: "imagen provisional", kitTitle: "Imagen provisional del kit COF (CC0): este personaje no tiene imagen propia.", 
   tagline: "Conversar con un archivo de personaje", character: "Personaje", presetLbl: "Preset", open: "Abrir un .cof", settings: "⚙ Ajustes", saveLived: "Guardar lo vivido",
-  dark: "🌙 Oscuro", light: "☀️ Claro", send: "Enviar", stop: "Detener", illustrate: "Ilustrar", exportMd: "Exportar (.md)", restart: "Empezar de nuevo", fold: "Plegar", unfold: "Desplegar",
+  dark: "🌙 Oscuro", light: "☀️ Claro", send: "Enviar", stop: "Detener", illustrate: "Ilustrar", illuDone: "Escena ilustrada ✓", mmHasImages: "🖼 tiene imágenes — mostrarlas",  illuAgain: "Ilustrar de nuevo",  exportMd: "Exportar (.md)", restart: "Empezar de nuevo", fold: "Plegar", unfold: "Desplegar",
   footer: "COF Player — parte del proyecto Character Open File. La conversación se queda en esta pestaña; los mensajes solo van al proveedor que elijas.", builderLink: "Builder", explorerLink: "Explorador",
   landTitle: "Suelta aquí un archivo .cof", landText: "El player hace conversar contigo a un personaje de un archivo COF, con tu propio proveedor de IA y tu clave. En cada turno elige lo que el personaje tiene en mente — recuerdos y psique — y al final puede escribir lo vivido en un nuevo .cof. Nada pasa por un servidor COF.",
   landDemo: "¿Sin clave? El proveedor «Demo» funciona sin conexión: respuestas mecánicas, pero todo el recorrido (selección, ilustración, guardado) funciona.", example: "Ejemplo: Clara Mercier",
@@ -317,9 +317,9 @@ const I18N = { en: {
   illuTitle: "Ilustrar la escena", illuNoRef: "ninguna imagen de referencia en este preset", illuBusy: "Ilustrando…", illuNoProv: "{provider} no genera imágenes: elige Gemini, OpenAI o la demo.",
   illuRefused: "Sin ilustración: este preset es menor y la escena parece íntima.", illuCaption: "Ilustración · {model} · no añadida al archivo",
   r_portrait: "retrato", r_front: "de frente", r_expression: "expresión", thinking: "{name} está escribiendo…", restored: "Conversación recuperada de esta sesión.",
-  settingsTitle: "Ajustes", settingsSub: "Nada de esto se escribe en el archivo .cof.", provider: "Proveedor de texto", key: "Clave de API", show: "Mostrar", hide: "Ocultar",
-  getKey: "Obtener una clave", keyNone: "No hace falta clave.", remember: "Recordar en este dispositivo", keyLock: "La clave se queda en tu navegador, nunca en el archivo. Sin marcar, se olvida al cerrar la página.",
-  model: "Modelo", imageModel: "Modelo de imágenes", baseUrl: "URL base (compatible con OpenAI)", modelsNote: "Los nombres de modelo son valores por defecto: compruébalos con tu proveedor.",
+  settingsTitle: "Ajustes", settingsSub: "Nada de esto se escribe en el archivo .cof.", provider: "Proveedor de IA", key: "Clave de API", show: "Mostrar", hide: "Ocultar",
+  getKey: "Obtener una clave", keyNone: "No hace falta clave.", chooseProv: "— elegir un proveedor —", imgUntested: "modelo de imágenes: sin probar", imgTestedOk: "modelo de imágenes: ya funcionó en este navegador ✓",  advancedLbl: "Avanzado", demoNoTest: "Demostración: nada que probar (sin conexión, sin clave).",   remember: "Recordar en este dispositivo", keyLock: "La clave se queda en tu navegador, nunca en el archivo. Sin marcar, se olvida al cerrar la página.",
+  model: "Modelo", imageModel: "Modelo para las imágenes (ilustraciones, opcional)", baseUrl: "URL base (compatible con OpenAI)", modelsNote: "Los nombres de modelo son valores por defecto: compruébalos con tu proveedor.",
   temp: "Temperatura de la conversación", selTemp: "Variedad de lo que le viene a la mente", selTempLo: "0 · siempre los mejor puntuados", selTempHi: "15 · sorteo variado", budget: "Recuerdos y nodos por turno",
   contentTitle: "Contenido — los valores prudentes del archivo", togPersonal: "Recuerdos personales — soy la persona de la que hablan", togSecrets: "Secretos como contexto (nunca citados)",
   togDangerous: "Nodos de psique «peligrosos» (este player no tiene herramientas)", togExplicit: "Recuerdos explícitos (preset adulto cuyos derechos lo permiten)", explicitNA: "— solo para presets adultos cuyo autor lo permite", close: "Cerrar",
@@ -392,7 +392,7 @@ const I18N = { en: {
   // </ux-13nov>
   demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", revUp: "这一看法增强：强度 {from} → {to}（+{d}，满分 100）", revDown: "这一看法减弱：强度 {from} → {to}（−{d}，满分 100）", revSame: "强度不变（{from}/100），措辞更新", agelessAdult: "成年（未注明年龄）", ageYears: "{n} 岁", fictional: "虚构角色", minorTag: "未成年", kitTag: "占位图", kitTitle: "来自 COF 素材包的占位图（CC0）：此角色没有自己的图片。", 
   tagline: "与角色文件对话", character: "角色", presetLbl: "预设", open: "打开 .cof", settings: "⚙ 设置", saveLived: "保存经历",
-  dark: "🌙 深色", light: "☀️ 浅色", send: "发送", stop: "停止", illustrate: "生成插图", exportMd: "导出 (.md)", restart: "重新开始", fold: "收起", unfold: "展开",
+  dark: "🌙 深色", light: "☀️ 浅色", send: "发送", stop: "停止", illustrate: "生成插图", illuDone: "场景已生成插图 ✓", mmHasImages: "🖼 有图片 — 显示",  illuAgain: "再次生成插图",  exportMd: "导出 (.md)", restart: "重新开始", fold: "收起", unfold: "展开",
   footer: "COF Player — Character Open File 项目的一部分。对话只保存在此标签页中；消息只发送给你选择的服务商。", builderLink: "Builder", explorerLink: "浏览器",
   landTitle: "将 .cof 文件拖放到这里", landText: "Player 让 COF 文件中的角色与你对话，使用你自己的 AI 服务商和密钥。每一轮它都会选择角色此刻想到的内容（记忆与心理），结束时还能把角色的经历写入新的 .cof。不经过任何 COF 服务器。",
   landDemo: "没有密钥？“演示”服务商可离线使用：回答是机械的，但完整流程（选择、插图、保存）都能运行。", example: "示例：Clara Mercier",
@@ -405,9 +405,9 @@ const I18N = { en: {
   illuTitle: "为场景生成插图", illuNoRef: "此预设没有参考图像", illuBusy: "正在生成…", illuNoProv: "{provider} 不能生成图像：请在设置中选择 Gemini、OpenAI 或演示。",
   illuRefused: "未生成：此预设为未成年人，且场景显得亲密。", illuCaption: "插图 · {model} · 未加入文件",
   r_portrait: "肖像", r_front: "正面", r_expression: "表情", thinking: "{name} 正在输入…", restored: "已从本次会话恢复对话。",
-  settingsTitle: "设置", settingsSub: "这些都不会写入 .cof 文件。", provider: "文本服务商", key: "API 密钥", show: "显示", hide: "隐藏",
-  getKey: "获取密钥", keyNone: "无需密钥。", remember: "在此设备上记住", keyLock: "密钥只留在你的浏览器中，绝不写入文件。不勾选时，关闭页面即遗忘。",
-  model: "模型", imageModel: "图像模型", baseUrl: "基础 URL（兼容 OpenAI）", modelsNote: "模型名称为默认值：请向服务商核实。",
+  settingsTitle: "设置", settingsSub: "这些都不会写入 .cof 文件。", provider: "AI 服务商", key: "API 密钥", show: "显示", hide: "隐藏",
+  getKey: "获取密钥", keyNone: "无需密钥。", chooseProv: "— 选择服务商 —", imgUntested: "图片模型：未测试", imgTestedOk: "图片模型：已在此浏览器中成功使用 ✓",  advancedLbl: "高级", demoNoTest: "演示：无需测试（离线，无需密钥）。",   remember: "在此设备上记住", keyLock: "密钥只留在你的浏览器中，绝不写入文件。不勾选时，关闭页面即遗忘。",
+  model: "模型", imageModel: "图像模型（插图，可选）", baseUrl: "基础 URL（兼容 OpenAI）", modelsNote: "模型名称为默认值：请向服务商核实。",
   temp: "对话温度", selTemp: "想到内容的多样性", selTempLo: "0 · 总是得分最高的", selTempHi: "15 · 多样抽取", budget: "每轮记忆与节点数",
   contentTitle: "内容 — 文件的安全默认值", togPersonal: "个人记忆 — 我就是记忆所涉及的人", togSecrets: "秘密作为背景（从不引用）",
   togDangerous: "“危险”心理节点（此 Player 没有工具）", togExplicit: "露骨记忆（成人预设且权利允许）", explicitNA: "——仅限作者允许的成人预设", close: "关闭",
@@ -480,7 +480,7 @@ const I18N = { en: {
   // </ux-13nov>
   demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", revUp: "見方が強まります：強さ {from} → {to}（+{d}／100）", revDown: "見方が弱まります：強さ {from} → {to}（−{d}／100）", revSame: "強さは同じ（{from}／100）、表現を更新", agelessAdult: "成人（年齢未記載）", ageYears: "{n} 歳", fictional: "架空のキャラクター", minorTag: "未成年", kitTag: "仮の画像", kitTitle: "COF キットの仮の画像（CC0）：このキャラクターには自分の画像がありません。", 
   tagline: "キャラクターファイルと話す", character: "キャラクター", presetLbl: "プリセット", open: ".cof を開く", settings: "⚙ 設定", saveLived: "体験を保存",
-  dark: "🌙 ダーク", light: "☀️ ライト", send: "送信", stop: "停止", illustrate: "挿絵を作る", exportMd: "書き出し (.md)", restart: "最初から", fold: "たたむ", unfold: "ひらく",
+  dark: "🌙 ダーク", light: "☀️ ライト", send: "送信", stop: "停止", illustrate: "挿絵を作る", illuDone: "場面の挿絵を作成しました ✓", mmHasImages: "🖼 画像あり — 表示する",  illuAgain: "もう一度挿絵を作る",  exportMd: "書き出し (.md)", restart: "最初から", fold: "たたむ", unfold: "ひらく",
   footer: "COF Player — Character Open File プロジェクトの一部。会話はこのタブの中にだけ残り、メッセージはあなたが選んだプロバイダーにだけ送られます。", builderLink: "Builder", explorerLink: "エクスプローラー",
   landTitle: ".cof ファイルをここにドロップ", landText: "Player は COF ファイルのキャラクターと、あなた自身の AI プロバイダーとキーで会話させます。各ターンでキャラクターが思い浮かべること（記憶と心理）を選び、最後にその体験を新しい .cof に書き込めます。COF のサーバーは一切通りません。",
   landDemo: "キーがない？「デモ」プロバイダーはオフラインで動きます。応答は機械的ですが、流れ全体（選択、挿絵、保存）は動作します。", example: "例：Clara Mercier",
@@ -493,9 +493,9 @@ const I18N = { en: {
   illuTitle: "場面の挿絵", illuNoRef: "このプリセットに参照画像がありません", illuBusy: "生成中…", illuNoProv: "{provider} は画像を作れません：設定で Gemini、OpenAI、デモを選んでください。",
   illuRefused: "生成しません：このプリセットは未成年で、場面が親密に見えます。", illuCaption: "挿絵 · {model} · ファイルには追加されません",
   r_portrait: "肖像", r_front: "正面", r_expression: "表情", thinking: "{name} が入力中…", restored: "このセッションから会話を復元しました。",
-  settingsTitle: "設定", settingsSub: "ここでの設定は .cof ファイルに書き込まれません。", provider: "テキストプロバイダー", key: "API キー", show: "表示", hide: "隠す",
-  getKey: "キーを取得", keyNone: "キーは不要です。", remember: "この端末に保存", keyLock: "キーはブラウザ内にだけ残り、ファイルには入りません。チェックしない場合、ページを閉じると忘れます。",
-  model: "モデル", imageModel: "画像モデル", baseUrl: "ベース URL（OpenAI 互換）", modelsNote: "モデル名は既定値です。プロバイダーで確認してください。",
+  settingsTitle: "設定", settingsSub: "ここでの設定は .cof ファイルに書き込まれません。", provider: "AI プロバイダー", key: "API キー", show: "表示", hide: "隠す",
+  getKey: "キーを取得", keyNone: "キーは不要です。", chooseProv: "— プロバイダーを選択 —", imgUntested: "画像モデル：未テスト", imgTestedOk: "画像モデル：このブラウザで動作済み ✓",  advancedLbl: "詳細", demoNoTest: "デモ：テストするものはありません（オフライン、キー不要）。",   remember: "この端末に保存", keyLock: "キーはブラウザ内にだけ残り、ファイルには入りません。チェックしない場合、ページを閉じると忘れます。",
+  model: "モデル", imageModel: "画像用モデル（イラスト、任意）", baseUrl: "ベース URL（OpenAI 互換）", modelsNote: "モデル名は既定値です。プロバイダーで確認してください。",
   temp: "会話の温度", selTemp: "思い浮かぶことの多様さ", selTempLo: "0 · 常に最高得点", selTempHi: "15 · 多様な抽選", budget: "ターンごとの記憶とノード",
   contentTitle: "内容 — ファイルの安全な既定値", togPersonal: "個人的な記憶 — 私がその当事者です", togSecrets: "秘密を文脈として（引用しない）",
   togDangerous: "「危険」な心理ノード（この Player にはツールがありません）", togExplicit: "露骨な記憶（権利が許す成人プリセット）", explicitNA: "——作者が許可した成人プリセットのみ", close: "閉じる",
@@ -1583,7 +1583,7 @@ function chipsFor(s) {
 }
 function itemHtml(s) {
   const pct = Math.max(2, Math.min(100, s.score));
-  return `<div class="it" data-id="${esc(s.category + "/" + s.id)}"><div class="l1"><span>${esc(labelOne(s.category, s.id, s.label))}</span><span class="sc">${(s.score / 100).toFixed(2)}</span></div><div class="sbar${s.category === "memories" ? " mm" : ""}"><i style="width:${pct}%"></i></div><div class="why">${chipsFor(s)}</div></div>`;
+  return `<div class="it" data-id="${esc(s.category + "/" + s.id)}"><div class="l1"><span>${esc(labelOne(s.category, s.id, s.label))}</span><span class="sc">${(s.score / 100).toFixed(2)}</span></div><div class="sbar${s.category === "memories" ? " mm" : ""}"><i style="width:${pct}%"></i></div><div class="why">${chipsFor(s)}</div>${s.category === "memories" && P.ps.memMedia === "off" && memMediaItems(s.id).length ? `<button type="button" class="linkbtn mmhas" data-mmopen>${esc(t("mmHasImages"))}</button>` : ""}</div>`;   /* P8.2: a memory with media, the setting off — a way to the setting, never a change of it */
 }
 /* UX-28: what a setting keeps out says so, with the way to change it (never for a hard rule) */
 function whyLeft(left) {
@@ -1619,9 +1619,14 @@ function renderPanel() {
     <details open id="pMem"><summary>${esc(t("memories"))} <span class="badge">${mem.length}</span></summary>${mem.map(itemHtml).join("") || `<p class="hint">${esc(t("none"))}</p>`}
       <div class="left">${esc(t("leftOut"))} ${esc(leftTxt || t("none"))}</div>${whyLeft(left)}${mediaPanelHtml(P.lastMedia)}</details>`;
   box.querySelectorAll("[data-open-settings]").forEach(b => b.onclick = () => $("#btnSettings").click()); bindTabs();
+  box.querySelectorAll("[data-mmopen]").forEach(b => b.onclick = () => { $("#btnSettings").click(); setTimeout(() => { const m = $("#setMemMedia"); if (m) { m.scrollIntoView({ block: "center" }); m.focus(); } }, 50); });
   renderIllu(secretN);
 }
+/* lot 7 (owner's real session): once the current reply is illustrated, the card says so and offers « Illustrer à nouveau »; a new reply
+   brings its new scene text and the plain button back */
+const illuKey = () => P.msgs.filter(x => x.role === "assistant").length;
 async function renderIllu(secretN) {
+  if (secretN === undefined) secretN = P._secretN; else P._secretN = secretN;
   const w = $("#illuWrap");
   if (!P.cof || P.gate.block) { w.innerHTML = ""; return; }
   const off = illuOff();
@@ -1629,8 +1634,8 @@ async function renderIllu(secretN) {
   const sec = secretN ? `<div class="sec" id="secBox"><span aria-hidden="true" style="font-size:18px">🔒</span><span><b>${esc(t("secrets", { n: secretN }))}</b> <span class="hint">${esc(P.flags.keepSecrets ? t("secretsOn") : t("secretsOff"))}</span></span></div>` : "";
   if (off) { w.innerHTML = `${sec}<div class="illu" id="illuOff"><b style="font-size:13.5px">${esc(t("illuTitle"))}</b><p class="scene">${esc(off)}</p></div>`; return; }
   w.innerHTML = `${sec}<div class="illu"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div class="refs" id="refs"></div>
-    <div style="min-width:0;flex:1 1 160px"><b style="font-size:13.5px">${esc(t("illuTitle"))}</b><p class="scene" id="sceneTxt">${esc(sceneLine())}</p>
-    <button class="btn small primary" type="button" id="btnIllu2">${esc(t("illustrate"))}</button></div></div></div>`;
+    <div style="min-width:0;flex:1 1 160px"><b style="font-size:13.5px">${esc(t("illuTitle"))}</b><p class="scene" id="sceneTxt">${esc(sceneLine())}</p>${P.illuDoneFor === illuKey() ? `<p class="hint illudone" id="illuDone">${esc(t("illuDone"))}</p>` : ""}
+    <button class="btn small ${P.illuDoneFor === illuKey() ? "" : "primary"}" type="button" id="btnIllu2">${esc(t(P.illuDoneFor === illuKey() ? "illuAgain" : "illustrate"))}</button></div></div></div>`;
   $("#btnIllu2").onclick = illustrate; $("#btnIllu2").disabled = locked();
   const rb = $("#refs");
   if (!refs.length) { rb.innerHTML = `<span class="hint">${esc(t("illuNoRef"))}</span>`; return; }
@@ -1940,8 +1945,9 @@ async function illustrate() {
     const img = await COFAI.image({ prompt, references, size: "1024x1024", signal: P.abort.signal });
     if (ep !== P.epoch) return;
     P.msgs.push({ role: "image", src: `data:${img.mime};base64,${img.base64}`, alt: moment, caption: t("illuCaption", { model: img.model || "" }) });
+    P.illuDoneFor = illuKey();
   } catch (e) { if (ep !== P.epoch) return; P.msgs.push(errMsg(e)); }
-  finally { if (ep === P.epoch) { P.busy = false; P.busyText = null; P.abort = null; renderMsgs(); updateButtons(); saveSession();
+  finally { if (ep === P.epoch) { P.busy = false; P.busyText = null; P.abort = null; renderMsgs(); updateButtons(); saveSession(); renderIllu();
     const last = [...document.querySelectorAll("#msgs .m")].pop(); if (last && last.scrollIntoView) last.scrollIntoView({ block: "center", behavior: "smooth" }); } }   /* UX-19: the result is in view, on a phone too */
 }
 
@@ -2363,7 +2369,9 @@ function trapTab(e) {
 }
 function paintSettings() {
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider);
-  $("#provChips").innerHTML = COFAI.providers.map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${x.id === s.provider}">${esc(provName(x))}</button>`).join("");
+  /* P6.3 (tester): nothing stored yet → no chip pressed and « — choisir un fournisseur — », as the builder (the screen and the rule agree) */
+  const chosen = P.inherited || s.provider !== "mock" || demoChosen();   /* the demo counts once chosen (its own button, or its chip) */
+  $("#provChips").innerHTML = (chosen ? "" : `<span class="hint" data-nochoice>${esc(t("chooseProv"))}</span> `) + COFAI.providers.map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${chosen && x.id === s.provider}">${esc(provName(x))}</button>`).join("");
   paintProvHint($("#provHint"), s);
   $("#keyBox").style.display = p.needsKey || p.optionalKey ? "" : "none";   // R10: `custom` may need no key
   $("#lockBox").style.display = p.needsKey || p.optionalKey ? "" : "none";
@@ -2382,7 +2390,8 @@ function paintSettings() {
   $("#setTemp").value = s.temperature; $("#tempV").textContent = String(s.temperature);
   $("#setSelTemp").value = P.ps.selTemp; $("#selTempV").textContent = String(P.ps.selTemp);
   $("#setBudget").value = P.ps.budget; $("#setTimeout").value = P.ps.timeout; $("#setMemMedia").value = P.ps.memMedia;
-  $("#setTestRow").hidden = s.provider === "mock"; paintTestState($("#setTestState"));
+  $("#setTestRow").hidden = false; $("#btnSetTest").hidden = s.provider === "mock";   /* P6.6: with the demo, the result area says there is nothing to test */
+  if (s.provider === "mock") { const r = $("#setTestState"); r.dataset.ok = ""; r.textContent = t("demoNoTest"); } else paintTestState($("#setTestState"));
   $("#togPersonal").checked = P.flags.personal; $("#togSecrets").checked = P.flags.keepSecrets; $("#togDangerous").checked = P.flags.dangerous; $("#togExplicit").checked = P.flags.explicit;
   refreshExplicitToggle();  paintMode();
 }
@@ -2420,7 +2429,7 @@ function saveAi(patch) {
   renderInputHint();
 }
 function bindSettings() {
-  $("#provChips").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; const s = COFAI.settings.load(); if (b.dataset.p !== s.provider) { saveAi({ provider: b.dataset.p, model: "", imageModel: "" }); paintSettings(); } };
+  $("#provChips").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; const s = COFAI.settings.load(); if (b.dataset.p !== s.provider) { saveAi({ provider: b.dataset.p, model: "", imageModel: "" }); paintSettings(); } else if (document.querySelector("#provChips [data-nochoice]")) { try { sessionStorage.setItem("cof-player-demo", "1"); } catch (e) { } saveAi({ provider: b.dataset.p }); paintSettings(); } };   /* P6.3: choosing the demo itself is a choice */
   $("#setKey").oninput = e => { saveAi({ key: e.target.value.trim() }); paintTestState($("#setTestState")); };   // lot 5: any change → « non testé » at once
   $("#btnShowKey").onclick = () => { const k = $("#setKey"); k.type = k.type === "password" ? "text" : "password"; $("#btnShowKey").textContent = k.type === "password" ? t("show") : t("hide"); };
   $("#setRemember").onchange = e => saveAi({ remember: e.target.checked });
@@ -2487,9 +2496,15 @@ function useModel(e, pre) {
   if (pre === "su") $("#btnSuTest").click(); else $("#btnSetTest").click();
 }
 /* lot 5: the image model is not the text model — a warning (not a refusal) when they are equal, its own « default » link */
+/* P6.7 (tester): « modèle d'images : non testé » until an image call worked with it in this browser (shared with the builder: same key,
+   per provider and model, never the key); a page-level wrapper of COFAI.image */
+const IMG_OK_KEY = "cof-img-tested";
+const imgTestedOf = () => { try { return JSON.parse(localStorage.getItem(IMG_OK_KEY) || "{}") || {}; } catch (e) { return {}; } };
+if (typeof COFAI === "object" && COFAI.image && !COFAI._imgWrapped) { const img0 = COFAI.image; COFAI.image = async function () { const r = await img0.apply(this, arguments); try { const st = COFAI.settings.load(), p = COFAI.provider(st.provider); if (p && p.id !== "mock") { const m = imgTestedOf(); m[p.id] = st.imageModel || p.defaultImageModel; localStorage.setItem(IMG_OK_KEY, JSON.stringify(m)); } } catch (e) { } return r; }; COFAI._imgWrapped = true; }
 function paintImgHelp(p) {
   p = p || COFAI.provider(COFAI.settings.load().provider) || {};
   const im = String($("#setImgModel").value || "").trim(), tm = String($("#setModel").value || "").trim();
+  { const el = $("#setImgTested"); if (el) { const show = p.supportsImages && p.id !== "mock"; el.hidden = !show; el.textContent = show ? t(imgTestedOf()[p.id] === (im || p.defaultImageModel) ? "imgTestedOk" : "imgUntested") : ""; } }
   $("#setImgSame").hidden = !(p.supportsImages && im && im === tm);
   $("#setImgReset").hidden = !(p.supportsImages && p.defaultImageModel && p.id !== "mock"); $("#setImgReset").textContent = t("imgReset", { id: p.defaultImageModel || "" });
 }
@@ -3347,6 +3362,6 @@ async function benchZip() {   // stored entries only: the files are already comp
   download(new Blob([...parts, ...central, new Uint8Array(eocd.buffer)], { type: "application/zip" }), "cof-player-bench-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".zip");
 }
 window.__bench = { get busy() { return BENCH.busy; }, get done() { return BENCH.done; }, get turns() { return BENCH.turns; }, get steps() { return BENCH.steps; }, get files() { return BENCH.files; }, report: () => benchReport() };
-window.__player = { P, participantKind, kindNotice, CONTEXT_BLOCKS, openCof, writeLived, transcriptMd, chatJsonl, parseTranscript, parseJsonl, resumeFrom, convExisting, savedConversations, prepareConv, selectionFor, buildSystem, gateFor, labelOne, intimateHint, mdEsc, boundary: () => BOUNDARY,
+window.__player = { itemHtml, memMediaItems, renderPanel, P, participantKind, kindNotice, CONTEXT_BLOCKS, openCof, writeLived, transcriptMd, chatJsonl, parseTranscript, parseJsonl, resumeFrom, convExisting, savedConversations, prepareConv, selectionFor, buildSystem, gateFor, labelOne, intimateHint, mdEsc, boundary: () => BOUNDARY,
   memMediaBlock, memMediaItems, turnMedia, evokedMedia, applyMode, currentMode, startGroup, I18N };   // tests
 if (BENCH_ON) benchMount();   // L8: player/?bench

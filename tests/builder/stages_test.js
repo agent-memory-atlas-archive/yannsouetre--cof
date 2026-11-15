@@ -85,9 +85,15 @@ const DESC = "Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue, qui 
     await extra(p, (st) => st === "card" ? new COFAI.errors.CofAIError("server", "provider error: card") : undefined);
     await start(p, "sketch"); await idle(p);
     await p.click("#welcome [data-afinish]"); await p.waitForTimeout(400); await answerDialogs(p);
-    await p.waitForFunction(() => !welcomeIsOn(), null, { timeout: 30000 }).catch(() => { });
-    const r = await p.evaluate(() => ({ w: welcomeIsOn(), notes: (S._draftReview && S._draftReview.notes || []).map(n => n.msg).join(" | "), name: (S.identities[S.defaultIdentity] || {}).name }));
-    check(!r.w && r.name && /Fiche \(personnalité\) » passée après une erreur/.test(r.notes) && /Psyché » non lancée/.test(r.notes) && /Souvenirs » non lancée/.test(r.notes), "« Voir le résumé » after a failure: the builder opens with what exists; the failed and not-run stages are listed as missing");
+    /* P6.1 (tester, 15 Nov.): the SUMMARY screen first — what exists, what is missing —, then « Ouvrir le builder » */
+    await p.waitForSelector("#welcome .aready [data-amiss]", { timeout: 30000 }).catch(() => { });
+    const sm = await p.evaluate(() => ({ w: welcomeIsOn(), ready: !!document.querySelector("#welcome .aready"), miss: (document.querySelector("#welcome [data-amiss]") || {}).innerText || "", spin: !!document.querySelector("#welcome .ap.run") }));
+    check(sm.w && sm.ready && /Fiche \(personnalité\) — sautée : après une erreur/.test(sm.miss) && /Psyché — non lancée/.test(sm.miss) && !sm.spin, "« Voir le résumé » after a failure: the summary screen (« Ce qui manque » : the failed stage « sautée », the others « non lancée »), no row spinning");
+    await p.evaluate(() => { const b = document.querySelector('#welcome [data-aopen="easy"]'); if (b) b.click(); }); await p.click("#welcome [data-afinish]"); await p.waitForTimeout(400);
+    const r = await p.evaluate(() => ({ w: welcomeIsOn(), mode: MODE, ename: (document.querySelector("#e_name") || {}).value, step: S._step, notes: (S._draftReview && S._draftReview.notes || []).map(n => n.msg).join(" | "), name: (S.identities[S.defaultIdentity] || {}).name }));
+    check(!r.w && r.name && /Fiche \(personnalité\) » passée après une erreur/.test(r.notes) && /Psyché » non lancée/.test(r.notes) && /Souvenirs » non lancée/.test(r.notes), "« Ouvrir le builder »: the builder opens with what exists; the failed and not-run stages are listed as missing");
+    check(r.mode !== "easy" || r.ename === r.name, "Mode simple's form shows the state when it opens (name « " + r.ename + " » = « " + r.name + " », mode " + r.mode + ")");
+    if (r.mode === "easy") await p.evaluate(() => setMode("advanced"));
     const b = await build(p); check(!!b && b.valid, "that draft builds and validates");
     await p.ctx.close(); }
 
@@ -102,7 +108,9 @@ const DESC = "Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue, qui 
     await p.evaluate(() => { AS.add = false; }); 
     const set = await p.evaluate(async () => { const pr = openAiSettings(); await new Promise(r => setTimeout(r, 200)); const d = document.querySelector("#dlg.on"); const out = { fail: (d.querySelector("[data-aiimgfail]") || {}).textContent || "", reset: !!d.querySelector("[data-aiimgreset]"), use: !!d.querySelector("[data-aiusemodel]") }; d.querySelector(".dx").click(); return out; });
     check(/Le modèle pour les images a été refusé/.test(set.fail) && set.reset && !set.use, "M6: the settings say the IMAGE model was refused and offer « remettre le modèle d'images par défaut », never « Utiliser <id> » for it");
-    check(r.phase === "done" && !r.err && r.media.st === "done" && /Images non générées : .*not found.* le personnage est complet sans elles/.test(r.media.msg || "") && /Images non générées/.test(r.notes) && r.faces > 0, "« Images et décor » refused: never stops — skipped, the provider's reason on its row and in the notes, the kit portrait instead (" + r.faces + " asset(s))");
+    const missTxt = await p.evaluate(() => (document.querySelector("#welcome [data-amiss]") || {}).innerText || "");
+    check(/Images et décor — sautée : Images non générées/.test(missTxt), "P6.4: before leaving, the summary shows « Images et décor — sautée » with the provider's reason (" + missTxt.replace(/\n/g, " / ").slice(0, 140) + ")");
+    check(r.phase === "done" && !r.err && r.media.st === "skip" && /Images non générées : .*not found.* le personnage est complet sans elles/.test(r.media.msg || "") && /Images non générées/.test(r.notes) && r.faces > 0, "« Images et décor » refused: never stops — skipped, the provider's reason on its row and in the notes, the kit portrait instead (" + r.faces + " asset(s))");
     await p.ctx.close(); }
 
   /* 5. a cut, unreadable answer → ONE retry with a doubled limit, said on the row; cut twice → a LENGTH message */
@@ -132,9 +140,12 @@ const DESC = "Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue, qui 
     await start(p, "sketch");
     await p.waitForFunction(() => AS.prog.memories && AS.prog.memories.st === "run", null, { timeout: 15000 });
     await p.click("#welcome [data-acancel]"); await p.waitForTimeout(500); await answerDialogs(p);
-    await p.waitForFunction(() => !welcomeIsOn(), null, { timeout: 30000 }).catch(() => { });
-    const r = await p.evaluate(() => ({ w: welcomeIsOn(), name: (S.identities[S.defaultIdentity] || {}).name, notes: (S._draftReview && S._draftReview.notes || []).map(n => n.msg).join(" | ") }));
-    check(!r.w && !!r.name && /Souvenirs » (passée après une erreur|non lancée)/.test(r.notes), "« Arrêter »: what exists is kept and opened, the missing stages listed (" + r.name + ")");
+    await p.waitForSelector("#welcome .aready", { timeout: 30000 }).catch(() => { });
+    const sm = await p.evaluate(() => ({ ready: !!document.querySelector("#welcome .aready"), miss: (document.querySelector("#welcome [data-amiss]") || {}).innerText || "", spin: !!document.querySelector("#welcome .ap.run") }));
+    check(sm.ready && /Souvenirs — arrêtée par vous/.test(sm.miss) && !/après une erreur/.test(sm.miss) && !sm.spin, "« Arrêter »: the summary screen; the stopped stage « arrêtée par vous » (not « après une erreur »), the rest « non lancée », nothing spinning (" + sm.miss.replace(/\n/g, " / ") + ")");
+    await p.click("#welcome [data-afinish]"); await p.waitForTimeout(400);
+    const r = await p.evaluate(() => ({ w: welcomeIsOn(), mode: MODE, ename: (document.querySelector("#e_name") || {}).value, name: (S.identities[S.defaultIdentity] || {}).name, notes: (S._draftReview && S._draftReview.notes || []).map(n => n.msg).join(" | ") }));
+    check(!r.w && !!r.name && /Souvenirs » arrêtée par vous/.test(r.notes) && (r.mode !== "easy" || r.ename === r.name), "« Arrêter » then « Ouvrir le builder »: what exists is kept and opened, the stopped stage said (" + r.name + ")");
     await p.ctx.close(); }
 
   /* M5: what the generation consumed — per stage on its row, in total in the summary (requests, tokens sent / received, images), no price */

@@ -143,6 +143,42 @@ NOTES = {
 }
 
 
+# lot 7 (P3), = cofdraft.js voiceLabel / bandAge: the label of a generated voice comes from the generated profile and the character
+_VOICE_W = {
+    "fr": ("Voix de {n} — décrite ({g}, {a})", "voix du kit, décrite seulement", {"feminine": "féminine", "masculine": "masculine", "androgynous": "androgyne", "neutral": "neutre", "nonhuman": "non humaine"}, {20: "vingtaine", 30: "trentaine", 40: "quarantaine", 50: "cinquantaine", 60: "soixantaine", 72: "âgée", "x": "sans âge"}),
+    "en": ("Voice of {n} — described ({g}, {a})", "kit voice, description only", {"feminine": "feminine", "masculine": "masculine", "androgynous": "androgynous", "neutral": "neutral", "nonhuman": "non-human"}, {20: "20s", 30: "30s", 40: "40s", 50: "50s", 60: "60s", 72: "elderly", "x": "ageless"}),
+    "de": ("Stimme von {n} — beschrieben ({g}, {a})", "Kit-Stimme, nur beschrieben", {"feminine": "weiblich", "masculine": "männlich", "androgynous": "androgyn", "neutral": "neutral", "nonhuman": "nicht menschlich"}, {20: "Zwanziger", 30: "Dreißiger", 40: "Vierziger", 50: "Fünfziger", 60: "Sechziger", 72: "älter", "x": "alterslos"}),
+    "es": ("Voz de {n} — descrita ({g}, {a})", "voz del kit, solo descrita", {"feminine": "femenina", "masculine": "masculina", "androgynous": "andrógina", "neutral": "neutra", "nonhuman": "no humana"}, {20: "veintena", 30: "treintena", 40: "cuarentena", 50: "cincuentena", 60: "sesentena", 72: "mayor", "x": "sin edad"}),
+    "zh": ("{n}的声音 — 仅描述（{g}，{a}）", "素材包声音，仅描述", {"feminine": "女性化", "masculine": "男性化", "androgynous": "中性", "neutral": "中性", "nonhuman": "非人类"}, {20: "二十多岁", 30: "三十多岁", 40: "四十多岁", 50: "五十多岁", 60: "六十多岁", 72: "年长", "x": "无年龄"}),
+    "ja": ("{n}の声 — 説明のみ（{g}、{a}）", "キットの声、説明のみ", {"feminine": "女性的", "masculine": "男性的", "androgynous": "中性的", "neutral": "ニュートラル", "nonhuman": "人間以外"}, {20: "20代", 30: "30代", 40: "40代", 50: "50代", 60: "60代", 72: "年配", "x": "年齢なし"}),
+}
+
+
+def band_age(b):
+    s = str(b if b is not None else "").lower()
+    if re.search(r"elder|old|âg|senior", s):
+        return 72
+    m = re.search(r"(\d{1,3})(s?)", s)
+    if not m:
+        return None
+    n = int(m.group(1))
+    return n + 5 if m.group(2) == "s" and n % 10 == 0 else n
+
+
+def voice_label(name, canonical, lang, kit_label, generated):
+    W = _VOICE_W.get(lang) or _VOICE_W.get(str(lang or "")[:2]) or _VOICE_W["en"]
+    c = canonical or {}
+    if not generated and kit_label:
+        return kit_label + " — " + W[1]
+    ba = band_age(c.get("age_perceived"))
+    band = (W[3]["x"] if "ageless" in str(c.get("age_perceived") or "") else "") if ba is None else W[3][72 if ba >= 70 else max(20, min(60, (ba // 10) * 10))]
+    g = W[2].get(c.get("gender_presentation"), "")
+    sep = "，" if lang == "zh" else "、" if lang == "ja" else ", "
+    inner = sep.join(x for x in (g, band) if x)
+    paren = ("（" + inner + "）" if lang in ("zh", "ja") else " (" + inner + ")") if inner else ""
+    return re.sub(r" ?[(（]\{g\}[,，、] ?\{a\}[)）]", lambda _m: paren, W[0].replace("{n}", name or "?"))
+
+
 def _s(x, mx=4000) -> str:
     if isinstance(x, bool) or x is None:
         return ""
@@ -842,7 +878,7 @@ def to_cof(d: dict, *, now: str, id: str, voice: dict | None = None, generator: 
         if kv:
             prof["kit"] = dict(kv["kit"], id=kv["id"])
         files["elements/voice/v1/profile.json"] = _json(prof)
-        lbl = ((kv["label"].get(lang) or kv["label"]["en"]) if kv and kv.get("label") else "Voice") + " — description only"
+        lbl = voice_label(I["name"], canonical, lang, (kv["label"].get(lang) or kv["label"]["en"]) if kv and kv.get("label") else "", bool(d.get("voice")))
         elements["voice"] = {"variants": {"v1": {"kind": "described", "label": lbl, "language": d["preset"]["language"] or lang, "profile": "elements/voice/v1/profile.json"}}}
         slots["voice"] = ["v1"]
     if d["memories"]:

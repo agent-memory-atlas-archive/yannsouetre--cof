@@ -448,7 +448,7 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.strictEqual(COFAI.settings.usable(), false, "not tested: not usable");
     stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "OK" }] } }] } }));
     const r = await COFAI.test();
-    assert.strictEqual(r.ok, true); assert.strictEqual(calls.length, 1); assert.ok(calls[0].body.generationConfig.maxOutputTokens <= 32);
+    assert.strictEqual(r.ok, true); assert.strictEqual(calls.length, 1); assert.ok(calls[0].body.generationConfig.maxOutputTokens <= 256);
     assert.strictEqual(COFAI.settings.tested(), true); assert.strictEqual(COFAI.settings.usable(), true);
     const raw = store.get("cof-ai-settings"); assert.ok(/"tested":"t1-[0-9a-f]+"/.test(raw)); assert.ok(!raw.includes(KEY), "never the key in localStorage (not remembered)");
     COFAI.settings._reset(); assert.strictEqual(COFAI.settings.usable(), true, "kept across a reload while the key is in the session");
@@ -573,7 +573,7 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     stub(() => ({ status: 400, body: { error: { message: "Invalid value at 'contents'" } } }));
     await assert.rejects(COFAI.complete({ messages: [{ role: "user", content: "x" }] }), e => e.code === COFAI.errors.BAD_REQUEST); assert.strictEqual(calls.length, 1, "another refusal is not retried");
     use("gemini", { key: KEY, model: "gemini-3.8-flash" }); stub(() => ({ body: ok }));
-    await COFAI.test(); assert.strictEqual(calls[0].body.generationConfig.maxOutputTokens, 32); assert.ok(!("thinkingConfig" in calls[0].body.generationConfig), "the connection test stays tiny");
+    await COFAI.test(); assert.strictEqual(calls[0].body.generationConfig.maxOutputTokens, 256); assert.deepStrictEqual(calls[0].body.generationConfig.thinkingConfig, { thinkingLevel: "low" }, "lot 7 (P5): the connection test thinks « low » with 256 tokens, so it ends with STOP, not MAX_TOKENS");
     use("openai", { key: KEY }); stub(() => ({ body: { choices: [{ message: { content: "Hi" } }], usage: { prompt_tokens: 5, completion_tokens: 101, completion_tokens_details: { reasoning_tokens: 100 } } } }));
     r = await COFAI.complete({ messages: [{ role: "user", content: "x" }], maxTokens: 1000 });
     assert.strictEqual(calls[0].body.max_completion_tokens, 6096); assert.deepStrictEqual(r.usage, { input: 5, output: 1, thinking: 100 });
