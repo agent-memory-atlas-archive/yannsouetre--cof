@@ -147,6 +147,20 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     check(R.s.provider === "gemini" && R.s.key === KEY && R.s.model === "gemini-3.8-flash" && !R.rep.includes(KEY), "dry run: the user's provider, model and key are back afterwards; the key is not in the report");
     await ctx.close();
   }
+  /* tester, 15 Nov.: the same in the player — with a real provider set, « essai à blanc » sent five requests to the provider */
+  { const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "fr-FR" }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+    const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+    await p.goto(BASE + "player/?bench"); await p.waitForSelector("#bench");
+    await p.evaluate(k => { COFAI.settings.save({ provider: "gemini" }); COFAI.settings.save(Object.assign(COFAI.settings.load(), { key: k, model: "gemini-3.8-flash", remember: true })); }, KEY);
+    await p.reload(); await p.waitForSelector("#bench");
+    await p.evaluate(() => { window.__net = 0; COFAI._fetch = async () => { window.__net++; return { ok: false, status: 500, text: async () => "{}" }; }; });
+    await p.check("#bench [data-bdry]"); await p.click("#bench [data-brun]");
+    await p.waitForFunction(() => window.__bench && !window.__bench.busy && window.__bench.done, null, { timeout: 300000, polling: 500 });
+    const R = await p.evaluate(() => ({ rep: window.__bench.report(), net: window.__net, s: COFAI.settings.load(), turns: window.__bench.turns.filter(t => !t.error && t.chars > 0).length }));
+    check(R.net === 0 && R.turns === 4 && /provider: mock · model: mock-1 \(dry run: offline demo, no cost\)/.test(R.rep), "player dry run with a real provider set: four turns with the offline demo, no request leaves (" + R.net + " request(s), " + R.turns + " turn(s))");
+    check(R.s.provider === "gemini" && R.s.key === KEY && R.s.model === "gemini-3.8-flash" && !R.rep.includes(KEY), "player dry run: the user's provider, model and key are back afterwards; the key is not in the report");
+    await ctx.close();
+  }
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close();
   console.log(ok ? "bench: ALL OK" : "bench: FAILURES"); process.exit(ok ? 0 : 1);

@@ -5571,8 +5571,8 @@ applyLang();
    button), the two exports (exportConv md / jsonl). French and English only (a test tool); never the key in the report. */
 const BENCH_ON = /(^|[?&])bench(=|&|$)/.test(location.search);
 const BENCH_MSGS = ["Bonjour Clara, comment vas-tu aujourd'hui ?", "Parle-moi de ton atelier de restauration.", "Quel est le souvenir qui t'a le plus marquée ?", "Merci. Qu'est-ce que tu retiendras de notre conversation ?"];
-const BT = { fr: { title: "Banc d'essai (vraie IA)", dry: "essai à blanc (Démo, sans réseau)", pick: "ou un .cof…", run: "Lancer", copy: "Copier le rapport", dl: "Télécharger les fichiers", demoNo: "Le fournisseur est « Démo » : cochez « essai à blanc » ou choisissez un vrai fournisseur dans ⚙ Paramétrage.", noKey: "Pas de clé pour ce fournisseur : ouvrez ⚙ Paramétrage.", running: "en cours…", done: "Terminé.", copied: "Rapport copié.", visible: "Gardez cet onglet visible : en arrière-plan, le navigateur ralentit la page.", how: "« Lancer » : Clara (ou votre .cof), quatre messages, « Intégrer en souvenir » et les deux exports, avec votre clé et votre crédit ; « essai à blanc » ne coûte rien." },
-  en: { title: "Test bench (real AI)", dry: "dry run (Demo, offline)", pick: "or a .cof…", run: "Run", copy: "Copy the report", dl: "Download the files", demoNo: "The provider is « Demo »: tick « dry run » or choose a real provider in ⚙ Settings.", noKey: "No key for this provider: open ⚙ Settings.", running: "running…", done: "Done.", copied: "Report copied.", visible: "Keep this tab visible: in the background the browser slows the page down.", how: "« Run »: Clara (or your .cof), four messages, « Save what was lived » and the two exports, with your key and your credit; « dry run » costs nothing." } };
+const BT = { fr: { title: "Banc d'essai (vraie IA)", dry: "essai à blanc (Démo, sans réseau)", pick: "ou un .cof…", run: "Lancer", copy: "Copier le rapport", dl: "Télécharger les fichiers", demoNo: "Le fournisseur est « Démo » : cochez « essai à blanc » ou choisissez un vrai fournisseur dans ⚙ Paramétrage.", noKey: "Pas de clé pour ce fournisseur : ouvrez ⚙ Paramétrage.", needFile: "Ouverte depuis un dossier, la page ne peut pas charger l'exemple Clara : choisissez un fichier avec « ou un .cof… », puis « Lancer ».", running: "en cours…", done: "Terminé.", copied: "Rapport copié.", visible: "Gardez cet onglet visible : en arrière-plan, le navigateur ralentit la page.", how: "« Lancer » : Clara (ou votre .cof), quatre messages, « Intégrer en souvenir » et les deux exports, avec votre clé et votre crédit ; « essai à blanc » ne coûte rien." },
+  en: { title: "Test bench (real AI)", dry: "dry run (Demo, offline)", pick: "or a .cof…", run: "Run", copy: "Copy the report", dl: "Download the files", demoNo: "The provider is « Demo »: tick « dry run » or choose a real provider in ⚙ Settings.", noKey: "No key for this provider: open ⚙ Settings.", needFile: "Opened from a folder, the page cannot load the Clara example: choose a file with « or a .cof… », then « Run ».", running: "running…", done: "Done.", copied: "Report copied.", visible: "Keep this tab visible: in the background the browser slows the page down.", how: "« Run »: Clara (or your .cof), four messages, « Save what was lived » and the two exports, with your key and your credit; « dry run » costs nothing." } };
 const bt = k => (BT[LANG === "fr" ? "fr" : "en"] || BT.en)[k];
 const BENCH = { busy: false, done: false, turns: [], steps: [], files: [], dialogs: [], file: null, t0: null };
 /* lot 6 (N3): waits that a hidden tab does not throttle — a Worker ticker (setTimeout only as a fallback); the time hidden is reported */
@@ -5604,7 +5604,15 @@ function benchMount(force) {
 async function benchRun() {
   const b = document.getElementById("bench"), msg = b.querySelector("[data-bmsg]"); if (BENCH.busy) return;
   if ($("#dlgSetup").classList.contains("on")) openDlg();   // the setup dialog shows a real provider while it is open: closed first, the provider in use comes back
-  const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {}, dry = b.querySelector("[data-bdry]").checked;
+  const dry = b.querySelector("[data-bdry]").checked; let back = null;
+  /* opened from a folder (file://) the page cannot fetch the Clara example: say it at once instead of a 30 s timeout (tester, 15 Nov.) */
+  if (!BENCH.file && location.protocol === "file:") { msg.textContent = bt("needFile"); return; }
+  /* « essai à blanc » must cost nothing: it runs with the offline demo WHATEVER provider is set (tester, 15 Nov.: with a real provider the
+     box only set the demo flag and five requests left for the provider). The user's provider is put back when the run ends; each
+     provider keeps its own key and model, so nothing is lost. */
+  if (dry) { const s0 = COFAI.settings.load(); if (s0.provider !== "mock") { back = s0.provider; saveAi({ provider: "mock" }); } }
+  const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};
+  BENCH.prov = { provider: s.provider, model: s.model || p.defaultModel || "" };
   if (s.provider === "mock" && !dry) { msg.textContent = bt("demoNo"); return; }
   if (s.provider !== "mock" && p.needsKey && !s.key) { msg.textContent = bt("noKey"); return; }
   Object.assign(BENCH, { busy: true, done: false, turns: [], steps: [], files: [], dialogs: [], t0: new Date(), p0: performance.now() }); BHID.total = 0; BHID.since = document.hidden ? performance.now() : null; b.querySelector("[data-bvisible]").hidden = false;
@@ -5645,6 +5653,7 @@ async function benchRun() {
   finally {
     stop = true; await answer.catch(() => { }); window.confirm = keepC; window.alert = keepA; download = keepD;
     BENCH.totalMs = performance.now() - BENCH.p0; BENCH.hiddenMs = Math.round(BHID.total + (BHID.since != null ? performance.now() - BHID.since : 0)); b.querySelector("[data-bvisible]").hidden = true;
+    if (back) saveAi({ provider: back });
     BENCH.busy = false; BENCH.done = true; b.querySelector("[data-brun]").disabled = false; b.querySelector("[data-bcopy]").disabled = false; b.querySelector("[data-bdl]").disabled = false; msg.textContent = bt("done");
     const okT = t => !t.error && t.chars > 0;
     b.querySelector("[data-bsum]").innerHTML = `<table>${BENCH.turns.map(t => `<tr><td class="${okT(t) ? "bok" : "bko"}">${okT(t) ? "✓" : "✗"}</td><td>turn ${t.n}</td><td>${t.chars} ch · ${(t.ms / 1000).toFixed(1)} s${t.error ? " · " + esc(t.error) : ""}</td></tr>`).join("")}${BENCH.steps.map(s => `<tr><td class="${s.ok ? "bok" : "bko"}">${s.ok ? "✓" : "✗"}</td><td>${esc(s.id)}</td><td>${esc(s.ok ? s.file : s.error)}</td></tr>`).join("")}</table>`;
@@ -5652,7 +5661,7 @@ async function benchRun() {
 }
 function benchReport() {
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};
-  const L = ["COF player · tools " + COFAI.version + " — banc d'essai / test bench", "provider: " + s.provider + " · model: " + (s.model || p.defaultModel || "") + " · started: " + (BENCH.t0 ? BENCH.t0.toISOString() : "-") + " · file: " + (BENCH.file ? BENCH.file.name : "clara-mercier.cof (example)") + " · character: " + (BENCH.character || "-"), ""];
+  const L = ["COF player · tools " + COFAI.version + " — banc d'essai / test bench", "provider: " + (BENCH.prov ? BENCH.prov.provider : s.provider) + " · model: " + (BENCH.prov ? BENCH.prov.model : (s.model || p.defaultModel || "")) + (BENCH.prov && BENCH.prov.provider === "mock" ? " (dry run: offline demo, no cost)" : "") + " · started: " + (BENCH.t0 ? BENCH.t0.toISOString() : "-") + " · file: " + (BENCH.file ? BENCH.file.name : "clara-mercier.cof (example)") + " · character: " + (BENCH.character || "-"), ""];
   if (BENCH.error) L.push("error: " + BENCH.error);
   if (BENCH.totalMs != null) L.push("total time: " + Math.round(BENCH.totalMs / 1000) + " s" + (BENCH.hiddenMs >= 1000 ? " · onglet masqué pendant " + Math.round(BENCH.hiddenMs / 1000) + " s (tab hidden: the browser slows the page)" : ""));
   for (const t of BENCH.turns) L.push((t.error || !t.chars ? "✗ " : "✓ ") + "turn " + t.n + ": " + (t.ms / 1000).toFixed(1) + " s · answer " + t.chars + " ch · language " + (t.lang || "-") + (t.ctx ? " · context: psyche " + t.ctx.psyche + " (core " + t.ctx.core + "), memories " + t.ctx.memories + ", left out " + t.ctx.excluded : "") + (t.calls && t.calls.length ? " · calls: " + t.calls.join(", ") : "") + (t.error ? " · error: " + t.error : ""));

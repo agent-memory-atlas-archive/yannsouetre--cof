@@ -85,6 +85,8 @@
 
 - **Bench — « essai à blanc » really costs nothing** (integrator, 15 November): with a real provider set, the dry run only acknowledged the demo and would have spent real credit; it now runs with the offline demo whatever the settings and puts the user's provider back afterwards. A step's time limit no longer runs while the tab is hidden.
 
+- **Player bench — « essai à blanc » really costs nothing; a clear message from a folder** (tester and integrator, 15 November): with a real provider set, the player's dry run sent its requests to the provider; it now runs with the offline demo and puts the user's provider back. Opened from a folder (file://), the bench says at once that the Clara example cannot be loaded and asks for a file, instead of a 30-second timeout.
+
 ## 1.2.2 — 2026-11-15 (builder round-trip, tile view, agent hosts)
 
 **Open, edit, build: nothing else moves.** Tooling only, no change to the format: a 1.2.2 tool reads and writes exactly the files a 1.2.0 tool does.
