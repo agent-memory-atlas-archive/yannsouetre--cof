@@ -191,6 +191,18 @@ const server = http.createServer((q, r) => {
   await page.waitForSelector(".m.img img", { timeout: 15000 });
   assert.ok((await page.$eval(".m.img img", i => i.src)).startsWith("data:image/svg+xml;base64,"));
   ok("illustrate: an image in the conversation (mock provider), from the preset's reference images");
+  { /* lot 7 (owner's session): the card says the reply is illustrated and offers « Illustrate again »; a new reply brings the plain button back */
+    const c = await page.evaluate(() => ({ done: (document.querySelector("#illuDone") || {}).textContent || "", btn: (document.querySelector("#btnIllu2") || {}).textContent || "" }));
+    assert.ok(/Scene illustrated ✓/.test(c.done) && c.btn === "Illustrate again", JSON.stringify(c));
+    ok("illustrate: the card then says « Scene illustrated ✓ » and offers « Illustrate again »");
+  }
+  { /* P8.2: a memory with media while « Memories in pictures » is off: a link to the setting under it, the setting unchanged */
+    const m = await page.evaluate(() => { const P = window.__player.P; return { off: P.ps.memMedia, links: document.querySelectorAll("#panel [data-mmopen]").length }; });
+    if (m.off === "off" && m.links) { await page.click("#panel [data-mmopen]"); await page.waitForSelector("#dlgSettings.on"); assert.strictEqual(await page.evaluate(() => window.__player.P.ps.memMedia), "off"); await page.click("#dlgSettings [data-close].btn"); ok("memories in pictures off: « 🖼 has pictures — show them » under a memory opens the settings, nothing changed"); }
+    else { const r = await page.evaluate(() => { const W = window.__player, P = W.P; const keep = P.ps.memMedia; P.ps.memMedia = "off"; const id = Object.keys(P.cof.memories).find(k => W.memMediaItems(k).length); const plain = Object.keys(P.cof.memories).find(k => !W.memMediaItems(k).length);
+        const h = id ? W.itemHtml({ category: "memories", id, label: "x", score: 50 }) : "", h2 = plain ? W.itemHtml({ category: "memories", id: plain, label: "y", score: 50 }) : ""; P.ps.memMedia = "shown"; const h3 = id ? W.itemHtml({ category: "memories", id, label: "x", score: 50 }) : ""; P.ps.memMedia = keep; return { id, has: /data-mmopen/.test(h) && /has pictures — show them/.test(h), plain: /data-mmopen/.test(h2), on: /data-mmopen/.test(h3) }; });
+      assert.ok(r.id && r.has && !r.plain && !r.on, JSON.stringify(r)); ok("memories in pictures off: a memory with media shows « 🖼 has pictures — show them », one without media or with the setting on does not (P8.2)"); }
+  }
   await page.click("#btnExport");
   const [mdDl] = await Promise.all([page.waitForEvent("download"), page.click("#btnExpMd")]);
   assert.ok(/^clara-mercier-\d{4}-\d{2}-\d{2}\.transcript\.md$/.test(mdDl.suggestedFilename()));
