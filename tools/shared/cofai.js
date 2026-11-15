@@ -731,7 +731,8 @@
     if (!String(o.prompt).trim()) throw new CofAIError(CODES.BAD_REQUEST, "an image needs a prompt", { provider: s.provider });
     const refs = (o.references || []).filter(r => r && r.base64 && /^image\//.test(r.mime || "")).slice(0, 4);
     if (o.signal && o.signal.aborted) throw new CofAIError(CODES.ABORTED, "cancelled", { provider: s.provider });
-    return logged(s, "image", { stage: o.stage, reqChars: String(o.prompt).length }, () => imageInner(o, s, refs));
+    try { return await logged(s, "image", { stage: o.stage, reqChars: String(o.prompt).length }, () => imageInner(o, s, refs)); }
+    catch (e) { if (e && typeof e === "object") { e.imageCall = true; if (e.suggestModel) { e.suggestTextModel = e.suggestModel; delete e.suggestModel; } } throw e; }   // M6: the image call is said; a replacement it names is a TEXT model, never offered for the image field
   }
   async function imageInner(o, s, refs) {
     if (s.provider === "mock") return mockImage(Object.assign({}, o, { references: refs }));

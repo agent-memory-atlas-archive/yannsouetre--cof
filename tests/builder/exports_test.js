@@ -40,7 +40,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await page.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); go("build"); }); return page;
   };
   const dlg = p => p.evaluate(() => { const d = document.querySelector("#dlg.on"); if (!d) return null; return { h: d.querySelector("h3").textContent, body: d.querySelector(".dbody").innerText, btns: [...d.querySelectorAll(".dbtns button")].map(b => b.textContent),
-    items: [...d.querySelectorAll("[data-witem]")].map(li => { const c = li.querySelector("[data-wkeep]"); return { id: li.dataset.witem, on: c.checked, dis: c.disabled, state: li.querySelector("[data-wstate]").textContent }; }),
+    items: [...d.querySelectorAll("[data-witem]")].map(li => { const c = li.querySelector("[data-wkeep]"); return { id: li.dataset.witem, on: c ? c.checked : !li.classList.contains("blocked"), dis: c ? c.disabled : true, lockIcon: !c, state: li.querySelector("[data-wstate]").textContent }; }),
     contains: (d.querySelector("[data-wcontains]") || {}).textContent || "", tech: (d.querySelector("[data-wtech]:not([open])") || {}).textContent || "", blocks: [...d.querySelectorAll(".wblocks li")].map(li => li.dataset.rule) }; });
   const close = p => p.evaluate(() => document.querySelector("#dlg.on .dx")?.click());
 

@@ -1265,6 +1265,9 @@ W2 = {
 "{k} image(s)": ("{k} image(s)","{k} Bild(er)","{k} imagen(es)","{k} 张图像","画像 {k} 枚"),
 "Consommation : {r} requêtes · {i} jetons envoyés · {o} reçus": ("Consumption: {r} requests · {i} tokens sent · {o} received","Verbrauch: {r} Anfragen · {i} Token gesendet · {o} empfangen","Consumo: {r} solicitudes · {i} tokens enviados · {o} recibidos","消耗：{r} 次请求 · 发送 {i} 个令牌 · 接收 {o} 个","消費：リクエスト {r} 件 · 送信トークン {i} · 受信 {o}"),
 "Le prix dépend de votre fournisseur.": ("The price depends on your provider.","Der Preis hängt von Ihrem Anbieter ab.","El precio depende de su proveedor.","价格取决于您的服务商。","料金はプロバイダーによって異なります。"),
+"toujours gardés dans le .cof": ("always kept in the .cof","immer in der .cof behalten","siempre conservados en el .cof","始终保留在 .cof 中",".cof に常に保持"),
+"Le modèle pour les images a été refusé par le fournisseur : vérifiez « Modèle pour les images » dans ⚙ Paramétrage, ou remettez le modèle d'images par défaut.": ("The model for images was refused by the provider: check « Model for images » in ⚙ Settings, or restore the default image model.","Das Modell für Bilder wurde vom Anbieter abgelehnt: Prüfen Sie « Modell für Bilder » in ⚙ Einstellungen oder stellen Sie das Standard-Bildmodell wieder her.","El proveedor rechazó el modelo para las imágenes: compruebe « Modelo para las imágenes » en ⚙ Ajustes, o restablezca el modelo de imágenes predeterminado.","服务商拒绝了图像模型：请在 ⚙ 设置中检查“图像模型”，或恢复默认图像模型。","プロバイダーが画像用モデルを拒否しました。⚙ 設定の「画像用モデル」を確認するか、既定の画像モデルに戻してください。"),
+"remettre le modèle d'images par défaut": ("restore the default image model","Standard-Bildmodell wiederherstellen","restablecer el modelo de imágenes predeterminado","恢复默认图像模型","既定の画像モデルに戻す"),
 }
 
 

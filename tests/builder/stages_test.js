@@ -65,6 +65,11 @@ const DESC = "Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue, qui 
     const chk = await p.evaluate(() => (S._draftReview && S._draftReview.notes || []).map(n => n.msg).join(" | ") + " || " + runChecks().map(i => i.msg).join(" | "));
     check(/Psyché » passée après une erreur/.test(chk), "the builder's review notes / Checks carry the missing stage");
     const b = await build(p); check(!!b && b.valid, "the file builds and validates without the psyche stage");
+    if (b) { const cj = JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);n=[x for x in z.namelist() if x.endswith('card.json')][0];sys.stdout.write(z.read(n).decode())", b.f], { encoding: "utf8" }).stdout || "{}");
+      check(/^Brouillon écrit avec un modèle de langage dans le builder COF/.test((cj.data || {}).creator_notes || ""), "M6: « Notes du créateur » in the character's language (" + ((cj.data || {}).creator_notes || "").slice(0, 60) + ")"); }
+    const m6 = await p.evaluate(() => { go("checks"); document.getElementById("btnRunChecks").click(); const txt = document.getElementById("step-checks").innerText; go("elements"); curCat = "personality"; renderTabs(); renderPanel(); S._fold = S._fold || {}; for (const k of Object.keys(S.elements.personality.variants)) S._fold["v:personality:" + k] = false; renderPanel();
+      const lab = [...document.querySelectorAll("#elPanel label")].map(l => l.textContent).find(x => /Ali:Chat/.test(x)) || ""; return { dbl: /ℹ\s*ⓘ/.test(txt), lab }; });
+    check(!m6.dbl && /\(format Ali:Chat, <START>\)/.test(m6.lab), "M6: one info icon per Checks line; the label reads « Exemples de dialogue (format Ali:Chat, <START>) » (" + m6.lab + ")");
     await p.ctx.close(); }
 
   /* 2. « Identité » fails → only « Réessayer » / « Retour » */
@@ -94,6 +99,9 @@ const DESC = "Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue, qui 
     if (await p.$("#welcome [data-aimg]")) await p.check("#welcome [data-aimg]");
     await p.click("#welcome [data-astart]"); await idle(p); await answerDialogs(p); await idle(p);
     const r = await p.evaluate(() => ({ phase: AS.phase, err: AS.err, media: AS.prog.media, notes: (AS.notes || []).map(n => n.msg).join(" | "), faces: (S.assets || []).length }));
+    await p.evaluate(() => { AS.add = false; }); 
+    const set = await p.evaluate(async () => { const pr = openAiSettings(); await new Promise(r => setTimeout(r, 200)); const d = document.querySelector("#dlg.on"); const out = { fail: (d.querySelector("[data-aiimgfail]") || {}).textContent || "", reset: !!d.querySelector("[data-aiimgreset]"), use: !!d.querySelector("[data-aiusemodel]") }; d.querySelector(".dx").click(); return out; });
+    check(/Le modèle pour les images a été refusé/.test(set.fail) && set.reset && !set.use, "M6: the settings say the IMAGE model was refused and offer « remettre le modèle d'images par défaut », never « Utiliser <id> » for it");
     check(r.phase === "done" && !r.err && r.media.st === "done" && /Images non générées : .*not found.* le personnage est complet sans elles/.test(r.media.msg || "") && /Images non générées/.test(r.notes) && r.faces > 0, "« Images et décor » refused: never stops — skipped, the provider's reason on its row and in the notes, the kit portrait instead (" + r.faces + " asset(s))");
     await p.ctx.close(); }
 

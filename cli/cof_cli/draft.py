@@ -724,13 +724,17 @@ def _T(lang, s):
     return {lang: s}
 
 
+# M6 (lot 5): the card's creator note in the character's language (six languages; English otherwise) — = cofdraft.js CREATOR_NOTE
+CREATOR_NOTE = {"fr": "Brouillon écrit avec un modèle de langage dans le builder COF{gen}, à relire par son auteur. Brouillon COF {v}.", "en": "Draft written with a language model in the COF builder{gen}, to be reviewed by its author. COF draft {v}.", "de": "Entwurf, mit einem Sprachmodell im COF-Builder geschrieben{gen}, von seinem Autor zu prüfen. COF-Entwurf {v}.", "es": "Borrador escrito con un modelo de lenguaje en el builder de COF{gen}, para que su autor lo revise. Borrador COF {v}.", "zh": "由语言模型在 COF builder 中撰写的草稿{gen}，需由作者审阅。COF 草稿 {v}。", "ja": "COF builder で言語モデルが書いた下書き{gen}。作者による確認が必要です。COF 下書き {v}。"}
+
+
 def _card(d):
     c, I = d.get("card") or {}, d["identity"]
     g = d.get("generated") or {}
     gen = f" ({g.get('provider') or '?'} / {g['model']})" if g.get("model") else ""
     return {"spec": "chara_card_v3", "spec_version": "3.0", "data": {
         "name": I["name"], "description": c.get("description") or I.get("summary") or "", "personality": c.get("personality", ""), "scenario": c.get("scenario", ""), "first_mes": c.get("first_mes", ""),
-        "mes_example": c.get("mes_example", ""), "creator_notes": "Draft written with a language model in the COF builder" + gen + ", to be reviewed by its author. COF draft " + VERSION + ".",
+        "mes_example": c.get("mes_example", ""), "creator_notes": (CREATOR_NOTE.get(str(d.get("language") or "")[:2]) or CREATOR_NOTE["en"]).replace("{gen}", gen).replace("{v}", VERSION),
         "system_prompt": "", "post_history_instructions": "", "alternate_greetings": c.get("alternate_greetings", []), "tags": c.get("tags") or I.get("tags") or [],
         "creator": d["rights"].get("creator", ""), "character_version": "1.0.0", "extensions": {}, "group_only_greetings": []}}
 

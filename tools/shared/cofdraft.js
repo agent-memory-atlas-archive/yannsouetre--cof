@@ -535,12 +535,14 @@
     return o;
   }
   const T = (lang, s) => ({ [lang]: s });
+  /* M6 (lot 5): the card's creator note in the character's language (six languages; English otherwise) — = draft.py CREATOR_NOTE */
+  const CREATOR_NOTE = {"fr": "Brouillon écrit avec un modèle de langage dans le builder COF{gen}, à relire par son auteur. Brouillon COF {v}.", "en": "Draft written with a language model in the COF builder{gen}, to be reviewed by its author. COF draft {v}.", "de": "Entwurf, mit einem Sprachmodell im COF-Builder geschrieben{gen}, von seinem Autor zu prüfen. COF-Entwurf {v}.", "es": "Borrador escrito con un modelo de lenguaje en el builder de COF{gen}, para que su autor lo revise. Borrador COF {v}.", "zh": "由语言模型在 COF builder 中撰写的草稿{gen}，需由作者审阅。COF 草稿 {v}。", "ja": "COF builder で言語モデルが書いた下書き{gen}。作者による確認が必要です。COF 下書き {v}。"};
   function cardOf(d) {
     const c = d.card || {}, I = d.identity;
     const gen = d.generated && d.generated.model ? ` (${d.generated.provider || "?"} / ${d.generated.model})` : "";
     return { spec: "chara_card_v3", spec_version: "3.0", data: {
       name: I.name, description: c.description || I.summary || "", personality: c.personality || "", scenario: c.scenario || "", first_mes: c.first_mes || "",
-      mes_example: c.mes_example || "", creator_notes: "Draft written with a language model in the COF builder" + gen + ", to be reviewed by its author. COF draft " + VERSION + ".",
+      mes_example: c.mes_example || "", creator_notes: (CREATOR_NOTE[String(d.language || "").slice(0, 2)] || CREATOR_NOTE.en).replace("{gen}", gen).replace("{v}", VERSION),
       system_prompt: "", post_history_instructions: "", alternate_greetings: c.alternate_greetings || [], tags: c.tags || I.tags || [],
       creator: (d.rights && d.rights.creator) || "", character_version: "1.0.0", extensions: {}, group_only_greetings: [] } };
   }
