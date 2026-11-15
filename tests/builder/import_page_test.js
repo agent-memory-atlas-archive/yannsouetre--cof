@@ -206,7 +206,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(new Set(langs).size === 5 && langs.every(x => !/Adulte, sans/.test(x)), "the box in five other languages: " + langs.join(" | "));
     await page.evaluate(() => { const S = window.cofImport.ST; S.card = { spec: "chara_card_v2", data: { name: "Mia", description: "Mia is a schoolgirl.", personality: "", scenario: "", first_mes: "", mes_example: "" } }; });
     await page.uncheck("#adult"); const msgs = []; page.removeAllListeners("dialog"); page.on("dialog", x => { msgs.push("NATIVE " + x.message()); x.dismiss().catch(() => {}); });
-    await page.evaluate(() => document.querySelector("#adult").click()); await page.waitForSelector("#askBox.on");
+    await page.evaluate(() => document.querySelector("#adult").click()); await page.waitForSelector("#askBox.on"); await page.waitForFunction(() => document.activeElement && document.activeElement.dataset.ask === "0", null, { timeout: 2000 }).catch(() => {});
     const box = await page.evaluate(() => ({ text: document.querySelector("#askBox").innerText, focus: document.activeElement && document.activeElement.dataset.ask }));
     msgs.push(box.text); await page.click('#askBox [data-ask="0"]'); await page.waitForTimeout(150);
     check(!(await page.isChecked("#adult")) && /schoolgirl/.test(box.text) && box.focus === "0" && !msgs.some(x => /^NATIVE/.test(x)), "a card suggesting a minor asks in the page's own dialog (L5: no native confirm; never a refusal); « Annuler » → unticked: " + box.text.slice(0, 80).replace(/\n/g, " "));
