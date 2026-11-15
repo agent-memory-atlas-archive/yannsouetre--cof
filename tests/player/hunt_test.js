@@ -500,7 +500,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     await pg.waitForFunction(() => /Connexion réussie/.test(document.querySelector("#suState").textContent));
     assert.strictEqual(await pg.evaluate(() => window.__tests), 1, "one tiny real call (L0: then the model list, a GET)");
     assert.ok(!(await pg.$eval("#btnSuGo", b => b.disabled))); await pg.click("#btnSuGo");
-    assert.ok(!(await pg.isVisible("#dlgSetup"))); assert.ok(/^✓ Google Gemini · gemini-2\.5-flash$/.test(await pg.textContent("#modelState")), await pg.textContent("#modelState"));
+    assert.ok(!(await pg.isVisible("#dlgSetup"))); assert.ok(/^✓ Google Gemini · gemini-3\.8-flash$/.test(await pg.textContent("#modelState")), await pg.textContent("#modelState"));
     await pg.reload(); await pg.waitForTimeout(400);
     assert.ok(!(await pg.isVisible("#dlgSetup")), "a model set and its last test worked: no dialog on the next opening");
     // a timeout said in the conversation with « Réessayer », then the retry works
@@ -555,7 +555,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     assert.strictEqual(await c.textContent("#charName"), "Clara Mercier");
     assert.strictEqual(await c.evaluate(() => location.hash), "", "#from-explorer cleared");
     assert.ok(!(await c.isVisible("#dlgSetup")), "settings inherited from the explorer: no setup dialog");
-    assert.strictEqual(await c.textContent("#modelState"), "Google Gemini · gemini-2.5-flash");
+    assert.strictEqual(await c.textContent("#modelState"), "Google Gemini · gemini-3.8-flash");
     assert.deepStrictEqual(await c.evaluate(() => JSON.parse(sessionStorage.getItem("cof-ai-session")).keys), { gemini: "AIzaINHERITED-0001" }, "only the key in use follows (BC-07)");
     const emb = await ctx.newPage(); await emb.goto(URL_.replace(/player\/$/, "viewer/") + "?embed=graph");
     assert.ok(await emb.$eval("#btnPlayer", b => b.hidden), "never in the builder's frame");

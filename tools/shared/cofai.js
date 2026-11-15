@@ -36,20 +36,25 @@
   const G = typeof globalThis !== "undefined" ? globalThis : {};
 
   /* ---- providers -------------------------------------------------------------------------------------------------
-   * MODEL IDS MUST BE CHECKED AT EACH RELEASE: they were written on 12 Nov. 2026 without access to the providers'
-   * current lists. They are only defaults: the user can type any model id in the settings (model / image model). */
+   * MODEL IDS MUST BE CHECKED AT EACH RELEASE. Checked on 15 Nov. 2026 (L4, owner's real tries): OpenAI gpt-4.1-mini deprecated
+   * and gpt-image-1 shut down → gpt-6-luna / gpt-image-2.6-flare; Anthropic claude-sonnet-4-5 → claude-sonnet-5-5; Google answered
+   * « gemini-2.5-flash is no longer available to new users … use gemini-3.8-flash » (owner, 15 Nov.) and announces the shutdown of
+   * gemini-2.5-flash-image, documented replacement gemini-3.1-flash-lite-image (NOT verified with a real call). OpenRouter's
+   * openai/gpt-4.1-mini is kept: TO RE-CHECK (OpenRouter relays OpenAI's models under its own names). They are only defaults: the
+   * user can type any model id in the settings (model / image model); a stored setting naming exactly an old default is moved to
+   * the new one when read (OLD_DEFAULTS below), and the settings dialog says so once. */
   const PROVIDERS = [
     { id: "openai", label: "OpenAI ChatGPT", needsKey: true, supportsImages: true,
-      defaultModel: "gpt-4.1-mini", defaultImageModel: "gpt-image-1", vision: true,
+      defaultModel: "gpt-6-luna", defaultImageModel: "gpt-image-2.6-flare", vision: true,
       docsUrl: "https://platform.openai.com/api-keys", baseUrl: "https://api.openai.com/v1" },
     { id: "gemini", label: "Google Gemini", needsKey: true, supportsImages: true,
-      defaultModel: "gemini-2.5-flash", defaultImageModel: "gemini-2.5-flash-image", vision: true,
+      defaultModel: "gemini-3.8-flash", defaultImageModel: "gemini-3.1-flash-lite-image", vision: true,
       docsUrl: "https://aistudio.google.com/apikey", baseUrl: "https://generativelanguage.googleapis.com/v1beta" },
     { id: "anthropic", label: "Anthropic Claude", needsKey: true, supportsImages: false,
-      defaultModel: "claude-sonnet-4-5", defaultImageModel: "", vision: true,
+      defaultModel: "claude-sonnet-5-5", defaultImageModel: "", vision: true,
       docsUrl: "https://console.anthropic.com/settings/keys", baseUrl: "https://api.anthropic.com/v1" },
     { id: "openrouter", label: "OpenRouter", needsKey: true, supportsImages: false,
-      defaultModel: "openai/gpt-4.1-mini", defaultImageModel: "", vision: true,
+      defaultModel: "openai/gpt-4.1-mini", defaultImageModel: "", vision: true,   // TO RE-CHECK at the next release (kept on 15 Nov. 2026)
       docsUrl: "https://openrouter.ai/keys", baseUrl: "https://openrouter.ai/api/v1" },
     /* « Autre service en ligne (compatible OpenAI) » (1.2.3, 13 Nov.): a service that speaks OpenAI's protocol AND accepts calls
        from a web page (a company gateway, a LiteLLM proxy, a compatible service). No default address, no default model: the user
@@ -63,6 +68,10 @@
       defaultModel: "mock-1", defaultImageModel: "mock-image-1", vision: false, docsUrl: "", baseUrl: "" },
   ];
   const byId = id => PROVIDERS.find(p => p.id === id) || null;
+  /* the defaults of earlier versions: a stored model naming one of them EXACTLY is moved to today's default when read (L4) */
+  const OLD_DEFAULTS = { openai: { model: ["gpt-4.1-mini"], imageModel: ["gpt-image-1"] }, anthropic: { model: ["claude-sonnet-4-5"] },
+    gemini: { model: ["gemini-2.5-flash"], imageModel: ["gemini-2.5-flash-image"] } };
+  let MIGRATED = [];                                 // [{provider, field, from, to}] — what the last read from storage moved
   const OWN_URL = id => id === "local" || id === "custom";      // the providers whose address the user types (PA-02: no other)
 
   /* the address of `custom`: trimmed, trailing slashes removed; https:// only (http:// only for this computer: localhost,
@@ -197,6 +206,15 @@
       }
       if (sess && sess.v !== 2) sess = sess.provider && typeof sess.key === "string" ? { v: 2, keys: { [sess.provider]: sess.key } } : null;
       current = cleanAll(stored || {});
+      MIGRATED = [];
+      for (const [id, old] of Object.entries(OLD_DEFAULTS)) {
+        const sl = current.providers[id], p = byId(id); if (!sl || !p) continue;
+        for (const f of ["model", "imageModel"]) {
+          const to = f === "model" ? p.defaultModel : p.defaultImageModel;
+          if (sl[f] && (old[f] || []).includes(sl[f]) && to && to !== sl[f]) { MIGRATED.push({ provider: id, field: f, from: sl[f], to }); sl[f] = to; }
+        }
+      }
+      if (MIGRATED.length) persist();
       if (stored && stored.remember === undefined) current.remember = Object.values(stored.providers || {}).some(x => x && x.key);
       if (sess && sess.keys) for (const [id, k] of Object.entries(sess.keys)) if (current.providers[id] && !current.providers[id].key && typeof k === "string") current.providers[id].key = k.trim().slice(0, 500);
       return view(current);
@@ -241,6 +259,7 @@
       return view(current);
     },
     /* the last « Tester la connexion » (or a real call) of this provider worked with the key and model now set */
+    migrated() { if (!current) settings.load(); return MIGRATED.map(x => Object.assign({}, x)); },   // L4: the old default names moved at the last read
     tested(id) {
       if (!current) settings.load();
       id = byId(id) ? id : current.provider;
@@ -333,8 +352,8 @@
   function modelProblem(name) { const v = String(name == null ? "" : name).trim(); return !v ? "empty" : /\s/.test(v) ? "spaces" : ""; }
   function needConfig(s, image) {
     const m = image ? s.imageModel : s.model;
-    if (m && modelProblem(m) === "spaces") throw new CofAIError(CODES.CONFIG, "a model name has no spaces, for example " + ((image ? s.p.defaultImageModel : s.p.defaultModel) || "gemini-2.5-flash"),
-      { provider: s.provider, reason: "model-spaces", example: (image ? s.p.defaultImageModel : s.p.defaultModel) || "gemini-2.5-flash" });
+    if (m && modelProblem(m) === "spaces") throw new CofAIError(CODES.CONFIG, "a model name has no spaces, for example " + ((image ? s.p.defaultImageModel : s.p.defaultModel) || "gemini-3.8-flash"),
+      { provider: s.provider, reason: "model-spaces", example: (image ? s.p.defaultImageModel : s.p.defaultModel) || "gemini-3.8-flash" });
     if (s.provider !== "custom") return;
     const reason = customUrlProblem(s.baseUrl) || (s.modelId ? "" : "no-model");
     if (reason) throw new CofAIError(CODES.CONFIG, CONFIG_MSG[reason], { provider: s.provider, reason });

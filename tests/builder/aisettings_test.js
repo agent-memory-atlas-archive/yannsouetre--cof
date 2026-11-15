@@ -3,7 +3,7 @@
    1. « Tester la connexion »: a large mark on its own full-width line — ✓ « Connexion réussie » / ✗ « Connexion refusée », never tested
       « non testé »; the reason and the hint below in normal text width; the player's header chip uses the same marks.
    2. « Modèle »: « gemini 2.5 flash » (spaces) or an empty field refused BEFORE any request, « un nom de modèle n'a pas d'espaces, par
-      exemple gemini-2.5-flash »; one click « remettre le modèle par défaut ».
+      exemple gemini-3.8-flash »; one click « remettre le modèle par défaut ».
    3. After a test that worked, the provider's model list (GET …/models) as suggestions (datalist); a model outside the list is said
       (« la clé est valide, mais ce modèle n'est pas dans la liste du fournisseur »); a list failure is not a test failure.
    4. « Modèle pour les images (illustrations, facultatif) » with its one-line hint.
@@ -26,7 +26,7 @@ const STUB = k => {
     const res = (st, b) => ({ ok: st < 300, status: st, text: async () => JSON.stringify(b) });
     if (key !== k) return res(400, { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } });
     if (/models\/gemini-old-1:/.test(url)) return res(404, { error: { code: 404, message: "This model models/gemini-old-1 is no longer available to new users. Please update your code to use models/gemini-2.5-pro for the latest features.", status: "NOT_FOUND" } });
-    if (/\/models\?/.test(url) && init.method === "GET") return window.__listFails ? res(500, { error: { message: "list down" } }) : res(200, { models: [{ name: "models/gemini-2.5-flash" }, { name: "models/gemini-2.5-pro" }] });
+    if (/\/models\?/.test(url) && init.method === "GET") return window.__listFails ? res(500, { error: { message: "list down" } }) : res(200, { models: [{ name: "models/gemini-3.8-flash" }, { name: "models/gemini-2.5-pro" }] });
     return res(200, { candidates: [{ content: { parts: [{ text: "OK" }] }, finishReason: "STOP" }], modelVersion: url.split("/models/")[1].split(":")[0] });
   };
 };
@@ -51,15 +51,15 @@ const STUB = k => {
     check(r0.img === "Modèle pour les images (illustrations, facultatif)" && /pas le modèle de la conversation/.test(r0.imgHint), "builder: the image model field renamed, with its hint");
     // spaces: refused before any request
     await p.fill("#dlg [data-ai=key]", KEY); await p.fill("#dlg [data-ai=model]", "gemini 2.5 flash");
-    check(await p.isVisible("#dlg [data-aimodelprob]") && /pas d'espaces, par exemple gemini-2\.5-flash/.test(await p.textContent("#dlg [data-aimodelprob]")), "builder: the spaces are said while typing");
+    check(await p.isVisible("#dlg [data-aimodelprob]") && /pas d'espaces, par exemple gemini-3\.8-flash/.test(await p.textContent("#dlg [data-aimodelprob]")), "builder: the spaces are said while typing");
     await p.click("#dlg [data-aitest]"); await p.waitForTimeout(100);
     let r = await p.evaluate(() => { const o = document.querySelector("#dlg [data-aitestout]"); return { ok: o.dataset.ok, mark: o.querySelector(".atestmark").textContent, why: o.querySelector(".atestwhy")?.textContent || "", whyW: o.querySelector(".atestwhy")?.getBoundingClientRect().width || 0, w: o.getBoundingClientRect().width, sent: window.__sent.length }; });
-    check(r.ok === "0" && /✗\s*Connexion refusée/.test(r.mark) && /Un nom de modèle n'a pas d'espaces, par exemple gemini-2\.5-flash/.test(r.why) && r.sent === 0, "builder: « gemini 2.5 flash » → ✗ Connexion refusée, the reason, and NO request sent");
+    check(r.ok === "0" && /✗\s*Connexion refusée/.test(r.mark) && /Un nom de modèle n'a pas d'espaces, par exemple gemini-3\.8-flash/.test(r.why) && r.sent === 0, "builder: « gemini 2.5 flash » → ✗ Connexion refusée, the reason, and NO request sent");
     check(r.whyW > r.w * 0.8, "builder: the reason in normal text width (" + Math.round(r.whyW) + " / " + Math.round(r.w) + " px)");
     await p.fill("#dlg [data-ai=model]", ""); await p.click("#dlg [data-aitest]"); await p.waitForTimeout(100);
     check(/le champ est vide/.test(await p.textContent("#dlg [data-aitestout]")) && await p.evaluate(() => window.__sent.length) === 0, "builder: an empty model field refused too, before any request");
     await p.click("#dlg [data-aimodelreset]"); await p.waitForTimeout(50);
-    check(await p.inputValue("#dlg [data-ai=model]") === "gemini-2.5-flash" && await p.evaluate(() => COFAI.settings.load().model) === "gemini-2.5-flash", "builder: « remettre le modèle par défaut » in one click");
+    check(await p.inputValue("#dlg [data-ai=model]") === "gemini-3.8-flash" && await p.evaluate(() => COFAI.settings.load().model) === "gemini-3.8-flash", "builder: « remettre le modèle par défaut » in one click");
     // a wrong key: refused by the provider
     await p.fill("#dlg [data-ai=key]", "AIza-wrong-key-123456"); await p.click("#dlg [data-aitest]");
     await p.waitForFunction(() => document.querySelector("#dlg [data-aitestout]").dataset.ok === "0");
@@ -69,11 +69,11 @@ const STUB = k => {
     await p.fill("#dlg [data-ai=key]", KEY); await p.click("#dlg [data-aitest]");
     await p.waitForFunction(() => document.querySelector("#dlg [data-aitestout]")?.dataset.ok === "1" && document.querySelector("#dlg datalist"));
     r = await p.evaluate(() => ({ mark: document.querySelector("#dlg [data-aitestout] .atestmark").textContent, list: [...document.querySelectorAll("#dlg datalist option")].map(o => o.value), attr: document.querySelector("#dlg [data-ai=model]").getAttribute("list"), why: document.querySelector("#dlg [data-aitestout] .atestwhy")?.textContent || "", sent: window.__sent.map(s => s.method + " " + s.url.replace(/^https:\/\/[^/]+/, "")) }));
-    check(/✓\s*Connexion réussie/.test(r.mark) && r.list.join() === "gemini-2.5-flash,gemini-2.5-pro" && r.attr && !r.why, "builder: ✓ Connexion réussie, the provider's models as suggestions under the field (" + r.sent.slice(-2).join(" | ") + ")");
+    check(/✓\s*Connexion réussie/.test(r.mark) && r.list.join() === "gemini-2.5-pro,gemini-3.8-flash" && r.attr && !r.why, "builder: ✓ Connexion réussie, the provider's models as suggestions under the field (" + r.sent.slice(-2).join(" | ") + ")");
     await p.fill("#dlg [data-ai=model]", "gemini-9-ultra"); await p.click("#dlg [data-aitest]");
     await p.waitForFunction(() => /n'est pas dans la liste/.test(document.querySelector("#dlg [data-aitestout]")?.textContent || ""));
     check(await p.evaluate(() => document.querySelector("#dlg [data-aitestout]").dataset.ok === "1"), "builder: a model outside the list → « la clé est valide, mais ce modèle n'est pas dans la liste du fournisseur » (still ✓)");
-    await p.evaluate(() => { window.__listFails = true; }); await p.fill("#dlg [data-ai=model]", "gemini-2.5-flash"); await p.click("#dlg [data-aitest]");
+    await p.evaluate(() => { window.__listFails = true; }); await p.fill("#dlg [data-ai=model]", "gemini-3.8-flash"); await p.click("#dlg [data-aitest]");
     await p.waitForTimeout(300);
     check(await p.evaluate(() => document.querySelector("#dlg [data-aitestout]").dataset.ok === "1"), "builder: a failure of the list call is not a test failure");
     // FACT 2 (owner's second try): a refusal that names a replacement model → its sentence kept, « Utiliser <id> » fills the field and tests again
@@ -94,6 +94,19 @@ const STUB = k => {
     await ctx.close();
   }
 
+  /* ---------------- L4: an old default name stored → moved when read, said once in the dialog (builder and player) ---------------- */
+  for (const page of ["builder/", "player/"]) {
+    const ctx = await ctxOf();
+    await ctx.addInitScript(() => { try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("cof-lang", "fr");
+      localStorage.setItem("cof-ai-settings", JSON.stringify({ v: 2, provider: "gemini", temperature: 0.8, remember: false, providers: { gemini: { model: "gemini-2.5-flash" } } })); } } catch (e) {} });
+    const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.dismiss().catch(() => {}));
+    await p.goto(BASE + page); await p.waitForTimeout(400);
+    let txt;
+    if (page === "builder/") { await p.click("#welcome .wtop [data-aiopen]"); await p.waitForSelector("#dlg.on .aipanel"); txt = await p.textContent("#dlg [data-aimigrated]"); check(/« gemini-2\.5-flash » est remplacé par « gemini-3\.8-flash »/.test(txt) && /noms de modèles changent/.test(await p.textContent("#dlg [data-aimodelhint]")), "builder: an old default stored → moved, the one-line notice; the hint under « Modèle »"); }
+    else { if (await p.isVisible("#dlgSetup")) await p.click("#btnSuMore"); else await p.click("#btnSettings"); await p.waitForSelector("#dlgSettings.on"); txt = await p.textContent("#setMigrated"); check(/« gemini-2\.5-flash » est remplacé par « gemini-3\.8-flash »/.test(txt) && await p.inputValue("#setModel") === "gemini-3.8-flash", "player: the same notice, the field shows gemini-3.8-flash"); }
+    await ctx.close();
+  }
+
   /* ---------------- player ---------------- */
   {
     const ctx = await ctxOf();
@@ -103,17 +116,17 @@ const STUB = k => {
     await p.click("#btnSuMore"); await p.waitForSelector("#dlgSettings.on");
     await p.click("#provChips [data-p=gemini]");
     let r = await p.evaluate(() => ({ st: document.querySelector("#setTestState").textContent, ok: document.querySelector("#setTestState").dataset.ok, model: document.querySelector("#setModel").value, chip: document.querySelector("#modelState")?.textContent || "", img: document.querySelector("label[for=setImgModel]").textContent }));
-    check(r.ok === "" && /non testé/.test(r.st) && r.model === "gemini-2.5-flash" && /non testé/.test(r.chip) && !/✓|✗/.test(r.chip), "player: never tested → « non testé » in the dialog and in the header chip; the default shown in the field");
+    check(r.ok === "" && /non testé/.test(r.st) && r.model === "gemini-3.8-flash" && /non testé/.test(r.chip) && !/✓|✗/.test(r.chip), "player: never tested → « non testé » in the dialog and in the header chip; the default shown in the field");
     check(r.img === "Modèle pour les images (illustrations, facultatif)", "player: the image model field renamed");
     await p.fill("#setKey", KEY); await p.fill("#setModel", "gemini 2.5 flash");
     check(await p.isVisible("#setModelProb"), "player: the spaces are said while typing");
     await p.click("#btnSetTest"); await p.waitForTimeout(100);
     r = await p.evaluate(() => ({ ok: document.querySelector("#setTestState").dataset.ok, t: document.querySelector("#setTestState").textContent, sent: window.__sent.length, chip: document.querySelector("#modelState").textContent }));
-    check(r.ok === "0" && /✗\s*Connexion refusée/.test(r.t) && /pas d'espaces, par exemple gemini-2\.5-flash/.test(r.t) && r.sent === 0 && /✗/.test(r.chip), "player: spaces refused before any request → ✗ in the dialog and in the header chip");
-    await p.click("#setModelReset"); check(await p.inputValue("#setModel") === "gemini-2.5-flash", "player: « remettre le modèle par défaut »");
+    check(r.ok === "0" && /✗\s*Connexion refusée/.test(r.t) && /pas d'espaces, par exemple gemini-3\.8-flash/.test(r.t) && r.sent === 0 && /✗/.test(r.chip), "player: spaces refused before any request → ✗ in the dialog and in the header chip");
+    await p.click("#setModelReset"); check(await p.inputValue("#setModel") === "gemini-3.8-flash", "player: « remettre le modèle par défaut »");
     await p.click("#btnSetTest"); await p.waitForFunction(() => document.querySelector("#setTestState").dataset.ok === "1" && document.querySelector("#setModel").getAttribute("list"));
     r = await p.evaluate(() => ({ t: document.querySelector("#setTestState").textContent, list: [...document.querySelectorAll("#aiModelList option")].map(o => o.value).join(), chip: document.querySelector("#modelState").textContent }));
-    check(/✓\s*Connexion réussie/.test(r.t) && r.list === "gemini-2.5-flash,gemini-2.5-pro" && /^✓ /.test(r.chip), "player: ✓ Connexion réussie, the list as suggestions, ✓ in the header chip (" + r.chip + ")");
+    check(/✓\s*Connexion réussie/.test(r.t) && r.list === "gemini-2.5-pro,gemini-3.8-flash" && /^✓ /.test(r.chip), "player: ✓ Connexion réussie, the list as suggestions, ✓ in the header chip (" + r.chip + ")");
     await p.fill("#setModel", "gemini-old-1"); await p.click("#btnSetTest"); await p.waitForSelector("#setTestState [data-usemodel]");
     check(/no longer available/.test(await p.textContent("#setTestState")) && (await p.textContent("#setTestState [data-usemodel]")) === "Utiliser gemini-2.5-pro", "player: the provider's sentence and « Utiliser gemini-2.5-pro »");
     await p.click("#setTestState [data-usemodel]"); await p.waitForFunction(() => document.querySelector("#setTestState").dataset.ok === "1");

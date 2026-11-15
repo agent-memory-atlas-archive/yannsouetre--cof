@@ -152,12 +152,12 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "Bonjour" }] } }], usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 3 } } }));
     const r = await COFAI.complete(conv);
     const c = calls[0];
-    assert.strictEqual(c.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent");
+    assert.strictEqual(c.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent");
     assert.ok(!c.url.includes(KEY)); assert.strictEqual(c.init.headers["x-goog-api-key"], KEY);
     assert.strictEqual(c.body.systemInstruction.parts[0].text, "You are playing Clara.");
     assert.deepStrictEqual(c.body.contents.map(x => x.role), ["user", "model", "user"], "a neutral user turn before the greeting");
     assert.strictEqual(c.body.generationConfig.temperature, 0.5); assert.strictEqual(c.body.generationConfig.maxOutputTokens, 300);
-    assert.deepStrictEqual(r, { text: "Bonjour", usage: { input: 12, output: 3 }, model: "gemini-2.5-flash" });
+    assert.deepStrictEqual(r, { text: "Bonjour", usage: { input: 12, output: 3 }, model: "gemini-3.8-flash" });
     stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "{\"a\":1}" }] } }] } }));
     const j = await COFAI.complete(Object.assign({}, conv, { json: true }));
     assert.strictEqual(calls[0].body.generationConfig.responseMimeType, "application/json"); assert.deepStrictEqual(j.json, { a: 1 });
@@ -172,10 +172,10 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
   await t("gemini image: references inline, image out", async () => {
     stub(() => ({ body: { candidates: [{ content: { parts: [{ text: "here" }, { inlineData: { mimeType: "image/png", data: "iVBOR" } }] } }] } }));
     const r = await COFAI.image({ prompt: "a scene", references: [{ mime: "image/jpeg", base64: "QUJD" }] });
-    assert.strictEqual(calls[0].url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent");
+    assert.strictEqual(calls[0].url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-image:generateContent");
     assert.deepStrictEqual(calls[0].body.contents[0].parts[0], { inlineData: { mimeType: "image/jpeg", data: "QUJD" } });
     assert.strictEqual(calls[0].body.contents[0].parts[1].text, "a scene");
-    assert.deepStrictEqual(r, { mime: "image/png", base64: "iVBOR", model: "gemini-2.5-flash-image" });
+    assert.deepStrictEqual(r, { mime: "image/png", base64: "iVBOR", model: "gemini-3.1-flash-lite-image" });
     stub(() => ({ body: { candidates: [{ finishReason: "IMAGE_SAFETY", content: { parts: [] } }] } }));
     await assert.rejects(COFAI.image({ prompt: "x" }), e => e.code === "safety");
   });
@@ -209,8 +209,8 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     stub(() => ({ body: { data: [{ b64_json: "iVBOR" }] } }));
     const r = await COFAI.image({ prompt: "p", size: "1024x1024" });
     assert.strictEqual(calls[0].url, "https://api.openai.com/v1/images/generations");
-    assert.deepStrictEqual(calls[0].body, { model: "gpt-image-1", prompt: "p", size: "1024x1024", n: 1 });
-    assert.deepStrictEqual(r, { mime: "image/png", base64: "iVBOR", model: "gpt-image-1" });
+    assert.deepStrictEqual(calls[0].body, { model: "gpt-image-2.6-flare", prompt: "p", size: "1024x1024", n: 1 });
+    assert.deepStrictEqual(r, { mime: "image/png", base64: "iVBOR", model: "gpt-image-2.6-flare" });
     stub(() => ({ body: { data: [{ b64_json: "iVBOR" }] } }));
     await COFAI.image({ prompt: "p", references: [{ mime: "image/png", base64: "QUJD" }] });
     assert.strictEqual(calls[0].url, "https://api.openai.com/v1/images/edits"); assert.ok(calls[0].body instanceof FormData);
@@ -494,7 +494,7 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
   await t("L0: a model name with spaces is refused before any request; the model list of each provider (GET, same key headers); a list failure is not a test failure", async () => {
     assert.strictEqual(COFAI.modelProblem("gemini 2.5 flash"), "spaces"); assert.strictEqual(COFAI.modelProblem("  "), "empty"); assert.strictEqual(COFAI.modelProblem(" gemini-2.5-flash "), "");
     use("gemini", { key: KEY, model: "gemini 2.5 flash" }); stub(() => ({ body: {} }));
-    await assert.rejects(COFAI.complete({ messages: [{ role: "user", content: "x" }] }), e => e.code === COFAI.errors.CONFIG && e.reason === "model-spaces" && e.example === "gemini-2.5-flash" && /no spaces/.test(e.message));
+    await assert.rejects(COFAI.complete({ messages: [{ role: "user", content: "x" }] }), e => e.code === COFAI.errors.CONFIG && e.reason === "model-spaces" && e.example === "gemini-3.8-flash" && /no spaces/.test(e.message));
     assert.strictEqual(calls.length, 0, "no request was sent");
     use("gemini", { key: KEY, model: "" });
     stub(() => ({ body: { models: [{ name: "models/gemini-2.5-flash" }, { name: "models/gemini-2.5-pro" }, { name: "models/bad name" }] } }));
@@ -536,6 +536,23 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     // a key that the provider message does not echo, typed for another provider, is scrubbed too
     const txt2 = COFAI.log.text({ page: "x", keys: ["sk-zzzzzzzzzzzz"] });
     assert.ok(!txt2.includes(SECRET));
+  });
+
+  await t("L4: default model names of 15 Nov. 2026; a stored setting naming exactly an old default is moved when read, and said", async () => {
+    const d = Object.fromEntries(COFAI.providers.map(p => [p.id, [p.defaultModel, p.defaultImageModel]]));
+    assert.deepStrictEqual(d.openai, ["gpt-6-luna", "gpt-image-2.6-flare"]); assert.deepStrictEqual(d.anthropic, ["claude-sonnet-5-5", ""]);
+    assert.deepStrictEqual(d.gemini, ["gemini-3.8-flash", "gemini-3.1-flash-lite-image"]); assert.deepStrictEqual(d.openrouter, ["openai/gpt-4.1-mini", ""]);
+    store.clear(); sess.clear(); COFAI.settings._reset();
+    store.set("cof-ai-settings", JSON.stringify({ v: 2, provider: "gemini", temperature: 0.8, remember: false, providers: { gemini: { model: "gemini-2.5-flash", imageModel: "gemini-2.5-flash-image" }, openai: { model: "gpt-4.1-mini-2025" }, anthropic: { model: "claude-sonnet-4-5" } } }));
+    const s = COFAI.settings.load();
+    assert.strictEqual(s.model, "gemini-3.8-flash"); assert.strictEqual(s.imageModel, "gemini-3.1-flash-lite-image");
+    const mg = COFAI.settings.migrated();
+    assert.deepStrictEqual(mg.map(x => x.provider + ":" + x.field + ":" + x.from + ">" + x.to).sort(), ["anthropic:model:claude-sonnet-4-5>claude-sonnet-5-5", "gemini:imageModel:gemini-2.5-flash-image>gemini-3.1-flash-lite-image", "gemini:model:gemini-2.5-flash>gemini-3.8-flash"]);
+    assert.ok(/gpt-4\.1-mini-2025/.test(store.get("cof-ai-settings")), "a name that is not exactly an old default is kept");
+    assert.ok(!/gemini-2\.5-flash"/.test(store.get("cof-ai-settings")), "the move is written back");
+    COFAI.settings.save(Object.assign(COFAI.settings.load(), { model: "gemini-2.5-flash" }));
+    assert.strictEqual(COFAI.settings.load().model, "gemini-2.5-flash", "typed again by the user afterwards: kept (only a read from storage moves it)");
+    store.clear(); sess.clear(); COFAI.settings._reset();
   });
 
   console.log(`\n${n} cofai tests passed`);
