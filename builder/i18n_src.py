@@ -1483,6 +1483,7 @@ W2 = {
 "Le modifier dans le mode avancé": ("Edit it in the advanced mode","Im erweiterten Modus bearbeiten","Modificarlo en el modo avanzado","在高级模式中修改","詳細モードで編集"),
 "plus tard : « Ouvrir un .cof » sur l'écran d'accueil": ("later: “Open a .cof” on the welcome screen","später: „Eine .cof öffnen“ auf dem Startbildschirm","más tarde: «Abrir un .cof» en la pantalla de inicio","以后：在欢迎界面点“打开 .cof”","あとで：ようこそ画面の「.cof を開く」"),
 "Créer un autre personnage": ("Create another character","Eine weitere Figur erstellen","Crear otro personaje","创建另一个角色","別のキャラクターを作る"),
+"ou Ctrl+Entrée": ("or Ctrl+Enter","oder Strg+Eingabe","o Ctrl+Intro","或 Ctrl+Enter","または Ctrl+Enter"),
 }
 
 
