@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cof-cli"
-version = "1.2.2"
+version = "1.2.3"
 description = "COF — Character Open File: validate, pack, unpack and convert .cof character containers"
 readme = "README.md"
 license = "MIT"
