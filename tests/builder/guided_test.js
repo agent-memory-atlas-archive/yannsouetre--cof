@@ -172,7 +172,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(/Une fois le \.cof construit, vous pourrez le modifier dans le mode avancé \(Ouvrir un \.cof\)\./.test(firstDlg), "« Construire le fichier »: first the note « Une fois le .cof construit… (Ouvrir un .cof). », then the builder's build dialog");
   { const e = await p.evaluate(() => ({ h: (document.querySelector("#welcome [data-gend] h3") || {}).textContent || "", acts: [...document.querySelectorAll("#welcome [data-gend] .gnext .btn")].map(b => b.textContent.trim()), focus: !!document.activeElement?.closest("[data-gend]") }));
     check(/^✓ Votre personnage est construit : clara-mercier\.cof \(\d+([,.]\d)? (Ko|Mo)\)\.$/.test(e.h) && e.acts.join("|") === "▶ L'ouvrir dans le player|L'ouvrir dans l'explorateur|Le modifier dans le mode avancé|Créer un autre personnage" && e.focus, "W4: after the build, the end screen — « " + e.h + " » and what to do next (" + e.acts.join(" · ") + ")"); }
-  await shot(p, "g9-end-after-build-fr-1440-dark.png");
+  await p.waitForFunction(() => !document.querySelector("#busy.on"), null, { timeout: 15000 }).catch(() => { }); await p.waitForTimeout(400); await shot(p, "g9-end-after-build-fr-1440-dark.png");
   let v = py(["-m", "cof_cli.cli", "validate", out]);
   check(v.status === 0, "the built file validates with this CLI " + (v.status ? (v.stdout + v.stderr).slice(-300) : ""));
   if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { v = py(["-m", "cof_cli.cli", "validate", out], REL_CLI); check(v.status === 0, "the built file validates with the released 1.2.2 CLI " + (v.status ? (v.stdout + v.stderr).slice(-300) : "")); }
