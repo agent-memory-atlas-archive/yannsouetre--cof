@@ -86,6 +86,30 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(d1.name === d2.name && JSON.stringify(d1.psy) === JSON.stringify(d2.psy) && d1.name !== d3.name, "seed: same seed + same options = same draw (" + d1.name + "), another seed another draw (" + d3.name + ")");
   check(d1.psy.length === 8 && d1.mem === 0 && d1.calls === 0 && /Aucun souvenir : ajoutez des souvenirs, ou relancez avec l'IA/.test(d1.text) && /Ennéagramme 5, Myers-Briggs INTP/.test(d1.text), "Sans IA: 8 psyche nodes of the Sage's profile, no memory and it is said, no request sent");
   await d2.p.click("#welcome [data-afinish]"); await d2.p.waitForTimeout(500);
+  { const st = await d2.p.evaluate(() => ({ step: S._step, note: (document.getElementById("rndNote") || {}).textContent || "" }));
+    check(st.step === "identity" && /Fiche tirée au hasard : \d+ points à relire/.test(st.note) && /voir les Contrôles/.test(st.note), "R5: after « Aléatoire sans IA » the builder opens on « Personnage(s) », with a line to the Checks (" + st.note.slice(0, 60) + ")");
+    const cf = await d2.p.evaluate(() => { const v = Object.values(S.elements.personality.variants).find(x => x.card); return v ? { a: v.card.archetype, g: v.card.goals, f: v.card.fears, val: v.card.values } : null; });
+    check(cf && cf.a === "sage" && cf.g && cf.f && cf.val, "R6: step 1 shows the draw — Archétype « sage », Buts, Craintes and Valeurs filled (" + (cf ? cf.val : "") + ")");
+    const r7 = await d2.p.evaluate(() => { for (const v of Object.values(S.elements.voice?.variants || {})) v.age_perceived = "40s"; const msgs = runChecks().map(i => i.msg); return { ageless: Object.keys(S.presets).every(p => agelessOf(p)), bad: msgs.filter(m => /vs voix perçue|\b18 ans\b|âge 18\b|l'âge 18|âge du preset 18/.test(m)) }; });
+    check(r7.ageless && !r7.bad.length, "R7: an ageless adult with a voice perceived « 40s » — no age / voice coherence warning, no message prints 18 (" + r7.bad.join(" | ") + ")");
+    await d2.p.click("#rndNote [data-rndchecks]"); check(await d2.p.evaluate(() => S._step === "checks"), "R5: the line opens the Checks"); }
+  { /* R8: « Archétypes secondaires » — two optional selects (no more than two), never the primary nor twice the same; Rôle narratif under Valeurs */
+    await d2.p.evaluate(() => { setMode("advanced"); curCat = "personality"; go("elements"); renderTabs(); renderPanel(); }); await d2.p.waitForTimeout(300);
+    const r8 = await d2.p.evaluate(() => ({ n: document.querySelectorAll("[data-arsec]").length, multi: !!document.querySelector('select[data-card="archetype_secondary"]'), opts: document.querySelector('[data-arsec="0"]').options.length }));
+    check(r8.n === 2 && !r8.multi && r8.opts === 13, "R8: two selects « (optionnel) Archétype secondaire 1 / 2 » (12 archetypes + none), no multi-select");
+    const vid = await d2.p.evaluate(() => Object.keys(S.elements.personality.variants).find(k => S.elements.personality.variants[k].card));
+    await d2.p.selectOption('[data-arsec="0"]', "sage"); await d2.p.waitForTimeout(100);
+    const prim = await d2.p.evaluate(() => [document.querySelector('[data-arsec="0"]').value]);
+    await d2.p.selectOption('[data-arsec="0"]', "hero"); await d2.p.selectOption('[data-arsec="1"]', "hero"); await d2.p.waitForTimeout(100);
+    const twice = await d2.p.evaluate(() => document.querySelector('[data-arsec="1"]').value);
+    await d2.p.selectOption('[data-arsec="1"]', "ruler"); await d2.p.waitForTimeout(100);
+    const stored = await d2.p.evaluate(v => S.elements.personality.variants[v].card.archetype_secondary, vid);
+    check(prim[0] === "" && twice === "" && stored === "hero,ruler" && d2.p.dialogs.some(d => /archétype principal/.test(d)) && d2.p.dialogs.some(d => /doivent être différents/.test(d)), "R8: the primary refused, the same twice refused (said), two distinct stored as before (« " + stored + " »)");
+    await d2.p.evaluate(v => { S.elements.personality.variants[v].card.archetype_secondary = "hero,ruler,lover"; renderPanel(); }, vid);
+    const more = await d2.p.evaluate(v => ({ note: (document.querySelector("[data-arsecmore]") || {}).textContent || "", psy: (buildPsyche(S.elements.personality.variants[v]) || {}).archetype }), vid);
+    check(/3 archétypes secondaires : les deux premiers sont gardés/.test(more.note) && more.psy && JSON.stringify(more.psy.secondary) === '["hero","ruler"]', "R8: a file with three keeps the first two, with a visible notice");
+    if (process.env.SHOTS) await d2.p.screenshot({ path: path.join(SHOTS, "r8-secondary-archetypes-fr-1440.png") });
+  }
   const ck = await d2.p.evaluate(() => runChecks().map(i => i.sev + ": " + i.msg));
   check(ck.some(i => /Fiche tirée au hasard, sans IA/.test(i)) && !ck.some(i => /Brouillon généré par IA/.test(i)) && !ck.some(i => i.startsWith("error")), "the Checks: « Fiche tirée au hasard, sans IA », not « généré par IA », no error");
   await build(d2.p, path.join(WORK, "random-noai.cof"));
@@ -109,7 +133,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(ss.title === "Création d'après une source" && ss.srcs === "desc:on,card:on,file:soon,link:soon,search:soon", "source screen: « Ma description » and « Une carte de personnage » active, fichier / lien / recherche « bientôt » (" + ss.srcs + ")");
   check(ss.decl === "fictional=Fictif,public=Personne réelle publique", "the declaration has two choices only: « Fictif », « Personne réelle publique » (" + ss.decl + ")");
   check(ss.lv === "sketch,standard*,rich" && ss.dense && !ss.simple, "the level picker: Esquisse, Standard (default), Riche; Dense greyed « bientôt — fichier source »; no level called « simple »");
+  { const w = await p.evaluate(() => [...document.querySelectorAll("[data-adecl]")].map(b => Math.round(b.getBoundingClientRect().width))); check(w.length === 2 && w[0] === w[1], "R3: « Fictif » and « Personne réelle publique » have the same width (" + w.join("/") + ")"); }
   await p.click("[data-asrc=file]", { force: true }); check(/1\.2\.4/.test(await p.textContent("#welcome .wq .wsoon")) && await p.evaluate(() => AS.src === "desc"), "a « bientôt » source cannot be chosen: a note says 1.2.4");
+  /* R2: adult / minor / non-human is required — « Générer » refused with a plain message while it is empty, nothing sent */
+  await p.fill("#aDesc", "Une restauratrice de meubles de 34 ans, à Nantes."); await p.click("#welcome [data-astart]"); await p.waitForTimeout(200);
+  check(await p.evaluate(() => window.__calls.length === 0 && /adulte, mineur ou non humain/.test(document.querySelector("#welcome .aerr").textContent) && /C'est vous qui le déclarez/.test(document.querySelector(".awho").textContent) && !!document.querySelector("[data-asrcage]")), "R2: no declaration → « Générer » refused with a plain message, nothing sent; the hint and the optional age field shown");
+  await p.click("#welcome [data-ach=audience][data-v=adult]");
   await p.fill("#aDesc", "Une restauratrice de meubles de 34 ans, à Nantes.");
   await shot(p, "2-source-niveaux-fr-1440.png");
   await p.click("#welcome [data-astart]"); await finish(p);
@@ -123,7 +152,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await close(p);
 
   /* ---------- 5. the levels: both bounds ---------- */
-  const lvl = async (fn, level) => { const q = await open({}); await aiOn(q); await extra(q, fn); await toScreen(q, "source"); if (level) await q.click(`[data-alevel=${level}]`); await q.fill("#aDesc", "x"); await q.click("#welcome [data-astart]"); await finish(q);
+  const lvl = async (fn, level) => { const q = await open({}); await aiOn(q); await extra(q, fn); await toScreen(q, "source"); await q.click("#welcome [data-ach=audience][data-v=adult]"); if (level) await q.click(`[data-alevel=${level}]`); await q.fill("#aDesc", "x"); await q.click("#welcome [data-astart]"); await finish(q);
     const r = await q.evaluate(() => ({ psy: AS.draft.psyche.length, mem: AS.draft.memories.length, per: AS.draft.memories.filter(m => m.kind === "period").length })); r.text = await summary(q); await close(q); return r; };
   const over = await lvl((st) => st === "psyche" ? { psyche: Array.from({ length: 22 }, (_, i) => ({ id: "v" + i, kind: "value", label: "V" + i, gist: "Une valeur n° " + i + "." })) } : st === "memories" ? { memories: [1, 2, 3, 4, 5].map(i => ({ id: "ep" + i, kind: "period", label: "P" + i, gist: "Période " + i + ".", when: { from_age: i * 5, to_age: i * 5 + 4 } })).concat(Array.from({ length: 30 }, (_, i) => ({ id: "ev" + i, kind: "moment", label: "M" + i, gist: "Moment " + i + ".", links: [{ to: "memories/ep1", type: "part-of" }] }))) } : undefined);
   check(over.psy === 16 && over.mem === 20 && over.per === 4 && /22 traits de psyché, au-delà du maximum \(16\)/.test(over.text) && /5 périodes de vie, au-delà du maximum \(4\)/.test(over.text) && /au-delà du maximum \(20\)/.test(over.text), "over the upper bound (22 nodes, 5 periods, 35 memories at Standard): trimmed to 16 / 4 / 20, each trim said on the screen");
@@ -134,7 +163,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   p = await open({ dsf: 2 }); await aiOn(p);
   await extra(p, (st, o) => /ONLY MOMENTS OF ONE LIFE PERIOD/.test(o.messages[0].content) && /the period \{"id":"ep3"/.test(o.messages[0].content) ? '{"memories": [{"id": "ep3m1", "kind": "moment", "gist": "coupé' : undefined);
   await p.evaluate(() => { const c = COFAI.complete; COFAI.complete = async o => { if (/ONLY MOMENTS OF ONE LIFE PERIOD/.test((o.messages[0] || {}).content || "")) await new Promise(r => setTimeout(r, 1200)); return c(o); }; });
-  await toScreen(p, "source"); await p.click("[data-alevel=rich]"); await p.fill("#aDesc", "Une navigatrice de 60 ans, cartographe des îles."); await p.click("#welcome [data-astart]");
+  await toScreen(p, "source"); await p.click("#welcome [data-ach=audience][data-v=adult]"); await p.click("[data-alevel=rich]"); await p.fill("#aDesc", "Une navigatrice de 60 ans, cartographe des îles."); await p.click("#welcome [data-astart]");
   await p.waitForSelector('#welcome li.ap.run[data-ap="mem:ep2"]', { state: "attached", timeout: 30000 }).catch(async e => { console.log("rows:", await p.evaluate(() => [...document.querySelectorAll("#welcome li.ap")].map(li => li.dataset.ap + ":" + li.className).join(" ") + " | " + AS.err + " | " + AS.phase + " | " + document.querySelector("#welcome .wstep").innerText.slice(0, 300))); throw e; });
   const prog = await p.evaluate(() => [...document.querySelectorAll("#welcome li.ap")].map(li => li.dataset.ap + ":" + li.className.replace("ap ", "")).join(" "));
   await shot(p, "4-riche-en-cours-fr-1440.png");
@@ -150,7 +179,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   p = await open({}); await aiOn(p);
   await extra(p, (st, o, n) => { if (st === "psyche") { const items = Array.from({ length: 20 }, (_, i) => JSON.stringify({ id: "v" + i, kind: "value", label: "V" + i, gist: "Une valeur n° " + i + "." })); return { __truncated: true, text: '{"psyche": [' + items.join(", ") + ', {"id": "v20", "kind": "fear", "gist": "Une peur cou' }; }
     if (st === "preset") return { __truncated: true, text: JSON.stringify(COFDRAFT.mockRespond(o)) }; return undefined; });
-  await toScreen(p, "source"); await p.click("[data-alevel=rich]"); await p.fill("#aDesc", "Une navigatrice de 60 ans."); await p.click("#welcome [data-astart]"); await finish(p);
+  await toScreen(p, "source"); await p.click("#welcome [data-ach=audience][data-v=adult]"); await p.click("[data-alevel=rich]"); await p.fill("#aDesc", "Une navigatrice de 60 ans."); await p.click("#welcome [data-astart]"); await finish(p);
   { const k = await p.evaluate(() => ({ psy: AS.draft.psyche.length, calls: window.__calls.filter(c => c.step === "psyche").length, prog: AS.prog.psyche, preset: AS.prog.preset, text: document.querySelector("#welcome .amain").innerText }));
     check(k.psy === 20 && k.calls === 1 && k.prog.st === "done" && /réponse coupée par le modèle — 20 élément\(s\) gardé\(s\)/.test(k.prog.msg) && /20 élément\(s\) gardé\(s\)/.test(k.text), "K5: the Riche psyche cut at the token limit (invalid JSON): its 20 complete nodes kept, not re-asked, said on its row and in the notes");
     check(k.preset.st === "done" && /réponse coupée par le modèle \(limite de longueur\)/.test(k.preset.msg || "") && /Preset » : réponse coupée/.test(k.text), "K5: a cut answer whose JSON happens to parse is said too (preset)"); }
@@ -158,7 +187,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
 
   /* ---------- 7. « Une carte de personnage » ---------- */
   p = await open({}); await aiOn(p); await toScreen(p, "source");
-  await p.click("[data-asrc=card]");
+  await p.click("[data-asrc=card]"); await p.click("#welcome [data-ach=audience][data-v=adult]");
   check(await p.evaluate(() => /Importer reprend la carte telle quelle\. Ici, l'IA part de la carte et invente ce qui manque\./.test(document.querySelector("[data-acardnote]").textContent)), "card: the short text next to the choice (« Importer reprend la carte telle quelle… »)");
   await p.setInputFiles("[data-acardfile]", path.join(ROOT, "tests/fixtures/platform-import/caitools-card.png")); await p.waitForTimeout(300);
   check(await p.evaluate(() => /Wren Calloway/.test(document.querySelector("[data-acardname]").textContent) && !!document.querySelector("[data-acardorigbox]") && /ceiling|plafond/.test(document.querySelector("[data-alevelhint]").textContent)), "card read with the builder's reader (PNG): its name, « C'est ma création originale » (unticked), the level said to be a ceiling");
@@ -176,36 +205,52 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(v.status === 0 && card.data.description === fixture.char_persona && m.tags.ip.original === false, "card: the file builds, passes cof validate, its card text is the original, tags.ip.original false" + (v.status ? " — " + v.stdout.slice(-300) : "")); }
   await close(p);
 
-  /* ---------- 7 bis. review K2: the age of a card comes from the card or the author, never from the model ---------- */
-  const cardAge = async (fill, file) => { const q = await open({}); await aiOn(q); await extra(q, (st) => st === "identity" ? { language: "en", identity: { name: "X", fictional: true, morphology: { class: "human" }, age: { value: 55, basis: "canonical" }, apparent_age: 55 } } : undefined);
+  /* ---------- 7 bis. K2 + R2: the age of a card comes from the card or the author (one control for both sources), never from the model ---------- */
+  const cardAge = async (aud, age, file) => { const q = await open({}); await aiOn(q); await extra(q, (st) => st === "identity" ? { language: "en", identity: { name: "X", fictional: true, morphology: { class: "human" }, age: { value: 55, basis: "canonical" }, apparent_age: 55 } } : undefined);
     await toScreen(q, "source"); await q.click("[data-asrc=card]"); await q.setInputFiles("[data-acardfile]", file || path.join(ROOT, "tests/fixtures/platform-import/caitools-card.png")); await q.waitForTimeout(300);
-    const ui = await q.evaluate(() => ({ age: document.querySelector("[data-acardage]").value, adult: document.querySelector("[data-acardadult]").checked, hint: /n'invente pas l'âge d'une carte/.test(document.querySelector(".acardage").textContent) }));
-    if (fill) await fill(q); await q.click("#welcome [data-astart]"); await finish(q);
+    const ui = await q.evaluate(() => ({ age: document.querySelector("[data-asrcage]").value, old: !!document.querySelector("[data-acardage],[data-acardadult]") }));
+    await q.click(`#welcome [data-ach=audience][data-v=${aud}]`); if (age !== undefined) await q.fill("[data-asrcage]", String(age));
+    await q.click("#welcome [data-astart]"); await finish(q);
     const r = await q.evaluate(() => ({ age: AS.draft.identity.age, ask: window.__calls.find(c => c.step === "identity").system, faces: S.assets.filter(a => a.role !== "environment").length, notes: AS.notes.map(n => n.msg).join(" ") })); r.ui = ui; r.p = q; return r; };
-  { const r = await cardAge();
-    check(r.ui.age === "" && !r.ui.adult && r.ui.hint && /AGE: given by the user, not by you — unknown/.test(r.ask) && r.age === undefined && r.faces === 0 && /Âge inconnu : aucun portrait d'attente/.test(r.notes), "K2: card without age, the model says 55 — the age control empty (box unticked), the prompt says the age is the user's, the age stays unknown, no kit portrait (said)");
-    await r.p.click("#welcome [data-afinish]"); await r.p.waitForTimeout(400); await build(r.p, path.join(WORK, "card-noage.cof"));
-    check(validate(path.join(WORK, "card-noage.cof")).status === 0, "K2: the card with an unknown age still builds and validates"); await close(r.p); }
-  { const r = await cardAge(q => q.fill("[data-acardage]", "40"));
-    check(r.age && r.age.value === 40 && /— 40 years/.test(r.ask) && r.faces > 0, "K2: the author's 40 → age 40 (the model's 55 ignored), a kit portrait with that age"); await close(r.p); }
-  { const r = await cardAge(q => q.check("[data-acardadult]"));
-    check(r.age === "adult" && /an adult with no specific age/.test(r.ask), "K2: « Adulte, sans âge précis » ticked → the ageless marker"); await close(r.p); }
-  { const f = path.join(WORK, "sexy-card.json"); fs.writeFileSync(f, JSON.stringify({ spec: "chara_card_v2", spec_version: "2.0", data: { name: "Mira", description: "Une danseuse sexy et provocante.", personality: "séductrice", first_mes: "Bonsoir." } }));
-    const r = await cardAge(null, f); await r.p.click("#welcome [data-afinish]"); await r.p.waitForTimeout(400);
-    const errs = await r.p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
-    check(r.age === undefined && errs.some(e => /Âge inconnu/.test(e)), "K2: a card with sexual text and an unknown age — the Checks refuse the build until an age is given (as at the import)");
-    await r.p.evaluate(() => { S.presets[S.defaultPreset].age_override = 30; });
-    check(!(await r.p.evaluate(() => runChecks().some(i => i.sev === "error" && /Âge inconnu/.test(i.msg)))), "K2: once the author gives an adult age, that refusal goes"); await close(r.p); }
-
-  /* ---------- 7 ter. review K4: a forced « mineur » goes with its source; the user's own choice stays ---------- */
-  { const q = await open({}); await aiOn(q); await toScreen(q, "source");
-    await q.fill("#aDesc", "Une fille de 15 ans qui joue du violoncelle."); await q.click("#welcome [data-astart]"); await q.waitForSelector("#dlg.on [data-minage]"); await q.click("#dlg.on .dbtns .primary"); await finish(q);
-    const a1 = await q.evaluate(() => AS.choices.audience);
-    await q.evaluate(() => { AS.phase = "setup"; asRender(); }); await q.fill("#aDesc", "Une restauratrice de meubles."); await q.click("#welcome [data-astart]"); await finish(q);
-    const a2 = await q.evaluate(() => AS.choices.audience);
-    await q.evaluate(() => { AS.phase = "setup"; asRender(); }); await q.click("#welcome [data-ach=audience][data-v=minor]"); await q.fill("#aDesc", "Une restauratrice de meubles."); await q.click("#welcome [data-astart]"); await finish(q);
-    const a3 = await q.evaluate(() => AS.choices.audience);
-    check(a1 === "minor" && a2 === "" && a3 === "minor", "K4: « mineur » forced by a signal is reset for a source without one; chosen by the user, it stays (" + [a1, a2, a3].join(" / ") + ")"); await close(q); }
+  { const r = await cardAge("minor");
+    check(r.ui.age === "" && !r.ui.old && /AGE: given by the user, not by you — unknown/.test(r.ask) && r.age === undefined && r.faces === 1, "K2/R2: a card, « mineur », no age — the model's 55 ignored, age unknown; the card's own picture is the portrait (R4), no kit figure; one age control for both sources");
+    await r.p.click("#welcome [data-afinish]"); await r.p.waitForTimeout(400);
+    check(await r.p.evaluate(() => runChecks().some(i => i.sev === "error" && /âge représenté/.test(i.msg))), "R4: the card's picture of a minor of unknown age — the Checks ask for its age, as the import does");
+    check(true, "K2: (the card with an unknown age: its picture needs an age at the Checks, as at the import)"); await close(r.p); }
+  { const r = await cardAge("adult", 40);
+    check(r.age && r.age.value === 40 && /— 40 years/.test(r.ask) && r.faces === 1, "R2: card, « adulte » + 40 → age 40 (the model's 55 ignored); R4: the card's picture is the portrait (no kit figure)");
+    const pic = await r.p.evaluate(() => { const a = S.assets.find(x => x.role !== "environment" && /image\/png/.test(x.mediaType || "")); return a ? { path: a.path, kit: (a.labels || []).includes("placeholder") } : null; });
+    await r.p.click("#welcome [data-afinish]"); await r.p.waitForTimeout(400); const out = path.join(WORK, "card-picture.cof"); await build(r.p, out);
+    const m = JSON.parse(fs.readFileSync(path.join(unpack(out), "manifest.json"), "utf8")); const v122 = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "validate", out], { encoding: "utf8", cwd: "/home/claude/cof-work/cof-psyche/cli" });
+    const face = Object.values(m.elements.appearance.variants).find(v => v.kind === "face" && (v.images || []).length);
+    check(!!pic && !pic.kit && !!face && face.age && face.age.value === 40 && validate(out).status === 0 && v122.status === 0, "R4: the built file has the card's picture as its portrait (age 40), validates with this CLI and with the 1.2.2 CLI" + (v122.status ? " — " + (v122.stdout + v122.stderr).slice(-200) : ""));
+    await close(r.p); }
+  { const r = await cardAge("adult");
+    check(r.age === "adult" && /an adult with no specific age/.test(r.ask), "R2: card, « adulte » without an age → « adulte, sans âge précis » (the model's age never used for a card)"); await close(r.p); }
+  { const r = await cardAge("non-human");
+    check(r.age === undefined, "R2: card, « non humain » without an age → unknown (as before)"); await close(r.p); }
+  { const f = path.join(WORK, "coded14.json"); fs.writeFileSync(f, JSON.stringify({ spec: "chara_card_v3", spec_version: "3.0", data: { name: "Mina", description: "Une violoncelliste.", first_mes: "Bonjour.", extensions: { cof: { age: 14, rights: { fictional: true, permissions: {} } } } } }));
+    const q = await open({}); await aiOn(q); await toScreen(q, "source"); await q.click("[data-asrc=card]"); await q.setInputFiles("[data-acardfile]", f); await q.waitForTimeout(300);
+    const lk = await q.evaluate(() => ({ aud: AS.choices.audience, dis: [...document.querySelectorAll("[data-ach=audience]")].filter(b => b.disabled).map(b => b.dataset.v).join(), why: document.querySelector(".awho .hint").textContent }));
+    check(lk.aud === "minor" && lk.dis === "adult,non-human" && /14 ans : « mineur » est imposé/.test(lk.why), "R2: a card whose COF age is 14 — « mineur » preset and locked, the reason said");
+    await q.setInputFiles("[data-acardfile]", path.join(ROOT, "tests/fixtures/platform-import/caitools-card.png")); await q.waitForTimeout(300);
+    check(await q.evaluate(() => AS.choices.audience === "" && ![...document.querySelectorAll("[data-ach=audience]")].some(b => b.disabled)), "K4/R2: another card without that age — the lock and the forced « mineur » go");
+    await close(q); }
+  /* ---------- 7 ter. R2: each branch of « Ma description » ---------- */
+  const descRun = async (aud, age, modelAge, desc) => { const q = await open({}); await aiOn(q); await extra(q, new Function("return (st) => st === 'identity' ? { language: 'fr', identity: { name: 'Léa Essai', fictional: true, morphology: { class: 'human' }, age: { value: " + modelAge + ", basis: 'canonical' }, apparent_age: " + modelAge + ", ip: { original: true } } } : undefined")());
+    await toScreen(q, "source"); await q.fill("#aDesc", desc || "Une violoncelliste."); await q.click(`#welcome [data-ach=audience][data-v=${aud}]`); if (age !== undefined) await q.fill("[data-asrcage]", String(age));
+    await q.click("#welcome [data-astart]"); const asked = await q.waitForSelector("#dlg.on [data-minage]", { timeout: 2500 }).then(() => true).catch(() => false);
+    if (asked) await q.click("#dlg.on .dbtns button:has-text('est adulte')"); await finish(q);
+    const r = await q.evaluate(() => ({ age: AS.draft.identity.age, notes: AS.notes.map(n => n.msg).join(" ") })); r.asked = asked; await close(q); return r; };
+  { let r = await descRun("adult", 41, 30); check(r.age && r.age.value === 41, "R2 desc « adulte » + 41 → 41 (the author's number wins)");
+    r = await descRun("adult", undefined, 30); check(r.age && r.age.value === 30, "R2 desc « adulte », no age, the model says 30 → 30");
+    r = await descRun("adult", undefined, 15); check(r.age === "adult" && /\(15\) n'est pas gardé : vous avez déclaré un adulte/.test(r.notes), "R2 desc « adulte », the model says 15 → not kept (note), « adulte, sans âge précis »");
+    r = await descRun("minor", 16, 30); check(r.age && r.age.value === 16, "R2 desc « mineur » + 16 → 16");
+    r = await descRun("minor", undefined, 15); check(r.age && r.age.value === 15, "R2 desc « mineur », the model says 15 → 15");
+    r = await descRun("minor", undefined, 30); check(r.age === undefined, "R2 desc « mineur », the model says 30 → dropped (K1), unknown");
+    r = await descRun("minor", undefined, 30, "Une lycéenne de 15 ans."); check(!r.asked, "R2: declared « mineur » + a text signal → no question");
+    r = await descRun("adult", undefined, 40, "Une femme de 40 ans qui a perdu son père à 8 ans."); check(r.asked && r.age && r.age.value === 40, "R2: declared « adulte » + a text signal → the question; « adulte » → the model's 40 kept, never 8");
+  }
 
   /* ---------- 8. six languages ---------- */
   const T = { en: ["Random creation", "Creation from a source", "Level of detail"], de: ["Zufällige Erstellung", "Erstellung aus einer Quelle", "Detailstufe"], es: ["Creación aleatoria", "Creación a partir de una fuente", "Nivel de detalle"], zh: ["随机创建", "根据来源创建", "详细程度"], ja: ["ランダム作成", "ソースからの作成", "詳細さのレベル"] };

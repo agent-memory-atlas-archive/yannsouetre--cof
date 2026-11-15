@@ -40,7 +40,7 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.deepStrictEqual(ids, ["openai", "gemini", "anthropic", "openrouter", "custom", "local", "mock"], "the order of the settings list (OpenAI first, Yann 13 Nov.)");
     assert.strictEqual(COFAI.provider("openai").label, "OpenAI ChatGPT");
     const c = COFAI.provider("custom");
-    assert.ok(c.needsKey && !c.supportsImages && c.vision && c.baseUrl === "" && c.defaultModel === "", "custom: no default address, no default model, no images");
+    assert.ok(!c.needsKey && c.optionalKey && !c.supportsImages && c.vision && c.baseUrl === "" && c.defaultModel === "", "custom: no default address, no default model, no images");
     for (const p of COFAI.providers) for (const k of ["id", "label", "needsKey", "supportsImages", "defaultModel", "defaultImageModel", "docsUrl"]) assert.ok(k in p, p.id + " " + k);
     assert.strictEqual(COFAI.provider("local").needsKey, false);
     assert.strictEqual(COFAI.provider("gemini").supportsImages, true);
@@ -324,9 +324,8 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.strictEqual(COFAI.settings.usable(), false, "not usable any more: no key, test again");
     assert.ok(!store.get("cof-ai-settings").includes(KA) && !(sess.get("cof-ai-session") || "").includes(KA), "the key of A is gone from both storages");
     calls = [];
-    await assert.rejects(COFAI.complete(conv), e => e.code === "no-key");
-    await assert.rejects(COFAI.test(), e => e.code === "no-key");
-    assert.strictEqual(calls.length, 0, "nothing sent to B");
+    await COFAI.complete(conv).catch(() => {});   /* R10: custom's key is optional — B may be called, but never with A's key */
+    assert.ok(calls.every(c => !JSON.stringify(c.init).includes(KA) && !(c.init.headers || {}).authorization), "the key of A is never sent to B (no key at all)");
     // through an empty address and back: still no key (A → "" → B never carries it)
     COFAI.settings.save(Object.assign(COFAI.settings.load(), { baseUrl: "https://a.example.com/v1", key: KA }));
     s = COFAI.settings.save(Object.assign(COFAI.settings.load(), { baseUrl: "" })); assert.strictEqual(s.key, "");
@@ -336,8 +335,8 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     // a per-call address that is not the stored one never gets the stored key
     COFAI.settings.save(Object.assign(COFAI.settings.load(), { baseUrl: "https://a.example.com/v1", key: KA }));
     stub(() => ({ body: { choices: [{ message: { content: "OK" } }] } }));
-    await assert.rejects(COFAI.complete(Object.assign({}, conv, { settings: { provider: "custom", baseUrl: "https://b.example.net/v1" } })), e => e.code === "no-key");
-    assert.strictEqual(calls.length, 0, "a per-call address B gets no key of A");
+    await COFAI.complete(Object.assign({}, conv, { settings: { provider: "custom", baseUrl: "https://b.example.net/v1" } })).catch(() => {});
+    assert.ok(calls.every(c => !JSON.stringify(c.init).includes(KA) && !(c.init.headers || {}).authorization), "a per-call address B gets no key of A (R10: called without a key)");
     // the key typed before any address is bound to the first address
     store.clear(); sess.clear(); COFAI.settings._reset();
     COFAI.settings.save({ provider: "custom", key: KA, model: "m" });
@@ -473,6 +472,12 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.deepStrictEqual(r.json, { next: "martien" });
   });
 
+  await t("R10: « Autre service en ligne » may need no key — an empty key is allowed (https rule unchanged)", async () => {
+    store.clear(); sess.clear(); COFAI.settings._reset();
+    use("custom", { baseUrl: "https://gw.example.org/v1", model: "m" }); stub(() => ({ body: { choices: [{ message: { content: "OK" } }] } }));
+    const r = await COFAI.complete({ messages: [{ role: "user", content: "x" }] }); assert.strictEqual(r.text, "OK"); assert.ok(!calls[0].init.headers.authorization, "no key, no header");
+    use("custom", { baseUrl: "http://gw.example.org/v1", model: "m" }); await assert.rejects(COFAI.complete({ messages: [{ role: "user", content: "x" }] }), e => e.code === COFAI.errors.CONFIG);
+  });
   await t("review K5: a cut answer (token limit) is reported — OpenAI-compatible « length », Anthropic « max_tokens », Gemini « MAX_TOKENS »", async () => {
     use("openai", { key: KEY }); stub(() => ({ body: { choices: [{ message: { content: "{\"a\":1}" }, finish_reason: "length" }], usage: {} } }));
     let r = await COFAI.complete({ messages: [{ role: "user", content: "x" }], json: true }); assert.strictEqual(r.truncated, true); assert.deepStrictEqual(r.json, { a: 1 });

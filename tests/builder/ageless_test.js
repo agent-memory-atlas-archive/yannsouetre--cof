@@ -86,7 +86,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(langs.length === 5 && langs.every(x => x && !/Adulte, sans/.test(x)) && new Set(langs).size === 5, "the label in five other languages: " + langs.join(" | "));
   await page.evaluate(() => { setLang("fr"); });
 
-  // 2. refused on the card's text (best-effort detector)
+  // 2. a TEXT signal (best-effort detector) asks for a confirmation, never refuses (owner, 14 Nov.): « Annuler » leaves it unticked; « Confirmer : adulte » sets it, the Checks warn
   for (const [name, text] of [["Mia", "Mia is a schoolgirl who loves drawing."], ["Lina", "Lina a 15 ans et joue du violon."]]) {
     await page.close(); page = await newPage();
     await importCard(page, name, text);
@@ -95,7 +95,13 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     dialogs.length = 0;
     await page.click(box(p2)); await page.waitForTimeout(300);
     st = await page.evaluate(p => ({ ao: S.presets[p].age_override, al: !!S.presets[p]._ageless, c: document.querySelector(`#presetList [data-ageless="p:${p}"]`).checked }), p2);
-    check(st.ao === undefined && !st.al && !st.c && dialogs.some(d => /refusé/.test(d) && /suggère un mineur/.test(d) && /au mieux/.test(d)), `${name}: refused on the text, the reason said (best-effort): ${dialogs[0] || "(no dialog)"}`);
+    const q = await page.evaluate(() => document.querySelector("#dlg.on") ? document.querySelector("#dlg .dbody").innerText : "");
+    check(st.ao === undefined && !st.al && !st.c && /pourrait être un mineur/.test(q) && /au mieux/.test(q) && (name !== "Lina" || /a 15 ans/.test(q)), `${name}: a confirmation asked, the passage quoted (best-effort), nothing set yet: ${q.slice(0, 120)}`);
+    await page.click("#dlg.on .dbtns button:not(.primary)"); await page.waitForTimeout(200);
+    check(!(await page.evaluate(p => !!S.presets[p]._ageless, p2)), `${name}: « Annuler » — still unticked`);
+    await page.click(box(p2)); await page.waitForTimeout(300); await page.click("#dlg.on .dbtns .primary"); await page.waitForTimeout(300);
+    const after = await page.evaluate(p => ({ al: !!S.presets[p]._ageless, iss: runChecks().map(i => i.sev + ": " + i.msg) }), p2);
+    check(after.al && after.iss.some(i => /^major: .*Déclaré adulte par l'auteur malgré un signal de minorité/.test(i)) && !after.iss.some(i => /^error: .*(sans âge précis|signal de minorité)/.test(i)), `${name}: « Confirmer : adulte » — ageless set, the Checks warn (not an error)`);
   }
 
   // 3. refused on a variant under 18 (Clara's en-12); a variant's own box
@@ -153,7 +159,10 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await importCard(page, "Lily", "Lily is a schoolgirl, 15 ans, who loves drawing.");
   await easyImage(page, "lily-face.png");
   dialogs.length = 0; await page.click("#e_ageless"); await page.waitForTimeout(300); es = await easyState(page);
-  check(!es.on && es.ages.every(([a, b, l]) => !l) && dialogs.some(d => /refusé/.test(d) && /mineur/.test(d)), "Mode simple: refused on a minor signal in the card's text: " + (dialogs[0] || "(no dialog)"));
+  const qe = await page.evaluate(() => document.querySelector("#dlg.on") ? document.querySelector("#dlg .dbody").innerText : "");
+  check(!es.on && es.ages.every(([a, b, l]) => !l) && /pourrait être un mineur/.test(qe), "Mode simple: a minor signal in the card's text asks for a confirmation (not set before it): " + qe.slice(0, 100));
+  await page.click("#dlg.on .dbtns .primary"); await page.waitForTimeout(300); es = await easyState(page);
+  check(es.on, "Mode simple: confirmed — « adulte, sans âge précis » set (the author's declaration)");
   // refused on a lower age elsewhere (Clara: a preset with en-12)
   await page.close(); page = await newPage();
   await openCof(page, CLARA); await page.evaluate(() => setMode("easy")); await page.waitForTimeout(300);

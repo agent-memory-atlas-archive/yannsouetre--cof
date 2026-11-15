@@ -882,7 +882,17 @@ def set_person_status(m: dict, status: str, iid: str | None = None) -> list[str]
     return [k for k, _ in recs]
 
 
-def ageless_refusal(src, m: dict, pid: str, stated: list | None = None) -> str | None:
+def ageless_text_signal(src, m: dict) -> str | None:
+    """The quoted passages of a TEXT minor signal (best-effort detector), or None (owner's decision of 14 Nov. 2026: it asks, it never decides)."""
+    from .agesignals import manifest_texts, signal_line, texts_signals
+    sig = texts_signals(manifest_texts(src, m))
+    return signal_line(sig) if sig else None
+
+
+CONFIRM_HINT = "add --confirm-adult to declare the character adult anyway (your declaration, your responsibility)"
+
+
+def ageless_refusal(src, m: dict, pid: str, stated: list | None = None, confirmed: bool = False) -> str | None:
     """Why « adult, no specific age » may not be declared on preset `pid` (decision A of 13 Nov. 2026), or None: an age under 18 that
     the preset's variants show (every image counted, the declaration left out), a preset of the file `pid` extends into that is under 18,
     an age under 18 stated by a source (`stated`: [(age, where)]), or the best-effort text signal of the card and summaries."""
@@ -895,13 +905,13 @@ def ageless_refusal(src, m: dict, pid: str, stated: list | None = None) -> str |
         if age is not None and age < ADULT:
             return f"{where} states an age of {age:g} (under {ADULT}) — an explicit age is required"
     sig = texts_signals(manifest_texts(src, m))
-    if sig:
-        return (f"the text suggests a minor ({signal_line(sig)}; best-effort detection, you remain responsible) — "
-                "an explicit age is required (--age N, or the builder's age field)")
+    if sig and not confirmed:   # a TEXT signal: an explicit confirmation is asked, never a flat refusal (1.2.3, owner 14 Nov.)
+        return (f"the text suggests a minor ({signal_line(sig)}; best-effort detection: an adult who tells of their childhood or speaks of their child triggers it too) — "
+                f"give an explicit age (--age N), or {CONFIRM_HINT}")
     return None
 
 
-def set_ageless(src, m: dict, pids: list[str], on: bool, force_replace: bool = False) -> list[str]:
+def set_ageless(src, m: dict, pids: list[str], on: bool, force_replace: bool = False, confirm_adult: bool = False) -> list[str]:
     """`cof age --adult | --remove`: write (or remove) « adult, no specific age » on presets — the 1.2.3 tooling convention
     age_override {"value": 18, "unit": "years", "basis": "declared", "ageless_adult": true}. Refused (ValueError, nothing changed) on a
     minor signal (ageless_refusal) or over a stated age (a number already written; force_replace replaces one of 18 or more).
@@ -928,9 +938,11 @@ def set_ageless(src, m: dict, pids: list[str], on: bool, force_replace: bool = F
             raise ValueError(f"preset {pid!r} declares an age of {x:g} (under {ADULT}): « adult, no specific age » cannot replace it")
         if x is not None and not force_replace:
             raise ValueError(f"preset {pid!r} already states an age of {x:g}: it says more than « adult » — keep it, or --replace to drop it")
-        why = ageless_refusal(src, m, pid)
+        why = ageless_refusal(src, m, pid, confirmed=confirm_adult)
         if why:
             raise ValueError(f"« adult, no specific age » refused: {why}")
+        if confirm_adult and (q := ageless_text_signal(src, m)):
+            notes.append(f"WARN: declared adult by the author despite a minor signal ({q}) — your declaration, your responsibility")
         P[pid]["age_override"] = ageless_age()
         notes.append(f"{pid}: adult (age not stated)" + (f" — replaces the stated age {x:g}" if x is not None else ""))
     return notes

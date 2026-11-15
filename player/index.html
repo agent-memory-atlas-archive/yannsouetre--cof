@@ -419,7 +419,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     /* « Autre service en ligne (compatible OpenAI) » (1.2.3, 13 Nov.): a service that speaks OpenAI's protocol AND accepts calls
        from a web page (a company gateway, a LiteLLM proxy, a compatible service). No default address, no default model: the user
        types both. Its key is BOUND TO ITS ADDRESS: a changed address (another origin) drops the stored key (see settings). */
-    { id: "custom", label: "Other online service (OpenAI-compatible)", needsKey: true, supportsImages: false,
+    { id: "custom", label: "Other online service (OpenAI-compatible)", needsKey: false, optionalKey: true, supportsImages: false,
       defaultModel: "", defaultImageModel: "", vision: true, docsUrl: "", baseUrl: "" },
     { id: "local", label: "Local model (Ollama, LM Studio…)", needsKey: false, supportsImages: false,
       defaultModel: "llama3.1", defaultImageModel: "", vision: true,
@@ -4505,8 +4505,8 @@ function paintSettings() {
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider);
   $("#provChips").innerHTML = COFAI.providers.map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${x.id === s.provider}">${esc(provName(x))}</button>`).join("");
   paintProvHint($("#provHint"), s);
-  $("#keyBox").style.display = p.needsKey ? "" : "none";
-  $("#lockBox").style.display = p.needsKey ? "" : "none";
+  $("#keyBox").style.display = p.needsKey || p.optionalKey ? "" : "none";   // R10: `custom` may need no key
+  $("#lockBox").style.display = p.needsKey || p.optionalKey ? "" : "none";
   $("#setKey").value = s.key || "";
   $("#keyHelp").innerHTML = p.needsKey ? (p.docsUrl ? `<a href="${esc(p.docsUrl)}" target="_blank" rel="noopener noreferrer">${esc(t("getKey"))}</a>` : "") : esc(t("keyNone"));
   $("#rememberNote").textContent = t("rememberNote", { origin: location.origin && location.origin !== "null" ? location.origin : location.protocol + "//" });   // PA-22

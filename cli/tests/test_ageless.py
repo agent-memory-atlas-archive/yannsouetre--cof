@@ -132,3 +132,60 @@ def test_released_122_cli_validates(tmp_path, capsys):
     env = dict(os.environ, PYTHONPATH=str(CLI_122))
     r = subprocess.run([sys.executable, "-m", "cof_cli.cli", "validate", str(tmp_path / "e.cof")], capture_output=True, text=True, env=env, cwd=tmp_path)
     assert r.returncode == 0 and r.stdout.strip().endswith("OK"), r.stdout + r.stderr
+
+
+# ---- R1bis (owner, 14 Nov. 2026, 18:30): one rule everywhere — a TEXT signal asks for an explicit confirmation (--confirm-adult);
+#      a structured age under 18 still refuses, option or not
+def test_import_confirm_adult_on_a_text_signal(tmp_path, capsys):
+    c = card(tmp_path, "Elle a 15 ans dans ses souvenirs ; elle en a 40 aujourd'hui.")
+    assert main(["import", str(c), "-o", str(tmp_path / "o"), "--adult"]) == 2
+    err = capsys.readouterr().err
+    assert "--confirm-adult" in err and "a 15 ans" in err and not (tmp_path / "o").exists()
+    assert main(["import", str(c), "-o", str(tmp_path / "o2"), "--adult", "--confirm-adult"]) == 0
+    out = capsys.readouterr().out
+    assert "declared adult by the author despite a minor signal" in out
+    assert manifest(tmp_path / "o2")["presets"]["default"]["age_override"] == AGELESS
+
+
+def test_import_confirm_adult_never_over_a_structured_age(tmp_path, capsys):
+    p = tmp_path / "coded.json"
+    p.write_text(json.dumps({"spec": "chara_card_v2", "spec_version": "2.0", "data": {"name": "Mina", "description": "A cellist.", "first_mes": "Hi.",
+                                                                                     "extensions": {"cof": {"age": 14}}}}), "utf-8")
+    assert main(["import", str(p), "-o", str(tmp_path / "o"), "--adult", "--confirm-adult"]) == 2
+    assert "states an age of 14" in capsys.readouterr().err
+
+
+def test_age_command_confirm_adult(tmp_path, capsys):
+    assert main(["import", str(card(tmp_path, "Mia is a schoolgirl who draws.")), "-o", str(tmp_path / "o"), "--age", "30"]) == 0
+    d = tmp_path / "o"; m = manifest(d); m["presets"]["default"].pop("age_override", None)
+    for e in (m.get("elements") or {}).values():
+        for v in (e.get("variants") or {}).values():
+            v.pop("age", None)
+    (d / "manifest.json").write_text(json.dumps(m), "utf-8"); capsys.readouterr()
+    assert main(["age", str(d), "--adult"]) != 0
+    assert "--confirm-adult" in capsys.readouterr().err
+    assert main(["age", str(d), "--adult", "--confirm-adult"]) == 0
+    assert "declared adult by the author despite a minor signal" in capsys.readouterr().out
+    assert manifest(d)["presets"]["default"]["age_override"] == AGELESS
+
+
+def test_draft_build_confirm_adult(tmp_path, capsys):
+    from cof_cli import draft as D
+    dr = {"cof_draft": "0.1", "language": "en", "identity": {"name": "Mia", "fictional": True, "morphology": {"class": "human"}, "age": "adult"},
+          "card": {"description": "Mia is a schoolgirl in her memories; today she runs a bakery.", "first_mes": "Hello."}}
+    src = tmp_path / "d.json"; src.write_text(json.dumps(dr), "utf-8")
+    d0, n0 = D.normalize(json.loads(json.dumps(dr)))
+    assert "age" not in d0["identity"] and any(x["code"] == "ageAdultRefused" for x in n0)
+    d1, n1 = D.normalize(json.loads(json.dumps(dr)), "", True)
+    assert d1["identity"]["age"]["adult"] and any(x["code"] == "adultConfirmed" for x in n1)
+    low = json.loads(json.dumps(dr)); low["identity"]["apparent_age"] = 15
+    d2, n2 = D.normalize(low, "", True)
+    assert "age" not in d2["identity"]                     # a structured lower age still wins
+    assert main(["draft", "build", str(src), "-o", str(tmp_path / "out"), "--confirm-adult"]) == 0
+    assert manifest(tmp_path / "out")["presets"]["default"]["age_override"] == AGELESS
+    if shutil.which("node"):
+        script = ("const D=require(process.argv[1]);let s='';process.stdin.on('data',c=>s+=c).on('end',()=>{const o=JSON.parse(s);"
+                  "const n=D.normalize(o,{adultConfirmed:true});process.stdout.write(JSON.stringify({id:n.draft.identity,notes:n.notes.map(x=>[x.code,!!x.hard,!!x.block])}))})")
+        r = subprocess.run(["node", "-e", script, str(ROOT / "tools/shared/cofdraft.js")], input=json.dumps(dr), capture_output=True, text=True, check=True)
+        j = json.loads(r.stdout)
+        assert j["id"] == d1["identity"] and j["notes"] == [[x["code"], x["hard"], bool(x.get("block"))] for x in n1]   # parity

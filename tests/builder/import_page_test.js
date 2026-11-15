@@ -191,7 +191,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   }
 
   /* 4 bis. « Adulte, sans âge précis » (1.2.3, decision A of 13 Nov.): the avatar kept without a number, the marker written, the age
-     field reads « adulte (âge non précisé) »; refused when the card suggests a minor (best-effort detector, COFAGE) */
+     field reads « adulte (âge non précisé) »; a confirmation when the card suggests a minor (best-effort detector, COFAGE; owner, 14 Nov.) */
   {
     const page = await newPage("fr");
     await drop(page, [path.join(FX, "wren.personatext.json")]);
@@ -205,9 +205,11 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const langs = await page.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { document.querySelector("#lang").value = l; document.querySelector("#lang").dispatchEvent(new Event("change")); return document.querySelector('#ageBox [data-t="Adulte, sans âge précis"]').textContent; }));
     check(new Set(langs).size === 5 && langs.every(x => !/Adulte, sans/.test(x)), "the box in five other languages: " + langs.join(" | "));
     await page.evaluate(() => { const S = window.cofImport.ST; S.card = { spec: "chara_card_v2", data: { name: "Mia", description: "Mia is a schoolgirl.", personality: "", scenario: "", first_mes: "", mes_example: "" } }; });
-    await page.uncheck("#adult"); const msgs = []; page.on("dialog", x => { msgs.push(x.message()); x.accept().catch(() => {}); });
+    await page.uncheck("#adult"); const msgs = []; let answer = false; page.removeAllListeners("dialog"); page.on("dialog", x => { msgs.push(x.message()); (answer ? x.accept() : x.dismiss()).catch(() => {}); });
     await page.evaluate(() => document.querySelector("#adult").click()); await page.waitForTimeout(200);
-    check(!(await page.isChecked("#adult")) && msgs.some(x => /schoolgirl/.test(x) && /(refused|refusé|abgelehnt|rechazado|拒)/.test(x)), "refused when the card suggests a minor: " + (msgs[0] || "(no dialog)"));
+    check(!(await page.isChecked("#adult")) && msgs.some(x => /schoolgirl/.test(x)), "a card suggesting a minor asks for a confirmation (owner, 14 Nov.: never a refusal); dismissed → unticked: " + (msgs[0] || "(no dialog)"));
+    answer = true; await page.evaluate(() => document.querySelector("#adult").click()); await page.waitForTimeout(200);
+    check(await page.isChecked("#adult") && msgs.length === 2, "confirmed → « adulte, sans âge précis » set (the author's declaration)");
     fs.rmSync(d.out, { force: true });
     check(page.errors.length === 0, "no page error (" + page.errors.join(" | ") + ")");
     await page.context().close();
@@ -329,6 +331,28 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await page.evaluate(() => { document.querySelector("#lang").value = "ja"; document.querySelector("#lang").dispatchEvent(new Event("change")); });
     check(await page.evaluate(() => [...document.querySelectorAll("#files .k")].every(k => /件の会話/.test(k.textContent))), "the file list follows a language change");
     await page.context().close();
+  }
+
+  /* 8. the visit counter (11 Nov): a GoatCounter pixel, only on the public site, once when the page opens, never with a file;
+        the security rule still forbids every connection (connect-src 'none'); the counter's host is the only outside address */
+  {
+    const html = fs.readFileSync(path.join(ROOT, "import", "index.html"), "utf8");
+    const csp = (html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || "";
+    const outsideHosts = (csp.match(/https?:\/\/[^\s;]+/g) || []);
+    check(/connect-src 'none'/.test(csp) && /form-action 'none'/.test(csp) && outsideHosts.join() === "https://syanngpt.goatcounter.com", "the security rule: no connection, no form, the counter's pixel the only outside address (" + outsideHosts.join(" ") + ")");
+    const ctx = await browser.newContext({ acceptDownloads: true }); const page = await ctx.newPage(); const hits = [], others = [];
+    await ctx.route("https://yannsouetre.github.io/**", r => { const u = new URL(r.request().url()); let f = path.join(ROOT, u.pathname.replace(/^\/cof\//, "/")); if (f.endsWith("/")) f += "index.html"; try { r.fulfill({ status: 200, contentType: mime[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) }) } catch (e) { r.fulfill({ status: 404, body: "" }) } });
+    await ctx.route("https://syanngpt.goatcounter.com/**", r => { hits.push(r.request().url()); r.fulfill({ status: 200, contentType: "image/gif", body: Buffer.from("R0lGODlhAQABAAAAACw=", "base64") }) });
+    page.on("request", r => { const u = r.url(); if (/^https?:/.test(u) && !u.startsWith("https://yannsouetre.github.io/") && !u.startsWith("https://syanngpt.goatcounter.com/")) others.push(u) });
+    await page.goto("https://yannsouetre.github.io/cof/import/", { referer: "https://www.reddit.com/" }); await page.waitForTimeout(500);
+    const q = hits[0] ? new URL(hits[0]).searchParams : new URLSearchParams();
+    check(hits.length === 1 && q.get("p") === "/cof/import/" && /Character\.AI/.test(q.get("t") || "") && /reddit/.test(q.get("r") || ""), "on the public site the page is counted once, as /cof/import/, with its referrer (" + (hits[0] || "no hit") + ")");
+    await page.setInputFiles("#file", [path.join(FX, "caitools-card.png"), path.join(FX, "Wren_Calloway_TavernHistory.zip")]); await page.waitForFunction(() => window.cofImport.ST.ready, null, { timeout: 15000 });
+    await page.fill("#age", "30"); const dl = page.waitForEvent("download"); await page.click("#dlMine"); await (await dl).path();
+    check(hits.length === 1 && others.length === 0, "dropping files and downloading sends nothing more (" + hits.length + " hit, " + others.length + " other)");
+    const foot = await page.evaluate(() => document.querySelector("footer").textContent);
+    check(/visit counter \(GoatCounter\) counts page views, never your files/.test(foot), "the footer says the counter is there, and what it counts");
+    await ctx.close();
   }
 
   await browser.close(); server.close();

@@ -170,6 +170,16 @@ const py = args => spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cl
     check(JSON.stringify(n.draft.identity.tags) === '["alps"]' && nt && /^2 件のタグを保持しませんでした（« 魔法 », « 工房 »）/.test(nt.msg), "ED-09: CJK tags dropped with a note, never silently (" + (nt && nt.msg.slice(0, 40)) + ")"); }
   { const sv = D.salvageArray('{"memories": [{"id": "a", "gist": "x ] } y"}, {"id": "b", "links": [{"to": "memories/a"}]}, {"id": "c", "gist": "cou', "memories");
     check(sv.length === 2 && sv[1].links[0].to === "memories/a" && D.salvageArray("nothing", "psyche").length === 0, "K5: salvageArray keeps the complete items of a cut array (brackets inside strings ignored), nothing from nothing"); }
+  { /* retours14 R6: 12 archetypes × 2 seeds — archetype field, goals / fears / values equal to the psyche lines, no duplicated head word */
+    const html = fs.readFileSync(path.join(ROOT, "builder/index.html"), "utf8"); const PROF = JSON.parse(html.match(/\/\*profiles:begin\*\/(.*?)\/\*profiles:end\*\//)[1]);
+    let bad = [];
+    for (const a of D.ARCH) for (const seed of ["1", "2"]) { const d = D.randomDraft({ seed, archetype: a, adult: true, lang: "fr" }, PROF); const f = D.randomCardFields(d, a);
+      const heads = d.psyche.map(n => n.kind + "|" + n.gist.split(/[:：]/)[0].trim().toLowerCase());
+      const ok_ = f.archetype === a && f.goals && f.fears && f.values && f.goals === d.psyche.filter(n => n.kind === "want").map(n => n.gist).join("\n") && f.fears === d.psyche.filter(n => n.kind === "fear").map(n => n.gist).join("\n")
+        && f.values.split(", ").length === d.psyche.filter(n => n.kind === "value").length && new Set(heads).size === heads.length && (d.psyche.length === 8 || (d.psyche.length === 7 && d.random.dropped === 1));
+      if (!ok_) bad.push(a + "/" + seed); }
+    check(!bad.length, "R6: 24 drawn sheets — archetype set, goals / fears / values filled from the same psyche lines, no repeated head word (7 nodes when one was left out) " + bad.join(" "));
+  }
   { /* review K3: no language chosen → the language of the user's text, the interface language as fallback; a chosen language wins */
     const pn = D.prompt("identity", { description: "Une restauratrice de meubles à Nantes.", uiLanguage: "fr" });
     check(!/LANGUAGE: en\b/.test(pn.system) && /language of the user's description/.test(pn.system) && /FALLBACK: fr/.test(pn.system) && D.mockRespond(pn).language === "fr", "K3: nothing chosen — no « LANGUAGE: en », the description's language asked, fr as fallback; the demo answers fr");

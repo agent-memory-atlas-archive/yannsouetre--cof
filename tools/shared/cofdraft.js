@@ -79,6 +79,7 @@
     adultContent: { fr: "Contenu adulte signalé ({v}) : permis pour un personnage adulte, à vous de le garder ou non.", en: "Adult content flagged ({v}): allowed for an adult character; keep it or not, your call.", de: "Erwachseneninhalt markiert ({v}): für eine erwachsene Figur erlaubt; Ihre Entscheidung.", es: "Contenido adulto señalado ({v}): permitido para un personaje adulto; usted decide.", zh: "已标记成人内容（{v}）：成年角色允许；是否保留由您决定。", ja: "成人向けの内容を記録（{v}）：成人キャラクターには許可されます。残すかはお任せします。" },
     tagsDropped: { fr: "{n} étiquette(s) non gardée(s) ({ex}) : une étiquette COF s'écrit en lettres latines minuscules, chiffres et tirets (a-z, 0-9, -) — ajoutez-en une transcription si vous y tenez.", en: "{n} tag(s) not kept ({ex}): a COF tag is written in lowercase Latin letters, digits and hyphens (a-z, 0-9, -) — add a transliteration if you want it.", de: "{n} Tag(s) nicht übernommen ({ex}): ein COF-Tag besteht aus lateinischen Kleinbuchstaben, Ziffern und Bindestrichen (a-z, 0-9, -) — fügen Sie bei Bedarf eine Umschrift hinzu.", es: "{n} etiqueta(s) no conservada(s) ({ex}): una etiqueta COF se escribe con letras latinas minúsculas, cifras y guiones (a-z, 0-9, -) — añade una transliteración si la quieres.", zh: "{n} 个标签未保留（{ex}）：COF 标签只能使用小写拉丁字母、数字和连字符（a-z、0-9、-）——如需保留，请添加拉丁转写。", ja: "{n} 件のタグを保持しませんでした（{ex}）：COF のタグは小文字のラテン文字・数字・ハイフン（a-z、0-9、-）で書きます — 残したい場合はローマ字表記を追加してください。" },
     ageAdultRefused: { fr: "« Adulte, sans âge précis » refusé : indice de minorité ({v} ; détection au mieux, l'auteur reste responsable) — l'âge reste inconnu, indiquez-le explicitement.", en: "« Adult, no specific age » refused: a minor signal ({v}; best-effort detection, the author is responsible) — the age stays unknown, give it explicitly.", de: "« Erwachsen, ohne genaues Alter » abgelehnt: Hinweis auf Minderjährigkeit ({v}; bestmögliche Erkennung, der Autor bleibt verantwortlich) — das Alter bleibt unbekannt, geben Sie es ausdrücklich an.", es: "« Adulto, sin edad precisa » rechazado: indicio de minoría de edad ({v}; detección aproximada, el autor es responsable) — la edad sigue desconocida, indíquela explícitamente.", zh: "「成年，无具体年龄」被拒绝：存在未成年迹象（{v}；尽力检测，作者负责）——年龄仍为未知，请明确填写。", ja: "「成人・年齢指定なし」は拒否されました：未成年の兆候があります（{v}。ベストエフォートの検出で、責任は作者にあります）— 年齢は不明のままです。明示的に入力してください。" },
+    adultConfirmed: { fr: "Déclaré adulte par l'auteur malgré un signal de minorité ({v}) : « adulte, sans âge précis » gardé — votre déclaration, sous votre responsabilité.", en: "Declared adult by the author despite a minor signal ({v}): « adult, no specific age » kept — your declaration, your responsibility.", de: "Vom Autor trotz eines Hinweises auf Minderjährigkeit als erwachsen erklärt ({v}): « erwachsen, ohne genaues Alter » bleibt — Ihre Erklärung, Ihre Verantwortung.", es: "Declarado adulto por el autor pese a una señal de minoría ({v}): se conserva « adulto, sin edad precisa » — su declaración, bajo su responsabilidad.", zh: "尽管有未成年信号（{v}），作者声明为成年人：保留「成年，无具体年龄」——这是您的声明，由您负责。", ja: "未成年の兆候（{v}）があるにもかかわらず作者が成人と申告：「成人・年齢指定なし」を残します——あなたの申告であり、責任はあなたにあります。" },
     ageAdultDropped: { fr: "L'âge adulte écrit par le modèle ({v}) n'est pas gardé : le personnage est déclaré ou détecté mineur ; indiquez son âge vous-même (si la détection se trompe, l'âge que vous donnez dans le builder est votre déclaration, sous votre responsabilité).", en: "The adult age written by the model ({v}) is not kept: the character is declared or detected as a minor; give its age yourself (if the detection is wrong, the age you give in the builder is your declaration, your responsibility).", de: "Das vom Modell geschriebene Erwachsenenalter ({v}) wird nicht übernommen: die Figur ist als minderjährig erklärt oder erkannt; geben Sie das Alter selbst an (irrt die Erkennung, ist das Alter, das Sie im Builder angeben, Ihre Erklärung und Ihre Verantwortung).", es: "La edad adulta escrita por el modelo ({v}) no se conserva: el personaje está declarado o detectado como menor; indique usted su edad (si la detección se equivoca, la edad que indique en el builder es su declaración, bajo su responsabilidad).", zh: "模型写的成年年龄（{v}）不予保留：该角色被声明或检测为未成年人；请自行填写其年龄（若检测有误，您在 builder 中填写的年龄即为您的声明，由您负责）。", ja: "モデルが書いた成人の年齢（{v}）は採用しません：このキャラクターは未成年と申告または検出されています。年齢はご自身で入力してください（検出が誤りなら、builder で入力した年齢があなたの申告となり、その責任はあなたにあります）。" },
     ageUnreadable: { fr: "Âge illisible « {v} » : il compte comme inconnu (un nombre est attendu, p. ex. 34).", en: "Unreadable age “{v}”: it counts as unknown (a number is expected, e.g. 34).", de: "Unlesbares Alter „{v}“: es gilt als unbekannt (erwartet wird eine Zahl, z. B. 34).", es: "Edad ilegible «{v}»: cuenta como desconocida (se espera un número, p. ej. 34).", zh: "无法识别的年龄“{v}”：按未知处理（应为数字，例如 34）。", ja: "読めない年齢「{v}」：不明として扱います（数字が必要です。例：34）。" },
     cap: { fr: "{path} : {n} élément(s) au-delà de {max} laissé(s) de côté.", en: "{path}: {n} item(s) beyond {max} left out.", de: "{path}: {n} Element(e) über {max} hinaus ausgelassen.", es: "{path}: {n} elemento(s) más allá de {max} omitido(s).", zh: "{path}：超出 {max} 的 {n} 个条目已略去。", ja: "{path}：{max} を超える {n} 件を除外しました。" },
@@ -382,7 +383,8 @@
     if (isObj(I.age) && I.age.adult) {                     /* the declaration lifts only the unknown-age brake: refused on a minor signal */
       const sig = AGE ? AGE.textsSignals(textsOf(Object.assign({}, d, { generated: undefined }), "", []).map(x => x[1])) : [];
       const ap = I.apparent_age;
-      const why = typeof ap === "number" && ap < 18 ? "apparent_age " + ap : audience === "minor" ? "audience « minor »" : sig.length ? AGE.signalLine(sig) : null;
+      const why = typeof ap === "number" && ap < 18 ? "apparent_age " + ap : audience === "minor" ? "audience « minor »" : sig.length && !(opts && opts.adultConfirmed) ? AGE.signalLine(sig) : null;   /* a TEXT signal confirmed by the author (builder dialog, cof draft build --confirm-adult): his declaration, said */
+      if (!why && sig.length && opts && opts.adultConfirmed) N("adultConfirmed", { v: AGE.signalLine(sig) });
       if (why) { N("ageAdultRefused", { v: why }, true); delete I.age; }
     }
     /* a minor by the user's choice or by a source's signal (audience « minor »): an ADULT age written by the model is not kept (1.2.3, review
@@ -928,7 +930,12 @@
   function randomDraft(o, profiles) {
     o = o || {}; const lang = /^(fr|en|de|es|zh|ja)$/.test(o.lang) ? o.lang : "en"; const w = randomDraw(o); const an = archName(w.archetype, lang);
     const [en, mb] = ARCH_PROFILE[w.archetype]; const rows = [].concat(((profiles && profiles.enneagram && profiles.enneagram.table) || {})[en] || [], ((profiles && profiles.mbti && profiles.mbti.table) || {})[mb] || []);
-    const seen = {}; const psyche = rows.filter(r => Array.isArray(r) && PSY_KINDS.includes(r[0]) && isObj(r[1])).slice(0, 8).map((r, i) => {
+    /* R6 (owner, 14 Nov.): two lines of the same kind with the same head word (« Authenticity: … » twice) — the second profile's is left out,
+       and the sheet says it has 7 nodes; the head word is read on the English gist (the same in every language) */
+    const headOf = r => str((r[1].en || r[1].fr || ""), 200).split(/[:：]/)[0].trim().toLowerCase();
+    const kept = [], heads = new Set(); let dropped = 0;
+    for (const r of rows.filter(r => Array.isArray(r) && PSY_KINDS.includes(r[0]) && isObj(r[1]))) { const h = r[0] + "|" + headOf(r); if (heads.has(h)) { dropped++; continue; } heads.add(h); kept.push(r); }
+    const seen = {}; const psyche = kept.slice(0, 8).map((r, i) => {
       const g = str(r[1][lang] || r[1].en || "", 600); const k = r[0]; seen[k] = (seen[k] || 0) + 1;
       const label = str(g.split(/[:：.。;,，]/)[0], 60).split(/\s+/).slice(0, 6).join(" ");
       return { id: (PSY_PREFIX[k] || k) + seen[k], kind: k, label, gist: g, strength: 70 - 4 * i, core: i === 0 && k === "value" ? true : undefined, tags: ["random-draw", "profile:enneagram-" + en + "+mbti-" + mb] };
@@ -944,7 +951,16 @@
       psyche, memories: [],
       preset: { label: w.name, style: w.style, language: lang, content: ["none"], environment: w.environment },
       appearance: { presentation: pres, build: w.build }, voice: { gender_presentation: pres },
-      random: { seed: w.seed, gender: w.gender, archetype: w.archetype, enneagram: en, mbti: mb } };
+      random: { seed: w.seed, gender: w.gender, archetype: w.archetype, enneagram: en, mbti: mb, dropped } };
+  }
+
+  /* R6: the personality's structured fields of the builder (Archétype, Buts, Craintes, Valeurs) from the same draw — the same lines as the
+     psyche nodes; values as short words (the head of each value line) */
+  function randomCardFields(draft, archetype) {
+    const P = (draft && Array.isArray(draft.psyche)) ? draft.psyche : [];
+    const lines = k => P.filter(n => n && n.kind === k).map(n => str(n.gist, 600)).filter(Boolean);
+    return { archetype: ARCH.includes(archetype) ? archetype : "", goals: lines("want").join("\n"), fears: lines("fear").join("\n"),
+      values: P.filter(n => n && n.kind === "value").map(n => str(n.gist, 200).split(/[:：]/)[0].trim()).filter(Boolean).join(", ") };
   }
 
   /* ---- the demo provider (`mock`): deterministic answers to every draft request (COF 1.2.3), so that the creation paths run
@@ -1010,5 +1026,5 @@
 
   return { version: VERSION, ADULT, MORPH, PSY_KINDS, STYLES, CONTENT, PERMS, STEPS, CAP, HUMAN_FORM: [...HUMAN_FORM], validate, normalize, toCof, kitPick, kitCompact, prompt, merge, part,
     isMinor, ruleAge, boolish, sexualHits, textsOf, msg, slug, _sha256: sha256,
-    LEVELS, LEVEL_NAME, levelName, fitLevel, addPeriodMoments, salvageArray, ARCH, ARCH_NAME, ARCH_PROFILE, archName, randomDraw, randomDraft, newSeed, seedOf, mockRespond };
+    LEVELS, LEVEL_NAME, levelName, fitLevel, addPeriodMoments, salvageArray, ARCH, ARCH_NAME, ARCH_PROFILE, archName, randomDraw, randomDraft, randomCardFields, newSeed, seedOf, mockRespond };
 });

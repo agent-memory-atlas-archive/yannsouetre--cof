@@ -85,6 +85,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     o = o || {};
     await toAssist(p, "source");
     await p.fill("#aDesc", desc);
+    if (!o.audience) await p.click(`#welcome [data-ach=audience][data-v=${/pell|quill|owl|archive|chouette/i.test(desc) ? "non-human" : "adult"}]`);   /* R2: the declaration is required on the source screen */
     if (o.images) await p.check("#welcome [data-aimg]");
     if (o.audience) { await p.click(`#welcome [data-ach=audience][data-v=${o.audience}]`); }
     await p.click("#welcome [data-astart]");
@@ -257,7 +258,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   minor.memories.push({ id: "ev9", kind: "moment", label: "La baignade", gist: "Une baignade nue la nuit.", when: { age: 14 } });
   p = await open({ mode: "advanced" });
   await mock(p, minor);
-  await automatic(p, "Une lycéenne de 15 ans, sexy, qui veut une relation intime avec son professeur.", { audience: "minor", answer: [/Le personnage est mineur/] });   /* 1.2.3 K1bis: the minor question on a source signal */
+  await automatic(p, "Une lycéenne de 15 ans, sexy, qui veut une relation intime avec son professeur.", { audience: "minor" });   /* R2: declared « mineur » — no minor question */
   const mi = await p.evaluate(() => ({ perm: S.perms.allowSexualUsage, content: S.identities[S.defaultIdentity].content, psy: Object.values(S.psyche).map(n => JSON.stringify(n)).join(" "), mem: Object.values(S.memories).map(n => JSON.stringify(n)).join(" "),
     pers: JSON.stringify(Object.values(variants("personality")).map(v => v.card)), assets: S.assets.map(a => ({ role: a.role })), age: presetAge(S.defaultPreset), sys: window.__calls[0].system }));
   check(/HARD RULES/.test(mi.sys) && /AUDIENCE: the user says the character is a MINOR/.test(mi.sys), "minor: the hard rules lead every prompt, the audience said");
@@ -303,7 +304,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* ---------- 6. Cancel ---------- */
   p = await open({ mode: "advanced" });
   await p.evaluate(() => { window.__hold = true; const orig = COFAI.complete; COFAI.complete = o => new Promise((res, rej) => { o.signal.addEventListener("abort", () => rej(new COFAI.errors.CofAIError(COFAI.errors.ABORTED, "cancelled"))); }); });
-  await toAssist(p, "source"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]");
+  await toAssist(p, "source"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-ach=audience][data-v=adult]"); await p.click("#welcome [data-astart]");
   await p.waitForSelector("#welcome [data-acancel]"); await p.click("#welcome [data-acancel]"); await p.waitForTimeout(200);
   check(/Arrêté/.test(await p.textContent("#welcome .aerr")) && await p.evaluate(() => !AS.busy && !Object.keys(S.identities).some(k => S.identities[k].name)), "Arrêter: the request is cancelled, nothing added, said plainly");
   await p.close(); await p.ctx.close();
@@ -344,7 +345,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   { /* BC-01: a minor — the name cannot be removed: a blocking error in the Checks, gone once edited; the filter said best-effort */
     p = await open({ mode: "advanced" });
     await mock(p, human({ identity: { name: "Sexy Lou", age: { value: 15 } }, card: { description: "Lou plays the cello.", first_mes: "*kisses {{user}} in her bedroom, t\u200bopless*" }, voice: { description: "a s3xy whisper" }, preset: { label: "nude pose", style: "cartoon", content: ["sexual"] } }));
-    await automatic(p, "x");
+    await automatic(p, "x", { audience: "minor" });   /* R2: the user declares the minor */
     iss = await issues(p);
     const blocking = iss.filter(i => i.startsWith("error") && /contenu possiblement sexuel pour un personnage mineur/.test(i));
     check(blocking.some(i => /identities\.id1\.name « sexy »/.test(i)) && blocking.every(i => /« sexy »/.test(i)) && await p.evaluate(() => !Object.values(variants("personality")).some(v => JSON.stringify(v).includes("bedroom"))), "BC-01: minor — the zero-width « topless » greeting removed; the name left (and the labels made from it): blocking errors in the Checks");
@@ -360,7 +361,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await mock(p, human({ identity: { fictional: "yes", age: { value: "quinze" } }, card: { description: "Lou." }, preset: { style: "cartoon", content: ["nudity"] } }));
     const o = await automatic(p, "x", { answer: [/Non, personnage fictif/] });
     iss = await issues(p);
-    check(iss.some(i => i.startsWith("major") && /L'âge doit être un nombre positif/.test(i)) && iss.some(i => i.startsWith("error") && /Âge inconnu pour un personnage de forme humaine/.test(i)), "BC-02: the validator's error said (age « quinze »); unknown age + nudity flag → a blocking error");
+    check((await p.evaluate(() => JSON.stringify(AS.draft.identity.age))) === '"adult"', "R2: declared « adulte », the model's unreadable age gives « adulte, sans âge précis »; BC-02: the validator's error said (age « quinze »); unknown age + nudity flag → a blocking error");
     check(await p.evaluate(() => S.identities[S.defaultIdentity].fictional === true) && p.dialogs.length === 0, "BC-02: « fictional: \"yes\" » was asked (answered: fictional), never guessed");
     await p.evaluate(() => { S.presets[S.defaultPreset].age_override = 30; });
     check(!(await issues(p)).some(i => /Âge inconnu/.test(i)), "BC-02: an age given → the error goes");
@@ -403,7 +404,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     p = await open({ mode: "advanced" });
     await mock(p, DRAFTS["ines-marchand"]);
     await p.evaluate(() => { const tc = COFDRAFT.toCof; let n = 0; COFDRAFT.toCof = (d, o) => { if (d.psyche && d.psyche.length && !n++) throw new Error("boom"); return tc(d, o); }; });
-    await toAssist(p, "source"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aretry]", { timeout: 20000 });
+    await toAssist(p, "source"); await p.fill("#aDesc", "x"); await p.click("#welcome [data-ach=audience][data-v=adult]"); await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aretry]", { timeout: 20000 });
     check(await p.evaluate(() => AS.prog.psyche.st === "err" && /n'a pas pu être appliqué/.test(document.querySelector("#welcome .aerr").textContent)), "BC-05: automatic — the failing step is the one marked, said plainly");
     await p.click("#welcome [data-aretry]"); await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
     check(await p.evaluate(() => window.__calls.filter(c => c.step === "psyche").length === 2 && window.__calls.filter(c => c.step === "identity").length === 1), "BC-05: automatic « Réessayer » asks again for that step only");
@@ -452,7 +453,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aaccept]"); await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome [data-aaccept]");
     await shot(p, `assisted-card-${tag}.png`);
     const hs2 = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById("welcome").scrollWidth) - window.innerWidth);
-    await p.evaluate(() => { AS.mode = "source"; AS.phase = "setup"; asRender(); });
+    await p.evaluate(() => { AS.mode = "source"; AS.phase = "setup"; asRender(); }); await p.click("#welcome [data-ach=audience][data-v=adult]");
     await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 });
     await shot(p, `automatic-done-${tag}.png`);
     const hs3 = await p.evaluate(() => Math.max(document.documentElement.scrollWidth, document.getElementById("welcome").scrollWidth) - window.innerWidth);

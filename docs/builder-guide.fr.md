@@ -42,7 +42,7 @@ Les éléments sont rangés en 8 catégories : Personnalité, Apparence, Poids d
 - Vêtements, accessoires, lieux et descriptions n'ont pas d'âge.
 - Pour les règles de sécurité, un preset prend l'âge le plus bas de ses déclinaisons ; s'il déclare un âge, c'est cet âge qui borne sa vie (souvenirs, psyché : voir Presets).
 - Une même image ne peut pas servir à la fois à un âge de moins de 18 ans et à un âge adulte.
-- **Adulte, sans âge précis** : une case à côté de l'âge (d'une déclinaison, d'un preset, ou de « Âge apparent sur les photos » en Mode simple) pour un adulte dont l'âge n'est pas donné — une créature sans âge, une IA, une carte importée. Ce n'est pas un âge : c'est un plancher de sécurité de 18 ans, jamais affiché « 18 ans » (on lit « adulte (âge non précisé) »). Refusée s'il y a un indice de minorité ; un âge plus bas ailleurs l'emporte toujours.
+- **Adulte, sans âge précis** : une case à côté de l'âge (d'une déclinaison, d'un preset, ou de « Âge apparent sur les photos » en Mode simple) pour un adulte dont l'âge n'est pas donné — une créature sans âge, une IA, une carte importée. Ce n'est pas un âge : c'est un plancher de sécurité de 18 ans, jamais affiché « 18 ans » (on lit « adulte (âge non précisé) »). Un indice de minorité dans le texte (détection au mieux) demande une confirmation — « Confirmer : adulte » est votre déclaration, et les Contrôles le rappellent ; un âge plus bas ailleurs (une déclinaison, une image, l'âge COF d'une carte) l'emporte toujours.
 
 ## 4. Souvenirs
 
