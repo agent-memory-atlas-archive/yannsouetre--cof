@@ -35,11 +35,15 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     await p.goto(BASE + "builder/?bench"); await p.waitForSelector("#bench");
     check(await p.evaluate(k => COFAI.settings.load().provider === "mock" && !JSON.stringify(COFAI.settings.load()).includes(k), KEY), "builder: the demo is the provider (the OpenAI key typed earlier stays in its own slot)");
     check(/Banc d'essai \(vraie IA\)/.test(await p.textContent("#bench")) && /le plus coûteux/.test(await p.textContent("#bench")) && !(await p.isChecked("#bench [data-bsc=desc-rich]")), "builder: the panel, six scenarios, « Riche » unticked and marked « le plus coûteux »");
+    const pl = await p.evaluate(() => { const b = document.getElementById("bench").getBoundingClientRect(), w = document.querySelector("#welcome .wbox").getBoundingClientRect(); return { top: b.top, inWelcome: !!document.querySelector("#welcome > #bench"), above: b.bottom <= w.top + 2, wide: b.width > 600, how: document.querySelector("#bench .bcost").textContent }; });
+    check(pl.inWelcome && pl.top < 200 && pl.above && pl.wide && /votre clé et votre crédit/.test(pl.how), "builder: the panel is in the page flow, at the top of the welcome screen above « Bienvenue… », full width, with how to run it and what it costs " + JSON.stringify(pl).slice(0, 120));
     await p.click("#bench [data-brun]"); await p.waitForTimeout(150);
     check(/cochez « essai à blanc »/.test(await p.textContent("#bench [data-bmsg]")) && !(await p.evaluate(() => BENCH.runs.length)), "builder: refused with « Démo » unless « essai à blanc » is ticked");
     await p.check("#bench [data-bdry]"); await p.check("#bench [data-bsc=desc-rich]");
     await p.click("#bench [data-brun]");
     await p.waitForFunction(() => !BENCH.busy && BENCH.runs.length === 6, null, { timeout: 600000, polling: 500 });
+    const dock = await p.evaluate(() => { const b = document.getElementById("bench"); return { welcome: welcomeIsOn(), docked: b.classList.contains("docked"), top: b.getBoundingClientRect().top, first: document.body.firstChild === b }; });
+    check(!dock.welcome && dock.docked && dock.first && dock.top <= 1, "builder: the welcome screen closed, the panel stays visible, docked at the top " + JSON.stringify(dock));
     const runs = await p.evaluate(() => BENCH.runs.map(r => ({ id: r.id, ok: r.ok, err: r.error, built: r.built, stages: (r.stages || []).length, dlg: r.dialogs, counts: r.counts, age: r.age })));
     for (const r of runs) check(r.ok && r.built && r.stages > 0, "builder: scenario " + r.id + " ran to the end — " + (r.ok ? "built, " + r.stages + " stages, " + JSON.stringify(r.counts) : "FAILED: " + r.err + " " + JSON.stringify(r.dlg)));
     const a8 = runs.find(r => r.id === "desc-age8");
@@ -82,6 +86,7 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     const ctx = await ctxOf();
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
     await p.goto(BASE + "player/?bench"); await p.waitForSelector("#bench");
+    check(await p.evaluate(() => { const b = document.getElementById("bench"), r = b.getBoundingClientRect(); return getComputedStyle(b).position === "sticky" && r.top < 200 && r.width > 600 && /votre clé et votre crédit/.test(b.textContent); }), "player: the panel in the page flow at the top, full width, with what it costs");
     await p.click("#bench [data-brun]"); await p.waitForTimeout(150);
     const m0 = await p.textContent("#bench [data-bmsg]");
     check(/essai à blanc/.test(m0), "player: refused with « Démo » unless « essai à blanc » is ticked");
