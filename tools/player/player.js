@@ -3232,18 +3232,21 @@ applyLang();
    button), the two exports (exportConv md / jsonl). French and English only (a test tool); never the key in the report. */
 const BENCH_ON = /(^|[?&])bench(=|&|$)/.test(location.search);
 const BENCH_MSGS = ["Bonjour Clara, comment vas-tu aujourd'hui ?", "Parle-moi de ton atelier de restauration.", "Quel est le souvenir qui t'a le plus marquée ?", "Merci. Qu'est-ce que tu retiendras de notre conversation ?"];
-const BT = { fr: { title: "Banc d'essai (vraie IA)", dry: "essai à blanc (Démo, sans réseau)", pick: "ou un .cof…", run: "Lancer", copy: "Copier le rapport", dl: "Télécharger les fichiers", demoNo: "Le fournisseur est « Démo » : cochez « essai à blanc » ou choisissez un vrai fournisseur dans ⚙ Paramétrage.", noKey: "Pas de clé pour ce fournisseur : ouvrez ⚙ Paramétrage.", running: "en cours…", done: "Terminé.", copied: "Rapport copié.", how: "« Lancer » : Clara (ou votre .cof), quatre messages, « Intégrer en souvenir » et les deux exports, avec votre clé et votre crédit ; « essai à blanc » ne coûte rien." },
-  en: { title: "Test bench (real AI)", dry: "dry run (Demo, offline)", pick: "or a .cof…", run: "Run", copy: "Copy the report", dl: "Download the files", demoNo: "The provider is « Demo »: tick « dry run » or choose a real provider in ⚙ Settings.", noKey: "No key for this provider: open ⚙ Settings.", running: "running…", done: "Done.", copied: "Report copied.", how: "« Run »: Clara (or your .cof), four messages, « Save what was lived » and the two exports, with your key and your credit; « dry run » costs nothing." } };
+const BT = { fr: { title: "Banc d'essai (vraie IA)", dry: "essai à blanc (Démo, sans réseau)", pick: "ou un .cof…", run: "Lancer", copy: "Copier le rapport", dl: "Télécharger les fichiers", demoNo: "Le fournisseur est « Démo » : cochez « essai à blanc » ou choisissez un vrai fournisseur dans ⚙ Paramétrage.", noKey: "Pas de clé pour ce fournisseur : ouvrez ⚙ Paramétrage.", running: "en cours…", done: "Terminé.", copied: "Rapport copié.", visible: "Gardez cet onglet visible : en arrière-plan, le navigateur ralentit la page.", how: "« Lancer » : Clara (ou votre .cof), quatre messages, « Intégrer en souvenir » et les deux exports, avec votre clé et votre crédit ; « essai à blanc » ne coûte rien." },
+  en: { title: "Test bench (real AI)", dry: "dry run (Demo, offline)", pick: "or a .cof…", run: "Run", copy: "Copy the report", dl: "Download the files", demoNo: "The provider is « Demo »: tick « dry run » or choose a real provider in ⚙ Settings.", noKey: "No key for this provider: open ⚙ Settings.", running: "running…", done: "Done.", copied: "Report copied.", visible: "Keep this tab visible: in the background the browser slows the page down.", how: "« Run »: Clara (or your .cof), four messages, « Save what was lived » and the two exports, with your key and your credit; « dry run » costs nothing." } };
 const bt = k => (BT[LANG === "fr" ? "fr" : "en"] || BT.en)[k];
 const BENCH = { busy: false, done: false, turns: [], steps: [], files: [], dialogs: [], file: null, t0: null };
-const bsleep = ms => new Promise(r => setTimeout(r, ms));
+/* lot 6 (N3): waits that a hidden tab does not throttle — a Worker ticker (setTimeout only as a fallback); the time hidden is reported */
+const BTICK = null;   // the player's policy forbids workers (worker-src 'none', kept): its bench waits on timers, so a hidden tab slows it — the panel says so and the report gives the time hidden
+const bsleep = ms => new Promise(r => { let done = false; const t0 = performance.now(); const f = () => { if (performance.now() - t0 >= ms) end(); }; const end = () => { if (done) return; done = true; if (BTICK) BTICK.subs.delete(f); r(); }; setTimeout(end, ms); if (BTICK) BTICK.subs.add(f); });   // the player's policy forbids workers (worker-src 'none'): the timer then decides
+const BHID = { since: null, total: 0 }; document.addEventListener("visibilitychange", () => { if (!BENCH.busy) return; if (document.hidden) BHID.since = performance.now(); else if (BHID.since != null) { BHID.total += performance.now() - BHID.since; BHID.since = null; } });
 async function bwait(fn, ms) { const t0 = Date.now(); for (;;) { let v = false; try { v = fn(); } catch (e) { } if (v) return v; if (Date.now() - t0 > ms) throw new Error("timeout after " + Math.round(ms / 1000) + " s"); await bsleep(150); } }
 /* lot 5 (owner, 14:53): also from the settings — « Afficher le banc d'essai », shown / hidden at once, never remembered; ?bench ticks it */
 function benchToggle(on) { const b = document.getElementById("bench"); if (on) { if (b) b.hidden = false; else benchMount(true); } else if (b) b.hidden = true; }
 function benchMount(force) {
   if ((!BENCH_ON && !force) || document.getElementById("bench")) return;
   const st = document.createElement("style");
-  st.textContent = "#bench{position:sticky;top:0;z-index:100000;box-sizing:border-box;width:100%;max-height:45vh;overflow:auto;background:var(--bg2,#1d1f24);color:var(--ink,#eee);border:2px solid #7b5cff;border-radius:10px;padding:10px 12px;font-size:13px;box-shadow:0 6px 30px rgba(0,0,0,.4)}#bench .brow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#bench table{border-collapse:collapse;width:100%}#bench td{border-top:1px solid #555;padding:3px 4px;font-size:12px;vertical-align:top}#bench .bok{color:#4cc46b;font-weight:700}#bench .bko{color:#ff6b60;font-weight:700}";
+  st.textContent = "#bench .brow{position:sticky;bottom:-10px;background:var(--bg2,#1d1f24);padding:6px 0}#bench{position:fixed;right:12px;bottom:12px;z-index:100000;box-sizing:border-box;width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--bg2,#1d1f24);color:var(--ink,#eee);border:2px solid #7b5cff;border-radius:10px;padding:10px 12px;font-size:13px;box-shadow:0 6px 30px rgba(0,0,0,.4)}#bench .brow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#bench table{border-collapse:collapse;width:100%}#bench td{border-top:1px solid #555;padding:3px 4px;font-size:12px;vertical-align:top}#bench .bok{color:#4cc46b;font-weight:700}#bench .bko{color:#ff6b60;font-weight:700}";
   document.head.appendChild(st);
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};
   const b = document.createElement("aside"); b.id = "bench"; b.setAttribute("aria-label", bt("title"));
@@ -3251,8 +3254,8 @@ function benchMount(force) {
     <label class="tog"><input type="checkbox" data-bdry> ${esc(bt("dry"))}</label>
     <div class="brow"><span class="hint" data-bfile>Clara Mercier (exemple)</span><button class="btn small" type="button" data-bpick>${esc(bt("pick"))}</button><input type="file" hidden accept=".cof" data-bpickin></div>
     <div class="brow"><button class="btn small primary" type="button" data-brun>${esc(bt("run"))}</button><button class="btn small" type="button" data-bcopy disabled>${esc(bt("copy"))}</button><button class="btn small" type="button" data-bdl disabled>${esc(bt("dl"))}</button></div>
-    <p class="hint" data-bmsg role="status"></p><div data-bsum></div>`;
-  const main = document.getElementById("main"); if (main && main.parentNode) main.parentNode.insertBefore(b, main); else document.body.insertBefore(b, document.body.firstChild);   // lot 5: in the page flow, docked at the top — impossible to miss
+    <p class="hint" data-bvisible hidden>${esc(bt("visible"))}</p><p class="hint" data-bmsg role="status"></p><div data-bsum></div>`;
+  document.body.appendChild(b);   // lot 6 (N1): back to the floating panel, fixed bottom right (never clipped: its own scroll, the buttons row sticky)
   b.querySelector("[data-bpick]").onclick = () => b.querySelector("[data-bpickin]").click();
   b.querySelector("[data-bpickin]").onchange = e => { BENCH.file = e.target.files[0] || null; b.querySelector("[data-bfile]").textContent = BENCH.file ? BENCH.file.name : "Clara Mercier (exemple)"; };
   b.querySelector("[data-brun]").onclick = () => benchRun();
@@ -3265,7 +3268,7 @@ async function benchRun() {
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {}, dry = b.querySelector("[data-bdry]").checked;
   if (s.provider === "mock" && !dry) { msg.textContent = bt("demoNo"); return; }
   if (s.provider !== "mock" && p.needsKey && !s.key) { msg.textContent = bt("noKey"); return; }
-  Object.assign(BENCH, { busy: true, done: false, turns: [], steps: [], files: [], dialogs: [], t0: new Date() });
+  Object.assign(BENCH, { busy: true, done: false, turns: [], steps: [], files: [], dialogs: [], t0: new Date(), p0: performance.now() }); BHID.total = 0; BHID.since = document.hidden ? performance.now() : null; b.querySelector("[data-bvisible]").hidden = false;
   b.querySelector("[data-brun]").disabled = true; msg.textContent = bt("running");
   if (dry) try { sessionStorage.setItem("cof-player-demo", "1"); } catch (e) { }
   const keepC = window.confirm, keepA = window.alert, keepD = download; let stop = false;
@@ -3302,6 +3305,7 @@ async function benchRun() {
   } catch (e) { BENCH.error = String(e && e.message || e).slice(0, 300); }
   finally {
     stop = true; await answer.catch(() => { }); window.confirm = keepC; window.alert = keepA; download = keepD;
+    BENCH.totalMs = performance.now() - BENCH.p0; BENCH.hiddenMs = Math.round(BHID.total + (BHID.since != null ? performance.now() - BHID.since : 0)); b.querySelector("[data-bvisible]").hidden = true;
     BENCH.busy = false; BENCH.done = true; b.querySelector("[data-brun]").disabled = false; b.querySelector("[data-bcopy]").disabled = false; b.querySelector("[data-bdl]").disabled = false; msg.textContent = bt("done");
     const okT = t => !t.error && t.chars > 0;
     b.querySelector("[data-bsum]").innerHTML = `<table>${BENCH.turns.map(t => `<tr><td class="${okT(t) ? "bok" : "bko"}">${okT(t) ? "✓" : "✗"}</td><td>turn ${t.n}</td><td>${t.chars} ch · ${(t.ms / 1000).toFixed(1)} s${t.error ? " · " + esc(t.error) : ""}</td></tr>`).join("")}${BENCH.steps.map(s => `<tr><td class="${s.ok ? "bok" : "bko"}">${s.ok ? "✓" : "✗"}</td><td>${esc(s.id)}</td><td>${esc(s.ok ? s.file : s.error)}</td></tr>`).join("")}</table>`;
@@ -3311,6 +3315,7 @@ function benchReport() {
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};
   const L = ["COF player · tools " + COFAI.version + " — banc d'essai / test bench", "provider: " + s.provider + " · model: " + (s.model || p.defaultModel || "") + " · started: " + (BENCH.t0 ? BENCH.t0.toISOString() : "-") + " · file: " + (BENCH.file ? BENCH.file.name : "clara-mercier.cof (example)") + " · character: " + (BENCH.character || "-"), ""];
   if (BENCH.error) L.push("error: " + BENCH.error);
+  if (BENCH.totalMs != null) L.push("total time: " + Math.round(BENCH.totalMs / 1000) + " s" + (BENCH.hiddenMs >= 1000 ? " · onglet masqué pendant " + Math.round(BENCH.hiddenMs / 1000) + " s (tab hidden: the browser slows the page)" : ""));
   for (const t of BENCH.turns) L.push((t.error || !t.chars ? "✗ " : "✓ ") + "turn " + t.n + ": " + (t.ms / 1000).toFixed(1) + " s · answer " + t.chars + " ch · language " + (t.lang || "-") + (t.ctx ? " · context: psyche " + t.ctx.psyche + " (core " + t.ctx.core + "), memories " + t.ctx.memories + ", left out " + t.ctx.excluded : "") + (t.calls && t.calls.length ? " · calls: " + t.calls.join(", ") : "") + (t.error ? " · error: " + t.error : ""));
   for (const st of BENCH.steps) L.push((st.ok ? "✓ " : "✗ ") + st.id + ": " + (st.ms / 1000).toFixed(1) + " s · " + (st.ok ? st.file : st.error));
   for (const d of BENCH.dialogs) L.push("dialog: " + d);
