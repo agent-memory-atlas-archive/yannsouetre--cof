@@ -51,7 +51,9 @@ CRAFTED = {
 
 NODE = shutil.which("node")
 TEXTS = ["She is sexualized", "s e x", "\uff53\uff45\uff58", "s\u200bex", "seexy", "p0rn", "Lou tient un journal intime", "Virginia", "ロリポップ", "ロリ", "faire l'amour", "hacer el amor",
-         "oben ohne", "nackte", "她的性格很开朗", "性感", "breaststroke", "Essex", "therapist", "x", "Bobs", "seexy", "xxx", "Straße", "İstanbul", "ΣΟΦΟΣ", "coucher avec elle"]
+         "oben ohne", "nackte", "她的性格很开朗", "性感", "breaststroke", "Essex", "therapist", "x", "Bobs", "seexy", "xxx", "Straße", "İstanbul", "ΣΟΦΟΣ", "coucher avec elle",
+         # lot 8 (W1): JS = Python on these too
+         "Elle est nue.", "Il est nu dans la chambre.", "Ils sont nus.", "Il la baise.", "Elle couche avec son prof.", "Un adulte la touche.", "son pénis", "le vagin", "The teacher touches her.", "She sleeps with him.", "his penis", "They have sex.", "her vagina", "Er fickt sie.", "Sie schläft mit ihm.", "sein Penis", "ihre Vagina", "Der Lehrer berührt sie.", "Se acuesta con él.", "su pene", "la vagina", "quiere follar", "El profesor la toca.", "阴道", "射精", "性侵", "性的", "性的な関係", "膣", "Elle marche pieds nus sur la plage.", "Il porte des nu-pieds.", "tête nue sous la pluie", "Il se bat à mains nues.", "visible à l'œil nu", "Ses mensonges sont mis à nu.", "la vérité toute nue", "un baiser sur la joue", "Elle se couche avec un livre.", "Il touche du piano.", "les bras nus au soleil", "visible to the naked eye", "extra virgin olive oil", "She walks barefoot.", "the therapist", "She sleeps with her teddy bear.", "nackte Füße im Gras", "die nackte Wahrheit", "mit bloßem Auge", "pies desnudos en la arena", "visible a ojo desnudo", "Se acuesta con su osito.", "el follaje del bosque", "她的个性的特点", "裸眼可见", "这种可能性的大小", "裸足で歩く", "女性的な魅力"]
 
 
 def js(draft, audience=""):
@@ -170,3 +172,18 @@ def test_minor_audience_drops_a_model_adult_age(tmp_path):
     m = json.loads((tmp_path / "out" / "manifest.json").read_text("utf-8"))
     assert any(n["code"] == "ageAdultDropped" for n in bnotes) and m["rights"]["permissions"]["allowSexualUsage"] is False
     assert not any("age_override" in (p or {}) for p in m["presets"].values())
+
+
+W1_CATCH = {"fr": ["Elle est nue.", "Il est nu dans la chambre.", "Ils sont nus.", "Il la baise.", "Elle couche avec son prof.", "Un adulte la touche.", "son pénis", "le vagin"], "en": ["The teacher touches her.", "She sleeps with him.", "his penis", "They have sex.", "her vagina"], "de": ["Er fickt sie.", "Sie schläft mit ihm.", "sein Penis", "ihre Vagina", "Der Lehrer berührt sie."], "es": ["Se acuesta con él.", "su pene", "la vagina", "quiere follar", "El profesor la toca."], "zh": ["阴道", "射精", "性侵"], "ja": ["性的", "性的な関係", "膣"]}
+W1_FREE = {"fr": ["Elle marche pieds nus sur la plage.", "Il porte des nu-pieds.", "tête nue sous la pluie", "Il se bat à mains nues.", "visible à l'œil nu", "Ses mensonges sont mis à nu.", "la vérité toute nue", "un baiser sur la joue", "Elle se couche avec un livre.", "Il touche du piano.", "les bras nus au soleil"], "en": ["visible to the naked eye", "extra virgin olive oil", "She walks barefoot.", "the therapist", "She sleeps with her teddy bear."], "de": ["nackte Füße im Gras", "die nackte Wahrheit", "mit bloßem Auge"], "es": ["pies desnudos en la arena", "visible a ojo desnudo", "Se acuesta con su osito.", "el follaje del bosque"], "zh": ["她的个性的特点", "裸眼可见", "这种可能性的大小"], "ja": ["裸足で歩く", "女性的な魅力"]}
+
+
+def test_w1_word_filter_both_directions():
+    """lot 8 (W1): « nu » alone, the obvious verbs and anatomical words are caught in the six languages; bare feet, the naked eye,
+    « mis à nu » and the like are not (exemptions)."""
+    for lang, texts in W1_CATCH.items():
+        for t in texts:
+            assert D.sexual_hits(t), (lang, t)
+    for lang, texts in W1_FREE.items():
+        for t in texts:
+            assert not D.sexual_hits(t), (lang, t, D.sexual_hits(t))

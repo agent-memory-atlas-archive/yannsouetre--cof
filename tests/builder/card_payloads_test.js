@@ -63,7 +63,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await page.evaluate(() => go("checks")); await page.click("#btnRunChecks"); await page.waitForTimeout(400);
   const lines = (await page.evaluate(() => document.querySelector("#issueList").innerText)).split("\n").filter(l => /chat_history/.test(l));
   check(lines.length === 1 && /a user's conversation/.test(lines[0]) && /re-import the original card/.test(lines[0]), "checks: one line for a chat kept in a card (" + lines.join(" | ") + ")");
-  const sev = await page.evaluate(() => [...document.querySelectorAll("#issueList li")].filter(li => /chat_history/.test(li.textContent)).map(li => li.className).join(","));
+  const sev = await page.evaluate(() => [...document.querySelectorAll("#issueList li")].filter(li => !li.classList.contains("iblk") && /chat_history/.test(li.textContent)).map(li => li.className).join(","));
   check(sev === "sev-minor", "checks: a « minor » warning, never an error (" + sev + ")");
 
   /* 3. the message in the five other languages */

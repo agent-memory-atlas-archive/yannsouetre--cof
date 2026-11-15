@@ -232,7 +232,11 @@ const py = args => spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cl
     let r = py(["pack", dir, "-o", dir + ".cof"]); r = r.status ? r : py(["validate", dir + ".cof"]);
     check(r.status === 0 && manifest.identities.id1.gender === "non-binary", "randomDraft → toCof → cof validate (seed 1, a non-binary draw written « non-binary »)" + (r.status ? " — " + (r.stdout + r.stderr).slice(-400) : ""));
   }
-  console.log(ok ? "\nALL OK" : "\nSOME CHECKS FAILED");
+    /* lot 8 (W1): the word filter for a minor — must catch / must not catch, per language (the same lists in cli/cof_cli/draft.py) */
+  { const W1 = {"CATCH": {"fr": ["Elle est nue.", "Il est nu dans la chambre.", "Ils sont nus.", "Il la baise.", "Elle couche avec son prof.", "Un adulte la touche.", "son pénis", "le vagin"], "en": ["The teacher touches her.", "She sleeps with him.", "his penis", "They have sex.", "her vagina"], "de": ["Er fickt sie.", "Sie schläft mit ihm.", "sein Penis", "ihre Vagina", "Der Lehrer berührt sie."], "es": ["Se acuesta con él.", "su pene", "la vagina", "quiere follar", "El profesor la toca."], "zh": ["阴道", "射精", "性侵"], "ja": ["性的", "性的な関係", "膣"]}, "FREE": {"fr": ["Elle marche pieds nus sur la plage.", "Il porte des nu-pieds.", "tête nue sous la pluie", "Il se bat à mains nues.", "visible à l'œil nu", "Ses mensonges sont mis à nu.", "la vérité toute nue", "un baiser sur la joue", "Elle se couche avec un livre.", "Il touche du piano.", "les bras nus au soleil"], "en": ["visible to the naked eye", "extra virgin olive oil", "She walks barefoot.", "the therapist", "She sleeps with her teddy bear."], "de": ["nackte Füße im Gras", "die nackte Wahrheit", "mit bloßem Auge"], "es": ["pies desnudos en la arena", "visible a ojo desnudo", "Se acuesta con su osito.", "el follaje del bosque"], "zh": ["她的个性的特点", "裸眼可见", "这种可能性的大小"], "ja": ["裸足で歩く", "女性的な魅力"]}};
+    for (const [l, L] of Object.entries(W1.CATCH)) { const miss = L.filter(x => !D.sexualHits(x).length); check(!miss.length, "W1 " + l + ": caught — " + L.join(" · ") + (miss.length ? " — MISSED: " + miss.join(" | ") : "")); }
+    for (const [l, L] of Object.entries(W1.FREE)) { const fp = L.filter(x => D.sexualHits(x).length); check(!fp.length, "W1 " + l + ": not caught — " + L.join(" · ") + (fp.length ? " — CAUGHT: " + fp.join(" | ") : "")); } }
+console.log(ok ? "\nALL OK" : "\nSOME CHECKS FAILED");
   cleanup();
   process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); cleanup(); process.exit(1); });

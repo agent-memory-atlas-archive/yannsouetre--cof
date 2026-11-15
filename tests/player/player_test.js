@@ -195,6 +195,14 @@ const server = http.createServer((q, r) => {
     const c = await page.evaluate(() => ({ done: (document.querySelector("#illuDone") || {}).textContent || "", btn: (document.querySelector("#btnIllu2") || {}).textContent || "" }));
     assert.ok(/Scene illustrated ✓/.test(c.done) && c.btn === "Illustrate again", JSON.stringify(c));
     ok("illustrate: the card then says « Scene illustrated ✓ » and offers « Illustrate again »");
+  { /* lot 8 (owner's real run): « Intégrer en souvenir » writes the kept memory in the conversation's language, and the request says so */
+    const r = await page.evaluate(async () => { const W = window.__player, P = W.P; const keep = P.msgs.slice(); const c0 = COFAI.complete; let sys = "";
+      P.msgs.length = 0; P.msgs.push({ role: "user", content: "Bonjour Clara, tu te souviens de ta grand-mère et de la maison au pied des Alpes ? Je voudrais que tu me racontes." }, { role: "assistant", content: "Oui, je m'en souviens très bien, c'était une grande maison avec un jardin et une rivière." });
+      COFAI.complete = async o => { sys = o.system; return { text: "", json: { memories: [{ gist: "J'ai parlé de la maison de ma grand-mère.", label: "La maison", when: "2026-11-15" }] }, usage: {} }; };
+      let out; try { out = await W.proposeLived(); } finally { COFAI.complete = c0; P.msgs.length = 0; P.msgs.push(...keep); }
+      return { lang: out[0] && out[0].lang, sys: /LANGUAGE: fr \(the language of this conversation/.test(sys) }; });
+    assert.ok(r.lang === "fr" && r.sys, JSON.stringify(r)); ok("lived memories: a French conversation gives a French kept memory, and the request says « LANGUAGE: fr (the language of this conversation…) »");
+  }
   }
   { /* P8.2: a memory with media while « Memories in pictures » is off: a link to the setting under it, the setting unchanged */
     const m = await page.evaluate(() => { const P = window.__player.P; return { off: P.ps.memMedia, links: document.querySelectorAll("#panel [data-mmopen]").length }; });

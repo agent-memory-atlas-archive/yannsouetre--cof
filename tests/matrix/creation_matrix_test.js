@@ -247,8 +247,8 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
   const gNext = async p => { await p.click("#welcome [data-gnext]"); await p.waitForTimeout(60); };
   const gToFile = async p => { await p.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); }); };
   { const p = await gOpen(); await gAns(p, "name", "Sans Déclaration");
-    const r = await p.evaluate(() => ({ next: document.querySelector("#welcome [data-gnext]").disabled, skip: !!document.querySelector("#welcome .gcur [data-gskip]"), cur: document.querySelector("#welcome .gcur").dataset.gcur, ch: [...document.querySelectorAll("#welcome .gcur [data-gch]")].map(b => b.dataset.gch).join() }));
-    check(r.cur === "aud" && r.ch === "adult,minor,nonhuman" && !r.skip && r.next, "Guidé × declaration: adulte / mineur / non humain is REQUIRED (no « Passer », « Section suivante » closed)");
+    const r = await p.evaluate(() => ({ next: (document.querySelector("#welcome [data-gnext]").click(), G.sec === 0 && /Répondez d.abord à « Ce personnage est… »/.test((document.querySelector("#welcome [data-gblock]") || {}).textContent || "")), skip: !!document.querySelector("#welcome .gcur [data-gskip]"), cur: document.querySelector("#welcome .gcur").dataset.gcur, ch: [...document.querySelectorAll("#welcome .gcur [data-gch]")].map(b => b.dataset.gch).join() }));
+    check(r.cur === "aud" && r.ch === "adult,minor,nonhuman" && !r.skip && r.next, "Guidé × declaration: adulte / mineur / non humain is REQUIRED (no « Passer », « Section suivante » refuses and says why)");
     await close(p); }
   { const p = await gOpen(); await gAns(p, "name", "Tom"); await gPick(p, "minor");
     check(await p.evaluate(() => !document.querySelector("#welcome .gcur [data-gskip]")), "Guidé × minor: the age is required"); await gAns(p, "agem", "12"); await gPick(p, "fiction"); await gNext(p);

@@ -228,7 +228,7 @@ async function say(p, text) {
   {
     const p = await page("/builder/?nowelcome", "fr");
     await p.evaluate(() => { localStorage.removeItem("cof-creator"); $("#r_creator").value = ""; go("checks"); }); await p.click("#btnRunChecks"); await p.waitForTimeout(200);
-    check(/crédit requis.*aucun auteur/.test(await p.textContent("#issueList")), "ED-08: « crédit requis, auteur manquant » in the Checks");
+    check(/crédit demandé mais aucun auteur indiqué/.test(await p.textContent("#issueList")), "ED-08: « crédit demandé mais aucun auteur indiqué » in the Checks (lot 8, C1 wording)");
     await p.evaluate(() => { $("#r_creator").value = "Yann Souetre"; }); await p.click("#btnRunChecks"); await p.waitForTimeout(200);
     check(!/crédit requis/.test(await p.textContent("#issueList")), "ED-08: gone once an author is given");
     await p.context().close();
