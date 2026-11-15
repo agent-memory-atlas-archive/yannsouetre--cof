@@ -58,6 +58,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   const toCreate = async p => { await p.click("#welcome [data-wtype=character]"); await p.waitForSelector("#welcome .wstep[data-wstep=create]"); };
 
   /* 1. at opening: a screen, keyboard */
+  { const pw = await open(); check(/dans le dernier mode choisi : simple ou avancé — avancé si aucun n'a été choisi/.test(await pw.textContent("#welcome [data-wneverwhere]")), "lot 5: « Ne plus afficher au démarrage » says where the builder then opens"); await pw.context().close(); }
   let p = await open();
   check(await on(p) && await step(p) === "start", "shown at the opening of the builder, step 1");
   check(await p.evaluate(() => { const w = document.getElementById("welcome"), cs = getComputedStyle(w); const r = w.getBoundingClientRect(); return r.width === innerWidth && r.height === innerHeight && !/rgba\(.*, 0\.\d+\)|transparent/.test(cs.backgroundColor) && cs.backdropFilter === "none" && document.querySelector("header").inert && document.querySelector("main").inert && document.getElementById("easy").inert; }), "a full screen: opaque background, no blur, the builder's header, form and footer inert behind it");

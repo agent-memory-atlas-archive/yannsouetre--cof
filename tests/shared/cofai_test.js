@@ -584,5 +584,16 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     store.clear(); sess.clear(); COFAI.settings._reset();
   });
 
+  await t("M5: usage of a set of calls — requests, tokens in / out / thinking (missing = 0), images; a total line in the log", async () => {
+    COFAI.log.clear(); use("mock");
+    await COFAI.complete({ messages: [{ role: "user", content: "hello there" }] });
+    await COFAI.complete({ messages: [{ role: "user", content: "again" }], stage: "psyche" });
+    await COFAI.image({ prompt: "a portrait" });
+    const u = COFAI.log.usage(COFAI.log.entries());
+    assert.strictEqual(u.requests, 2); assert.strictEqual(u.images, 1); assert.ok(u.input > 0 && u.output > 0); assert.strictEqual(u.thinking, 0);
+    assert.deepStrictEqual(COFAI.log.usage([{ kind: "creation", tokens: { input: 10, output: 5, thinking: 7 } }, { kind: "creation", tokens: { input: 1, output: 1 } }, { kind: "test", tokens: { input: 99 } }, { kind: "image", code: "safety" }]), { requests: 2, input: 11, output: 6, thinking: 7, images: 0 });
+    assert.ok(/^total: 2 request\(s\) · tokens in \d+ \/ out \d+ · 1 image\(s\) — the price depends on your provider$/m.test(COFAI.log.text({ page: "x" })));
+  });
+
   console.log(`\n${n} cofai tests passed`);
 })().catch(e => { console.error(e); process.exit(1); });

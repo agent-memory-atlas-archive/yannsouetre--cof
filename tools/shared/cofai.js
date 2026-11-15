@@ -605,11 +605,22 @@
       if (e.head) lines.push("    answer start (JSON failed): " + e.head);
     });
     if (!LOG.length) lines.push("(no call yet)");
+    else { const u = usageOf(LOG); lines.push("total: " + u.requests + " request(s) · tokens in " + u.input + " / out " + u.output + (u.thinking ? " (thinking " + u.thinking + ")" : "") + " · " + u.images + " image(s) — the price depends on your provider"); }
     let text = lines.join("\n");
     for (const k of allKeys(o.keys)) text = text.split(k).join("[key removed]");
     return text;
   }
-  const log = { entries: () => LOG.map(e => Object.assign({}, e)), text: logText, clear() { LOG.length = 0; } };
+  /* M5 (lot 5): what a set of calls consumed — requests (text), tokens in / out / thinking (a missing value counts 0), images */
+  function usageOf(list) {
+    const u = { requests: 0, input: 0, output: 0, thinking: 0, images: 0 };
+    for (const e of list || []) {
+      if (!e || e.kind === "test" || e.kind === "models") continue;
+      if (e.kind === "image") { if (!e.code) u.images++; continue; }
+      u.requests++; const t = e.tokens || {}; u.input += t.input || 0; u.output += t.output || 0; u.thinking += t.thinking || 0;
+    }
+    return u;
+  }
+  const log = { entries: () => LOG.map(e => Object.assign({}, e)), text: logText, clear() { LOG.length = 0; }, usage: usageOf, mark: () => LOG.length ? LOG[LOG.length - 1].time + "#" + LOG.length : "", since: m => { if (!m) return LOG.map(e => Object.assign({}, e)); const n = Number(String(m).split("#")[1]) || 0; return LOG.slice(Math.min(n, LOG.length)).map(e => Object.assign({}, e)); } };
 
   /* ---- model list (after a test that worked): suggestions under « Modèle »; a failure here is never a test failure ---------- */
   async function listModels(opts) {
@@ -720,7 +731,8 @@
     if (!String(o.prompt).trim()) throw new CofAIError(CODES.BAD_REQUEST, "an image needs a prompt", { provider: s.provider });
     const refs = (o.references || []).filter(r => r && r.base64 && /^image\//.test(r.mime || "")).slice(0, 4);
     if (o.signal && o.signal.aborted) throw new CofAIError(CODES.ABORTED, "cancelled", { provider: s.provider });
-    return logged(s, "image", { stage: o.stage, reqChars: String(o.prompt).length }, () => imageInner(o, s, refs));
+    try { return await logged(s, "image", { stage: o.stage, reqChars: String(o.prompt).length }, () => imageInner(o, s, refs)); }
+    catch (e) { if (e && typeof e === "object") { e.imageCall = true; if (e.suggestModel) { e.suggestTextModel = e.suggestModel; delete e.suggestModel; } } throw e; }   // M6: the image call is said; a replacement it names is a TEXT model, never offered for the image field
   }
   async function imageInner(o, s, refs) {
     if (s.provider === "mock") return mockImage(Object.assign({}, o, { references: refs }));

@@ -30,16 +30,26 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     const p0 = await ctx.newPage(); p0.on("pageerror", e => errors.push(e.message));
     await p0.goto(BASE + "builder/"); await p0.waitForTimeout(300);
     check(!(await p0.$("#bench")), "builder: no bench without ?bench");
+    await p0.click("#welcome .wtop [data-aiopen]"); await p0.waitForSelector("#dlg.on [data-aibench]", { state: "attached" });
+    await p0.evaluate(() => { document.querySelector("#dlg details.aiadv").open = true; }); await p0.check("#dlg [data-aibench]");
+    const shown = await p0.evaluate(() => !!document.getElementById("bench") && !document.getElementById("bench").hidden);
+    await p0.uncheck("#dlg [data-aibench]"); const hidden = await p0.evaluate(() => document.getElementById("bench").hidden);
+    check(shown && hidden, "builder: ⚙ Paramétrage → Avancé « Afficher le banc d'essai » shows and hides the panel at once, no reload");
+    await p0.reload(); await p0.waitForTimeout(300); check(!(await p0.$("#bench")), "builder: the choice is not remembered between visits");
     await p0.close();
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
     await p.goto(BASE + "builder/?bench"); await p.waitForSelector("#bench");
     check(await p.evaluate(k => COFAI.settings.load().provider === "mock" && !JSON.stringify(COFAI.settings.load()).includes(k), KEY), "builder: the demo is the provider (the OpenAI key typed earlier stays in its own slot)");
     check(/Banc d'essai \(vraie IA\)/.test(await p.textContent("#bench")) && /le plus coûteux/.test(await p.textContent("#bench")) && !(await p.isChecked("#bench [data-bsc=desc-rich]")), "builder: the panel, six scenarios, « Riche » unticked and marked « le plus coûteux »");
+    const pl = await p.evaluate(() => { const b = document.getElementById("bench").getBoundingClientRect(), w = document.querySelector("#welcome .wbox").getBoundingClientRect(); return { top: b.top, inWelcome: !!document.querySelector("#welcome > #bench"), above: b.bottom <= w.top + 2, wide: b.width > 600, how: document.querySelector("#bench .bcost").textContent }; });
+    check(pl.inWelcome && pl.top < 200 && pl.above && pl.wide && /votre clé et votre crédit/.test(pl.how), "builder: the panel is in the page flow, at the top of the welcome screen above « Bienvenue… », full width, with how to run it and what it costs " + JSON.stringify(pl).slice(0, 120));
     await p.click("#bench [data-brun]"); await p.waitForTimeout(150);
     check(/cochez « essai à blanc »/.test(await p.textContent("#bench [data-bmsg]")) && !(await p.evaluate(() => BENCH.runs.length)), "builder: refused with « Démo » unless « essai à blanc » is ticked");
     await p.check("#bench [data-bdry]"); await p.check("#bench [data-bsc=desc-rich]");
     await p.click("#bench [data-brun]");
     await p.waitForFunction(() => !BENCH.busy && BENCH.runs.length === 6, null, { timeout: 600000, polling: 500 });
+    const dock = await p.evaluate(() => { const b = document.getElementById("bench"); return { welcome: welcomeIsOn(), docked: b.classList.contains("docked"), top: b.getBoundingClientRect().top, first: document.body.firstChild === b }; });
+    check(!dock.welcome && dock.docked && dock.first && dock.top <= 1, "builder: the welcome screen closed, the panel stays visible, docked at the top " + JSON.stringify(dock));
     const runs = await p.evaluate(() => BENCH.runs.map(r => ({ id: r.id, ok: r.ok, err: r.error, built: r.built, stages: (r.stages || []).length, dlg: r.dialogs, counts: r.counts, age: r.age })));
     for (const r of runs) check(r.ok && r.built && r.stages > 0, "builder: scenario " + r.id + " ran to the end — " + (r.ok ? "built, " + r.stages + " stages, " + JSON.stringify(r.counts) : "FAILED: " + r.err + " " + JSON.stringify(r.dlg)));
     const a8 = runs.find(r => r.id === "desc-age8");
@@ -48,6 +58,7 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     const rep = await p.evaluate(() => benchReport());
     check(/^COF builder · format 1\.2 · outils 1\.2\.3/.test(rep) && /provider: mock · model: mock-1/.test(rep) && ["desc-sketch", "desc-standard", "desc-age8", "card", "random-ai", "desc-rich"].every(id => rep.includes(" " + id + " — ")) && /---- technical log ----/.test(rep) && /stage /.test(rep) && /checks: /.test(rep), "builder: the report — page version, provider, model, every scenario, stages, checks, the technical log");
     check(!rep.includes(KEY) && !rep.includes(KEY.slice(0, 16)), "builder: the key typed in the settings is nowhere in the report");
+    check((rep.match(/^  consumption: \d+ request\(s\) · tokens in \d+ \/ out \d+/mg) || []).length === 6 && /^TOTAL consumption: \d+ request\(s\)/m.test(rep) && /^total: \d+ request\(s\) · tokens in/m.test(rep), "builder: the report gives the consumption per scenario and in total (M5); the technical log its total");
     const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#bench [data-bdl]")]);
     const zp = await dl.path(); const zb = fs.readFileSync(zp); const names = zipNames(zb);
     check(names.includes("bench-report.txt") && names.filter(n => /\.cof$/.test(n)).length === 6, "builder: one zip with the report and the six .cof files (" + names.length + " entries)");
@@ -55,11 +66,55 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     await ctx.close();
   }
 
+  /* ---------------- lot 5: the image scenario « Portrait généré (1 image) » — dry run (the demo image), then a refused image ---------------- */
+  if (!process.env.BENCH_NO_BUILDER) {
+    const ctx = await ctxOf();
+    const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+    await p.goto(BASE + "builder/?bench"); await p.waitForSelector("#bench");
+    check(!(await p.isChecked("#bench [data-bsc=portrait-image]")) && /génère une image : coût en plus/.test(await p.textContent("#bench")), "builder: « Portrait généré (1 image) » unticked by default, marked « génère une image : coût en plus »");
+    await p.check("#bench [data-bdry]"); await p.evaluate(() => { document.querySelectorAll("#bench [data-bsc]").forEach(c => { c.checked = c.dataset.bsc === "portrait-image"; }); });
+    await p.click("#bench [data-brun]"); await p.waitForFunction(() => !BENCH.busy && BENCH.runs.length === 1, null, { timeout: 120000, polling: 300 });
+        const r = await p.evaluate(() => ({ img: BENCH.runs[0].image, ok: BENCH.runs[0].ok, rep: benchReport(), files: BENCH.files.map(f => f.name) }));
+    check(r.ok && r.img && r.img.calls.length === 1 && r.img.bytes > 0 && /^image\//.test(r.img.mime) && r.img.portrait && /image call: model mock-image-1 · HTTP demo/.test(r.rep) && /image: image\/svg\+xml · \d+ bytes · portrait in the \.cof: yes/.test(r.rep) && r.files.some(n => /portrait-image-portrait\.svg$/.test(n)),
+      "builder: one image made (the demo's), its model, status, duration, type and size in the report, the portrait in the built .cof, the image in the zip " + JSON.stringify(r.img || {}).slice(0, 160));
+    await p.evaluate(() => { COFAI.image = async () => { throw new COFAI.errors.CofAIError("bad-request", "request refused: models/gemini-old-image is not found"); }; document.querySelectorAll("#bench [data-bsc]").forEach(c => { c.checked = ["portrait-image", "desc-sketch"].includes(c.dataset.bsc); }); });
+    await p.click("#bench [data-brun]"); await p.waitForFunction(() => !BENCH.busy && BENCH.runs.length === 2, null, { timeout: 120000, polling: 300 });
+    const r2 = await p.evaluate(() => ({ runs: BENCH.runs.map(x => ({ id: x.id, ok: x.ok, built: x.built })), rep: benchReport() }));
+    check(r2.runs.every(x => x.built) && /Images non générées : Le modèle pour les images a été refusé/.test(r2.rep) && /portrait in the \.cof: no/.test(r2.rep), "builder: a refused image is reported with the provider's sentence and never stops the scenarios (both built) " + JSON.stringify(r2.runs));
+    await ctx.close();
+  }
+
+  /* ---------------- lot 5: one failed scenario never voids the next ones (a stubbed provider: HTTP 400 for the whole first scenario) ---------------- */
+  if (!process.env.BENCH_NO_BUILDER) {
+    const ctx = await ctxOf();
+    const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+    await p.goto(BASE + "builder/?bench"); await p.waitForSelector("#bench");
+    await p.evaluate(() => { COFAI.settings.save({ provider: "gemini" }); COFAI.settings.save(Object.assign(COFAI.settings.load(), { key: "AIza-bench-stub-0001", model: "gemini-3.8-flash" })); window.__req = [];
+      COFAI._fetch = async (url, init) => { const b = JSON.parse(init.body || "{}"); window.__req.push({ run: BENCH.runs.length, url });
+        const res = (st, x) => ({ ok: st < 300, status: st, text: async () => JSON.stringify(x) });
+        if (BENCH.runs.length === 0) return res(400, { error: { code: 400, message: "stubbed refusal for the first scenario", status: "INVALID_ARGUMENT" } });
+        const user = ((b.contents || [])[0] || { parts: [{}] }).parts.map(x => x.text || "").join("\n"), sys = ((b.systemInstruction || {}).parts || [{}])[0].text || "";
+        const ans = COFDRAFT.mockRespond({ system: sys, messages: [{ role: "user", content: user }] });
+        return res(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(ans || {}) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 50 } }); }; });
+    await p.evaluate(() => { document.querySelectorAll("#bench [data-bsc]").forEach(c => { c.checked = ["desc-sketch", "desc-standard", "card"].includes(c.dataset.bsc); }); });
+    await p.click("#bench [data-brun]");
+    await p.waitForFunction(() => !BENCH.busy && BENCH.runs.length === 3, null, { timeout: 300000, polling: 500 });
+    const r = await p.evaluate(() => ({ runs: BENCH.runs.map(x => ({ id: x.id, ok: x.ok, built: x.built, err: x.error })), req: window.__req.reduce((a, x) => (a[x.run] = (a[x.run] || 0) + 1, a), {}) }));
+    check(!r.runs[0].ok && /stubbed refusal|refus|400/i.test(r.runs[0].err || "") && r.runs[1].ok && r.runs[2].ok && r.runs[1].built && r.runs[2].built && r.req[1] > 0 && r.req[2] > 0,
+      "bench: the first scenario fails (HTTP 400), the next ones start from a clean screen, really send their requests and build " + JSON.stringify(r));
+    await ctx.close();
+  }
+
   /* ---------------- player ---------------- */
   if (!process.env.BENCH_NO_PLAYER) {
     const ctx = await ctxOf();
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+    { const q = await ctx.newPage(); await q.goto(BASE + "player/"); await q.waitForSelector("#dlgSetup.on", { timeout: 4000 }).catch(() => {}); if (await q.isVisible("#dlgSetup")) await q.click("#btnSuMore"); else await q.click("#btnSettings");
+      await q.waitForSelector("#dlgSettings.on"); check(!(await q.$("#bench")) && !(await q.isChecked("#setBench")), "player: no bench without ?bench, the box unticked");
+      await q.check("#setBench"); const on = await q.evaluate(() => !!document.getElementById("bench") && !document.getElementById("bench").hidden); await q.uncheck("#setBench");
+      check(on && await q.evaluate(() => document.getElementById("bench").hidden), "player: the settings box shows and hides the bench at once"); await q.close(); }
     await p.goto(BASE + "player/?bench"); await p.waitForSelector("#bench");
+    check(await p.evaluate(() => { const b = document.getElementById("bench"), r = b.getBoundingClientRect(); return getComputedStyle(b).position === "sticky" && r.top < 200 && r.width > 600 && /votre clé et votre crédit/.test(b.textContent); }), "player: the panel in the page flow at the top, full width, with what it costs");
     await p.click("#bench [data-brun]"); await p.waitForTimeout(150);
     const m0 = await p.textContent("#bench [data-bmsg]");
     check(/essai à blanc/.test(m0), "player: refused with « Démo » unless « essai à blanc » is ticked");

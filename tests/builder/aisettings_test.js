@@ -49,6 +49,13 @@ const STUB = k => {
       img: (document.querySelector("#dlg [data-ai=imageModel]")?.closest("label")?.textContent || "").trim(), imgHint: document.querySelector("#dlg [data-aiimghint]")?.textContent || "" }; });
     check(r0.ok === "" && /non testé/.test(r0.txt) && r0.full && r0.below, "builder: never tested → neutral « non testé », on its own full-width line under the button");
     check(r0.img === "Modèle pour les images (illustrations, facultatif)" && /pas le modèle de la conversation/.test(r0.imgHint), "builder: the image model field renamed, with its hint");
+    { const im = await p.evaluate(() => ({ v: document.querySelector("#dlg [data-ai=imageModel]").value, hint: document.querySelector("#dlg [data-aiimghint]").textContent, reset: (document.querySelector("#dlg [data-aiimgdefault]") || {}).textContent || "" }));
+      check(im.v === "gemini-3.1-flash-lite-image" && /Différent du modèle de texte : laissez la valeur proposée/.test(im.hint) && /remettre le modèle d'images par défaut \(gemini-3\.1-flash-lite-image\)/.test(im.reset), "lot 5: the image field shows the provider's default image model, its own default link, the hint « différent du modèle de texte »");
+      await p.evaluate(() => document.querySelector("#dlg details.aiadv").open = true);
+      await p.fill("#dlg [data-ai=imageModel]", "gemini-3.8-flash"); await p.fill("#dlg [data-ai=model]", "gemini-3.8-flash");
+      check(await p.isVisible("#dlg [data-aiimgsame]") && await p.evaluate(() => COFAI.settings.load().imageModel) === "gemini-3.8-flash", "lot 5: the text model typed in the image field → a visible warning « il ne sait probablement pas dessiner » (not a refusal)");
+      await p.click("#dlg [data-aiimgdefault]"); await p.waitForTimeout(100);
+      check(await p.inputValue("#dlg [data-ai=imageModel]") === "gemini-3.1-flash-lite-image" && !(await p.isVisible("#dlg [data-aiimgsame]")), "lot 5: « remettre le modèle d'images par défaut » in one click, the warning gone"); }
     // spaces: refused before any request
     await p.fill("#dlg [data-ai=key]", KEY); await p.fill("#dlg [data-ai=model]", "gemini 2.5 flash");
     check(await p.isVisible("#dlg [data-aimodelprob]") && /pas d'espaces, par exemple gemini-3\.8-flash/.test(await p.textContent("#dlg [data-aimodelprob]")), "builder: the spaces are said while typing");
@@ -70,6 +77,9 @@ const STUB = k => {
     await p.waitForFunction(() => document.querySelector("#dlg [data-aitestout]")?.dataset.ok === "1" && document.querySelector("#dlg datalist"));
     r = await p.evaluate(() => ({ mark: document.querySelector("#dlg [data-aitestout] .atestmark").textContent, list: [...document.querySelectorAll("#dlg datalist option")].map(o => o.value), attr: document.querySelector("#dlg [data-ai=model]").getAttribute("list"), why: document.querySelector("#dlg [data-aitestout] .atestwhy")?.textContent || "", sent: window.__sent.map(s => s.method + " " + s.url.replace(/^https:\/\/[^/]+/, "")) }));
     check(/✓\s*Connexion réussie/.test(r.mark) && r.list.join() === "gemini-2.5-pro,gemini-3.8-flash" && r.attr && !r.why, "builder: ✓ Connexion réussie, the provider's models as suggestions under the field (" + r.sent.slice(-2).join(" | ") + ")");
+    await p.fill("#dlg [data-ai=key]", KEY + "x"); await p.waitForTimeout(80);
+    check(await p.evaluate(() => document.querySelector("#dlg [data-aitestout]").dataset.ok === "" && /non testé/.test(document.querySelector("#dlg [data-aitestout]").textContent)), "lot 5: a changed key puts the result back to « non testé » at once");
+    await p.fill("#dlg [data-ai=key]", KEY);
     await p.fill("#dlg [data-ai=model]", "gemini-9-ultra"); await p.click("#dlg [data-aitest]");
     await p.waitForFunction(() => /n'est pas dans la liste/.test(document.querySelector("#dlg [data-aitestout]")?.textContent || ""));
     check(await p.evaluate(() => document.querySelector("#dlg [data-aitestout]").dataset.ok === "1"), "builder: a model outside the list → « la clé est valide, mais ce modèle n'est pas dans la liste du fournisseur » (still ✓)");
@@ -127,6 +137,10 @@ const STUB = k => {
     await p.click("#btnSetTest"); await p.waitForFunction(() => document.querySelector("#setTestState").dataset.ok === "1" && document.querySelector("#setModel").getAttribute("list"));
     r = await p.evaluate(() => ({ t: document.querySelector("#setTestState").textContent, list: [...document.querySelectorAll("#aiModelList option")].map(o => o.value).join(), chip: document.querySelector("#modelState").textContent }));
     check(/✓\s*Connexion réussie/.test(r.t) && r.list === "gemini-2.5-pro,gemini-3.8-flash" && /^✓ /.test(r.chip), "player: ✓ Connexion réussie, the list as suggestions, ✓ in the header chip (" + r.chip + ")");
+    await p.fill("#setKey", KEY + "x"); await p.waitForTimeout(80);
+    check(await p.evaluate(() => document.querySelector("#setTestState").dataset.ok === "" && /non testé/.test(document.querySelector("#setTestState").textContent)), "lot 5 (player): a changed key puts the result back to « non testé » at once");
+    await p.fill("#setKey", KEY); await p.click("#provChips [data-p=gemini]");
+    check(await p.inputValue("#setImgModel") === "gemini-3.1-flash-lite-image" && /laissez la valeur proposée/.test(await p.textContent("#dlgSettings")), "lot 5 (player): the image field shows the default image model, with the hint");
     await p.fill("#setModel", "gemini-old-1"); await p.click("#btnSetTest"); await p.waitForSelector("#setTestState [data-usemodel]");
     check(/no longer available/.test(await p.textContent("#setTestState")) && (await p.textContent("#setTestState [data-usemodel]")) === "Utiliser gemini-2.5-pro", "player: the provider's sentence and « Utiliser gemini-2.5-pro »");
     await p.click("#setTestState [data-usemodel]"); await p.waitForFunction(() => document.querySelector("#setTestState").dataset.ok === "1");
