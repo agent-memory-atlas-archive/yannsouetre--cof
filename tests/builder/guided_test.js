@@ -200,7 +200,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
 
   /* ---------- 3. a Checks error with « corriger »; the leave-page confirmation ---------- */
   p = await open({ q: "?guide" });
-  await p.fill("#gq_name", "Zed"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "nonhuman"); await skip(p); await pick(p, "fiction"); await next(p);
+  await p.fill("#gq_name", "Zed"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "nonhuman"); await skip(p); await skip(p); await pick(p, "fiction"); await next(p);
   await ans(p, "desc", "Un robot jardinier."); await skip(p); await skip(p); await next(p); await pick(p, "no"); await skip(p);
   /* the name emptied behind the mode's back: the Checks show the error, « corriger » reopens the name */
   await p.evaluate(() => { S.identities[S.defaultIdentity].name = ""; G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); });

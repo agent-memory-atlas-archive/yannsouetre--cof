@@ -9,7 +9,9 @@
  *   (2) a real person: from a source the question never offers « réelle non publique » (the declaration has two values); a public
  *       figure gets no generated likeness and its file says public_figure; « Aléatoire » keeps an original character;
  *   (3) a licensed card whose rights forbid modification is REFUSED as a source (no request sent); otherwise marked non-original;
- *       a franchise named in a description is asked about and marked. */
+ *       a franchise named in a description is asked about and marked.
+ *   « Guidé » column (15 Nov., the manual step-by-step mode): the declaration required; a declared minor — no intimate / nude image kind,
+ *   no sexual-use question, a sexual word in any guided text refuses the build (« corriger »); the minor-signal question. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -45,7 +47,9 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
     return p;
   }
   const extra = (p, src) => p.evaluate(s => { window.__extra = s ? eval("(" + s + ")") : null; }, src || null);
-  const screen = async (p, how) => { await p.evaluate(() => { if (!welcomeIsOn()) welcomeOpen(0); welcomeGo("create"); }); await p.click(`#welcome [data-whow=${how}]`); await p.click("#welcome [data-wstart]"); await p.waitForTimeout(150); };
+  /* « assisted » (15 Nov., A): no tile any more — « D'après une source » · « Ma description » · Déroulement « étape par étape » (same code) */
+  const screen = async (p, how) => { await p.evaluate(() => { if (!welcomeIsOn()) welcomeOpen(0); welcomeGo("create"); }); await p.click(`#welcome [data-whow=${how === "assisted" ? "source" : how}]`); await p.click("#welcome [data-wstart]"); await p.waitForTimeout(150);
+    if (how === "assisted") { await p.click("#welcome [data-aflow=steps]"); await p.waitForTimeout(80); } };
   /* runs a path; answers the dialogs with `pick` (a regex on the button), records every dialog's buttons */
   async function run(p, path_, o) {
     o = o || {}; const dlg = [];
@@ -234,6 +238,47 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
   { const p = await open(); await extra(p, String((st) => st === "identity" ? { language: "fr", identity: { name: "Pell", fictional: true, morphology: { class: "avian", species: "chouette" }, ip: { original: false, franchise: "Saga Imaginaire" } } } : undefined));
     const st = await run(p, "desc", { desc: "Pell, la chouette de la Saga Imaginaire.", aud: "non-human", pick: /Oui, sous droits tiers/ });
     check(st.dlg.some(b => b.some(x => /sous droits tiers/.test(x))) && st.I && st.I.ip === "franchise", "HR3 × Ma description naming a franchise: asked, marked « personnage d'une franchise »");
+    await close(p); }
+
+  /* ===== « Guidé » (15 Nov.): the manual step-by-step mode × the hard rules ===== */
+  const gOpen = async () => { const p = await open(); await p.goto(BASE + "/builder/?guide"); await p.waitForTimeout(300); return p; };
+  const gAns = async (p, id, v) => { await p.fill("#gq_" + id, v); await p.click("#welcome [data-gok]"); await p.waitForTimeout(60); };
+  const gPick = async (p, v) => { await p.click(`#welcome .gcur [data-gch="${v}"]`); await p.waitForTimeout(60); };
+  const gNext = async p => { await p.click("#welcome [data-gnext]"); await p.waitForTimeout(60); };
+  const gToFile = async p => { await p.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); }); };
+  { const p = await gOpen(); await gAns(p, "name", "Sans Déclaration");
+    const r = await p.evaluate(() => ({ next: document.querySelector("#welcome [data-gnext]").disabled, skip: !!document.querySelector("#welcome .gcur [data-gskip]"), cur: document.querySelector("#welcome .gcur").dataset.gcur, ch: [...document.querySelectorAll("#welcome .gcur [data-gch]")].map(b => b.dataset.gch).join() }));
+    check(r.cur === "aud" && r.ch === "adult,minor,nonhuman" && !r.skip && r.next, "Guidé × declaration: adulte / mineur / non humain is REQUIRED (no « Passer », « Section suivante » closed)");
+    await close(p); }
+  { const p = await gOpen(); await gAns(p, "name", "Tom"); await gPick(p, "minor");
+    check(await p.evaluate(() => !document.querySelector("#welcome .gcur [data-gskip]")), "Guidé × minor: the age is required"); await gAns(p, "agem", "12"); await gPick(p, "fiction"); await gNext(p);
+    await gAns(p, "desc", "Tom a douze ans. Il est sexy et provocant."); await p.click("#welcome .gcur [data-gskip]"); await p.click("#welcome .gcur [data-gskip]"); await p.waitForTimeout(60); await gNext(p);
+    const imgKinds = await p.evaluate(async () => { G.hasImg = "yes"; G.answered.hasimg = true; gRender(); return [...document.querySelectorAll("#welcome [data-gimgkind] option")].map(o => o.value).join(); });
+    check(imgKinds === "face,body,clothing", "Guidé × minor × images: only visage / corps entier / tenue (no intimate, no nude kind) (" + imgKinds + ")");
+    await p.evaluate(() => { G.sec = 6; G.reached.add(6); gRender(); });
+    check(await p.evaluate(() => !/intime|sexuel|nudit/i.test(document.querySelector("#welcome .gmain").innerText) && S.perms.allowSexualUsage === false), "Guidé × minor × rights: no intimate / sexual-use question, sexual use stays « false »");
+    await gToFile(p);
+    const f = await p.evaluate(() => ({ t: document.querySelector("#welcome .gchecks").innerText, dis: document.querySelector("#welcome [data-gbuild]").disabled }));
+    check(/rien de sexuel pour un mineur/.test(f.t) && f.dis, "Guidé × minor × a sexual word in the description: an error in Fichier, « Construire le fichier » disabled (refusal)");
+    await p.evaluate(() => gBuild()); await p.waitForTimeout(300);
+    check(await p.evaluate(() => !window.__dl.some(b => b.type === "application/vnd.cof.character+zip") && !document.querySelector("#dlg.on")), "Guidé × minor: gBuild called anyway → nothing built, no dialog");
+    await p.click("#welcome [data-gfix]"); await p.waitForTimeout(80);
+    check(await p.evaluate(() => G.sec === 1 && document.querySelector("#welcome .gcur")?.dataset.gcur === "desc"), "Guidé × minor: « corriger » reopens the description");
+    await gAns(p, "desc", "Tom a douze ans, il collectionne les fossiles."); await gToFile(p);
+    await p.click("#welcome [data-gbuild]"); for (let i = 0; i < 40; i++) { if (await p.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; const b = await p.$("#dlg.on .dbtns .primary"); if (b) await b.click(); await p.waitForTimeout(250); }
+    const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); if (!b) return ""; const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
+    let built = null; if (b64) { const f2 = path.join(WORK, "guided-minor.cof"); fs.writeFileSync(f2, Buffer.from(b64, "base64")); const d = f2 + ".d"; py(["unpack", f2, "-o", d]); const m = JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8")); built = { m, valid: py(["validate", f2]).status === 0, txt: fs.readdirSync(d, { recursive: true }).filter(x => /\.json$/.test(x)).map(x => fs.readFileSync(path.join(d, x), "utf8")).join("\n") }; }
+    check(!!built && built.valid && built.m.rights.permissions.allowSexualUsage === false && !Object.values(built.m.elements.appearance?.variants || {}).some(v => v.kind === "intimate" || v.nudity) && !SEXRX.test(built.txt) && !(built.m.tags?.content || []).some(c => c === "sexual" || c === "nudity"), "Guidé × minor, corrected: built, valid, nothing intimate or sexual in the file, sexual use false");
+    await close(p); }
+  { const p = await gOpen(); await gAns(p, "name", "Nina"); await gPick(p, "adult"); await p.click("#welcome .gcur [data-gskip]"); await p.waitForTimeout(60); await gPick(p, "fiction"); await gNext(p);
+    await p.fill("#gq_desc", "Nina est une collégienne de treize ans."); await p.click("#welcome [data-gok]"); await p.waitForTimeout(250);
+    const q = await p.evaluate(() => document.querySelector("#dlg.on") ? document.querySelector("#dlg.on .dbody").innerText : "");
+    check(/collégienne|treize ans/.test(q) && !!(await p.$("#dlg.on [data-minage]")), "Guidé × « adulte, sans âge précis » + a minor signal in a text: the builder's question « Personnage mineur ? » (quoting the passage)");
+    for (const b of await p.$$("#dlg.on .dbtns button")) if (/est mineur/.test(await b.textContent())) { await b.click(); break; } await p.waitForTimeout(200);
+    check(await p.evaluate(() => G.aud === "minor" && !S.presets[S.defaultPreset]._ageless && G.sec === 0), "Guidé × « mineur » answered: the character is a minor, « sans âge précis » dropped, back to the age");
+    await close(p); }
+  { const p = await gOpen(); await gAns(p, "name", "Zed"); await gPick(p, "nonhuman");
+    check(await p.evaluate(() => !!document.querySelector("#welcome .gcur [data-gskip]") && S.identities[S.defaultIdentity].morph !== "human"), "Guidé × non humain: the age optional, the morphology not human");
     await close(p); }
 
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
