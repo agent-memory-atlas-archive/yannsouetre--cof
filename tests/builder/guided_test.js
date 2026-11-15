@@ -67,7 +67,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const s0 = await p.evaluate(() => ({ step: WSTEPS[_wcStep].id, focus: document.activeElement?.id, lab: document.querySelector('label[for="gq_name"]')?.textContent, nav: [...document.querySelectorAll("#welcome .gnav li")].map(l => l.className).join(), more: document.querySelector("#welcome [data-gmore]")?.getAttribute("aria-expanded"), adv: !!document.querySelector("#welcome [data-gadv]"), score: !!document.querySelector("#welcome [data-gscore]") }));
   check(s0.step === "guide" && s0.focus === "gq_name" && s0.lab === "Comment s'appelle-t-il ou elle ?", "section 1 opens on the name question, focused, its label tied to the field");
   check(/^cur(,todo)+$/.test(s0.nav) && s0.more === "false" && s0.adv && s0.score, "left column: section 1 « en cours », the others « à faire » (not clickable); « Aller plus loin » closed; header: completeness and « Ouvrir dans le mode avancé »");
-  check(await p.evaluate(() => document.querySelector("#welcome [data-gnext]").disabled), "« Section suivante » disabled while a required question is open");
+  await p.click("#welcome [data-gnext]"); await p.waitForTimeout(120);
+  { const b = await p.evaluate(() => ({ msg: (document.querySelector("#welcome [data-gblock]") || {}).textContent || "", sec: G.sec, focus: document.activeElement?.id }));
+    await p.screenshot({ path: path.join(SHOTS, "g1b-refused-next-fr-1440-dark.png") });
+    check(b.sec === 0 && b.msg === "Répondez d'abord à « Comment s'appelle-t-il ou elle ? »." && b.focus === "gq_name", "W3: « Section suivante » with a required question open says why next to the button and puts the focus on it (" + JSON.stringify(b) + ")"); }
+  await p.click('#welcome [data-gsec="3"]', { force: true }); await p.waitForTimeout(100);
+  check(/La section « Voix » s'ouvre quand les précédentes sont faites\. Répondez d'abord/.test(await p.evaluate(() => (document.querySelector("#welcome [data-gblock]") || {}).textContent || "")) && await p.evaluate(() => G.sec === 0), "W3: a click on a section not reached yet says why (and what blocks)");
   /* keyboard: Enter validates the one-line field, the focus moves to the next question */
   await p.fill("#gq_name", "Clara Mercier"); await p.press("#gq_name", "Enter"); await p.waitForTimeout(120);
   const k = await p.evaluate(() => ({ sum: document.querySelector('#welcome [data-gedit="name"]')?.innerText.replace(/\s+/g, " ").trim(), foc: document.activeElement?.dataset.gch, cur: document.querySelector("#welcome .gcur")?.dataset.gcur }));
@@ -148,7 +153,9 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await next(p);   /* « Section suivante » with a complete item open: it is saved, never lost */
   check(await p.evaluate(() => Object.keys(S.psyche).length === 1 && G.sec === 6), "leaving Vie intérieure with a complete trait not yet « Enregistrer »: saved, not lost");
   await p.click('#welcome [data-gsec="5"]'); await W(p); await p.click("#welcome [data-gloopadd]"); await W(p); await p.selectOption("#gq_pkind", "fear"); await p.click("#welcome [data-gok]"); await W(p);
-  check(await p.evaluate(() => document.querySelector("#welcome [data-gnext]").disabled), "an unfinished trait: « Section suivante » waits");
+  check(await p.evaluate(() => !!document.querySelector("#welcome [data-gnext][data-gblocked]")), "an unfinished trait: « Section suivante » waits");
+  await p.click("#welcome [data-gnext]"); await p.waitForTimeout(100);
+  check(/Terminez d'abord l'élément en cours/.test(await p.evaluate(() => (document.querySelector("#welcome [data-gblock]") || {}).textContent || "")), "W3: … and says why when clicked");
   { const d0 = p.dialogs.length; await p.click('#welcome [data-gsec="6"]'); await W(p);
     check(p.dialogs.slice(d0).some(d => /n'est pas terminé/.test(d)) && await p.evaluate(() => Object.keys(S.psyche).length === 1 && G.sec === 6), "leaving it through the left column: asked first (« L'abandonner ? »), then dropped — the saved trait kept"); }
   /* 7 Droits */
@@ -162,6 +169,9 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await shot(p, "g8-file-fr-1440-dark.png");
   const out = path.join(WORK, "guided.cof"); const firstDlg = await buildGuided(p, out);
   check(/Une fois le \.cof construit, vous pourrez le modifier dans le mode avancé \(Ouvrir un \.cof\)\./.test(firstDlg), "« Construire le fichier »: first the note « Une fois le .cof construit… (Ouvrir un .cof). », then the builder's build dialog");
+  { const e = await p.evaluate(() => ({ h: (document.querySelector("#welcome [data-gend] h3") || {}).textContent || "", acts: [...document.querySelectorAll("#welcome [data-gend] .gnext .btn")].map(b => b.textContent.trim()), focus: !!document.activeElement?.closest("[data-gend]") }));
+    check(/^✓ Votre personnage est construit : clara-mercier\.cof \(\d+([,.]\d)? (Ko|Mo)\)\.$/.test(e.h) && e.acts.join("|") === "▶ L'ouvrir dans le player|L'ouvrir dans l'explorateur|Le modifier dans le mode avancé|Créer un autre personnage" && e.focus, "W4: after the build, the end screen — « " + e.h + " » and what to do next (" + e.acts.join(" · ") + ")"); }
+  await shot(p, "g9-end-after-build-fr-1440-dark.png");
   let v = py(["-m", "cof_cli.cli", "validate", out]);
   check(v.status === 0, "the built file validates with this CLI " + (v.status ? (v.stdout + v.stderr).slice(-300) : ""));
   if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { v = py(["-m", "cof_cli.cli", "validate", out], REL_CLI); check(v.status === 0, "the built file validates with the released 1.2.2 CLI " + (v.status ? (v.stdout + v.stderr).slice(-300) : "")); }
@@ -183,11 +193,25 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(!adv.on && adv.mode === "advanced" && adv.name === "Clara Mercier" && adv.sum === "Restauratrice de tableaux à Lyon." && adv.g === "female" && adv.card.first_mes === "Bonjour ! Vous venez pour le tableau ?" && adv.card.archetype === "sage" && adv.imgs === 2 && adv.age === true, "« Ouvrir dans le mode avancé »: the advanced mode shows every answer (identity, sheet, images, the age declaration)");
   await close(p);
 
+  { /* W2: a way home from « Guidé » — with work, the usual confirmation; « Revenir à l'accueil » goes to the welcome screen */
+    const q = await open({ q: "?guide" });
+    check(await q.evaluate(() => /Accueil/.test((document.querySelector("#welcome [data-ghome]") || {}).textContent || "")), "W2: « 🏠 Accueil » in the guided header");
+    await q.click("#welcome [data-ghome]"); await q.waitForTimeout(150);
+    check(await q.evaluate(() => welcomeIsOn() && WSTEPS[_wcStep].id === "start"), "W2: nothing typed yet → straight back to the welcome screen");
+    await q.evaluate(() => openGuided()); await q.waitForTimeout(150); await q.fill("#gq_name", "Ada"); await q.press("#gq_name", "Enter"); await q.waitForTimeout(80);
+    await q.click("#welcome [data-ghome]"); await q.waitForSelector("#dlg.on");
+    const d = await q.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, b: [...document.querySelectorAll("#dlg.on .dbtns button")].map(x => x.textContent).join("|") }));
+    check(d.h === "Revenir à l'accueil ?" && /Construire d'abord/.test(d.b), "W2: with work in progress, the same confirmation as 🏠 elsewhere (" + d.b + ")");
+    await q.evaluate(() => document.querySelector('#dlg.on .dbtns button[data-v=""]').click()); await q.waitForTimeout(100);
+    await q.screenshot({ path: path.join(SHOTS, "g0-guided-header-home-fr-1440-dark.png") });
+    await close(q); }
+
   /* ---------- 2. builder/?guide; real person / licensed → advanced; a declared minor; the signal question ---------- */
   p = await open({ q: "?guide" });
   check(await p.evaluate(() => welcomeIsOn() && WSTEPS[_wcStep].id === "guide" && document.activeElement?.id === "gq_name"), "builder/?guide opens « Guidé » on a new character");
   await p.fill("#gq_name", "Léa"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "adult"); await skip(p); await pick(p, "real");
-  const lim = await p.evaluate(() => ({ t: document.querySelector('#welcome [data-ginfo="limit"]')?.innerText || "", next: document.querySelector("#welcome [data-gnext]").disabled }));
+  await p.click("#welcome [data-gnext]"); await p.waitForTimeout(120);
+  const lim = await p.evaluate(() => ({ t: document.querySelector('#welcome [data-ginfo="limit"]')?.innerText || "", next: G.sec === 0 && /changez la réponse à « D'où vient-il \? »/.test((document.querySelector("#welcome [data-gblock]") || {}).textContent || "") && !/Section terminée/.test(document.querySelector("#welcome .gmain").innerText) && !!document.activeElement?.closest('[data-ginfo="limit"]') }));
   check(/Pour une personne réelle ou un personnage sous licence, le consentement et les droits se règlent dans le mode avancé/.test(lim.t) && lim.next, "a real person: the message, « Section suivante » closed, a button to the advanced mode");
   await p.click('#welcome [data-ginfo="limit"] [data-gact]'); await p.waitForTimeout(200);
   check(await p.evaluate(() => !welcomeIsOn() && MODE === "advanced" && S._step === "identity" && S.identities[S.defaultIdentity].fictional === false && S.identities[S.defaultIdentity].name === "Léa"), "the button opens the advanced mode on « Personnage(s) », the person marked real, the name kept");
