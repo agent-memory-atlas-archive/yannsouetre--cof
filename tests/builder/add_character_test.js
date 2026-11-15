@@ -78,6 +78,20 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const out = path.join(WORK, "two.cof"); if (b64) fs.writeFileSync(out, Buffer.from(b64, "base64"));
   const v = b64 ? py(["-m", "cof_cli.cli", "validate", out]) : { stdout: "no file" };
   check(/^OK/m.test(v.stdout), "the file with three characters builds and passes cof validate " + ((v.stdout || "").match(/ERROR.*$/m) || [""])[0]);
+  /* L5 (R4 in « + Ajouter un personnage »): D'après une source, a card with a picture → that picture is the added character's portrait */
+  { await p.evaluate(() => { if (document.querySelector("#dlg.on .dx")) document.querySelector("#dlg.on .dx").click(); go("identity"); }); await p.waitForTimeout(300); const sC = JSON.parse(await state());
+    const faces0 = await p.evaluate(() => Object.keys(variants("appearance")).length);
+    await p.click("#btnAddIdentity"); await p.click("#dlg [data-whow=source]"); await p.waitForSelector("#welcome.on [data-asrc=card]");
+    await p.click("#welcome [data-asrc=card]"); await p.setInputFiles("#welcome [data-acardfile]", path.join(ROOT, "tests/fixtures/platform-import/caitools-card.png")); await p.waitForTimeout(400);
+    await p.evaluate(() => { AS.choices.audience = "adult"; });   /* L1 / R2: declared by the user */
+    await p.click("#welcome [data-astart]");
+    for (let i = 0; i < 6; i++) { const w = await Promise.race([p.waitForSelector("#dlg.on", { timeout: 30000 }).then(() => "dlg"), p.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 30000 }).then(() => "end")]).catch(() => "t"); if (w !== "dlg") break;
+      const mi = await p.$("#dlg.on [data-minage]"); if (mi) { await mi.fill("40"); await p.click('#dlg.on .dbtns button[data-v="adult"]'); } else { const b = await p.$('#dlg.on .dbtns button[data-v="fiction"]') || await p.$("#dlg.on .dbtns .primary"); await b.click(); } await p.waitForTimeout(200); }
+    await p.click("#welcome [data-afinish]"); await p.waitForTimeout(1200);
+    const r = await p.evaluate(ids0 => { const added = Object.keys(S.identities).filter(k => !ids0.includes(k)); const pids = Object.keys(S.presets).filter(pid => added.includes(ownerP(pid)));
+      const faceIds = new Set(pids.flatMap(pid => (S.presets[pid].slots || {}).appearance || [])); const faces = [...faceIds].map(id => variants("appearance")[id]).filter(v => v && v.kind === "face");
+      return { added: added.length, pids: pids.length, faces: faces.length, kit: faces.some(v => /kit/i.test(JSON.stringify(v.source || v.generator || ""))), n: Object.keys(variants("appearance")).length }; }, sC.ids);
+    check(r.added === 1 && r.pids > 0 && r.faces >= 1 && r.n > faces0, "R4 in « + Ajouter un personnage »: the card's picture becomes the added character's portrait (" + JSON.stringify(r) + ")"); }
   /* six languages: the chooser */
   for (const [l, h] of [["en", "Add a character"], ["de", "Eine Figur hinzufügen"], ["es", "Añadir un personaje"], ["zh", "添加角色"], ["ja", "キャラクターを追加"]]) {
     await p.evaluate(x => { setLang(x); go("identity"); }, l); await p.click("#btnAddIdentity"); await p.waitForSelector("#dlg.on .wpick");

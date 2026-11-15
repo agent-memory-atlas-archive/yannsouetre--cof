@@ -111,15 +111,28 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   dialogs.length = 0;
   await page.evaluate(p => document.querySelector(`#presetList [data-ageless="p:${p}"]`).click(), young); await page.waitForTimeout(300);
   check(young && !(await page.evaluate(p => !!S.presets[p]._ageless, young)) && dialogs.some(d => /montre 12 ans/.test(d) && /le plus bas/.test(d)), `${young}: refused, a variant shows 12: ${dialogs[0] || "(no dialog)"}`);
-  const vid = await page.evaluate(() => { const [k] = Object.entries(S.elements.appearance.variants).find(([k, v]) => v.kind === "face" && Number(v.age) >= 18) || []; return k; });
-  await page.evaluate(vid => { S.cur = "appearance"; go("elements"); selectVariant && selectVariant("appearance", vid); }, vid).catch(() => {});
-  const vbox = await page.evaluate(vid => !!document.querySelector(`[data-ageless="v:appearance:${vid}"]`), vid);
-  if (vbox) {
-    await page.evaluate(vid => document.querySelector(`[data-ageless="v:appearance:${vid}"]`).click(), vid); await page.waitForTimeout(300);
-    const out3 = path.join(WORK, "clara-v.cof"); await build(page, out3);
-    check(JSON.stringify(manifestOf(out3).elements.appearance.variants[vid].age) === AGELESS, `variant ${vid}: the box writes the marker on the variant's age`);
-    fs.rmSync(out3, { force: true });
-  } else check(await page.evaluate(() => typeof agelessBox === "function" && /data-ageless="v:appearance:f1"/.test(agelessBox("v:appearance:f1", false))), "variant box rendered by agelessBox (the variant card was not opened here)");
+  const vid = await page.evaluate(() => { const [k] = Object.entries(S.elements.appearance.variants).find(([k, v]) => (v.kind === "face" || v.kind === "reference-set") && Number(v.age) >= 18) || []; return k; });
+  /* L5 (15 Nov.): the VARIANT's box clicked for real, end to end — open its card, tick, build (the marker on the variant's age), untick */
+  await page.evaluate(vid => { curCat = "appearance"; go("elements"); renderTabs(); renderPanel(); const P = document.getElementById("elPanel"); const card = P.querySelector(`.variant[data-vid="${vid}"]`);
+    if (!card) { const q = P.querySelector("[data-qbox], input[type=search]"); if (q) { q.value = vid; q.dispatchEvent(new Event("input", { bubbles: true })); } } }, vid);
+  await page.waitForTimeout(300);
+  await page.evaluate(vid => { S._fold = S._fold || {}; S._fold["v:appearance:" + vid] = false; renderPanel(); }, vid); await page.waitForTimeout(150);   /* its card unfolded, as a click on « + » does */
+  const vsel = `#elPanel .variant[data-vid="${vid}"] [data-ageless="v:appearance:${vid}"]`;
+  await page.waitForSelector(vsel, { state: "attached", timeout: 5000 });
+  await page.locator(vsel).scrollIntoViewIfNeeded().catch(() => {});
+  await page.locator(vsel).click({ force: true }); await page.waitForTimeout(300);
+  const asked = await page.$('#dlg.on .dbtns button[data-v="adult"]');   /* Clara's text has a minor signal (her childhood): R1 asks, the author confirms */
+  if (asked) { await asked.click(); await page.waitForTimeout(300); }
+  const tick = await page.evaluate(vid => { const v = S.elements.appearance.variants[vid]; const f = document.querySelector(`#elPanel .variant[data-vid="${vid}"] [data-k="age"]`); return { age: v.age, al: !!v._ageless, ph: f && f.placeholder, dis: f && f.disabled }; }, vid);
+  check(tick.age === 18 && tick.al && tick.dis && /adulte \(âge non précisé\)/.test(tick.ph || ""), `variant ${vid}: its own box ticked by a click — 18 declared, ageless; its age field reads « adulte (âge non précisé) » ` + JSON.stringify(tick));
+  const out3 = path.join(WORK, "clara-v.cof"); await build(page, out3);
+  check(JSON.stringify(manifestOf(out3).elements.appearance.variants[vid].age) === AGELESS && py(["-m", "cof_cli.cli", "validate", out3]).status === 0, `variant ${vid}: built — the marker on the variant's age, valid`);
+  fs.rmSync(out3, { force: true });
+  await page.evaluate(vid => { curCat = "appearance"; go("elements"); renderPanel(); }, vid); await page.waitForTimeout(200);
+  await page.evaluate(vid => { S._fold = S._fold || {}; S._fold["v:appearance:" + vid] = false; renderPanel(); }, vid); await page.waitForTimeout(150);   /* its card unfolded, as a click on « + » does */
+  await page.locator(vsel).uncheck({ force: true }); await page.waitForTimeout(300);
+  const un = await page.evaluate(vid => { const v = S.elements.appearance.variants[vid]; return { age: v.age, al: !!v._ageless }; }, vid);
+  check(!un.al && un.age === undefined, `variant ${vid}: unticked — no longer « adulte, sans âge précis » ` + JSON.stringify(un));
 
   // 4. Mode simple: the « Âge apparent sur les photos » area has the same box (same rules, same storage as the advanced variant box)
   const easyImage = async (page, name) => {

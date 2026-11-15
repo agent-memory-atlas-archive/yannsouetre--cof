@@ -205,11 +205,13 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const langs = await page.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { document.querySelector("#lang").value = l; document.querySelector("#lang").dispatchEvent(new Event("change")); return document.querySelector('#ageBox [data-t="Adulte, sans âge précis"]').textContent; }));
     check(new Set(langs).size === 5 && langs.every(x => !/Adulte, sans/.test(x)), "the box in five other languages: " + langs.join(" | "));
     await page.evaluate(() => { const S = window.cofImport.ST; S.card = { spec: "chara_card_v2", data: { name: "Mia", description: "Mia is a schoolgirl.", personality: "", scenario: "", first_mes: "", mes_example: "" } }; });
-    await page.uncheck("#adult"); const msgs = []; let answer = false; page.removeAllListeners("dialog"); page.on("dialog", x => { msgs.push(x.message()); (answer ? x.accept() : x.dismiss()).catch(() => {}); });
-    await page.evaluate(() => document.querySelector("#adult").click()); await page.waitForTimeout(200);
-    check(!(await page.isChecked("#adult")) && msgs.some(x => /schoolgirl/.test(x)), "a card suggesting a minor asks for a confirmation (owner, 14 Nov.: never a refusal); dismissed → unticked: " + (msgs[0] || "(no dialog)"));
-    answer = true; await page.evaluate(() => document.querySelector("#adult").click()); await page.waitForTimeout(200);
-    check(await page.isChecked("#adult") && msgs.length === 2, "confirmed → « adulte, sans âge précis » set (the author's declaration)");
+    await page.uncheck("#adult"); const msgs = []; page.removeAllListeners("dialog"); page.on("dialog", x => { msgs.push("NATIVE " + x.message()); x.dismiss().catch(() => {}); });
+    await page.evaluate(() => document.querySelector("#adult").click()); await page.waitForSelector("#askBox.on");
+    const box = await page.evaluate(() => ({ text: document.querySelector("#askBox").innerText, focus: document.activeElement && document.activeElement.dataset.ask }));
+    msgs.push(box.text); await page.click('#askBox [data-ask="0"]'); await page.waitForTimeout(150);
+    check(!(await page.isChecked("#adult")) && /schoolgirl/.test(box.text) && box.focus === "0" && !msgs.some(x => /^NATIVE/.test(x)), "a card suggesting a minor asks in the page's own dialog (L5: no native confirm; never a refusal); « Annuler » → unticked: " + box.text.slice(0, 80).replace(/\n/g, " "));
+    await page.evaluate(() => document.querySelector("#adult").click()); await page.waitForSelector("#askBox.on"); await page.click('#askBox [data-ask="1"]'); await page.waitForTimeout(150);
+    check(await page.isChecked("#adult") && !msgs.some(x => /^NATIVE/.test(x)), "« Confirmer : adulte » → « adulte, sans âge précis » set (the author's declaration)");
     fs.rmSync(d.out, { force: true });
     check(page.errors.length === 0, "no page error (" + page.errors.join(" | ") + ")");
     await page.context().close();
