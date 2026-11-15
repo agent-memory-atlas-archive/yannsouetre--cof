@@ -174,6 +174,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 .atestres[data-ok="0"]{border-color:#d9443a}.atestres[data-ok="0"] .atestmark{color:#ff6b60}.atestres[data-ok="0"] .atestmark b{background:#d9443a}
 .atestres[data-ok=""] .atestmark{font-size:14px;font-weight:600;opacity:.85}.atestres p{margin:6px 0 0;font-size:13px;white-space:normal;overflow-wrap:anywhere}
 .mhelp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:4px}.mhelp .bad{color:var(--err)}.linkbtn{background:none;border:0;padding:0;color:var(--teal,#4cc3b5);text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
+.btn.btntest{background:#1e8e3e;border-color:#1e8e3e;color:#fff}.btn.btntest:hover{background:#23a047}
 .mstate.failed{border-color:#d9443a;color:#ff8a80}.mstate.ok{border-color:#2fa84f}
 .demobox{margin-top:14px;padding:10px 12px;border:1px dashed color-mix(in srgb,var(--warn) 60%,var(--line));border-radius:10px}.demobox .hint{margin:6px 0 0}
 .m.err .acts2,.m.note .acts2{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;justify-content:center}.m.err .acts2{justify-content:flex-start}
@@ -277,7 +278,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <div><label class="l" for="setTemp"><span data-t="temp">Conversation temperature</span><span data-t="colonSep">: </span><b id="tempV"></b></label><input id="setTemp" type="range" min="0" max="1.5" step="0.1"></div>
     <div><label class="l" for="setSelTemp"><span data-t="selTemp">Selection temperature</span><span data-t="colonSep">: </span><b id="selTempV"></b></label><input id="setSelTemp" type="range" min="0" max="15" step="1"><div class="rng"><span data-t="selTempLo">0 · always the best scored</span><span data-t="selTempHi">15 · varied draw</span></div></div>
   </div>
-  <div id="setTestRow"><div class="testrow"><button class="btn small" type="button" id="btnSetTest" data-t="setupTest">Test the connection</button></div><div class="atestres" id="setTestState" role="status" data-ok=""></div></div>
+  <div id="setTestRow"><div class="testrow"><button class="btn small primary btntest" type="button" id="btnSetTest" data-t="setupTest">Test the connection</button></div><div class="atestres" id="setTestState" role="status" data-ok=""></div></div>
   <div class="testrow"><button class="btn small" type="button" id="btnLogCopy" data-t="logCopy">Copy the technical log</button><span class="hint" id="logCopied" role="status"></span></div><datalist id="aiModelList"></datalist>
   <div class="g2" style="margin-top:12px">
     <div><label class="l" for="setBudget" data-t="budget">Memories and nodes per turn</label><input id="setBudget" type="number" min="3" max="60" step="1"></div>
@@ -291,7 +292,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <div class="mmrow"><label class="l" for="setMode" data-t="modeLbl">Mode</label><select id="setMode"><option value="transparent" data-t="mode_transparent">Transparent</option><option value="immersive" data-t="mode_immersive">Immersive</option><option value="custom" data-t="mode_custom" disabled>Custom</option></select><div class="hint" data-t="modeHint"></div><div class="hint" id="setModeNote"></div></div>
     <div class="mmrow"><label class="l" for="setMemMedia" data-t="mmLbl">Memories in pictures</label><select id="setMemMedia"><option value="off" data-t="mm_off">Off</option><option value="shown" data-t="mm_shown">Shown</option><option value="inner" data-t="mm_inner">Inner</option></select><div class="hint" data-t="mmHint"></div></div>
   </fieldset>
-  <div class="btns"><button class="btn primary" type="button" data-close data-t="close">Close</button></div>
+  <div class="btns"><button class="btn" type="button" data-close data-t="close">Close</button></div>
 </div></div>
 
 <!-- first opening without a model (owner's review of 13 Nov.) -->

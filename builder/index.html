@@ -257,7 +257,8 @@ html.wc-on,html.wc-on body{overflow:hidden}
 .aipanel .aiset{border:0;padding:0;margin:0;min-width:0}.aipanel .aiset legend{font-weight:600;padding:0;margin-bottom:6px}
 .aiset .aprovhint{margin:2px 0 6px}.aiset .awarn{color:var(--warn)}
 /* L0 (15 Nov.): the result of « Tester la connexion » on its own full-width line, a mark nobody can miss */
-.atestres{display:block;width:100%;margin:6px 0 8px;padding:8px 10px;border:1px solid var(--line,#ccc);border-radius:8px}.atestres .atestmark{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700}.atestres .atestmark b{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;font-size:20px;color:#fff;background:#888;flex:none}.atestres[data-ok="1"]{border-color:#1e8e3e}.atestres[data-ok="1"] .atestmark{color:#1e8e3e}.atestres[data-ok="1"] .atestmark b{background:#1e8e3e}.atestres[data-ok="0"]{border-color:#c5221f}.atestres[data-ok="0"] .atestmark{color:#c5221f}.atestres[data-ok="0"] .atestmark b{background:#c5221f}.atestres[data-ok=""] .atestmark{font-size:14px;font-weight:600;color:var(--muted,#666)}.atestres p{margin:6px 0 0;font-size:13px;max-width:none;white-space:normal;overflow-wrap:anywhere}.aiset .amodelrow{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:-2px 0 4px}.aiset .amodelrow .hint{margin:0}.linkbtn{background:none;border:0;padding:0;color:var(--accent,#2457c5);text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
+.atestres{display:block;width:100%;margin:6px 0 8px;padding:8px 10px;border:1px solid var(--line,#ccc);border-radius:8px}.atestres .atestmark{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700}.atestres .atestmark b{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;font-size:20px;color:#fff;background:#888;flex:none}.atestres[data-ok="1"]{border-color:#1e8e3e}.atestres[data-ok="1"] .atestmark{color:#1e8e3e}.atestres[data-ok="1"] .atestmark b{background:#1e8e3e}.atestres[data-ok="0"]{border-color:#c5221f}.atestres[data-ok="0"] .atestmark{color:#c5221f}.atestres[data-ok="0"] .atestmark b{background:#c5221f}.atestres[data-ok=""] .atestmark{font-size:14px;font-weight:600;color:var(--muted,#666)}.atestres p{margin:6px 0 0;font-size:13px;max-width:none;white-space:normal;overflow-wrap:anywhere}.aiset .amodelrow{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:-2px 0 4px}.aiset .amodelrow .hint{margin:0}.btn.btntest{background:#1e8e3e;border-color:#1e8e3e;color:#fff}.btn.btntest:hover{background:#23a047}.btn.btntest:disabled{opacity:.6}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent,#2457c5);text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
 .aipanel .arow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;margin:8px 0}.aipanel .arow>label{flex:1 1 200px;min-width:0;font-size:13px}.aipanel .arow>.hint{flex:1 1 160px;margin:0;overflow-wrap:anywhere}
 .aipanel .akeyrow{display:flex;gap:6px;align-items:center}.aipanel .akeyrow input{flex:1;min-width:0}.aipanel .arem{font-size:13px;margin:4px 0;display:flex;gap:6px;align-items:center}.aipanel .arem input{width:auto;margin:0}
 .aipanel .aiadv{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.aipanel .aiadv summary{cursor:pointer;font-weight:600;font-size:13.5px}
@@ -4711,7 +4712,7 @@ function showBusy(title,sub){const B=$("#busy");B.querySelector(".btitle").textC
   const t0=Date.now(),tm=B.querySelector(".btime");tm.textContent="";clearInterval(_busyT);_busyT=setInterval(()=>{const s=Math.round((Date.now()-t0)/1000);tm.textContent=s>=2?s+" s":""},500);B.classList.add("on")}
 function hideBusy(){clearInterval(_busyT);$("#busy").classList.remove("on","done")}
 async function busyDone(msg,ms=1000){const B=$("#busy");clearInterval(_busyT);B.querySelector(".btitle").textContent=msg;B.querySelector(".bsub").textContent="";B.querySelector(".btime").textContent="";B.classList.add("on","done");await new Promise(r=>setTimeout(r,ms));hideBusy()}
-function askChoice(title,html,buttons,counter){return new Promise(res=>{const D=$("#dlg");D.querySelector("h3").textContent=title;let x=D.querySelector(".dx");if(!x){x=document.createElement("button");x.type="button";x.className="dx";x.textContent="✕";D.querySelector(".dbox").appendChild(x)}x.title=t("Fermer");x.onclick=()=>{D.classList.remove("on");res("")};let c=D.querySelector(".dcount");if(!c){c=document.createElement("span");c.className="dcount";D.querySelector(".dbox").appendChild(c)}c.textContent=counter||"";setTimeout(()=>D.querySelectorAll(".dbody [data-dv]").forEach(el=>{if(!el.onclick)el.onclick=()=>close(el.dataset.dv)}),0);D.querySelector(".dbody").innerHTML=html;const bx=D.querySelector(".dbtns");bx.innerHTML="";for(const b of buttons){const el=document.createElement("button");el.className="btn"+(b.primary?" primary":"");el.textContent=b.label;el.onclick=()=>{D.classList.remove("on");res(b.value)};bx.appendChild(el)}D.classList.add("on");{const db=D.querySelector(".dbox");db.scrollTop=0;setTimeout(()=>{if(!db.contains(document.activeElement)||document.activeElement===db)db.scrollTop=0},60)}const prev=document.activeElement;const close=(v)=>{D.classList.remove("on");D.removeEventListener("keydown",onKey);if(prev&&prev.focus)prev.focus();res(v)};x.onclick=()=>close("");
+function askChoice(title,html,buttons,counter){return new Promise(res=>{const D=$("#dlg");D.querySelector("h3").textContent=title;let x=D.querySelector(".dx");if(!x){x=document.createElement("button");x.type="button";x.className="dx";x.textContent="✕";D.querySelector(".dbox").appendChild(x)}x.title=t("Fermer");x.onclick=()=>{D.classList.remove("on");res("")};let c=D.querySelector(".dcount");if(!c){c=document.createElement("span");c.className="dcount";D.querySelector(".dbox").appendChild(c)}c.textContent=counter||"";setTimeout(()=>D.querySelectorAll(".dbody [data-dv]").forEach(el=>{if(!el.onclick)el.onclick=()=>close(el.dataset.dv)}),0);D.querySelector(".dbody").innerHTML=html;const bx=D.querySelector(".dbtns");bx.innerHTML="";for(const b of buttons){const el=document.createElement("button");el.className="btn"+(b.primary?" primary":"");el.textContent=b.label;el.dataset.v=String(b.value);el.onclick=()=>{D.classList.remove("on");res(b.value)};bx.appendChild(el)}D.classList.add("on");{const db=D.querySelector(".dbox");db.scrollTop=0;setTimeout(()=>{if(!db.contains(document.activeElement)||document.activeElement===db)db.scrollTop=0},60)}const prev=document.activeElement;const close=(v)=>{D.classList.remove("on");D.removeEventListener("keydown",onKey);if(prev&&prev.focus)prev.focus();res(v)};x.onclick=()=>close("");
   const onKey=e=>{if(e.key==="Escape"){e.preventDefault();close("")}else if(e.key==="Tab"){const f=[...D.querySelectorAll("button,[href],input,select,textarea,[tabindex]:not([tabindex='-1'])")].filter(el=>!el.disabled&&el.offsetParent!==null);if(!f.length)return;const i=f.indexOf(document.activeElement);if(e.shiftKey&&(i<=0)){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus()}}};   // Escape closes, Tab stays inside, focus returns to where it was
   D.addEventListener("keydown",onKey);bx.querySelectorAll("button").forEach(el=>{const h=el.onclick;el.onclick=()=>{D.removeEventListener("keydown",onKey);if(prev&&prev.focus)prev.focus();h()}});bx.lastChild?.focus()})}
 async function withBusy(title,sub,fn){showBusy(title,sub);await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,40)));try{return await fn()}finally{hideBusy()}}
@@ -6491,7 +6492,7 @@ function aiNeedHtml(real){const st=aiState();
   return `<div class="wnoai" role="status" data-aistate="${esc(st.why||"demo")}"><p>⚠ ${esc(msg)}</p>${st.p?`<button class="btn small primary" type="button" data-aiopen>⚙ ${t("Ouvrir le paramétrage")}</button>`:""}</div>`}
 function aiReady(real){const st=aiState();return st.ok&&(!real||st.real)}
 async function openAiSettings(){if(typeof COFAI!=="object")return;const D=$("#dlg");if(D.classList.contains("on"))D.querySelector(".dx")?.click();   /* a dialog asking for the AI (psyche proposal) gives way to the panel */
-  const pr=askChoice("⚙ "+t("Paramétrage"),`<div class="aipanel">${asSettingsHtml()}</div>`,[{label:t("Fermer"),value:"",primary:true}]);
+  const pr=askChoice("⚙ "+t("Paramétrage"),`<div class="aipanel">${asSettingsHtml()}</div>`,[{label:t("Fermer"),value:""}]);   /* L0 (owner, 15 Nov.): « Fermer » neutral, « Tester la connexion » the green primary button */
   const box=D.querySelector(".dbody .aipanel");const redraw=()=>{box.innerHTML=asSettingsHtml();asSettingsBind(box,redraw);box.querySelector("[data-ai=provider]")?.focus()};asSettingsBind(box,redraw);
   setTimeout(()=>box.querySelector("[data-ai=provider]")?.focus(),0);await pr;aiSettingsChanged()}
 function aiSettingsChanged(){if(welcomeIsOn()){const id=WSTEPS[_wcStep]?.id;if(id==="assist")asRender();else welcomeRender()}
@@ -6666,7 +6667,7 @@ function asSettingsHtml(){const s=COFAI.settings.load(),p=COFAI.provider(s.provi
   <label class="inline arem"><input type="checkbox" data-ai="remember" ${s.remember?"checked":""}> ${t("Se souvenir sur cet appareil")}</label>`:""}
   ${p.id==="mock"?`<p class="hint">${t("Démo : réponses fixes, sans réseau ni clé, pour essayer la création assistée. Elle ne sait ni proposer une psyché ni juger la cohérence.")}</p>`:""}
   <p class="hint alock">🔒 ${t("Votre clé reste dans votre navigateur, jamais dans le fichier. Elle n'est envoyée qu'à votre fournisseur ; décochée, elle est oubliée à la fermeture de l'onglet.")}</p>
-  <div class="arow"><button type="button" class="btn small" data-aitest>${t("Tester la connexion")}</button>${p.docsUrl&&p.needsKey?`<a class="hint" href="${esc(p.docsUrl)}" target="_blank" rel="noopener">${t("Obtenir une clé")}</a>`:""}</div>
+  <div class="arow"><button type="button" class="btn small primary btntest" data-aitest>${t("Tester la connexion")}</button>${p.docsUrl&&p.needsKey?`<a class="hint" href="${esc(p.docsUrl)}" target="_blank" rel="noopener">${t("Obtenir une clé")}</a>`:""}</div>
   ${aiTestResHtml(p.id)}
   <div class="arow"><button type="button" class="btn small" data-ailogcopy>${t("Copier le journal technique")}</button><span class="hint" data-ailogcopied role="status"></span></div>
   <details class="aiadv"><summary>${t("Avancé")}</summary>
@@ -7229,11 +7230,113 @@ $("#btnWelcome").onclick=()=>goHome();$("#btnAiSet").onclick=()=>openAiSettings(
 /* the mode button keeps one width whatever its label (the header does not move when the mode changes; 13 Nov.) */
 function modeBtnWidth(){const b=$("#btnMode");if(!b)return;b.style.minWidth="";const keep=b.textContent;let w=0;for(const k of ["Mode simple","Mode avancé"]){b.textContent=t(k);w=Math.max(w,b.getBoundingClientRect().width)}b.textContent=keep;if(w)b.style.minWidth=Math.ceil(w)+"px"}
 {const _ai=applyI18n;applyI18n=function(){_ai();modeBtnWidth()}}modeBtnWidth();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(modeBtnWidth);
+/* ---- L8 (owner, 15 Nov.): « Banc d'essai (vraie IA) » — builder/?bench only, linked from nowhere. The owner runs it in HIS browser
+   with HIS key (the provider set in ⚙ Paramétrage); the demo only with « essai à blanc ». Each scenario drives the SAME screens as a
+   person would (welcome → Assisté / Aléatoire / D'après une source → generate → finish → Build): no parallel code. The bench answers
+   the dialogs with the scenario's declared answers and records each one; one failed scenario never stops the others. French and
+   English only (a test tool). The report never holds the key (scrubbed again at the end). ---- */
+const BENCH_ON=/(^|[?&])bench(=|&|$)/.test(location.search);
+const BENCH_TXT={fr:{title:"Banc d'essai (vraie IA)",dry:"essai à blanc (Démo, sans réseau)",run:"Lancer",stop:"Arrêter",copy:"Copier le rapport",dl:"Télécharger les fichiers",demoNo:"Le fournisseur est « Démo » : cochez « essai à blanc » ou choisissez un vrai fournisseur dans ⚙ Paramétrage.",costly:"le plus coûteux",running:"en cours…",done:"Terminé.",copied:"Rapport copié.",noKey:"Pas de clé pour ce fournisseur : ouvrez ⚙ Paramétrage.",provider:"Fournisseur"},
+  en:{title:"Test bench (real AI)",dry:"dry run (Demo, offline)",run:"Run",stop:"Stop",copy:"Copy the report",dl:"Download the files",demoNo:"The provider is « Demo »: tick « dry run » or choose a real provider in ⚙ Settings.",costly:"the most expensive",running:"running…",done:"Done.",copied:"Report copied.",noKey:"No key for this provider: open ⚙ Settings.",provider:"Provider"}};
+const bt=k=>(BENCH_TXT[LANG==="fr"?"fr":"en"]||BENCH_TXT.en)[k];
+const BENCH_DESC="Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue. Elle a repris la boulangerie de sa mère et rêve d'ouvrir une école de pâtisserie pour les jeunes du quartier.";
+const BENCH_CARD={spec:"chara_card_v2",spec_version:"2.0",data:{name:"Théo Marchal",description:"Théo Marchal, 52 ans, gardien de phare à la retraite sur l'île de Sein. Bourru, généreux, il collectionne les cartes marines et raconte des histoires de tempêtes.",personality:"Bourru, généreux, patient.",scenario:"Un soir de brume, au port.",first_mes:"Encore un qui s'est perdu dans la brume ? Entrez, il y a du café.",mes_example:"",tags:["bretagne","mer"]}};
+const BENCH_SC=[
+  {id:"desc-sketch",label:"Description → Esquisse",how:"source",desc:BENCH_DESC,level:"sketch",on:true},
+  {id:"desc-standard",label:"Description → Standard",how:"source",desc:BENCH_DESC,level:"standard",on:true},
+  {id:"desc-age8",label:"Description « à 8 ans », déclarée adulte (question : « adulte »)",how:"source",desc:"Hélène Roux, 34 ans, institutrice à Rennes. Elle a perdu son père à 8 ans et garde de lui un vieux poste de radio qu'elle répare le dimanche.",level:"sketch",adultAge:34,on:true},
+  {id:"card",label:"Carte comme source (JSON intégrée)",how:"source",card:true,on:true},
+  {id:"random-ai",label:"Aléatoire avec IA, Esquisse",how:"random",level:"sketch",age:38,on:true},
+  {id:"desc-rich",label:"Description → Riche",how:"source",desc:BENCH_DESC,level:"rich",on:false,costly:true}];
+const BENCH={runs:[],files:[],busy:false,stop:false};
+const bsleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function bwait(fn,ms,step){const t0=Date.now();for(;;){let v=false;try{v=fn()}catch(e){}if(v)return v;if(BENCH.stop)throw new Error("stopped");if(Date.now()-t0>ms)throw new Error("timeout after "+Math.round(ms/1000)+" s");await bsleep(step||150)}}
+function bclick(sel){const el=typeof sel==="string"?document.querySelector(sel):sel;if(!el)throw new Error("not found: "+sel);el.click();return el}
+function benchHtml(){const s=COFAI.settings.load(),p=COFAI.provider(s.provider)||{};
+  return `<div class="bhead"><b>🧪 ${bt("title")}</b><span class="hint">${esc(bt("provider"))} : ${esc(p.label||s.provider)} · ${esc(s.model||p.defaultModel||"")}</span></div>
+  <label class="inline"><input type="checkbox" data-bdry> ${bt("dry")}</label>
+  <ul class="blist">${BENCH_SC.map(sc=>`<li><label class="inline"><input type="checkbox" data-bsc="${sc.id}" ${sc.on?"checked":""}> ${esc(sc.label)}${sc.costly?` <em>(${bt("costly")})</em>`:""}</label> <span data-bst="${sc.id}"></span></li>`).join("")}</ul>
+  <div class="brow"><button type="button" class="btn small primary" data-brun>${bt("run")}</button><button type="button" class="btn small" data-bstop hidden>${bt("stop")}</button><button type="button" class="btn small" data-bcopy disabled>${bt("copy")}</button><button type="button" class="btn small" data-bdl disabled>${bt("dl")}</button></div>
+  <p class="hint" data-bmsg role="status"></p><div data-bsum></div>`}
+function benchMount(){if(!BENCH_ON||document.getElementById("bench"))return;const st=document.createElement("style");st.textContent="#bench{position:fixed;right:12px;bottom:12px;z-index:100000;width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--panel,#fff);color:var(--ink,#222);border:2px solid #7b5cff;border-radius:10px;padding:10px 12px;box-shadow:0 6px 30px rgba(0,0,0,.25);font-size:13px}#bench .bhead{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}#bench .blist{list-style:none;padding:0;margin:6px 0}#bench .blist li{margin:3px 0}#bench .brow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#bench table{border-collapse:collapse;width:100%;margin-top:6px}#bench td,#bench th{border-top:1px solid #ccc;padding:3px 4px;text-align:left;vertical-align:top;font-size:12px}#bench .bok{color:#1e8e3e;font-weight:700}#bench .bko{color:#c5221f;font-weight:700}";document.head.appendChild(st);
+  const b=document.createElement("aside");b.id="bench";b.setAttribute("aria-label",bt("title"));b.innerHTML=benchHtml();document.body.appendChild(b);
+  b.querySelector("[data-brun]").onclick=()=>benchRun();b.querySelector("[data-bstop]").onclick=()=>{BENCH.stop=true};
+  b.querySelector("[data-bcopy]").onclick=async()=>{const ok=await psypCopy(benchReport());b.querySelector("[data-bmsg]").textContent=ok?bt("copied"):"";};
+  b.querySelector("[data-bdl]").onclick=()=>benchZip()}
+/* one scenario through the screens; returns its record */
+async function benchOne(sc){
+  const rec={id:sc.id,label:sc.label,level:sc.level||"",ok:false,stages:[],dialogs:[],notes:[],checks:{errors:0,warnings:0,list:[]},built:false,size:0,error:"",ms:0};
+  const t0=Date.now(),log0=COFAI.log.entries().length;let phase="run",stop=false;
+  const keepC=window.confirm,keepA=window.alert,keepD=download,files=[];
+  window.confirm=m=>{rec.dialogs.push("confirm: "+String(m).slice(0,200)+" → OK");return true};
+  window.alert=m=>{rec.dialogs.push("alert: "+String(m).slice(0,200))};
+  download=(blob,name)=>{files.push({blob,name})};
+  const answer=(async()=>{while(!stop){await bsleep(120);const D=document.querySelector("#dlg.on");if(!D)continue;
+    const bs=[...D.querySelectorAll(".dbtns button")],title=(D.querySelector("h3")||{}).textContent||"";let pick=null;
+    const mi=D.querySelector("[data-minage]");
+    if(mi){mi.value=String(sc.adultAge||30);mi.dispatchEvent(new Event("input",{bubbles:true}));pick=bs.find(b=>b.dataset.v==="adult")}
+    else if(phase==="finish")pick=bs.find(b=>!b.classList.contains("primary"))||bs[0];
+    else pick=bs.find(b=>b.dataset.v==="adult")||bs.find(b=>b.dataset.v==="fiction")||bs.find(b=>b.classList.contains("primary")&&b.dataset.v!=="build")||bs.find(b=>b.dataset.v&&b.dataset.v!==""&&b.dataset.v!=="false");
+    rec.dialogs.push(title+" ["+bs.map(b=>b.textContent).join(" | ")+"] → "+(pick?pick.textContent+(mi?" ("+mi.value+")":""):"—"));
+    if(pick)pick.click();else{const x=D.querySelector(".dx");if(x)x.click()}await bsleep(200)}})();
+  try{
+    if(!welcomeIsOn())welcomeOpen(0);welcomeGo("create");await bsleep(100);
+    bclick(`#welcome [data-whow=${sc.how}]`);bclick("#welcome [data-wstart]");await bwait(()=>document.querySelector("#welcome [data-astart]"),10000);
+    if(sc.how==="source"){
+      if(sc.card){bclick("#welcome [data-asrc=card]");await bsleep(100);const inp=await bwait(()=>document.querySelector("#welcome [data-acardfile]"),5000);
+        const dt=new DataTransfer();dt.items.add(new File([JSON.stringify(BENCH_CARD)],"theo-marchal.json",{type:"application/json"}));inp.files=dt.files;inp.dispatchEvent(new Event("change",{bubbles:true}));await bwait(()=>AS.card,10000)}
+      else{const ds=document.querySelector("#welcome [data-asrc=desc]");if(ds&&ds.getAttribute("aria-pressed")!=="true")ds.click();await bsleep(50);const a=document.querySelector("#welcome #aDesc");a.value=sc.desc;a.dispatchEvent(new Event("input",{bubbles:true}))}
+      const ad=document.querySelector("#welcome [data-ach=audience][data-v=adult]");if(ad&&!ad.disabled&&ad.getAttribute("aria-pressed")!=="true")ad.click();}
+    else{const ag=document.querySelector("#welcome [data-arnd=age]");if(ag&&sc.age){ag.value=String(sc.age);ag.dispatchEvent(new Event("input",{bubbles:true}));ag.dispatchEvent(new Event("change",{bubbles:true}))}
+      const ai=document.querySelector("#welcome [data-arndai='1']");if(ai)ai.click();await bsleep(100)}
+    if(sc.level){const lv=document.querySelector(`#welcome [data-alevel=${sc.level}]`);if(lv)lv.click()}
+    await bsleep(100);bclick("#welcome [data-astart]");
+    await bwait(()=>document.querySelector("#welcome [data-afinish]:not([disabled])")||(AS.err&&!AS.busy)||document.querySelector("#welcome .aerr:not([hidden])"),sc.level==="rich"?1800000:900000,400);
+    rec.stages=Object.entries(AS.prog||{}).map(([k,v])=>({id:k,st:v.st||"",s:v.s,msg:v.msg||""}));
+    if(AS.err||!document.querySelector("#welcome [data-afinish]:not([disabled])"))throw new Error("generation: "+(AS.err||document.querySelector("#welcome .aerr:not([hidden])")?.textContent||"failed"));
+    const d=AS.draft||{};rec.language=d.language||"";
+    phase="finish";bclick("#welcome [data-afinish]");await bwait(()=>!welcomeIsOn(),30000);await bsleep(800);phase="run";
+    const mem=Object.values(S.memories||{});rec.age=S.defaultPreset?presetAge(S.defaultPreset):null;
+    rec.counts={psyche:Object.keys(S.psyche||{}).length,memories:mem.length,periods:mem.filter(m=>m&&m.kind==="period").length};
+    rec.range=COFDRAFT.LEVELS[AS.level]||null;rec.level=AS.level||rec.level;
+    rec.notes=((S._draftReview&&S._draftReview.notes)||[]).map(n=>n.msg);
+    const iss=runChecks();rec.checks={errors:iss.filter(i=>i.sev==="error").length,warnings:iss.filter(i=>i.sev!=="error"&&i.sev!=="info").length,list:iss.filter(i=>i.sev!=="info").slice(0,12).map(i=>i.sev+": "+i.msg)};
+    await $("#btnBuild").onclick();await bwait(()=>files.length||!document.querySelector("#busy.on"),60000,300).catch(()=>{});
+    const f=files.find(x=>/\.cof$/.test(x.name));if(f){rec.built=true;rec.size=f.blob.size;BENCH.files.push({name:sc.id+"-"+f.name,blob:f.blob})}
+    rec.ok=rec.built&&rec.checks.errors===0&&rec.stages.every(s=>s.st!=="err");
+  }catch(e){rec.error=String(e&&e.message||e).slice(0,400);if(!rec.stages.length)rec.stages=Object.entries(AS.prog||{}).map(([k,v])=>({id:k,st:v.st||"",s:v.s,msg:v.msg||""}))}
+  finally{stop=true;await answer.catch(()=>{});window.confirm=keepC;window.alert=keepA;download=keepD;if(AS.busy&&AS.ctrl)AS.ctrl.abort()}
+  rec.calls=COFAI.log.entries().slice(log0);
+  for(const s of rec.stages){const c=rec.calls.filter(e=>e.stage===s.id||String(e.stage).startsWith(s.id));const last=c[c.length-1];if(last){s.http=last.status;s.truncated=!!last.truncated;s.code=last.code||"";s.calls=c.length}}
+  rec.ms=Date.now()-t0;return rec}
+async function benchRun(){const b=document.getElementById("bench");if(BENCH.busy)return;const msg=b.querySelector("[data-bmsg]");
+  const s=COFAI.settings.load(),p=COFAI.provider(s.provider)||{},dry=b.querySelector("[data-bdry]").checked;
+  if(s.provider==="mock"&&!dry){msg.textContent=bt("demoNo");return}
+  if(s.provider!=="mock"&&p.needsKey&&!s.key){msg.textContent=bt("noKey");return}
+  BENCH.busy=true;BENCH.stop=false;BENCH.runs=[];BENCH.files=[];BENCH.t0=new Date();b.querySelector("[data-brun]").disabled=true;b.querySelector("[data-bstop]").hidden=false;
+  try{for(const sc of BENCH_SC){if(BENCH.stop)break;if(!b.querySelector(`[data-bsc="${sc.id}"]`).checked)continue;const st=b.querySelector(`[data-bst="${sc.id}"]`);st.textContent=bt("running");
+    let r;try{r=await benchOne(sc)}catch(e){r={id:sc.id,label:sc.label,ok:false,error:String(e&&e.message||e),stages:[],dialogs:[],notes:[],checks:{errors:0,warnings:0,list:[]},calls:[]}}
+    BENCH.runs.push(r);st.innerHTML=r.ok?'<span class="bok">✓</span>':'<span class="bko">✗</span>'}}
+  finally{BENCH.busy=false;b.querySelector("[data-brun]").disabled=false;b.querySelector("[data-bstop]").hidden=true;b.querySelector("[data-bcopy]").disabled=false;b.querySelector("[data-bdl]").disabled=false;msg.textContent=bt("done");benchSummary()}}
+function benchSummary(){const b=document.getElementById("bench");b.querySelector("[data-bsum]").innerHTML=`<table><tr><th></th><th>Scénario</th><th>Étapes</th><th>Contrôles</th><th>.cof</th></tr>${BENCH.runs.map(r=>`<tr data-brow="${esc(r.id)}"><td class="${r.ok?"bok":"bko"}">${r.ok?"✓":"✗"}</td><td>${esc(r.label)}${r.error?`<br><small class="bko">${esc(r.error)}</small>`:""}</td><td>${(r.stages||[]).filter(s=>s.st==="done").length}/${(r.stages||[]).length}</td><td>${r.checks?r.checks.errors+" E · "+r.checks.warnings+" W":""}</td><td>${r.built?(r.size/1e6).toFixed(2)+" Mo":"—"}</td></tr>`).join("")}</table>`}
+function benchReport(){const s=COFAI.settings.load(),p=COFAI.provider(s.provider)||{};const L=[aiPageVersion()+" — banc d'essai / test bench","provider: "+s.provider+" · model: "+(s.model||p.defaultModel||"")+" · started: "+(BENCH.t0?BENCH.t0.toISOString():"-")+" · page language: "+LANG,""];
+  for(const r of BENCH.runs){L.push((r.ok?"✓ ":"✗ ")+r.id+" — "+r.label+" ("+Math.round((r.ms||0)/1000)+" s)");if(r.error)L.push("  error: "+r.error);
+    for(const st of r.stages||[])L.push("  stage "+st.id+": "+st.st+(st.s!=null?" · "+st.s+" s":"")+(st.http!=null?" · HTTP "+st.http:"")+(st.truncated?" · TRUNCATED":"")+(st.code?" · "+st.code:"")+(st.calls>1?" · "+st.calls+" calls":"")+(st.msg?" · "+st.msg.slice(0,200):""));
+    if(r.counts){const R=r.range;const rg=k=>R&&R[k]?" (range "+R[k][0]+"–"+R[k][1]+(r.counts[k]<R[k][0]||r.counts[k]>R[k][1]?", OUTSIDE":"")+")":"";L.push("  draft: language "+(r.language||"-")+" · age "+(r.age==null?"unknown":r.age)+" · level "+r.level+" · psyche "+r.counts.psyche+rg("psyche")+" · memories "+r.counts.memories+rg("memories")+" · periods "+r.counts.periods+rg("periods"))}
+    for(const n of r.notes||[])L.push("  note: "+n);
+    if(r.checks)L.push("  checks: "+r.checks.errors+" error(s), "+r.checks.warnings+" warning(s)"+(r.checks.list.length?" — "+r.checks.list.join(" | "):""));
+    for(const d of r.dialogs||[])L.push("  dialog: "+d);
+    L.push("  built: "+(r.built?"yes, "+r.size+" bytes":"no"),"")}
+  L.push("---- technical log ----",COFAI.log.text({page:aiPageVersion(),provider:s.provider,model:s.model,keys:[s.key]}));
+  let txt=L.join("\n");if(s.key&&s.key.length>=4)txt=txt.split(s.key).join("[key removed]");return txt}
+async function benchZip(){const entries=[{name:"bench-report.txt",data:enc.encode(benchReport()),store:false}];for(const f of BENCH.files)entries.push({name:f.name,data:new Uint8Array(await f.blob.arrayBuffer()),store:true});
+  const z=await zipBuild(entries);const blob=new Blob([z],{type:"application/zip"});window.__benchZip=blob;download(blob,"cof-bench-"+new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")+".zip")}
 {let skip=false,force=false;try{force=/(^|[?&])welcome(=|&|$)/.test(location.search);skip=!force&&(/(^|[?&#])nowelcome(\b|=|&|$)/.test(location.search+location.hash)||localStorage.getItem("cof-welcome")==="off")}catch(e){}
  if(force){try{const u=new URL(location.href);u.searchParams.delete("welcome");history.replaceState(null,"",u.href)}catch(e){}}
  if(!skip){
   if(!MODE_STORED){if(MODE!=="easy")setMode("easy");try{localStorage.removeItem("cof-mode")}catch(e){}}   /* the window preselects the stored mode, or Mode simple when none is stored (not remembered until the user picks one); skipped, the builder keeps its own default */
-  _wcBoot=true;welcomeOpen()}}
+  _wcBoot=true;welcomeOpen()}
+ if(BENCH_ON)benchMount()}
 
 </script>
 <!-- Visit counter: GoatCounter (no cookies, no personal data). Loaded only on the public site, never from a local copy or another host; it counts page views and referrers, never the files you open. -->

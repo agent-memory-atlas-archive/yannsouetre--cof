@@ -3181,5 +3181,111 @@ applyLang();
   const ping = () => { if (got) return; if (n++ > 120) { clearHash(); if (!P.cof && box) { box.innerHTML = `<div class="m note" id="fromBuilderLost"><div class="tx">${esc(t(lostKey))}</div></div>` + landingHtml(); bindLanding(); } if (needSetup()) openSetup(); return; } try { window.opener.postMessage({ type: "cof-player-ready" }, location.origin); } catch (x) { } setTimeout(ping, 500); };
   ping();
 })();
+/* ================================================================ L8 (owner, 15 Nov.): player/?bench — a live test bench
+   The owner runs it in HIS browser with HIS key (the provider set in ⚙ Paramétrage; the demo only with « essai à blanc »). Clara (or a
+   .cof he picks) through the SAME paths as the page: four fixed messages (send), « Intégrer en souvenir » (openLived → the download
+   button), the two exports (exportConv md / jsonl). French and English only (a test tool); never the key in the report. */
+const BENCH_ON = /(^|[?&])bench(=|&|$)/.test(location.search);
+const BENCH_MSGS = ["Bonjour Clara, comment vas-tu aujourd'hui ?", "Parle-moi de ton atelier de restauration.", "Quel est le souvenir qui t'a le plus marquée ?", "Merci. Qu'est-ce que tu retiendras de notre conversation ?"];
+const BT = { fr: { title: "Banc d'essai (vraie IA)", dry: "essai à blanc (Démo, sans réseau)", pick: "ou un .cof…", run: "Lancer", copy: "Copier le rapport", dl: "Télécharger les fichiers", demoNo: "Le fournisseur est « Démo » : cochez « essai à blanc » ou choisissez un vrai fournisseur dans ⚙ Paramétrage.", noKey: "Pas de clé pour ce fournisseur : ouvrez ⚙ Paramétrage.", running: "en cours…", done: "Terminé.", copied: "Rapport copié." },
+  en: { title: "Test bench (real AI)", dry: "dry run (Demo, offline)", pick: "or a .cof…", run: "Run", copy: "Copy the report", dl: "Download the files", demoNo: "The provider is « Demo »: tick « dry run » or choose a real provider in ⚙ Settings.", noKey: "No key for this provider: open ⚙ Settings.", running: "running…", done: "Done.", copied: "Report copied." } };
+const bt = k => (BT[LANG === "fr" ? "fr" : "en"] || BT.en)[k];
+const BENCH = { busy: false, done: false, turns: [], steps: [], files: [], dialogs: [], file: null, t0: null };
+const bsleep = ms => new Promise(r => setTimeout(r, ms));
+async function bwait(fn, ms) { const t0 = Date.now(); for (;;) { let v = false; try { v = fn(); } catch (e) { } if (v) return v; if (Date.now() - t0 > ms) throw new Error("timeout after " + Math.round(ms / 1000) + " s"); await bsleep(150); } }
+function benchMount() {
+  if (!BENCH_ON || document.getElementById("bench")) return;
+  const st = document.createElement("style");
+  st.textContent = "#bench{position:fixed;right:12px;bottom:12px;z-index:100000;width:min(400px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--bg2,#1d1f24);color:var(--ink,#eee);border:2px solid #7b5cff;border-radius:10px;padding:10px 12px;font-size:13px;box-shadow:0 6px 30px rgba(0,0,0,.4)}#bench .brow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#bench table{border-collapse:collapse;width:100%}#bench td{border-top:1px solid #555;padding:3px 4px;font-size:12px;vertical-align:top}#bench .bok{color:#4cc46b;font-weight:700}#bench .bko{color:#ff6b60;font-weight:700}";
+  document.head.appendChild(st);
+  const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};
+  const b = document.createElement("aside"); b.id = "bench"; b.setAttribute("aria-label", bt("title"));
+  b.innerHTML = `<b>🧪 ${esc(bt("title"))}</b><div class="hint">${esc(p.label || s.provider)} · ${esc(s.model || p.defaultModel || "")}</div>
+    <label class="tog"><input type="checkbox" data-bdry> ${esc(bt("dry"))}</label>
+    <div class="brow"><span class="hint" data-bfile>Clara Mercier (exemple)</span><button class="btn small" type="button" data-bpick>${esc(bt("pick"))}</button><input type="file" hidden accept=".cof" data-bpickin></div>
+    <div class="brow"><button class="btn small primary" type="button" data-brun>${esc(bt("run"))}</button><button class="btn small" type="button" data-bcopy disabled>${esc(bt("copy"))}</button><button class="btn small" type="button" data-bdl disabled>${esc(bt("dl"))}</button></div>
+    <p class="hint" data-bmsg role="status"></p><div data-bsum></div>`;
+  document.body.appendChild(b);
+  b.querySelector("[data-bpick]").onclick = () => b.querySelector("[data-bpickin]").click();
+  b.querySelector("[data-bpickin]").onchange = e => { BENCH.file = e.target.files[0] || null; b.querySelector("[data-bfile]").textContent = BENCH.file ? BENCH.file.name : "Clara Mercier (exemple)"; };
+  b.querySelector("[data-brun]").onclick = () => benchRun();
+  b.querySelector("[data-bcopy]").onclick = async () => { const ok = await copyText(benchReport()); b.querySelector("[data-bmsg]").textContent = ok ? bt("copied") : ""; };
+  b.querySelector("[data-bdl]").onclick = () => benchZip();
+}
+async function benchRun() {
+  const b = document.getElementById("bench"), msg = b.querySelector("[data-bmsg]"); if (BENCH.busy) return;
+  if ($("#dlgSetup").classList.contains("on")) openDlg();   // the setup dialog shows a real provider while it is open: closed first, the provider in use comes back
+  const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {}, dry = b.querySelector("[data-bdry]").checked;
+  if (s.provider === "mock" && !dry) { msg.textContent = bt("demoNo"); return; }
+  if (s.provider !== "mock" && p.needsKey && !s.key) { msg.textContent = bt("noKey"); return; }
+  Object.assign(BENCH, { busy: true, done: false, turns: [], steps: [], files: [], dialogs: [], t0: new Date() });
+  b.querySelector("[data-brun]").disabled = true; msg.textContent = bt("running");
+  if (dry) try { sessionStorage.setItem("cof-player-demo", "1"); } catch (e) { }
+  const keepC = window.confirm, keepA = window.alert, keepD = download; let stop = false;
+  window.confirm = m => { BENCH.dialogs.push("confirm: " + String(m).slice(0, 200) + " → OK"); return true; };
+  window.alert = m => { BENCH.dialogs.push("alert: " + String(m).slice(0, 200)); };
+  download = (blob, name) => { BENCH.files.push({ blob, name }); };
+  const answer = (async () => { while (!stop) { await bsleep(120);
+    if ($("#dlgConfirm").classList.contains("on")) { BENCH.dialogs.push("confirm box: " + $("#cfText").textContent.slice(0, 200) + " → " + $("#cfNo").textContent); $("#cfNo").click(); }
+    else if ($("#dlgSetup").classList.contains("on")) { BENCH.dialogs.push("setup dialog → closed"); openDlg(); } } })();
+  const step = async (id, fn) => { const t0 = Date.now(), n0 = BENCH.files.length; const r = { id, ok: false, ms: 0, error: "" };
+    try { await fn(); r.ok = BENCH.files.length > n0; if (!r.ok) r.error = "no file produced"; else r.file = BENCH.files[BENCH.files.length - 1].name + " (" + BENCH.files[BENCH.files.length - 1].blob.size + " bytes)"; }
+    catch (e) { r.error = String(e && e.message || e).slice(0, 300); } r.ms = Date.now() - t0; BENCH.steps.push(r); };
+  try {
+    if (BENCH.file) await loadFile(BENCH.file); else await loadExample();
+    await bwait(() => P.cof && !P.busy, 30000); await bsleep(300);
+    BENCH.character = (identityView(P.pid) || {}).name || M().name || "";
+    for (let i = 0; i < BENCH_MSGS.length; i++) {
+      const t0 = Date.now(), log0 = COFAI.log.entries().length, n0 = P.msgs.length; const turn = { n: i + 1, ms: 0, chars: 0, lang: "", ctx: null, error: "" };
+      try {
+        await bwait(() => !locked(), 60000);
+        $("#inp").value = BENCH_MSGS[i]; await send(); await bwait(() => !P.busy, 600000);
+        const added = P.msgs.slice(n0), a = added.filter(x => x.role === "assistant").pop(), err = added.find(x => x.role === "error");
+        if (err) turn.error = String(err.content).slice(0, 300);
+        if (a) { turn.chars = String(a.content || "").length; turn.lang = detectLang([a.content]) || ""; }
+        const sel = P.lastSel;
+        if (sel) turn.ctx = { psyche: sel.selected.filter(x => x.category === "psyche").length, core: sel.selected.filter(x => x.category === "psyche" && x.forced).length, memories: sel.selected.filter(x => x.category === "memories").length, excluded: Object.keys(sel.excluded || {}).length };
+      } catch (e) { turn.error = String(e && e.message || e).slice(0, 300); }
+      turn.ms = Date.now() - t0; turn.calls = COFAI.log.entries().slice(log0).map(e => e.kind + " HTTP " + (e.status || "-") + (e.code ? " " + e.code : "") + (e.truncated ? " TRUNCATED" : ""));
+      BENCH.turns.push(turn);
+    }
+    await step("lived", async () => { await openLived(); await bwait(() => !P.livedBusy, 600000); await bsleep(200); const btn = $("#btnDownload"); if (btn.disabled) throw new Error("« Intégrer » not available: " + $("#livedList").textContent.slice(0, 200)); btn.click(); await bwait(() => BENCH.files.some(f => /\.cof$/.test(f.name)), 60000); openDlg(); });
+    await step("export-md", async () => exportConv("md"));
+    await step("export-jsonl", async () => exportConv("jsonl"));
+  } catch (e) { BENCH.error = String(e && e.message || e).slice(0, 300); }
+  finally {
+    stop = true; await answer.catch(() => { }); window.confirm = keepC; window.alert = keepA; download = keepD;
+    BENCH.busy = false; BENCH.done = true; b.querySelector("[data-brun]").disabled = false; b.querySelector("[data-bcopy]").disabled = false; b.querySelector("[data-bdl]").disabled = false; msg.textContent = bt("done");
+    const okT = t => !t.error && t.chars > 0;
+    b.querySelector("[data-bsum]").innerHTML = `<table>${BENCH.turns.map(t => `<tr><td class="${okT(t) ? "bok" : "bko"}">${okT(t) ? "✓" : "✗"}</td><td>turn ${t.n}</td><td>${t.chars} ch · ${(t.ms / 1000).toFixed(1)} s${t.error ? " · " + esc(t.error) : ""}</td></tr>`).join("")}${BENCH.steps.map(s => `<tr><td class="${s.ok ? "bok" : "bko"}">${s.ok ? "✓" : "✗"}</td><td>${esc(s.id)}</td><td>${esc(s.ok ? s.file : s.error)}</td></tr>`).join("")}</table>`;
+  }
+}
+function benchReport() {
+  const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};
+  const L = ["COF player · tools " + COFAI.version + " — banc d'essai / test bench", "provider: " + s.provider + " · model: " + (s.model || p.defaultModel || "") + " · started: " + (BENCH.t0 ? BENCH.t0.toISOString() : "-") + " · file: " + (BENCH.file ? BENCH.file.name : "clara-mercier.cof (example)") + " · character: " + (BENCH.character || "-"), ""];
+  if (BENCH.error) L.push("error: " + BENCH.error);
+  for (const t of BENCH.turns) L.push((t.error || !t.chars ? "✗ " : "✓ ") + "turn " + t.n + ": " + (t.ms / 1000).toFixed(1) + " s · answer " + t.chars + " ch · language " + (t.lang || "-") + (t.ctx ? " · context: psyche " + t.ctx.psyche + " (core " + t.ctx.core + "), memories " + t.ctx.memories + ", left out " + t.ctx.excluded : "") + (t.calls && t.calls.length ? " · calls: " + t.calls.join(", ") : "") + (t.error ? " · error: " + t.error : ""));
+  for (const st of BENCH.steps) L.push((st.ok ? "✓ " : "✗ ") + st.id + ": " + (st.ms / 1000).toFixed(1) + " s · " + (st.ok ? st.file : st.error));
+  for (const d of BENCH.dialogs) L.push("dialog: " + d);
+  L.push("", "---- technical log ----", aiLogText());
+  let txt = L.join("\n"); if (s.key && s.key.length >= 4) txt = txt.split(s.key).join("[key removed]"); return txt;
+}
+async function benchZip() {   // stored entries only: the files are already compressed or small
+  const enc2 = new TextEncoder(), items = [{ name: "bench-report.txt", data: enc2.encode(benchReport()) }];
+  for (const f of BENCH.files) items.push({ name: f.name, data: new Uint8Array(await f.blob.arrayBuffer()) });
+  const parts = [], central = []; let off = 0;
+  for (const it of items) {
+    const nb = enc2.encode(it.name), crc = crc32(it.data);
+    const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint32(14, crc, true); lh.setUint32(18, it.data.length, true); lh.setUint32(22, it.data.length, true); lh.setUint16(26, nb.length, true);
+    parts.push(new Uint8Array(lh.buffer), nb, it.data);
+    const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint32(16, crc, true); ch.setUint32(20, it.data.length, true); ch.setUint32(24, it.data.length, true); ch.setUint16(28, nb.length, true); ch.setUint32(42, off, true);
+    central.push(new Uint8Array(ch.buffer), nb); off += 30 + nb.length + it.data.length;
+  }
+  const cd = central.reduce((a, x) => a + x.length, 0), eocd = new DataView(new ArrayBuffer(22));
+  eocd.setUint32(0, 0x06054b50, true); eocd.setUint16(8, items.length, true); eocd.setUint16(10, items.length, true); eocd.setUint32(12, cd, true); eocd.setUint32(16, off, true);
+  download(new Blob([...parts, ...central, new Uint8Array(eocd.buffer)], { type: "application/zip" }), "cof-player-bench-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".zip");
+}
+window.__bench = { get busy() { return BENCH.busy; }, get done() { return BENCH.done; }, get turns() { return BENCH.turns; }, get steps() { return BENCH.steps; }, get files() { return BENCH.files; }, report: () => benchReport() };
 window.__player = { P, openCof, writeLived, transcriptMd, chatJsonl, parseTranscript, parseJsonl, resumeFrom, convExisting, savedConversations, prepareConv, selectionFor, buildSystem, gateFor, labelOne, intimateHint, mdEsc, boundary: () => BOUNDARY,
   memMediaBlock, memMediaItems, turnMedia, evokedMedia, applyMode, currentMode, startGroup, I18N };   // tests
+if (BENCH_ON) benchMount();   // L8: player/?bench

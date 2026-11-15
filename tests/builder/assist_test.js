@@ -80,7 +80,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const toAssist = async (p, how) => { await p.evaluate(() => { if (!aiConfigured()) COFAI.settings.save(COFAI.settings.load()); if (!welcomeIsOn()) welcomeOpen(0); if (WSTEPS[_wcStep].id !== "create") welcomeGo("create"); });
     await p.click(`#welcome [data-whow=${how}]`); await p.click("#welcome [data-wstart]"); await p.waitForTimeout(100);  if (how === "assisted" && await p.$("#welcome [data-ach=audience][data-v=adult][aria-pressed=false]") && !(await p.$("#welcome [data-ach=audience][aria-pressed=true]"))) await p.click("#welcome [data-ach=audience][data-v=adult]"); };   /* L1: Assisté requires the declaration too */
   const panel = async p => { if (!(await p.$("#dlg.on .aipanel"))) { await p.click("#welcome .wtop [data-aiopen]"); await p.waitForSelector("#dlg.on .aipanel"); } };
-  const panelClose = async p => { if (await p.$("#dlg.on .aipanel")) { await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(100); } };
+  const panelClose = async p => { if (await p.$("#dlg.on .aipanel")) { await p.click("#dlg.on .dbtns button"); await p.waitForTimeout(100); } };
   async function automatic(p, desc, o) {
     o = o || {};
     await toAssist(p, "source");
