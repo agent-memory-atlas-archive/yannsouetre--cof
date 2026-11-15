@@ -179,6 +179,18 @@ const DESC = "Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue, qui 
     check(r.ask && r.psy <= 41 && r.mem <= 41 && /élément\(s\) daté\(s\) après l'âge du personnage \(41 ans\) : ramené\(s\) à 41 ans/.test(r.notes), "N5: the psyche and memories requests say « AGE NOW: 41 »; a trait at 99 and a memory at 98 are clamped to 41, said in the notes " + JSON.stringify({ psy: r.psy, mem: r.mem }));
     await p.ctx.close(); }
 
+  /* lot 6 (N6): « Auteur / créateur (crédit) » on the creation screen → the rights' author; the warning gone; remembered on this device */
+  { const p = await open();
+    await p.evaluate(() => { if (!welcomeIsOn()) welcomeOpen(0); welcomeGo("create"); }); await p.click("#welcome [data-whow=source]"); await p.click("#welcome [data-wstart]"); await p.waitForTimeout(150);
+    await p.fill("#welcome #aDesc", DESC); await p.evaluate(() => { AS.choices.audience = "adult"; }); await p.click("#welcome [data-alevel=sketch]");
+    await p.fill("#welcome [data-acreator]", "Yann Exemple"); await p.click("#welcome [data-astart]"); await idle(p); await answerDialogs(p); await idle(p);
+    await p.click("#welcome [data-afinish]"); await p.waitForTimeout(600);
+    const r = await p.evaluate(() => ({ cr: (document.getElementById("r_creator") || {}).value || "", warn: runChecks().some(i => /aucun auteur n'est indiqué/.test(i.msg)), mem: localStorage.getItem("cof-creator") }));
+    check(r.cr === "Yann Exemple" && !r.warn && r.mem === "Yann Exemple", "N6: the creation screen's « Auteur / créateur » fills the rights' author, the « crédit requis » warning is gone, remembered on this device " + JSON.stringify(r));
+    const sc = await p.evaluate(() => { welcomeOpen(0); welcomeGo("create"); return true; }); await p.click("#welcome [data-whow=random]"); await p.click("#welcome [data-wstart]"); await p.waitForTimeout(150);
+    check(await p.inputValue("#welcome [data-acreator]") === "Yann Exemple", "N6: the field is on « Aléatoire » too, pre-filled from this device");
+    await p.ctx.close(); }
+
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.join(" | ") : ""));
   await browser.close(); server.close();
   console.log(ok ? "stages: ALL OK" : "stages: FAILURES"); process.exit(ok ? 0 : 1);
