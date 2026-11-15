@@ -277,7 +277,11 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* ---------- 5. six languages: the questions and the section names translated ---------- */
   { const EXP = { en: ["What is their name?", "Inner life"], de: ["Wie heißt die Figur?", "Innenleben"], es: ["¿Cómo se llama?", "Vida interior"], zh: ["他或她叫什么名字？", "内心世界"], ja: ["名前は何ですか？", "内面"] };
     for (const [lang, [q, sec]] of Object.entries(EXP)) { p = await open({ q: "?guide", lang }); const r = await p.evaluate(() => ({ q: document.querySelector('label[for="gq_name"]')?.textContent, nav: document.querySelector("#welcome .gnav")?.innerText || "", btn: document.querySelector("#welcome [data-gadv]")?.textContent }));
-      check(r.q === q && r.nav.includes(sec) && r.btn !== "Ouvrir dans le mode avancé", lang + ": « Guidé » translated (" + r.q + " · " + sec + ")"); await close(p); } }
+      check(r.q === q && r.nav.includes(sec) && r.btn !== "Ouvrir dans le mode avancé", lang + ": « Guidé » translated (" + r.q + " · " + sec + ")");
+      if (lang === "ja") { await p.fill("#gq_name", "A"); await p.press("#gq_name", "Enter"); await p.waitForTimeout(80);
+        const a = await p.evaluate(() => (document.querySelector('#welcome [data-gch="adult"]') || {}).textContent);
+        check(a === "成人", "W7 ja: « adulte » is 成人 (an adult), not 壮年期 (« " + a + " »)"); }
+      await close(p); } }
 
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
