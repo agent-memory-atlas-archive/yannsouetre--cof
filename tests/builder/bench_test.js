@@ -35,6 +35,11 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     const shown = await p0.evaluate(() => !!document.getElementById("bench") && !document.getElementById("bench").hidden);
     await p0.uncheck("#dlg [data-aibench]"); const hidden = await p0.evaluate(() => document.getElementById("bench").hidden);
     check(shown && hidden, "builder: ⚙ Paramétrage → Avancé « Afficher le banc d'essai » shows and hides the panel at once, no reload");
+    await p0.check("#dlg [data-aibench]"); await p0.evaluate(() => document.querySelector("#dlg.on .dx").click()); await p0.waitForTimeout(150);
+    await p0.click("#bench [data-bclose]"); const closed = await p0.evaluate(() => document.getElementById("bench").hidden);
+    await p0.evaluate(() => { openAiSettings(); }); await p0.waitForSelector("#dlg.on [data-aibench]", { state: "attached" });
+    check(closed && !(await p0.isChecked("#dlg [data-aibench]")), "builder: « × » at the top right of the panel closes it, and « Afficher le banc d'essai » is unticked (P1.1)");
+    await p0.evaluate(() => document.querySelector("#dlg.on .dx").click());
     await p0.reload(); await p0.waitForTimeout(300); check(!(await p0.$("#bench")), "builder: the choice is not remembered between visits");
     await p0.close();
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
@@ -43,6 +48,10 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     check(/Banc d'essai \(vraie IA\)/.test(await p.textContent("#bench")) && /le plus coûteux/.test(await p.textContent("#bench")) && !(await p.isChecked("#bench [data-bsc=desc-rich]")), "builder: the panel, six scenarios, « Riche » unticked and marked « le plus coûteux »");
     const pl = await p.evaluate(() => { const b = document.getElementById("bench"), r = b.getBoundingClientRect(), run = b.querySelector("[data-brun]").getBoundingClientRect(); return { pos: getComputedStyle(b).position, right: innerWidth - r.right, bottom: innerHeight - r.bottom, inView: r.top >= 0 && run.bottom <= innerHeight && run.top >= 0, how: b.querySelector(".bcost").textContent }; });
     check(pl.pos === "fixed" && pl.right < 30 && pl.bottom < 30 && pl.inView && /votre clé et votre crédit/.test(pl.how), "builder: the floating panel, fixed bottom right (N1), never clipped — « Lancer » in view; with what it costs " + JSON.stringify(pl).slice(0, 140));
+    { /* lot 7: P1.2 the levels in the labels, P7.3 « Riche » under « Standard », P7.4 the two-image sketch (unticked), P6.2 under the dialogs */
+      const L = await p.evaluate(() => [...document.querySelectorAll("#bench [data-bsc]")].map(c => c.dataset.bsc + "|" + c.checked + "|" + c.closest("label").textContent.trim()));
+      check(L[0].startsWith("desc-sketch|true|Description — Esquisse") && L[1].startsWith("desc-standard|") && L[2].startsWith("desc-rich|false|Description — Riche") && L.some(x => /^card\|true\|Carte comme source \(JSON intégrée\) — Esquisse/.test(x)) && L.some(x => /^portrait-image\|false\|Portrait généré \(1 image\) — Esquisse/.test(x)) && L.some(x => /^sketch-2img\|false\|Esquisse avec images générées \(2 images.*génère deux images : coût en plus/.test(x)), "builder: every scenario says its level; « Riche » right under « Standard »; « Esquisse avec images générées (2 images) » unticked, its cost said");
+      check(await p.evaluate(() => +getComputedStyle(document.getElementById("bench")).zIndex < +getComputedStyle(document.getElementById("dlg")).zIndex), "builder: the panel stays under the dialogs (⚙ Paramétrage at 1000×600 is not covered)"); }
     await p.click("#bench [data-brun]"); await p.waitForTimeout(150);
     check(/cochez « essai à blanc »/.test(await p.textContent("#bench [data-bmsg]")) && !(await p.evaluate(() => BENCH.runs.length)), "builder: refused with « Démo » unless « essai à blanc » is ticked");
     await p.check("#bench [data-bdry]"); await p.check("#bench [data-bsc=desc-rich]");
@@ -55,6 +64,9 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     const a8 = runs.find(r => r.id === "desc-age8");
     check(a8 && a8.dlg.some(d => /Personnage mineur/.test(d) && /\(34\)/.test(d)) && a8.age === 34, "builder: « à 8 ans » — the minor question met and answered « adulte » (34), recorded; age 34");
     check(await p.$$eval("#bench [data-brow]", r => r.length) === 6 && await p.$$eval("#bench td.bok", r => r.length) === 6, "builder: the summary table, ✓ per scenario");
+    check(!(await p.evaluate(() => BENCH.runs.some(r => (r.checks.list || []).some(x => /aucun auteur/.test(x))))) && await p.evaluate(() => AS.creator !== "Banc d'essai"), "builder: the bench's files credit « Banc d'essai » (no « aucun auteur » warning in the reports); the author field restored after");
+    { const busy = await p.evaluate(() => { BENCH.busy = true; document.querySelector("#bench [data-bclose]").click(); const r = { hidden: document.getElementById("bench").hidden, msg: document.querySelector("#bench [data-bmsg]").textContent }; BENCH.busy = false; return r; });
+      check(!busy.hidden && /arrêtez-le d'abord/.test(busy.msg), "builder: « × » during a run does not close — it asks to stop first"); }
     const rep = await p.evaluate(() => benchReport());
     check(/^COF builder · format 1\.2 · outils 1\.2\.3/.test(rep) && /provider: mock · model: mock-1/.test(rep) && ["desc-sketch", "desc-standard", "desc-age8", "card", "random-ai", "desc-rich"].every(id => rep.includes(" " + id + " — ")) && /---- technical log ----/.test(rep) && /stage /.test(rep) && /checks: /.test(rep), "builder: the report — page version, provider, model, every scenario, stages, checks, the technical log");
     check(!rep.includes(KEY) && !rep.includes(KEY.slice(0, 16)), "builder: the key typed in the settings is nowhere in the report");
