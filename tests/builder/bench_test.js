@@ -55,6 +55,27 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     await ctx.close();
   }
 
+  /* ---------------- lot 5: one failed scenario never voids the next ones (a stubbed provider: HTTP 400 for the whole first scenario) ---------------- */
+  if (!process.env.BENCH_NO_BUILDER) {
+    const ctx = await ctxOf();
+    const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+    await p.goto(BASE + "builder/?bench"); await p.waitForSelector("#bench");
+    await p.evaluate(() => { COFAI.settings.save({ provider: "gemini" }); COFAI.settings.save(Object.assign(COFAI.settings.load(), { key: "AIza-bench-stub-0001", model: "gemini-3.8-flash" })); window.__req = [];
+      COFAI._fetch = async (url, init) => { const b = JSON.parse(init.body || "{}"); window.__req.push({ run: BENCH.runs.length, url });
+        const res = (st, x) => ({ ok: st < 300, status: st, text: async () => JSON.stringify(x) });
+        if (BENCH.runs.length === 0) return res(400, { error: { code: 400, message: "stubbed refusal for the first scenario", status: "INVALID_ARGUMENT" } });
+        const user = ((b.contents || [])[0] || { parts: [{}] }).parts.map(x => x.text || "").join("\n"), sys = ((b.systemInstruction || {}).parts || [{}])[0].text || "";
+        const ans = COFDRAFT.mockRespond({ system: sys, messages: [{ role: "user", content: user }] });
+        return res(200, { candidates: [{ content: { parts: [{ text: JSON.stringify(ans || {}) }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 50 } }); }; });
+    await p.evaluate(() => { document.querySelectorAll("#bench [data-bsc]").forEach(c => { c.checked = ["desc-sketch", "desc-standard", "card"].includes(c.dataset.bsc); }); });
+    await p.click("#bench [data-brun]");
+    await p.waitForFunction(() => !BENCH.busy && BENCH.runs.length === 3, null, { timeout: 300000, polling: 500 });
+    const r = await p.evaluate(() => ({ runs: BENCH.runs.map(x => ({ id: x.id, ok: x.ok, built: x.built, err: x.error })), req: window.__req.reduce((a, x) => (a[x.run] = (a[x.run] || 0) + 1, a), {}) }));
+    check(!r.runs[0].ok && /stubbed refusal|refus|400/i.test(r.runs[0].err || "") && r.runs[1].ok && r.runs[2].ok && r.runs[1].built && r.runs[2].built && r.req[1] > 0 && r.req[2] > 0,
+      "bench: the first scenario fails (HTTP 400), the next ones start from a clean screen, really send their requests and build " + JSON.stringify(r));
+    await ctx.close();
+  }
+
   /* ---------------- player ---------------- */
   if (!process.env.BENCH_NO_PLAYER) {
     const ctx = await ctxOf();

@@ -181,7 +181,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     if (st === "preset") return { __truncated: true, text: JSON.stringify(COFDRAFT.mockRespond(o)) }; return undefined; });
   await toScreen(p, "source"); await p.click("#welcome [data-ach=audience][data-v=adult]"); await p.click("[data-alevel=rich]"); await p.fill("#aDesc", "Une navigatrice de 60 ans."); await p.click("#welcome [data-astart]"); await finish(p);
   { const k = await p.evaluate(() => ({ psy: AS.draft.psyche.length, calls: window.__calls.filter(c => c.step === "psyche").length, prog: AS.prog.psyche, preset: AS.prog.preset, text: document.querySelector("#welcome .amain").innerText }));
-    check(k.psy === 20 && k.calls === 1 && k.prog.st === "done" && /réponse coupée par le modèle — 20 élément\(s\) gardé\(s\)/.test(k.prog.msg) && /20 élément\(s\) gardé\(s\)/.test(k.text), "K5: the Riche psyche cut at the token limit (invalid JSON): its 20 complete nodes kept, not re-asked, said on its row and in the notes");
+    check(k.psy === 20 && k.calls === 2 && k.prog.st === "done" && /réponse coupée par le modèle — 20 élément\(s\) gardé\(s\)/.test(k.prog.msg) && /20 élément\(s\) gardé\(s\)/.test(k.text), "K5 + M1: the Riche psyche cut at the token limit (invalid JSON), 20 complete nodes under the level's 25: ONE retry with a doubled limit (lot 5), the better kept, said on its row and in the notes");
     check(k.preset.st === "done" && /réponse coupée par le modèle \(limite de longueur\)/.test(k.preset.msg || "") && /Preset » : réponse coupée/.test(k.text), "K5: a cut answer whose JSON happens to parse is said too (preset)"); }
   await close(p);
 

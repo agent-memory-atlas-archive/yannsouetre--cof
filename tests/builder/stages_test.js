@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+/* M1 (owner's first real generations, 15 Nov. 2026) — a failed stage never blocks a creation (demo provider, crafted answers):
+   failure at « Psyché » → « Passer cette étape » → the file builds and validates, the note says what is missing; « Identité » failed →
+   only « Réessayer » / « Retour »; « Voir le résumé » after a failure (the AI stages not run listed as missing); « Images et décor » refused →
+   skipped automatically, the reason on its row and in the notes, the kit instead; a cut, unreadable answer → ONE retry with a doubled
+   limit, said on the row; cut twice → a LENGTH message; « Arrêter » keeps what exists. Screenshot of the error panel in <work>/shots.
+   Usage: node tests/builder/stages_test.js [repo-root] [shots-dir]. Exit code 1 on any failure. */
+const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "cof-stages-"));
+const SHOTS = process.argv[3] ? path.resolve(process.argv[3]) : null;
+process.on("exit", () => { try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
+let ok = true;
+const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok = ok && !!cond; };
+const py = args => spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli"].concat(args), { encoding: "utf8", cwd: path.join(ROOT, "cli") });
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0].split("#")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); const b = fs.readFileSync(f); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(b); } catch (e) { s.writeHead(404); s.end(); } });
+const DESC = "Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue, qui rêve d'ouvrir une école de pâtisserie.";
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); const BASE = `http://localhost:${server.address().port}/builder/`;
+  const browser = await chromium.launch(); const errors = [];
+  async function open() {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+    await ctx.addInitScript(() => { try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.clear(); localStorage.setItem("cof-lang", "fr"); } } catch (e) { }
+      window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () { }; });
+    const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => { })); p.ctx = ctx;
+    await p.goto(BASE); await p.waitForTimeout(300);
+    await p.evaluate(() => { COFAI.settings.save({ provider: "mock" }); _aiTouched = true; window.__calls = [];
+      COFAI.mock.respond = o => { const m = (o.messages[0] || {}).content || ""; const st = (m.match(/^STEP: (\w+)/m) || [])[1]; if (!st) return null; window.__calls.push({ step: st, max: o.maxTokens });
+        const n = window.__calls.filter(c => c.step === st).length; const x = window.__extra ? window.__extra(st, o, n) : undefined; if (x instanceof Error) throw x; return x !== undefined ? x : COFDRAFT.mockRespond(o); }; });
+    return p;
+  }
+  const extra = (p, fn) => p.evaluate(src => { window.__extra = src ? eval("(" + src + ")") : null; }, fn ? String(fn) : null);
+  const start = async (p, level) => {
+    await p.evaluate(() => { if (!welcomeIsOn()) welcomeOpen(0); welcomeGo("create"); }); await p.click("#welcome [data-whow=source]"); await p.click("#welcome [data-wstart]"); await p.waitForTimeout(150);
+    await p.fill("#welcome #aDesc", DESC); await p.evaluate(() => { AS.choices.audience = "adult"; }); if (level) await p.click(`#welcome [data-alevel=${level}]`);
+    await p.click("#welcome [data-astart]");
+  };
+  const idle = p => p.waitForFunction(() => !AS.busy && (AS.phase === "done" || AS.err), null, { timeout: 30000 });
+  const answerDialogs = async p => { for (let i = 0; i < 4; i++) { const d = await p.$("#dlg.on"); if (!d) return; const b = await p.$('#dlg.on .dbtns button[data-v="fiction"]') || await p.$("#dlg.on .dbtns .primary"); await b.click(); await p.waitForTimeout(150); } };
+  const build = async p => {
+    await p.evaluate(() => { window.__dl.length = 0; go("build"); }); await p.click("#btnBuild");
+    if (!(await p.waitForSelector("#dlg.on .dbtns .primary", { timeout: 8000 }).catch(() => null))) return null;
+    await p.click("#dlg.on .dbtns .primary"); await p.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 30000 }).catch(() => { });
+    const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); if (!b) return ""; const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
+    if (!b64) return null; const f = path.join(WORK, "out-" + Date.now() + ".cof"); fs.writeFileSync(f, Buffer.from(b64, "base64")); return { f, valid: py(["validate", f]).status === 0 };
+  };
+
+  /* 1. « Psyché » fails → the error panel offers « Passer cette étape »; skipped → the next stages run; the file builds and validates */
+  { const p = await open();
+    await extra(p, (st) => st === "psyche" ? new COFAI.errors.CofAIError("server", "provider error: boom") : undefined);
+    await start(p, "sketch"); await idle(p);
+    const ui = await p.evaluate(() => ({ err: AS.err, psy: AS.prog.psyche && AS.prog.psyche.st, skip: !!document.querySelector("#welcome [data-askipstage]"), retry: !!document.querySelector("#welcome [data-aretry]"), fin: !document.querySelector("#welcome [data-afinish]").disabled, row: document.querySelector('#welcome [data-ap="psyche"]').textContent }));
+    check(ui.psy === "err" && ui.skip && ui.retry && ui.fin && /boom|fournisseur/i.test(ui.err), "« Psyché » failed: « Réessayer », « Passer cette étape » and « Voir le résumé » (identity exists) are offered " + JSON.stringify(ui).slice(0, 200));
+    if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, "1-error-panel-passer-cette-etape-fr-1440.png") }); }
+    await p.click("#welcome [data-askipstage]"); await idle(p); await answerDialogs(p); await idle(p);
+    const r = await p.evaluate(() => ({ phase: AS.phase, psy: AS.prog.psyche, mem: AS.prog.memories && AS.prog.memories.st, notes: (AS.notes || []).map(n => n.msg).join(" | ") }));
+    check(r.phase === "done" && r.psy.st === "skip" && r.mem === "done" && /Étape « Psyché » passée après une erreur : à compléter dans le builder/.test(r.notes), "skipped: marked « passé », the next stages ran, the note says what is missing");
+    await p.click("#welcome [data-afinish]"); await p.waitForTimeout(600);
+    const chk = await p.evaluate(() => (S._draftReview && S._draftReview.notes || []).map(n => n.msg).join(" | ") + " || " + runChecks().map(i => i.msg).join(" | "));
+    check(/Psyché » passée après une erreur/.test(chk), "the builder's review notes / Checks carry the missing stage");
+    const b = await build(p); check(!!b && b.valid, "the file builds and validates without the psyche stage");
+    await p.ctx.close(); }
+
+  /* 2. « Identité » fails → only « Réessayer » / « Retour » */
+  { const p = await open();
+    await extra(p, (st) => st === "identity" ? new COFAI.errors.CofAIError("server", "provider error: no identity") : undefined);
+    await start(p, "sketch"); await idle(p);
+    const ui = await p.evaluate(() => ({ skip: !!document.querySelector("#welcome [data-askipstage]"), retry: !!document.querySelector("#welcome [data-aretry]"), back: !!document.querySelector("#welcome [data-aback]"), fin: !document.querySelector("#welcome [data-afinish]").disabled }));
+    check(!ui.skip && ui.retry && ui.back && !ui.fin, "« Identité » failed: only « Réessayer » and « Retour » (nothing can continue without it)");
+    await p.ctx.close(); }
+
+  /* 3. « Voir le résumé » after a failure: finishes with what exists, the AI stages not run listed as missing */
+  { const p = await open();
+    await extra(p, (st) => st === "card" ? new COFAI.errors.CofAIError("server", "provider error: card") : undefined);
+    await start(p, "sketch"); await idle(p);
+    await p.click("#welcome [data-afinish]"); await p.waitForTimeout(400); await answerDialogs(p);
+    await p.waitForFunction(() => !welcomeIsOn(), null, { timeout: 30000 }).catch(() => { });
+    const r = await p.evaluate(() => ({ w: welcomeIsOn(), notes: (S._draftReview && S._draftReview.notes || []).map(n => n.msg).join(" | "), name: (S.identities[S.defaultIdentity] || {}).name }));
+    check(!r.w && r.name && /Fiche \(personnalité\) » passée après une erreur/.test(r.notes) && /Psyché » non lancée/.test(r.notes) && /Souvenirs » non lancée/.test(r.notes), "« Voir le résumé » after a failure: the builder opens with what exists; the failed and not-run stages are listed as missing");
+    const b = await build(p); check(!!b && b.valid, "that draft builds and validates");
+    await p.ctx.close(); }
+
+  /* 4. « Images et décor » refused → skipped automatically, the reason on its row and in the notes, the kit portrait instead */
+  { const p = await open();
+    await p.evaluate(() => { COFAI.image = async () => { throw new COFAI.errors.CofAIError("bad-request", "request refused: models/gemini-old-image is not found for API version v1beta"); }; });
+    await p.evaluate(() => { if (!welcomeIsOn()) welcomeOpen(0); welcomeGo("create"); }); await p.click("#welcome [data-whow=source]"); await p.click("#welcome [data-wstart]"); await p.waitForTimeout(150);
+    await p.fill("#welcome #aDesc", DESC); await p.evaluate(() => { AS.choices.audience = "adult"; AS.images = true; }); await p.click("#welcome [data-alevel=sketch]");
+    if (await p.$("#welcome [data-aimg]")) await p.check("#welcome [data-aimg]");
+    await p.click("#welcome [data-astart]"); await idle(p); await answerDialogs(p); await idle(p);
+    const r = await p.evaluate(() => ({ phase: AS.phase, err: AS.err, media: AS.prog.media, notes: (AS.notes || []).map(n => n.msg).join(" | "), faces: (S.assets || []).length }));
+    check(r.phase === "done" && !r.err && r.media.st === "done" && /Images non générées : .*not found.* le personnage est complet sans elles/.test(r.media.msg || "") && /Images non générées/.test(r.notes) && r.faces > 0, "« Images et décor » refused: never stops — skipped, the provider's reason on its row and in the notes, the kit portrait instead (" + r.faces + " asset(s))");
+    await p.ctx.close(); }
+
+  /* 5. a cut, unreadable answer → ONE retry with a doubled limit, said on the row; cut twice → a LENGTH message */
+  { const p = await open();
+    await extra(p, (st, o, n) => st === "psyche" && n === 1 ? { __truncated: true, text: "{\"psyche\": [{\"id\": \"val1\", \"kind\": \"val" } : undefined);
+    await start(p, "sketch"); await idle(p); await answerDialogs(p); await idle(p);
+    const r = await p.evaluate(() => ({ phase: AS.phase, calls: window.__calls.filter(c => c.step === "psyche").map(c => c.max), row: AS.prog.psyche }));
+    check(r.phase === "done" && r.calls.length === 2 && r.calls[1] === r.calls[0] * 2 && /relancée avec une limite plus haute/.test(r.row.msg || ""), "a cut, unreadable « Psyché »: one automatic retry with a doubled limit (" + r.calls.join(" → ") + "), said on the row");
+    await p.ctx.close(); }
+  { const p = await open();
+    await extra(p, (st) => st === "psyche" ? { __truncated: true, text: "{\"psyche\": [{\"id\": \"val1\", \"kind\": \"val" } : undefined);
+    await start(p, "sketch"); await idle(p);
+    const r = await p.evaluate(() => ({ err: AS.err, n: window.__calls.filter(c => c.step === "psyche").length, row: (AS.prog.psyche || {}).msg || "" }));
+    check(r.n === 2 && /limite de longueur\) : réessayez, ou baissez le niveau de détail/.test(r.err + " " + r.row) && !/plus capable/.test(r.err), "cut twice: a LENGTH message (« réponse coupée par le modèle (limite de longueur) »), not « a more capable model »");
+    await p.ctx.close(); }
+  /* 5b. cut and under the level's minimum → the same single retry, the better kept */
+  { const p = await open();
+    await extra(p, (st, o, n) => st === "memories" && n === 1 ? { __truncated: true, text: JSON.stringify({ memories: COFDRAFT.mockRespond(o).memories.slice(0, 2) }) } : undefined);
+    await start(p, "sketch"); await idle(p); await answerDialogs(p); await idle(p);
+    const r = await p.evaluate(() => ({ phase: AS.phase, n: window.__calls.filter(c => c.step === "memories").length, mem: (AS.draft.memories || []).length }));
+    check(r.phase === "done" && r.n === 2 && r.mem >= 5, "cut with 2 memories (Esquisse wants 5–8): one retry, the better answer kept (" + r.mem + ")");
+    await p.ctx.close(); }
+
+  /* 6. « Arrêter » during a run: keeps what exists (the summary, as « Voir le résumé ») */
+  { const p = await open();
+    await p.evaluate(() => { const c0 = COFAI.complete; COFAI.complete = o => o && o.stage === "memories" ? new Promise((res, rej) => o.signal.addEventListener("abort", () => rej(new COFAI.errors.CofAIError("aborted", "cancelled")))) : c0(o); });   /* a stage that never answers */
+    await start(p, "sketch");
+    await p.waitForFunction(() => AS.prog.memories && AS.prog.memories.st === "run", null, { timeout: 15000 });
+    await p.click("#welcome [data-acancel]"); await p.waitForTimeout(500); await answerDialogs(p);
+    await p.waitForFunction(() => !welcomeIsOn(), null, { timeout: 30000 }).catch(() => { });
+    const r = await p.evaluate(() => ({ w: welcomeIsOn(), name: (S.identities[S.defaultIdentity] || {}).name, notes: (S._draftReview && S._draftReview.notes || []).map(n => n.msg).join(" | ") }));
+    check(!r.w && !!r.name && /Souvenirs » (passée après une erreur|non lancée)/.test(r.notes), "« Arrêter »: what exists is kept and opened, the missing stages listed (" + r.name + ")");
+    await p.ctx.close(); }
+
+  check(!errors.length, "no page error" + (errors.length ? ": " + errors.join(" | ") : ""));
+  await browser.close(); server.close();
+  console.log(ok ? "stages: ALL OK" : "stages: FAILURES"); process.exit(ok ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });
