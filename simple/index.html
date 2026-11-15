@@ -12,7 +12,8 @@
 <script>
 (function () {
   var q = location.search.replace(/^\?/, "").split("&").filter(function (x) { return x && !/^simple(=|$)/.test(x) && !/^mode=/.test(x); });
-  location.replace("../builder/?" + ["simple"].concat(q).join("&") + location.hash);
+  // opened from a folder (file://) there is no server to turn « builder/ » into its index.html
+  location.replace((location.protocol === "file:" ? "../builder/index.html?" : "../builder/?") + ["simple"].concat(q).join("&") + location.hash);
 })();
 </script>
 <style>body{font:16px/1.5 system-ui,sans-serif;margin:0;padding:32px 16px;background:#fff;color:#222}@media (prefers-color-scheme:dark){body{background:#16171a;color:#eee}a{color:#8ab4ff}}</style>
