@@ -145,7 +145,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(kinds === "value,fear,want,belief,habit", "the five most common kinds first, in plain words (" + kinds + ")");
   await p.selectOption("#gq_pkind", "value"); await p.click("#welcome [data-gok]"); await W(p); await ans(p, "ptext", "Elle ne supporte pas le mensonge.");
   await shot(p, "g6-psyche-fr-1440-dark.png");
-  await p.click("#welcome [data-gsave]"); await W(p); await next(p);
+  await next(p);   /* « Section suivante » with a complete item open: it is saved, never lost */
+  check(await p.evaluate(() => Object.keys(S.psyche).length === 1 && G.sec === 6), "leaving Vie intérieure with a complete trait not yet « Enregistrer »: saved, not lost");
+  await p.click('#welcome [data-gsec="5"]'); await W(p); await p.click("#welcome [data-gloopadd]"); await W(p); await p.selectOption("#gq_pkind", "fear"); await p.click("#welcome [data-gok]"); await W(p);
+  check(await p.evaluate(() => document.querySelector("#welcome [data-gnext]").disabled), "an unfinished trait: « Section suivante » waits");
+  { const d0 = p.dialogs.length; await p.click('#welcome [data-gsec="6"]'); await W(p);
+    check(p.dialogs.slice(d0).some(d => /n'est pas terminé/.test(d)) && await p.evaluate(() => Object.keys(S.psyche).length === 1 && G.sec === 6), "leaving it through the left column: asked first (« L'abandonner ? »), then dropped — the saved trait kept"); }
   /* 7 Droits */
   await ans(p, "rcredit", "Yann S."); await pick(p, "no"); await pick(p, "yes"); await pick(p, "no");
   check(await p.evaluate(() => S.perms.commercialUsage === "personalNonProfit" && S.perms.allowRedistribution === true && S.perms.allowTraining === "none" && $("#r_creator").value === "Yann S."), "section Droits: crédit, usage commercial non, redistribution oui, entraînement d'IA non (the builder's own fields)");

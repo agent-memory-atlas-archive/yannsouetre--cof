@@ -1446,6 +1446,7 @@ W2 = {
 "Personnage mineur : « {l} » contient « {w} » — rien de sexuel pour un mineur (règle absolue 1). Retirez ce passage.": ("Minor character: “{l}” contains “{w}” — nothing sexual for a minor (hard rule 1). Remove this passage.","Minderjährige Figur: „{l}“ enthält „{w}“ — nichts Sexuelles bei Minderjährigen (absolute Regel 1). Entfernen Sie diese Stelle.","Personaje menor: «{l}» contiene «{w}» — nada sexual para un menor (regla absoluta 1). Quite este pasaje.","未成年角色：“{l}”包含“{w}”——未成年人不得有任何性内容（绝对规则 1）。请删除这段文字。","未成年のキャラクター：「{l}」に「{w}」が含まれています — 未成年に性的な内容は一切不可（絶対ルール1）。この箇所を削除してください。"),
 "Dites ce qu'elle montre, puis choisissez le fichier : il est ajouté aussitôt. Recommencez pour une autre image.": ("Say what it shows, then choose the file: it is added at once. Repeat for another picture.","Sagen Sie, was es zeigt, und wählen Sie dann die Datei: Sie wird sofort hinzugefügt. Für ein weiteres Bild wiederholen.","Diga lo que muestra y luego elija el archivo: se añade enseguida. Repita para otra imagen.","先选择它显示的内容，再选择文件：会立即添加。再加一张图片就重复一次。","写っているものを選んでからファイルを選ぶと、すぐに追加されます。別の画像も同じ手順で。"),
 "Choisissez le fichier : il est ajouté aussitôt.": ("Choose the file: it is added at once.","Wählen Sie die Datei: Sie wird sofort hinzugefügt.","Elija el archivo: se añade enseguida.","选择文件：会立即添加。","ファイルを選ぶと、すぐに追加されます。"),
+"Cet élément n'est pas terminé. L'abandonner ?": ("This item is not finished. Discard it?","Dieses Element ist nicht fertig. Verwerfen?","Este elemento no está terminado. ¿Descartarlo?","此项尚未完成。要放弃吗？","この項目は未完了です。破棄しますか？"),
 }
 
 
