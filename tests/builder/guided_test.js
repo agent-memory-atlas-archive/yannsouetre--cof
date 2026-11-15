@@ -14,7 +14,7 @@ const { chromium } = require("playwright");
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
 const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-guided-")));
 const OWN_WORK = !process.argv[3];
-process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
+process.on("exit", () => { if (OWN_WORK && !process.env.KEEP) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
 const SHOTS = process.env.SHOTS ? path.resolve(process.env.SHOTS) : path.join(WORK, "shots"); fs.mkdirSync(SHOTS, { recursive: true });
 const REL_CLI = process.env.COF_REL_CLI || path.join(ROOT, "..", "cof-psyche", "cli");
 let ok = true;
@@ -109,8 +109,41 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await shot(p, "g3-appearance-fr-1440-dark.png");
   await p.click("#welcome .gcur [data-gok]"); await W(p);
   await next(p);
-  /* the guided sections between Apparence and Fichier (G-rest) are skipped when present */
-  for (let i = 0; i < 6 && !(await p.$("#welcome [data-gbuild]")); i++) { const b = await p.$("#welcome [data-gskipsec]") || await p.$("#welcome [data-gnext]:not([disabled])"); if (!b) break; await b.click(); await W(p); }
+  /* 4 Voix */
+  check((await cur(p)) === "vtimbre" && !!(await p.$("#welcome [data-gskipsec]")), "section Voix (optional): « Passer cette section » offered");
+  await ans(p, "vtimbre", "douce, un peu grave"); await ans(p, "vstyle", "posée, des phrases courtes");
+  await p.click("#welcome [data-gmore]"); await W(p); await pick(p, "no");
+  await shot(p, "g4-voice-fr-1440-dark.png");
+  await next(p);
+  /* 5 Souvenirs: a loop, a simple editable list */
+  check(/Aucun souvenir pour l'instant/.test(await main(p)) && !!(await p.$("#welcome [data-gskipsec]")), "section Souvenirs: empty list, « Ajouter un souvenir », « Passer cette section »");
+  await p.click("#welcome [data-gloopadd]"); await W(p); await pick(p, "moment"); await ans(p, "mtitle", "Le premier atelier");
+  await ans(p, "mwhen", "30"); await ans(p, "mwhat", "Elle ouvre son atelier rue Mercière, un matin de pluie."); await ans(p, "mwho", "Paul");
+  check(await p.evaluate(() => document.querySelector("#welcome [data-gsave]")?.textContent === "Enregistrer ce souvenir" && /Quand \? 30 ans/.test(document.querySelector('#welcome [data-gedit="mwhen"]').innerText.replace(/\s+/g, " "))), "the memory's answers folded (« Quand ? 30 ans »), « Enregistrer ce souvenir »");
+  await shot(p, "g5-memories-fr-1440-dark.png");
+  await p.click("#welcome [data-gsave]"); await W(p);
+  await p.click("#welcome [data-gloopadd]"); await W(p); await pick(p, "period"); await ans(p, "mtitle", "Les années Beaux-Arts"); await ans(p, "mwhen", "à vingt ans, à Paris"); await ans(p, "mwhat", "Elle apprend la restauration."); await skip(p);
+  await p.click("#welcome [data-gsave]"); await W(p);
+  const ml = await p.evaluate(() => [...document.querySelectorAll("#welcome .gloop li span")].map(x => x.textContent).join(" | "));
+  check(ml === "Le premier atelier | Les années Beaux-Arts · période" && await p.evaluate(() => Object.keys(S.memories).length === 2), "two memories in the list (moment, période) — « modifier », « retirer » (" + ml + ")");
+  await p.click("#welcome [data-gloopedit]"); await W(p);
+  check(/Le premier atelier/.test(await main(p)) && /Paul/.test(await main(p)), "« modifier » reopens the memory with its answers folded");
+  await p.click("#welcome [data-gsave]"); await W(p);
+  await next(p);
+  /* 6 Vie intérieure */
+  check(await p.evaluate(() => { const b = document.querySelector("#welcome [data-gloopadd]"); return !!b; }), "section Vie intérieure: « Ajouter un trait »");
+  await p.click("#welcome [data-gloopadd]"); await W(p);
+  const kinds = await p.evaluate(() => [...document.querySelectorAll("#gq_pkind option")].slice(1, 6).map(o => o.value).join());
+  check(kinds === "value,fear,want,belief,habit", "the five most common kinds first, in plain words (" + kinds + ")");
+  await p.selectOption("#gq_pkind", "value"); await p.click("#welcome [data-gok]"); await W(p); await ans(p, "ptext", "Elle ne supporte pas le mensonge.");
+  await shot(p, "g6-psyche-fr-1440-dark.png");
+  await p.click("#welcome [data-gsave]"); await W(p); await next(p);
+  /* 7 Droits */
+  await ans(p, "rcredit", "Yann S."); await pick(p, "no"); await pick(p, "yes"); await pick(p, "no");
+  check(await p.evaluate(() => S.perms.commercialUsage === "personalNonProfit" && S.perms.allowRedistribution === true && S.perms.allowTraining === "none" && $("#r_creator").value === "Yann S."), "section Droits: crédit, usage commercial non, redistribution oui, entraînement d'IA non (the builder's own fields)");
+  check(!/intime|sexuel/i.test(await main(p)), "no intimate-content question in the guided rights");
+  await shot(p, "g7-rights-fr-1440-dark.png");
+  await next(p);
   const fl = await main(p);
   check(/Aucune erreur/.test(fl) && /clara-mercier\.cof/.test(fl), "section Fichier: the Checks in plain words (no error), the file name");
   await shot(p, "g8-file-fr-1440-dark.png");
@@ -125,6 +158,9 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const desc = JSON.stringify(cardJ || card || {});
     check(I.name === "Clara Mercier" && I.gender === "female" && I.summary === "Restauratrice de tableaux à Lyon." && I.fictional === true, "in the file: name, gender, summary, fictional");
     check(/restauratrice de tableaux/.test(desc) && /humour sec/.test(desc) && /tableau \?/.test(desc) && /mardi de pluie/.test(desc), "in the file: the sheet (description, caractère, premier message, scénario)");
+    const all = JSON.stringify(m) + fs.readdirSync(d, { recursive: true }).filter(f => /\.json$/.test(f)).map(f => fs.readFileSync(path.join(d, f), "utf8")).join("");
+    check(/Le premier atelier/.test(all) && /Les années Beaux-Arts/.test(all) && /rue Merci\\u00e8re|rue Mercière/.test(all) && /ne supporte pas le mensonge/.test(all) && /"douce",\s*"un peu grave"/.test(all) && /posée, des phrases courtes/.test(all), "in the file: the two memories, the inner-life trait, the voice description");
+    check(m.rights && m.rights.permissions.allowRedistribution === true && /Yann S\./.test(JSON.stringify(m.metadata)), "in the file: the rights (redistribution yes) and the credit");
     check(Object.values(m.elements.appearance.variants).filter(x => x.kind === "face" || x.kind === "body").length === 2 && (m.languages || []).includes("fr"), "in the file: the two appearance variants and the language");
   }
   check(await p.evaluate(() => !leaveGuardOn()), "after the build, leaving asks nothing (the work is in the file)");
@@ -193,6 +229,11 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await p.fill("#gq_name", "Clara Mercier"); await p.press("#gq_name", "Enter"); await W(p);
   await p.screenshot({ path: path.join(SHOTS, "g1-identity-fr-1440-light.png") });
   await close(p);
+
+  /* ---------- 5. six languages: the questions and the section names translated ---------- */
+  { const EXP = { en: ["What is their name?", "Inner life"], de: ["Wie heißt die Figur?", "Innenleben"], es: ["¿Cómo se llama?", "Vida interior"], zh: ["他或她叫什么名字？", "内心世界"], ja: ["名前は何ですか？", "内面"] };
+    for (const [lang, [q, sec]] of Object.entries(EXP)) { p = await open({ q: "?guide", lang }); const r = await p.evaluate(() => ({ q: document.querySelector('label[for="gq_name"]')?.textContent, nav: document.querySelector("#welcome .gnav")?.innerText || "", btn: document.querySelector("#welcome [data-gadv]")?.textContent }));
+      check(r.q === q && r.nav.includes(sec) && r.btn !== "Ouvrir dans le mode avancé", lang + ": « Guidé » translated (" + r.q + " · " + sec + ")"); await close(p); } }
 
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
