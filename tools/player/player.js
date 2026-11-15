@@ -38,7 +38,7 @@ const I18N = { en: {
   r_portrait: "portrait", r_front: "front view", r_expression: "expression",
   thinking: "{name} is writing…", restored: "Conversation restored from this session.",
   settingsTitle: "Settings", settingsSub: "None of this is written into the .cof file.", provider: "Text provider", key: "API key", show: "Show", hide: "Hide",
-  getKey: "Get a key", keyNone: "No key needed.", remember: "Remember on this device", keyLock: "The key stays in your browser, never in the file. Unticked, it is forgotten when the page closes.",
+  getKey: "Get a key", keyNone: "No key needed.", chooseProv: "— choose a provider —", imgUntested: "image model: not tested", imgTestedOk: "image model: already worked in this browser ✓",  advancedLbl: "Advanced", demoNoTest: "Demo: nothing to test (offline, no key).",   remember: "Remember on this device", keyLock: "The key stays in your browser, never in the file. Unticked, it is forgotten when the page closes.",
   model: "Model", imageModel: "Image model", baseUrl: "Base URL (OpenAI-compatible)", modelsNote: "Model ids are defaults: check them with your provider.",
   temp: "Conversation temperature", selTemp: "Variety of what comes to mind", selTempLo: "0 · always the best scored", selTempHi: "15 · varied draw", budget: "Memories and nodes per turn",
   contentTitle: "Content — the file's safe defaults", togPersonal: "Personal memories — I am the person they are about", togSecrets: "Secrets as context (never quoted)",
@@ -135,7 +135,7 @@ const I18N = { en: {
   r_portrait: "portrait", r_front: "de face", r_expression: "expression",
   thinking: "{name} écrit…", restored: "Conversation reprise depuis cette session.",
   settingsTitle: "Paramétrage", settingsSub: "Rien de tout cela n'est écrit dans le fichier .cof.", provider: "Fournisseur de texte", key: "Clé d'API", show: "Afficher", hide: "Masquer",
-  getKey: "Obtenir une clé", keyNone: "Pas de clé nécessaire.", remember: "La garder sur cet appareil", keyLock: "La clé reste dans votre navigateur, jamais dans le fichier. Décochée, elle est oubliée à la fermeture de la page.",
+  getKey: "Obtenir une clé", keyNone: "Pas de clé nécessaire.", chooseProv: "— choisir un fournisseur —", imgUntested: "modèle d'images : non testé", imgTestedOk: "modèle d'images : a déjà fonctionné dans ce navigateur ✓",  advancedLbl: "Avancé", demoNoTest: "Démonstration : rien à tester (hors ligne, sans clé).",   remember: "La garder sur cet appareil", keyLock: "La clé reste dans votre navigateur, jamais dans le fichier. Décochée, elle est oubliée à la fermeture de la page.",
   model: "Modèle", imageModel: "Modèle d'images", baseUrl: "URL de base (compatible OpenAI)", modelsNote: "Les noms de modèles sont des valeurs par défaut : vérifiez-les chez votre fournisseur.",
   temp: "Température de la conversation", selTemp: "Variété de ce qui revient en tête", selTempLo: "0 · toujours les mieux notés", selTempHi: "15 · tirage varié", budget: "Souvenirs et nœuds par tour",
   contentTitle: "Contenu — les réglages prudents du fichier", togPersonal: "Souvenirs personnels — je suis la personne dont ils parlent", togSecrets: "Secrets comme contexte (jamais cités)",
@@ -230,7 +230,7 @@ const I18N = { en: {
   illuRefused: "Nicht illustriert: Dieses Preset ist minderjährig und die Szene wirkt intim.", illuCaption: "Illustration · {model} · nicht zur Datei hinzugefügt",
   r_portrait: "Porträt", r_front: "Frontal", r_expression: "Ausdruck", thinking: "{name} schreibt…", restored: "Gespräch aus dieser Sitzung wiederhergestellt.",
   settingsTitle: "Einstellungen", settingsSub: "Nichts davon wird in die .cof-Datei geschrieben.", provider: "Textanbieter", key: "API-Schlüssel", show: "Zeigen", hide: "Verbergen",
-  getKey: "Schlüssel holen", keyNone: "Kein Schlüssel nötig.", remember: "Auf diesem Gerät merken", keyLock: "Der Schlüssel bleibt in Ihrem Browser, nie in der Datei. Ohne Häkchen wird er beim Schließen der Seite vergessen.",
+  getKey: "Schlüssel holen", keyNone: "Kein Schlüssel nötig.", chooseProv: "— einen Anbieter wählen —", imgUntested: "Bildmodell: nicht getestet", imgTestedOk: "Bildmodell: hat in diesem Browser schon funktioniert ✓",  advancedLbl: "Erweitert", demoNoTest: "Demo: nichts zu testen (offline, ohne Schlüssel).",   remember: "Auf diesem Gerät merken", keyLock: "Der Schlüssel bleibt in Ihrem Browser, nie in der Datei. Ohne Häkchen wird er beim Schließen der Seite vergessen.",
   model: "Modell", imageModel: "Bildmodell", baseUrl: "Basis-URL (OpenAI-kompatibel)", modelsNote: "Modellnamen sind Vorgaben: prüfen Sie sie bei Ihrem Anbieter.",
   temp: "Gesprächstemperatur", selTemp: "Vielfalt dessen, was in den Sinn kommt", selTempLo: "0 · immer die Bestbewerteten", selTempHi: "15 · abwechslungsreich", budget: "Erinnerungen und Knoten pro Runde",
   contentTitle: "Inhalt — die sicheren Vorgaben der Datei", togPersonal: "Persönliche Erinnerungen — ich bin die Person, um die es geht", togSecrets: "Geheimnisse als Kontext (nie zitiert)",
@@ -318,7 +318,7 @@ const I18N = { en: {
   illuRefused: "Sin ilustración: este preset es menor y la escena parece íntima.", illuCaption: "Ilustración · {model} · no añadida al archivo",
   r_portrait: "retrato", r_front: "de frente", r_expression: "expresión", thinking: "{name} está escribiendo…", restored: "Conversación recuperada de esta sesión.",
   settingsTitle: "Ajustes", settingsSub: "Nada de esto se escribe en el archivo .cof.", provider: "Proveedor de texto", key: "Clave de API", show: "Mostrar", hide: "Ocultar",
-  getKey: "Obtener una clave", keyNone: "No hace falta clave.", remember: "Recordar en este dispositivo", keyLock: "La clave se queda en tu navegador, nunca en el archivo. Sin marcar, se olvida al cerrar la página.",
+  getKey: "Obtener una clave", keyNone: "No hace falta clave.", chooseProv: "— elegir un proveedor —", imgUntested: "modelo de imágenes: sin probar", imgTestedOk: "modelo de imágenes: ya funcionó en este navegador ✓",  advancedLbl: "Avanzado", demoNoTest: "Demostración: nada que probar (sin conexión, sin clave).",   remember: "Recordar en este dispositivo", keyLock: "La clave se queda en tu navegador, nunca en el archivo. Sin marcar, se olvida al cerrar la página.",
   model: "Modelo", imageModel: "Modelo de imágenes", baseUrl: "URL base (compatible con OpenAI)", modelsNote: "Los nombres de modelo son valores por defecto: compruébalos con tu proveedor.",
   temp: "Temperatura de la conversación", selTemp: "Variedad de lo que le viene a la mente", selTempLo: "0 · siempre los mejor puntuados", selTempHi: "15 · sorteo variado", budget: "Recuerdos y nodos por turno",
   contentTitle: "Contenido — los valores prudentes del archivo", togPersonal: "Recuerdos personales — soy la persona de la que hablan", togSecrets: "Secretos como contexto (nunca citados)",
@@ -406,7 +406,7 @@ const I18N = { en: {
   illuRefused: "未生成：此预设为未成年人，且场景显得亲密。", illuCaption: "插图 · {model} · 未加入文件",
   r_portrait: "肖像", r_front: "正面", r_expression: "表情", thinking: "{name} 正在输入…", restored: "已从本次会话恢复对话。",
   settingsTitle: "设置", settingsSub: "这些都不会写入 .cof 文件。", provider: "文本服务商", key: "API 密钥", show: "显示", hide: "隐藏",
-  getKey: "获取密钥", keyNone: "无需密钥。", remember: "在此设备上记住", keyLock: "密钥只留在你的浏览器中，绝不写入文件。不勾选时，关闭页面即遗忘。",
+  getKey: "获取密钥", keyNone: "无需密钥。", chooseProv: "— 选择服务商 —", imgUntested: "图片模型：未测试", imgTestedOk: "图片模型：已在此浏览器中成功使用 ✓",  advancedLbl: "高级", demoNoTest: "演示：无需测试（离线，无需密钥）。",   remember: "在此设备上记住", keyLock: "密钥只留在你的浏览器中，绝不写入文件。不勾选时，关闭页面即遗忘。",
   model: "模型", imageModel: "图像模型", baseUrl: "基础 URL（兼容 OpenAI）", modelsNote: "模型名称为默认值：请向服务商核实。",
   temp: "对话温度", selTemp: "想到内容的多样性", selTempLo: "0 · 总是得分最高的", selTempHi: "15 · 多样抽取", budget: "每轮记忆与节点数",
   contentTitle: "内容 — 文件的安全默认值", togPersonal: "个人记忆 — 我就是记忆所涉及的人", togSecrets: "秘密作为背景（从不引用）",
@@ -494,7 +494,7 @@ const I18N = { en: {
   illuRefused: "生成しません：このプリセットは未成年で、場面が親密に見えます。", illuCaption: "挿絵 · {model} · ファイルには追加されません",
   r_portrait: "肖像", r_front: "正面", r_expression: "表情", thinking: "{name} が入力中…", restored: "このセッションから会話を復元しました。",
   settingsTitle: "設定", settingsSub: "ここでの設定は .cof ファイルに書き込まれません。", provider: "テキストプロバイダー", key: "API キー", show: "表示", hide: "隠す",
-  getKey: "キーを取得", keyNone: "キーは不要です。", remember: "この端末に保存", keyLock: "キーはブラウザ内にだけ残り、ファイルには入りません。チェックしない場合、ページを閉じると忘れます。",
+  getKey: "キーを取得", keyNone: "キーは不要です。", chooseProv: "— プロバイダーを選択 —", imgUntested: "画像モデル：未テスト", imgTestedOk: "画像モデル：このブラウザで動作済み ✓",  advancedLbl: "詳細", demoNoTest: "デモ：テストするものはありません（オフライン、キー不要）。",   remember: "この端末に保存", keyLock: "キーはブラウザ内にだけ残り、ファイルには入りません。チェックしない場合、ページを閉じると忘れます。",
   model: "モデル", imageModel: "画像モデル", baseUrl: "ベース URL（OpenAI 互換）", modelsNote: "モデル名は既定値です。プロバイダーで確認してください。",
   temp: "会話の温度", selTemp: "思い浮かぶことの多様さ", selTempLo: "0 · 常に最高得点", selTempHi: "15 · 多様な抽選", budget: "ターンごとの記憶とノード",
   contentTitle: "内容 — ファイルの安全な既定値", togPersonal: "個人的な記憶 — 私がその当事者です", togSecrets: "秘密を文脈として（引用しない）",
@@ -2363,7 +2363,9 @@ function trapTab(e) {
 }
 function paintSettings() {
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider);
-  $("#provChips").innerHTML = COFAI.providers.map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${x.id === s.provider}">${esc(provName(x))}</button>`).join("");
+  /* P6.3 (tester): nothing stored yet → no chip pressed and « — choisir un fournisseur — », as the builder (the screen and the rule agree) */
+  const chosen = P.inherited || s.provider !== "mock" || demoChosen();   /* the demo counts once chosen (its own button, or its chip) */
+  $("#provChips").innerHTML = (chosen ? "" : `<span class="hint" data-nochoice>${esc(t("chooseProv"))}</span> `) + COFAI.providers.map(x => `<button class="chip" type="button" data-p="${x.id}" aria-pressed="${chosen && x.id === s.provider}">${esc(provName(x))}</button>`).join("");
   paintProvHint($("#provHint"), s);
   $("#keyBox").style.display = p.needsKey || p.optionalKey ? "" : "none";   // R10: `custom` may need no key
   $("#lockBox").style.display = p.needsKey || p.optionalKey ? "" : "none";
@@ -2382,7 +2384,8 @@ function paintSettings() {
   $("#setTemp").value = s.temperature; $("#tempV").textContent = String(s.temperature);
   $("#setSelTemp").value = P.ps.selTemp; $("#selTempV").textContent = String(P.ps.selTemp);
   $("#setBudget").value = P.ps.budget; $("#setTimeout").value = P.ps.timeout; $("#setMemMedia").value = P.ps.memMedia;
-  $("#setTestRow").hidden = s.provider === "mock"; paintTestState($("#setTestState"));
+  $("#setTestRow").hidden = false; $("#btnSetTest").hidden = s.provider === "mock";   /* P6.6: with the demo, the result area says there is nothing to test */
+  if (s.provider === "mock") { const r = $("#setTestState"); r.dataset.ok = ""; r.textContent = t("demoNoTest"); } else paintTestState($("#setTestState"));
   $("#togPersonal").checked = P.flags.personal; $("#togSecrets").checked = P.flags.keepSecrets; $("#togDangerous").checked = P.flags.dangerous; $("#togExplicit").checked = P.flags.explicit;
   refreshExplicitToggle();  paintMode();
 }
@@ -2420,7 +2423,7 @@ function saveAi(patch) {
   renderInputHint();
 }
 function bindSettings() {
-  $("#provChips").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; const s = COFAI.settings.load(); if (b.dataset.p !== s.provider) { saveAi({ provider: b.dataset.p, model: "", imageModel: "" }); paintSettings(); } };
+  $("#provChips").onclick = e => { const b = e.target.closest("[data-p]"); if (!b) return; const s = COFAI.settings.load(); if (b.dataset.p !== s.provider) { saveAi({ provider: b.dataset.p, model: "", imageModel: "" }); paintSettings(); } else if (document.querySelector("#provChips [data-nochoice]")) { try { sessionStorage.setItem("cof-player-demo", "1"); } catch (e) { } saveAi({ provider: b.dataset.p }); paintSettings(); } };   /* P6.3: choosing the demo itself is a choice */
   $("#setKey").oninput = e => { saveAi({ key: e.target.value.trim() }); paintTestState($("#setTestState")); };   // lot 5: any change → « non testé » at once
   $("#btnShowKey").onclick = () => { const k = $("#setKey"); k.type = k.type === "password" ? "text" : "password"; $("#btnShowKey").textContent = k.type === "password" ? t("show") : t("hide"); };
   $("#setRemember").onchange = e => saveAi({ remember: e.target.checked });
@@ -2487,9 +2490,15 @@ function useModel(e, pre) {
   if (pre === "su") $("#btnSuTest").click(); else $("#btnSetTest").click();
 }
 /* lot 5: the image model is not the text model — a warning (not a refusal) when they are equal, its own « default » link */
+/* P6.7 (tester): « modèle d'images : non testé » until an image call worked with it in this browser (shared with the builder: same key,
+   per provider and model, never the key); a page-level wrapper of COFAI.image */
+const IMG_OK_KEY = "cof-img-tested";
+const imgTestedOf = () => { try { return JSON.parse(localStorage.getItem(IMG_OK_KEY) || "{}") || {}; } catch (e) { return {}; } };
+if (typeof COFAI === "object" && COFAI.image && !COFAI._imgWrapped) { const img0 = COFAI.image; COFAI.image = async function () { const r = await img0.apply(this, arguments); try { const st = COFAI.settings.load(), p = COFAI.provider(st.provider); if (p && p.id !== "mock") { const m = imgTestedOf(); m[p.id] = st.imageModel || p.defaultImageModel; localStorage.setItem(IMG_OK_KEY, JSON.stringify(m)); } } catch (e) { } return r; }; COFAI._imgWrapped = true; }
 function paintImgHelp(p) {
   p = p || COFAI.provider(COFAI.settings.load().provider) || {};
   const im = String($("#setImgModel").value || "").trim(), tm = String($("#setModel").value || "").trim();
+  { const el = $("#setImgTested"); if (el) { const show = p.supportsImages && p.id !== "mock"; el.hidden = !show; el.textContent = show ? t(imgTestedOf()[p.id] === (im || p.defaultImageModel) ? "imgTestedOk" : "imgUntested") : ""; } }
   $("#setImgSame").hidden = !(p.supportsImages && im && im === tm);
   $("#setImgReset").hidden = !(p.supportsImages && p.defaultImageModel && p.id !== "mock"); $("#setImgReset").textContent = t("imgReset", { id: p.defaultImageModel || "" });
 }

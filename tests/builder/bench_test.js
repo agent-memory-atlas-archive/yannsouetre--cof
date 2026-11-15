@@ -124,6 +124,10 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
     { const q = await ctx.newPage(); await q.goto(BASE + "player/"); await q.waitForSelector("#dlgSetup.on", { timeout: 4000 }).catch(() => {}); if (await q.isVisible("#dlgSetup")) await q.click("#btnSuMore"); else await q.click("#btnSettings");
       await q.waitForSelector("#dlgSettings.on"); check(!(await q.$("#bench")) && !(await q.isChecked("#setBench")), "player: no bench without ?bench, the box unticked");
+      check(await q.evaluate(() => !!document.querySelector("#setAdvanced #setBench") && !document.getElementById("setAdvanced").open), "player: « Afficher le banc d'essai » sits under « Avancé » (folded), as in the builder (P6.6)");
+      { const dm = await q.evaluate(() => { const s = COFAI.settings.load(); return { prov: s.provider, btn: document.getElementById("btnSetTest").hidden, res: document.getElementById("setTestState").textContent, rowHidden: document.getElementById("setTestRow").hidden }; });
+        check(dm.prov !== "mock" || (dm.btn && !dm.rowHidden && /rien à tester/.test(dm.res)), "player: with the demo, no « Tester la connexion » but « Démonstration : rien à tester » in the result area (P6.6) " + JSON.stringify(dm)); }
+      await q.evaluate(() => { document.getElementById("setAdvanced").open = true; });
       await q.check("#setBench"); const on = await q.evaluate(() => !!document.getElementById("bench") && !document.getElementById("bench").hidden); await q.uncheck("#setBench");
       check(on && await q.evaluate(() => document.getElementById("bench").hidden), "player: the settings box shows and hides the bench at once"); await q.close(); }
     await p.goto(BASE + "player/?bench"); await p.waitForSelector("#bench");

@@ -144,7 +144,7 @@ body.immersive .msgs .mm{display:none}   /* Immersif: the memory images already 
 .keyrow{display:flex;gap:6px}.keyrow input{flex:1;min-width:0}
 input[type=range]{width:100%;accent-color:var(--accent)}
 .rng{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
-.tog{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:13.5px}.tog input{margin-top:3px;accent-color:var(--accent)}
+.advset{margin:8px 0}.advset>summary{cursor:pointer;font-size:13px;font-weight:600}.tog{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:13.5px}.tog input{margin-top:3px;accent-color:var(--accent)}
 .tog.na{color:var(--muted)}.tog.na input{opacity:.6}
 fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding:8px 12px}legend{font-size:13px;font-weight:600;padding:0 4px}
 .mem{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--bg)}
@@ -272,7 +272,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <div class="lock" id="lockBox"><span aria-hidden="true">🔒</span><span><span data-t="keyLock">The key stays in your browser, never in the file. Unticked, it is forgotten when the page closes.</span><label><input type="checkbox" id="setRemember"> <span data-t="remember">Remember on this device</span></label><span class="hint" id="rememberNote" style="display:block;margin-top:4px"></span></span></div>
   <div class="g2">
     <div id="baseBox"><label class="l" for="setBase" id="baseLbl">Base URL (OpenAI-compatible)</label><input id="setBase" type="text" spellcheck="false" autocomplete="off" placeholder="http://localhost:11434/v1"><div class="hint" id="baseNote" role="status" hidden></div></div>
-    <div><label class="l" for="setImgModel" data-t="imageModel">Image model</label><input id="setImgModel" type="text" spellcheck="false"><div class="mhelp"><span class="hint bad" id="setImgSame" role="alert" hidden data-t="imgSame">This name is the text model's: it probably cannot draw.</span><button type="button" class="linkbtn" id="setImgReset" hidden></button></div><div class="hint" data-t="imageModelHint">This is not the conversation model: it is only used to draw the illustrations.</div></div>
+    <div><label class="l" for="setImgModel" data-t="imageModel">Image model</label><input id="setImgModel" type="text" spellcheck="false"><div class="mhelp"><span class="hint bad" id="setImgSame" role="alert" hidden data-t="imgSame">This name is the text model's: it probably cannot draw.</span><button type="button" class="linkbtn" id="setImgReset" hidden></button></div><div class="hint" id="setImgTested"></div><div class="hint" data-t="imageModelHint">This is not the conversation model: it is only used to draw the illustrations.</div></div>
   </div>
   <div class="g2" style="margin-top:12px">
     <div><label class="l" for="setTemp"><span data-t="temp">Conversation temperature</span><span data-t="colonSep">: </span><b id="tempV"></b></label><input id="setTemp" type="range" min="0" max="1.5" step="0.1"></div>
@@ -280,7 +280,9 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   </div>
   <div id="setTestRow"><div class="testrow"><button class="btn small primary btntest" type="button" id="btnSetTest" data-t="setupTest">Test the connection</button></div><div class="atestres" id="setTestState" role="status" data-ok=""></div></div>
   <div class="testrow"><button class="btn small" type="button" id="btnLogCopy" data-t="logCopy">Copy the technical log</button><span class="hint" id="logCopied" role="status"></span></div><datalist id="aiModelList"></datalist>
+  <details class="advset" id="setAdvanced"><summary data-t="advancedLbl">Advanced</summary>
   <label class="tog" id="setBenchRow"><input type="checkbox" id="setBench"> <span data-t="benchShow">Show the test bench (real tries with your key)</span></label>
+  </details>
   <div class="g2" style="margin-top:12px">
     <div><label class="l" for="setBudget" data-t="budget">Memories and nodes per turn</label><input id="setBudget" type="number" min="3" max="60" step="1"></div>
     <div><label class="l" for="setTimeout" data-t="timeoutLbl">Wait for an answer (seconds)</label><input id="setTimeout" type="number" min="10" max="600" step="5"></div>
