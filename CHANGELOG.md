@@ -75,6 +75,8 @@
 - **Memory graph** (M4, explorer and the builder's preview): a short reference in each circle (its id ≤ 5 characters, else its rank in time order), person labels cut or staggered so they never overlap.
 - **What a generation cost** (M5): requests and tokens sent / received / thinking per stage and in total (creation summary, technical log, bench report; the player's export dialog for a conversation); no price.
 - **Small fixes** (M6): one info icon in the Checks; « <START> » visible in the dialogue-examples label; a lock instead of a dead ticked box in the build confirmation; the AI draft's creator note in the character's language; an image-model refusal names the image field and offers its default.
+- **The bench, easier to find and to read** (owner, 15 Nov.): in the page flow at the top of the welcome screen (docked at the top of the builder afterwards; at the top of the player), a line on what it costs, reachable from ⚙ Paramétrage → Avancé (« Afficher le banc d'essai », not remembered), and a « Portrait généré (1 image) » scenario that reports the image call, the image's type and size and whether it became the portrait.
+- **Settings, after the owner's first minutes** : « Ne plus afficher au démarrage » says where the builder then opens; « Modèle pour les images » shows its default, has its own default link and warns when it equals the text model; any change of model, key or address puts the test result back to « non testé ».
 - **`cof-cli` 1.2.3** (`cof --version`).
 - Tests (lot 4): `tests/builder/aisettings_test.js`, `bench_test.js`, `simple_entry_test.js`, `tests/player/extension_test.js`; `cofai_test` +3; `cli/tests/test_ageless.py` +1, `cli/tests/test_version.py`.
 
