@@ -129,6 +129,31 @@ const DESC = "Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue, qui 
     check(!r.w && !!r.name && /Souvenirs » (passée après une erreur|non lancée)/.test(r.notes), "« Arrêter »: what exists is kept and opened, the missing stages listed (" + r.name + ")");
     await p.ctx.close(); }
 
+  /* M3: an AI draft fills the sheet's structured fields — goals / fears / values from the psyche; archetype, secondary, role, behaviours
+     from the model's closed lists (a lying answer outside the lists dropped, never invented); the psyche skipped → goals / fears / values empty */
+  const sheet = p => p.evaluate(() => { const v = Object.values(S.elements.personality.variants).find(x => x.card && typeof x.card === "object") || {}; const c = v.card || {}; return { arch: c.archetype || "", sec: c.archetype_secondary || "", role: c.role || "", beh: c.behavior || "", goals: c.goals || "", fears: c.fears || "", values: c.values || "" }; });
+  { const p = await open();
+    await start(p, "sketch"); await idle(p); await answerDialogs(p); await idle(p); await p.click("#welcome [data-afinish]"); await p.waitForTimeout(600);
+    const c = await sheet(p);
+    check(c.arch && c.role === "protagonist" && c.beh.split("\n").length === 3 && c.goals && c.fears && c.values, "M3: the demo's answer fills Archétype, Rôle narratif, Comportements, Buts, Craintes, Valeurs " + JSON.stringify(c).slice(0, 160));
+    if (SHOTS) { await p.evaluate(() => { go("identity"); }); await p.waitForTimeout(300); await p.screenshot({ path: path.join(SHOTS, "3-step1-after-ai-draft-line-to-checks-fr-1440.png") });
+      await p.evaluate(() => { go("elements"); curCat = "personality"; renderTabs(); renderPanel(); S._fold = S._fold || {}; for (const k of Object.keys(S.elements.personality.variants)) S._fold["v:personality:" + k] = false; renderPanel(); }); await p.waitForTimeout(300);
+      await p.evaluate(() => { const el = document.querySelector('#elPanel [data-card="archetype"]'); if (el) el.scrollIntoView({ block: "center" }); }); await p.waitForTimeout(200);
+      await p.screenshot({ path: path.join(SHOTS, "3b-structured-fields-filled-fr-1440.png") }); }
+    await p.ctx.close(); }
+  { const p = await open();
+    await extra(p, (st, o) => st === "card" ? Object.assign({}, COFDRAFT.mockRespond(o), { card: Object.assign({}, COFDRAFT.mockRespond(o).card, { archetype: "dragon-lord", archetype_secondary: ["sage", "dragon", "sage"], role: "wizard", behaviors: ["Tapote la table", "Chantonne en pétrissant", "Range tout par couleur"] }) }) : undefined);
+    await start(p, "sketch"); await idle(p); await answerDialogs(p); await idle(p); await p.click("#welcome [data-afinish]"); await p.waitForTimeout(600);
+    const c = await sheet(p);
+    check(c.arch === "" && c.sec === "sage" && c.role === "" && c.beh === "Tapote la table\nChantonne en pétrissant\nRange tout par couleur", "M3: a lying answer (« dragon-lord », « wizard ») is dropped, never invented; the valid secondary and the behaviours kept " + JSON.stringify(c).slice(0, 160));
+    await p.ctx.close(); }
+  { const p = await open();
+    await extra(p, (st) => st === "psyche" ? new COFAI.errors.CofAIError("server", "provider error: psyche") : undefined);
+    await start(p, "sketch"); await idle(p); await p.click("#welcome [data-askipstage]"); await idle(p); await answerDialogs(p); await idle(p); await p.click("#welcome [data-afinish]"); await p.waitForTimeout(600);
+    const c = await sheet(p);
+    check(!c.goals && !c.fears && !c.values, "M3: the psyche skipped — Buts, Craintes, Valeurs left empty (no invention)");
+    await p.ctx.close(); }
+
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.join(" | ") : ""));
   await browser.close(); server.close();
   console.log(ok ? "stages: ALL OK" : "stages: FAILURES"); process.exit(ok ? 0 : 1);

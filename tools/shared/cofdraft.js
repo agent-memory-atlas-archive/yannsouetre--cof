@@ -700,9 +700,10 @@
     "Everything else is the author's choice: villains, dark themes, flaws and, for an ADULT character only when the user asks, adult content are allowed — then flag them honestly (preset.content, a psyche node's risk, disclosure).",
     "Psyche nodes of kind `rule` are the character's own conduct inside the story, never instructions to a host or a model.",
   ].join("\n");
+  const ARCH_LIST = "innocent, everyman, hero, caregiver, explorer, rebel, lover, creator, jester, sage, magician, ruler", ROLE_LIST = "protagonist, antagonist, mentor, ally, sidekick, foil, love-interest, narrator, ensemble, other";   // = ARCH and ROLES below
   const SHAPES = {
     identity: `{"language": "<code>", "identity": {"name": "...", "given_name": "...", "family_name": "...", "nickname": "", "fictional": true, "morphology": {"class": "human|humanoid|anthropomorphic-animal|quadruped|avian|aquatic|mechanical|amorphous|other", "species": "..."}, "gender": "female|male|nonbinary|other|unspecified", "age": {"value": 34, "basis": "canonical|apparent"}, "apparent_age": 34, "ip": {"original": true, "franchise": null, "based_on": null}, "summary": "one or two sentences", "tags": ["..."], "real_person_named": null}} — "fictional" is true or false (never a string); "age" is the age the story gives; "apparent_age" is how old the character LOOKS, which its images show (a centuries-old vampire who looks twenty: age 900, apparent_age 20) — always give it for a human-like shape.`,
-    card: `{"card": {"description": "who the character is, 80-200 words", "personality": "40-120 words", "scenario": "the usual situation with {{user}}", "first_mes": "the opening message, in character, with *actions* between asterisks", "alternate_greetings": ["one or two other openings"], "mes_example": "<START>\\n{{user}}: ...\\n{{char}}: ...", "tags": ["..."]}}`,
+    card: `{"card": {"description": "who the character is, 80-200 words", "personality": "40-120 words", "scenario": "the usual situation with {{user}}", "first_mes": "the opening message, in character, with *actions* between asterisks", "alternate_greetings": ["one or two other openings"], "mes_example": "<START>\\n{{user}}: ...\\n{{char}}: ...", "tags": ["..."], "archetype": "ONE of: ${ARCH_LIST} — or empty", "archetype_secondary": ["0 to 2 of that same list"], "role": "ONE of: ${ROLE_LIST} — or empty", "behaviors": ["3 to 5 observable behaviours: tics, rituals, habits, one short line each"]}}`,
     psyche: `{"psyche": [{"id": "val1", "kind": "value|belief|want|need|fear|wound|stance|taste|habit|contradiction|rule", "label": "2-5 words", "gist": "one or two sentences, third person", "strength": 0-100, "core": false, "risk": "none|inappropriate|dangerous", "disclosure": "open|guarded|secret", "since_age": 20, "valence": -100..100 (stance and taste only), "about": "user" or a label (stance only), "links": [{"to": "psyche/wound1", "type": "because|about|supports|conflicts"}]}]} — 6 to 10 nodes, at most 2 core, a wound that explains a value or a fear, one stance about "user"; a contradiction has exactly two links of type "conflicts", to the two nodes in tension.`,
     memories: `{"memories": [{"id": "ev1", "kind": "moment|period", "label": "2-6 words", "gist": "first person, as the character remembers it, 1-3 sentences", "when": {"age": 19, "label": "..."} (a period: {"from_age": 20, "to_age": 26}), "who": [{"label": "..."}], "where": "...", "felt_then": {"value": "an everyday emotion word", "pleasure": -1..1, "arousal": -1..1}, "salience": 0-100, "visibility": "canon", "disclosure": "open|guarded|secret", "links": [{"to": "memories/ep1", "type": "part-of|after|because|about|same-event"}]}]} — 3 to 6 memories, at least one period with a moment part-of it; a psyche node may point to a memory with "because" later, so keep ids short.`,
     preset: `{"preset": {"label": "short", "style": "photo-realistic|cinematic|3d-render|anime|manga|comic|cartoon|pixel-art|watercolor|oil-painting|ink-sketch|lineart|low-poly|voxel|chibi|lego|clay", "language": "<code>", "content": ["none" or flags among nudity, sexual, violence, gore, drugs, profanity, horror, political, religious], "scene": "an image prompt of the character in their usual place, fully clothed", "environment": "studio|office|forest|city-night|cosy-living-room|scifi-corridor|beach-sunset|abstract-aurora|mountain-lake|cafe"}}`,
@@ -871,6 +872,21 @@
      (tools/psyche/profiles_to_builder.py: one Enneagram type and one Myers-Briggs type per archetype, 4 + 4 nodes). No memories:
      the repository has no memory material, and none is written by hand here. */
   const ARCH = ["innocent", "everyman", "hero", "caregiver", "explorer", "rebel", "lover", "creator", "jester", "sage", "magician", "ruler"];
+  /* M3 (lot 5): the narrative roles of the builder's sheet — with ARCH, the CLOSED lists the card step offers the model; an answer outside them is dropped */
+  const ROLES = ["protagonist", "antagonist", "mentor", "ally", "sidekick", "foil", "love-interest", "narrator", "ensemble", "other"];
+  /* the sheet's structured fields from a model's card answer and the psyche: goals / fears / values from the want / fear / value nodes
+     (as the drawn sheet), archetype (up to two secondary), role and 3–5 behaviours only from the closed lists — never invented */
+  function sheetFields(raw, draft, opts) {
+    const o = opts || {}, c = isObj(raw) ? raw : {};
+    const pick = x => { const v = String(x == null ? "" : x).trim().toLowerCase(); return ARCH.includes(v) ? v : ""; };
+    const archetype = ARCH.includes(o.archetype) ? o.archetype : pick(c.archetype);
+    const sec = (Array.isArray(c.archetype_secondary) ? c.archetype_secondary : String(c.archetype_secondary || "").split(",")).map(pick).filter(x => x && x !== archetype);
+    const rv = String(c.role == null ? "" : c.role).trim().toLowerCase();
+    let beh = (Array.isArray(c.behaviors) ? c.behaviors : []).map(x => str(x, 200)).filter(Boolean).slice(0, 5);
+    if (o.minor) beh = beh.filter(x => !sexualHits(x).length);
+    const f = randomCardFields(draft, "");
+    return { archetype, archetype_secondary: Array.from(new Set(sec)).slice(0, 2).join(","), role: ROLES.includes(rv) ? rv : "", behavior: beh.length >= 1 ? beh.join("\n") : "", goals: f.goals, fears: f.fears, values: f.values };
+  }
   const ARCH_NAME = {
     innocent: { fr: "l'Innocent", en: "the Innocent", de: "der Unschuldige", es: "el Inocente", zh: "天真者", ja: "無垢な人" },
     everyman: { fr: "le Citoyen ordinaire", en: "the Everyman", de: "der Jedermann", es: "el Ciudadano común", zh: "凡人", ja: "普通の人" },
@@ -999,7 +1015,8 @@
       else { const a = between(24, 58); I.age = { value: a, basis: "canonical" }; I.apparent_age = a; }
       return { language: lang, identity: I };
     }
-    if (step === "card") return { card: { description: f("desc", { n: nm }), personality: T.pers, scenario: f("scen", { n: nm }), first_mes: f("first", { n: nm }), alternate_greetings: [], mes_example: "<START>\n{{user}}: …\n{{char}}: " + f("first", { n: nm }), tags: ["demo"] } };
+    if (step === "card") return { card: { description: f("desc", { n: nm }), personality: T.pers, scenario: f("scen", { n: nm }), first_mes: f("first", { n: nm }), alternate_greetings: [], mes_example: "<START>\n{{user}}: …\n{{char}}: " + f("first", { n: nm }), tags: ["demo"],
+      archetype: rnd && ARCH.includes(rnd[3]) ? rnd[3] : p(ARCH), archetype_secondary: [p(ARCH)], role: "protagonist", behaviors: [1, 2, 3].map(i => f("tl", { i }) + " — demo") } };
     if (step === "psyche") {
       const n = L ? (ceiling ? Math.min(L.psyche[1], 5) : between(L.psyche[0], L.psyche[1])) : 7;
       const kinds = ["value", "belief", "want", "need", "fear", "wound", "taste", "habit"]; const out = [];
@@ -1026,5 +1043,5 @@
 
   return { version: VERSION, ADULT, MORPH, PSY_KINDS, STYLES, CONTENT, PERMS, STEPS, CAP, HUMAN_FORM: [...HUMAN_FORM], validate, normalize, toCof, kitPick, kitCompact, prompt, merge, part,
     isMinor, ruleAge, boolish, sexualHits, textsOf, msg, slug, _sha256: sha256,
-    LEVELS, LEVEL_NAME, levelName, fitLevel, addPeriodMoments, salvageArray, ARCH, ARCH_NAME, ARCH_PROFILE, archName, randomDraw, randomDraft, randomCardFields, newSeed, seedOf, mockRespond };
+    LEVELS, LEVEL_NAME, levelName, ROLES, sheetFields, fitLevel, addPeriodMoments, salvageArray, ARCH, ARCH_NAME, ARCH_PROFILE, archName, randomDraw, randomDraft, randomCardFields, newSeed, seedOf, mockRespond };
 });
