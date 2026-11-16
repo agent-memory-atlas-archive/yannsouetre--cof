@@ -4906,7 +4906,7 @@ function paintAutoModels(pre, p) {
   p = p || COFAI.provider(COFAI.settings.load().provider) || {};
   const st = modelsSync(p), n = provName(p);
   const ks = $("#" + pre + "KeyState");
-  if (ks) { ks.textContent = !st ? "" : st.st === "run" ? t("amRun", { p: n }) : st.st === "ok" ? t("amOk", { p: n, n: st.models.length }) : st.st === "badkey" ? t("amBad", { p: n }) + " — " + t("err_bad-key") + (st.message ? " (" + st.message.slice(0, 240) + ")" : "") : t("amNone"); ks.hidden = !ks.textContent; ks.classList.toggle("bad", !!st && st.st === "badkey"); }
+  if (ks) { ks.textContent = !st ? "" : st.st === "run" ? t("amRun", { p: n }) : st.st === "ok" ? t("amOk", { p: n, n: st.models.length }) : st.st === "badkey" ? t("amBad", { p: n }) + " — " + t("err_bad-key") + (st.message ? " (" + st.message.slice(0, 240) + ")" : "") : t("amNone"); ks.hidden = false; ks.style.minHeight = "1.45em"; ks.classList.toggle("bad", !!st && st.st === "badkey"); }
   const hide = !!(p.needsKey && p.defaultModel && !MEDIT[p.id] && !(st && st.st === "ok" && st.models.length));
   const box = $("#" + pre + "ModelBox"), line = $("#" + pre + "ModelLine");
   if (box && line) {
