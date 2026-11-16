@@ -5606,7 +5606,7 @@ function benchMount(force) {
   document.head.appendChild(st);
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};
   const b = document.createElement("aside"); b.id = "bench"; b.setAttribute("aria-label", bt("title"));
-  b.innerHTML = `<b>🧪 ${esc(bt("title"))}</b><div class="hint">${esc(bt("how"))}</div><div class="hint">${esc(p.label || s.provider)} · ${esc(s.model || p.defaultModel || "")}</div>
+  b.innerHTML = `<b>🧪 ${esc(bt("title"))}</b><div class="hint">${esc(bt("how"))}</div><div class="hint">${esc(p.id ? provName(p) : s.provider)} · ${esc(s.model || p.defaultModel || "")}</div>
     <label class="tog"><input type="checkbox" data-bdry> ${esc(bt("dry"))}</label>
     <div class="brow"><span class="hint" data-bfile>Clara Mercier (exemple)</span><button class="btn small" type="button" data-bpick>${esc(bt("pick"))}</button><input type="file" hidden accept=".cof" data-bpickin></div>
     <div class="brow"><button class="btn small primary" type="button" data-brun>${esc(bt("run"))}</button><button class="btn small" type="button" data-bcopy disabled>${esc(bt("copy"))}</button><button class="btn small" type="button" data-bdl disabled>${esc(bt("dl"))}</button></div>
