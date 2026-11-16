@@ -1519,6 +1519,8 @@ W2 = {
 "Ouvrir l'explorateur": ("Open the explorer","Den Explorer öffnen","Abrir el explorador","打开浏览器","エクスプローラーを開く"),
 "puis déposez-y {f}": ("then drop {f} into it","dann legen Sie {f} dort ab","luego suelte {f} en él","然后把 {f} 拖进去","そこに {f} をドロップします"),
 "pourquoi ?": ("why?","warum?","¿por qué?","为什么？","なぜ？"),
+# lot 9 N8: a grouped line's fold says it opens
+"voir le détail ({n})": ("see the details ({n})","Details ansehen ({n})","ver el detalle ({n})","查看详情（{n}）","詳細を見る（{n}）"),
 "Ouverte depuis un dossier, la page ne peut pas transmettre le personnage à une autre page.": ("Opened from a folder, the page cannot pass the character to another page.","Aus einem Ordner geöffnet, kann die Seite die Figur nicht an eine andere Seite übergeben.","Abierta desde una carpeta, la página no puede pasar el personaje a otra página.","从文件夹打开时，此页面无法把角色传给另一个页面。","フォルダーから開いたページは、キャラクターを別のページに渡せません。"),
 }
 
