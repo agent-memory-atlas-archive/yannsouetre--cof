@@ -259,7 +259,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
 
   /* ---------- 3. a Checks error with « corriger »; the leave-page confirmation ---------- */
   p = await open({ q: "?guide" });
-  await p.fill("#gq_name", "Zed"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "nonhuman"); await skip(p); await skip(p); await pick(p, "fiction"); await next(p);
+  await p.fill("#gq_name", "Zed"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "nonhuman"); await skip(p); await pick(p, "adult"); await skip(p); await pick(p, "fiction"); await next(p);
   await ans(p, "desc", "Un robot jardinier."); await skip(p); await skip(p); await next(p); await p.click("#welcome .gcur [data-gnoimg]"); await W(p);
   check(await cur(p) === "look" && !(await p.evaluate(() => Object.values((S.elements.appearance || {}).variants || {}).some(v => v._guided && (v.images || []).length))), "N4: « Je n'ai pas d'image » leads to the optional description, one step less");
   await skip(p);
@@ -272,7 +272,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await shot(p, "g8b-file-error-fr-1440-dark.png");
   await p.click("#welcome [data-gfix]"); await W(p);
   check(await p.evaluate(() => G.sec === 0 && document.querySelector("#welcome .gcur")?.dataset.gcur === "name"), "« corriger » reopens the question (the name, section Identité)");
-  check(await p.evaluate(() => { const els = [...document.querySelectorAll("#welcome .gmain .gcur, #welcome .gmain .gsum")]; return els[0] && els[0].classList.contains("gcur") && els.slice(1).map(e => e.dataset.gedit).join() === "aud,morph,age,origin"; }), "W5: the reopened question keeps its place — the section's order (name, then the answered ones below)");
+  check(await p.evaluate(() => { const els = [...document.querySelectorAll("#welcome .gmain .gcur, #welcome .gmain .gsum")]; return els[0] && els[0].classList.contains("gcur") && els.slice(1).map(e => e.dataset.gedit).join() === "aud,morph,nhage,age,origin"; }), "W5: the reopened question keeps its place — the section's order (name, then the answered ones below)");
   check(await p.evaluate(() => leaveGuardOn()), "unbuilt work: the leave-page guard is armed");
   await p.evaluate(() => { window.COF_LEAVE_GUARD = true; });
   const dlgBefore = p.dialogs.length; await p.reload().catch(() => { }); await p.waitForTimeout(400);
@@ -308,6 +308,51 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
         const a = await p.evaluate(() => (document.querySelector('#welcome [data-gch="adult"]') || {}).textContent);
         check(a === "成人", "W7 ja: « adulte » is 成人 (an adult), not 壮年期 (« " + a + " »)"); }
       await close(p); } }
+
+  /* ---------- 6. lot 11 (owner's evening of 16 Nov.): A1 gender precision, A2 the file:// sentence, A3 the header plural,
+     A10 a non-human declares its age, A11 section 8 « fait » once built ---------- */
+  { p = await open({ q: "?guide" });
+    check(await p.evaluate(() => document.querySelector("#welcome [data-gscore]").textContent) === "0 section sur 8", "A3: « 0 section sur 8 » (French: 0 and 1 singular)");
+    check(await p.evaluate(() => { const h = fileNextHtml("titi.cof"); const i = h.indexOf("Ces pages ne peuvent pas recevoir le personnage directement : vous devrez y charger le fichier."), j = h.indexOf("data-fnext"); return i > 0 && i < j && !/pourquoi/.test(h) && (h.match(/puis déposez-y titi\.cof/g) || []).length === 2; }), "A2: one plain sentence just above the two links, no « pourquoi ? » fold, the two « puis déposez-y » kept");
+    await p.fill("#gq_name", "Titi"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "nonhuman"); await skip(p);
+    check(await cur(p) === "nhage" && !(await p.$("#welcome .gcur [data-gskip]")) && /Sans déclaration « adulte », le personnage est traité comme un mineur/.test(await main(p)) && (await p.textContent('#welcome .gcur [data-gch="adult"]')) === "adulte, ou sans âge (créature, robot, entité)", "A10: a non-human → « Et son âge ? », required (no « Passer »), with the hint and « adulte, ou sans âge (créature, robot, entité) »");
+    await pick(p, "adult");
+    check(await cur(p) === "age" && /Laissé vide : « adulte, sans âge précis »\./.test(await main(p)), "A10: then the optional age, its hint true in this branch");
+    await skip(p);
+    check(/adulte, sans âge précis/.test(await main(p)) && !/non précisé/.test(await main(p)) && await p.evaluate(() => S.presets[S.defaultPreset]._ageless === true && S.presets[S.defaultPreset].age_override === 18), "A10: the answered row says « adulte, sans âge précis » (never « non précisé ») and the ageless adult declaration is written as for « adulte »");
+    await pick(p, "fiction");
+    await p.click("#welcome [data-gmore]"); await W(p);
+    await p.selectOption("#gq_gender", "other"); await W(p);
+    check(await cur(p) === "genderl" && await p.isVisible("#gq_genderl"), "A1: « autre (préciser) » asks the precision");
+    await ans(p, "genderl", "fluide");
+    check(/autre — fluide/.test(await main(p)) && await p.evaluate(() => S.identities[S.defaultIdentity].gender_label === "fluide" && !runChecks().some(i => /sans précision/.test(i.msg))), "A1: the answered row « Son genre : autre — fluide », written in gender_label (the advanced field); the remark gone");
+    await next(p);
+    await ans(p, "desc", "Un petit oiseau jaune."); await skip(p); await skip(p); await next(p); await p.click("#welcome .gcur [data-gnoimg]"); await W(p); await skip(p);
+    await p.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); });
+    const out = path.join(WORK, "titi.cof"); await buildGuided(p, out);
+    { const nv = await p.evaluate(() => { const li = [...document.querySelectorAll("#welcome .gnav li")].pop(); return { cls: li.className, txt: li.innerText, cur: li.querySelector("button").getAttribute("aria-current") }; });
+      check(/done/.test(nv.cls) && /✓/.test(nv.txt) && /fait/.test(nv.txt) && nv.cur === "step", "A11: once built, section 8 shows ✓ « fait » and stays the selected section (" + JSON.stringify(nv) + ")");
+      const back = await p.evaluate(() => { S._editedAfterBuild = true; gRender(); const li = [...document.querySelectorAll("#welcome .gnav li")].pop(); return li.innerText; });
+      check(!/fait/.test(back) && /en cours/.test(back), "A11: an answer changed afterwards → section 8 back to « en cours »"); }
+    const v = py(["-m", "cof_cli.cli", "validate", out]); check(v.status === 0, "A10: the bird validates with this CLI " + (v.status ? (v.stdout + v.stderr).slice(-200) : ""));
+    if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { const v2 = py(["-m", "cof_cli.cli", "validate", out], REL_CLI); check(v2.status === 0, "A10: and with the released 1.2.2 CLI " + (v2.status ? (v2.stdout + v2.stderr).slice(-200) : "")); }
+    await close(p);
+    /* the player (demo): the declared adult non-human is not treated as a minor, « Illustrer » not refused for its age */
+    { const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+      await ctx.addInitScript(() => { try { if (!sessionStorage.getItem("s")) { sessionStorage.setItem("s", "1"); localStorage.setItem("cof-lang", "fr"); sessionStorage.setItem("cof-player-demo", "1"); } } catch (e) { } });
+      const q = await ctx.newPage(); q.on("pageerror", e => errors.push("player: " + e.message)); await q.goto(BASE + "/player/"); await q.waitForTimeout(500);
+      await q.evaluate(() => { const d = document.querySelector(".dlg.on"); if (d) d.classList.remove("on"); });
+      await q.setInputFiles("#fileOpen", out); await q.waitForFunction(() => window.__player.P.cof && window.__player.P.gate, null, { timeout: 60000 }); await q.waitForTimeout(400);
+      const g = await q.evaluate(() => ({ unknown: window.__player.P.gate.ageUnknown, minor: window.__player.P.gate.minor, notes: (window.__player.P.gate.notes || []).map(x => x.text).join(" | ") }));
+      check(!g.unknown && !g.minor && !/âge n'est pas connu/.test(g.notes), "A10: opened in the player, the bird is not treated as a minor; « Illustrer » not refused for its age (" + g.notes.slice(0, 120) + ")");
+      await ctx.close(); }
+    /* a young non-human: as « mineur » (age asked, under 18) */
+    p = await open({ q: "?guide" });
+    await p.fill("#gq_name", "Piou"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "nonhuman"); await skip(p); await pick(p, "young");
+    check(await cur(p) === "agem" && !(await p.$("#welcome .gcur [data-gskip]")), "A10: « jeune : enfant ou adolescent » → the age is required, as for « mineur »");
+    await ans(p, "agem", "19"); check(/moins de 18 ans/.test(await main(p)), "A10: a young non-human of 19 refused in plain words");
+    await ans(p, "agem", "8"); check(await p.evaluate(() => S.presets[S.defaultPreset].age_override === 8 && !S.presets[S.defaultPreset]._ageless && S.identities[S.defaultIdentity].morph !== "human"), "A10: a young non-human is declared 8 (treated as a minor), its form kept");
+    await close(p); }
 
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
