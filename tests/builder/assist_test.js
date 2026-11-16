@@ -189,6 +189,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await p.click("#welcome [data-aedit]");
   await p.fill('#welcome [data-af="identity.name"]', "Inès Marchand-Roy");
   await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome .asteps li.cur:nth-child(2)");
+  { const ch = await p.textContent("#welcome .asteps"); check(/Psyché \(vie intérieure\)/.test(ch) && /Preset \(présentation par défaut\)/.test(ch) && (ch.match(/vie intérieure/g) || []).length === 1, "N5 (lot 9): the step list names « Psyché (vie intérieure) » and « Preset (présentation par défaut) » once: " + ch.replace(/\s+/g, " ").slice(0, 160)); }
   check(await p.evaluate(() => S.identities[S.defaultIdentity].name === "Inès Marchand-Roy" && S.identities[S.defaultIdentity].morph === "human"), "Modifier then Accepter: the edited name is in the builder's identity form at once");
   check(await p.evaluate(() => /WHAT IS ALREADY DECIDED/.test(window.__calls[window.__calls.length - 1].user) && /Marchand-Roy/.test(window.__calls[window.__calls.length - 1].user)), "the next step's prompt carries what is accepted");
   await p.waitForSelector("#welcome [data-aaccept]"); await p.click("#welcome [data-aaccept]");   // card

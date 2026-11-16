@@ -243,6 +243,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await ans(p, "desc", "Un robot jardinier."); await skip(p); await skip(p); await next(p); await p.click("#welcome .gcur [data-gnoimg]"); await W(p);
   check(await cur(p) === "look" && !(await p.evaluate(() => Object.values((S.elements.appearance || {}).variants || {}).some(v => v._guided && (v.images || []).length))), "N4: « Je n'ai pas d'image » leads to the optional description, one step less");
   await skip(p);
+  { const n5 = await p.evaluate(() => { const m = t("Preset") + " " + S.defaultPreset + " : style déclaré « watercolor »"; return { plain: gPlainMsg(m), other: gPlainMsg("Presets : x"), psy: asGlossL("psyche"), pre: asGlossL("preset"), id: asGlossL("identity"), chips: (() => { const o = AS.step; return true; })() }; });
+    check(n5.plain === "Tenue par défaut : style déclaré « watercolor »" && n5.other === "Presets : x" && n5.psy === "Psyché (vie intérieure)" && n5.pre === "Preset (présentation par défaut)" && n5.id === "Identité", "N5: « Preset default : … » reads « Tenue par défaut : … » in the guided remarks; the AI step names keep theirs with a gloss " + JSON.stringify(n5)); }
   /* the name emptied behind the mode's back: the Checks show the error, « corriger » reopens the name */
   await p.evaluate(() => { S.identities[S.defaultIdentity].name = ""; G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); });
   const ce = await p.evaluate(() => ({ t: document.querySelector("#welcome .gchecks")?.innerText || "", dis: document.querySelector("#welcome [data-gbuild]").disabled, fix: !!document.querySelector("#welcome [data-gfix]") }));

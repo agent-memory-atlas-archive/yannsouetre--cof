@@ -1509,6 +1509,10 @@ W2 = {
 "preset(s)": ("preset(s)","Preset(s)","preset(s)","个预设","件のプリセット"),
 # lot 9 N4: the guided image question in one step
 "Je n'ai pas d'image": ("I have no picture","Ich habe kein Bild","No tengo imagen","我没有图片","画像はありません"),
+# lot 9 N5: plain words for « Preset default » and a gloss of two step names
+"Tenue par défaut": ("Default outfit","Standard-Outfit","Atuendo por defecto","默认装扮","既定の装い"),
+"vie intérieure": ("inner life","Innenleben","vida interior","内心世界","内面"),
+"présentation par défaut": ("default presentation","Standarddarstellung","presentación por defecto","默认呈现","既定の見せ方"),
 }
 
 
