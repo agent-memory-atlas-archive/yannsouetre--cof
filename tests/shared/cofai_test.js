@@ -595,5 +595,34 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     assert.ok(/^total: 2 request\(s\) · tokens in \d+ \/ out \d+ · 1 image\(s\) — the price depends on your provider$/m.test(COFAI.log.text({ page: "x" })));
   });
 
+  await t("lot 10 (M4): modelCheck — absent model, candidates sharing a name token with the default, no image / embedding / audio ids, ties shorter first, three at most", async () => {
+    const L = ["gemini-3.8-flash", "gemini-2.5-pro", "gemini-3.1-flash-lite-image", "text-embedding-004", "gemini-3.8-flash-lite", "imagen-4", "gemini-tts-1", "aqa"];
+    assert.deepStrictEqual(COFAI.modelCheck("gemini-3.8-flash", L, "gemini-3.8-flash"), { absent: false, suggest: [] });
+    assert.deepStrictEqual(COFAI.modelCheck("gemini-old", L, "gemini-3.8-flash"), { absent: true, suggest: ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-2.5-pro"] });
+    assert.deepStrictEqual(COFAI.modelCheck("gpt-6-luna", ["gpt-6-luna-mini", "gpt-6", "o9", "gpt-image-2.6-flare", "whisper-2", "gpt-realtime-1"], "gpt-6-luna"), { absent: true, suggest: ["gpt-6-luna-mini", "gpt-6"] });
+    assert.deepStrictEqual(COFAI.modelCheck("x", ["claude-a"], "claude-sonnet-5-5"), { absent: true, suggest: ["claude-a"] });
+    assert.deepStrictEqual(COFAI.modelCheck("x", ["mistral"], "claude-sonnet-5-5"), { absent: true, suggest: [] });
+    assert.deepStrictEqual(COFAI.modelCheck("", L, "d"), { absent: false, suggest: [] }); assert.deepStrictEqual(COFAI.modelCheck("m", [], "d"), { absent: false, suggest: [] });
+  });
+
+  await t("lot 10 (M3): modelsAuto — once per provider + key, the state kept (ok / badkey / none), never for the demo or without a key; the setting on by default", async () => {
+    store.clear(); sess.clear(); COFAI.settings._reset(); COFAI.autoModels._reset(); COFAI.log.clear();
+    assert.strictEqual(COFAI.autoModels.on(), true); COFAI.autoModels.set(false); assert.strictEqual(COFAI.autoModels.on(), false); COFAI.autoModels.set(true); assert.strictEqual(COFAI.autoModels.on(), true);
+    use("mock"); stub(() => { throw new Error("never"); }); assert.strictEqual(COFAI.modelsAuto(), null); assert.strictEqual(COFAI.modelsState(), null);
+    use("gemini", { key: "" }); assert.strictEqual(COFAI.modelsAuto(), null, "no key: nothing asked");
+    use("gemini", { key: KEY }); stub(() => ({ body: { models: [{ name: "models/gemini-3.8-flash" }] } }));
+    let a = COFAI.modelsAuto(); assert.strictEqual(a.fresh, true); assert.strictEqual(COFAI.modelsState().st, "run");
+    let r = await a.promise; assert.strictEqual(r.st, "ok"); assert.deepStrictEqual(r.models, ["gemini-3.8-flash"]);
+    a = COFAI.modelsAuto(); assert.strictEqual(a.fresh, false); assert.strictEqual(calls.length, 1, "asked once for this provider + key");
+    assert.ok(COFAI.log.entries().some(e => e.kind === "models"), "in the technical log as « models »");
+    use("openai", { key: "bad" }); stub(() => ({ status: 401, body: { error: { message: "Incorrect API key provided" } } }));
+    r = await COFAI.modelsAuto().promise; assert.strictEqual(r.st, "badkey");
+    use("openai", { key: KEY }); stub(() => { throw new TypeError("Failed to fetch"); });
+    r = await COFAI.modelsAuto().promise; assert.strictEqual(r.st, "none", "a network failure: no list, calm");
+    use("gemini"); assert.strictEqual(COFAI.modelsState().st, "ok", "switching back: the gemini state is kept");
+    use("custom", { baseUrl: "" }); assert.strictEqual(COFAI.modelsAuto(), null, "custom without an address: nothing asked");
+    store.clear(); sess.clear(); COFAI.settings._reset(); COFAI.autoModels._reset();
+  });
+
   console.log(`\n${n} cofai tests passed`);
 })().catch(e => { console.error(e); process.exit(1); });

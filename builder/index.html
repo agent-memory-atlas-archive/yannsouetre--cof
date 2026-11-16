@@ -1094,9 +1094,48 @@ main>div,.row>div,.easy-main>div,.easy-icons>div{min-width:0}fieldset{min-width:
       const b = await logged(s, "models", { reqChars: 0 }, () => http(s, url, { method: "GET", headers: h }, tm.signal));
       const raw = Array.isArray(b && b.data) ? b.data : Array.isArray(b && b.models) ? b.models : [];
       const list = raw.map(m => String((m && (m.id || m.name)) || "").replace(/^models\//, "").trim()).filter(x => x && x.length < 200 && !/\s/.test(x));
-      return { ok: true, models: Array.from(new Set(list)).sort().slice(0, 2000) };
-    } catch (e) { return { ok: false, code: (e && e.code) || "error", models: [] }; }
+      return modelsRecord(o, s, { ok: true, models: Array.from(new Set(list)).sort().slice(0, 2000) });
+    } catch (e) { return modelsRecord(o, s, { ok: false, code: (e && e.code) || "error", models: [], message: e && e.message ? String(e.message).slice(0, 300) : "" }); }
     finally { tm.done(); }
+  }
+  /* lot 10 (M3): the provider's list read automatically once a key is there — once per provider + key (+ address) per page
+     session; the result is kept so a redraw never asks again. A fingerprint of the key, never the key. « Tester la connexion »
+     still calls listModels, whose result is recorded the same way. The setting (on by default) lives in localStorage. */
+  const MODELS_SEEN = new Map(), AUTO_KEY = "cof-ai-automodels";
+  const modelsFp = s => { let h = 2166136261; const x = [s.provider, s.baseUrl || "", s.key || ""].join("\u0000"); for (let i = 0; i < x.length; i++) { h ^= x.charCodeAt(i); h = Math.imul(h, 16777619); } return s.provider + ":" + (h >>> 0).toString(16); };
+  function modelsRecord(o, s, r) {
+    if (!o.settings) { const st = r.ok ? (r.models.length ? "ok" : "none") : r.code === CODES.BAD_KEY ? "badkey" : "none"; MODELS_SEEN.set(modelsFp(s), { st, models: r.models, code: r.code || "", message: r.message || "" }); }
+    return r;
+  }
+  function modelsReady(s) { const p = byId(s.provider); return !!p && s.provider !== "mock" && !(p.needsKey && !s.key) && !(s.provider === "custom" && !s.baseUrl); }
+  /* the state for the provider now set: null (nothing asked), {st: "run" | "ok" | "badkey" | "none", models, code, message} */
+  function modelsState() { const s = effective(); if (!modelsReady(s)) return null; return MODELS_SEEN.get(modelsFp(s)) || null; }
+  /* asks the list when it was never asked for this provider + key: {fresh, promise} — fresh false when known or running */
+  function modelsAuto() {
+    const s = effective(); if (!modelsReady(s)) return null;
+    const fp = modelsFp(s), known = MODELS_SEEN.get(fp);
+    if (known) return { fresh: false, promise: known.promise || Promise.resolve(known) };
+    const rec = { st: "run", models: [] }; MODELS_SEEN.set(fp, rec);
+    rec.promise = listModels().then(() => MODELS_SEEN.get(fp) || { st: "none", models: [] });
+    return { fresh: true, promise: rec.promise };
+  }
+  const autoModels = {
+    on() { try { const st = ls(); return !(st && st.getItem(AUTO_KEY) === "0"); } catch (e) { return true; } },
+    set(v) { try { const st = ls(); if (st) { if (v) st.removeItem(AUTO_KEY); else st.setItem(AUTO_KEY, "0"); } } catch (e) { } },
+    _reset() { MODELS_SEEN.clear(); },
+  };
+  /* lot 10 (M4): the text model in use against the provider's list — information only. Candidates when absent: ids sharing at
+     least one name token with the default (tokens = letters only, digits ignored), no image / embedding / audio models, most shared
+     tokens first, then the shorter id; three at most. */
+  const MC_SKIP = /image|imagen|embed|tts|audio|whisper|moderation|realtime|transcribe|rerank/i;
+  const mcTokens = x => new Set(String(x || "").toLowerCase().split(/[^a-z]+/).filter(Boolean));
+  function modelCheck(id, models, defaultId) {
+    const m = String(id || "").trim(), L = Array.isArray(models) ? models : [];
+    if (!m || !L.length || L.includes(m)) return { absent: false, suggest: [] };
+    const D = mcTokens(defaultId || m);
+    const sc = L.filter(x => !MC_SKIP.test(x)).map(x => { let n = 0; for (const w of mcTokens(x)) if (D.has(w)) n++; return { x, n }; }).filter(o => o.n > 0);
+    sc.sort((a, b) => b.n - a.n || a.x.length - b.x.length || (a.x < b.x ? -1 : a.x > b.x ? 1 : 0));
+    return { absent: true, suggest: sc.slice(0, 3).map(o => o.x) };
   }
 
   /* lot 9 (M1): the provider's own list (fetched with the user's key after a test that worked) against the image model in use —
@@ -1232,7 +1271,7 @@ main>div,.row>div,.easy-main>div,.easy-icons>div{min-width:0}fieldset{min-width:
     throw new CofAIError(CODES.UNSUPPORTED, "no image support for " + s.p.label, { provider: s.provider });
   }
 
-  const COFAI = { version: "1.2.3", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES, listModels, imageModelCheck, modelProblem, replacementModel, log,
+  const COFAI = { version: "1.2.3", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES, listModels, imageModelCheck, modelCheck, modelsAuto, modelsState, autoModels, modelProblem, replacementModel, log,
     parseJsonLoose, customUrlProblem, isLoopback, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise, _scrub: scrub };
   return COFAI;
 });
