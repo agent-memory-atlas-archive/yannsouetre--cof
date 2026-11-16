@@ -106,7 +106,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   for (const id of ["ex", "goals", "fears", "values"]) await skip(p);
   await p.selectOption("#gq_arch", "sage"); await W(p);
   await next(p);
-  await pick(p, "yes");
+  check(await cur(p) === "imgs" && !!(await p.$("#welcome .gcur [data-gimgfile]")) && /Je n'ai pas d'image/.test(await p.textContent("#welcome .gcur [data-gnoimg]")) && !(await p.$("#welcome .gcur [data-gch]")), "N4: Apparence opens on the file chooser with « Je n'ai pas d'image » beside it (no oui / non step)");
   await p.selectOption("#welcome [data-gimgkind]", "face"); await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.waitForTimeout(700);
   await p.selectOption("#welcome [data-gimgkind]", "body"); await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.waitForTimeout(700);
   const im = await p.evaluate(() => Object.values(S.elements.appearance.variants).filter(v => v._guided).map(v => [v.kind, (v.images || []).length, v.age, !!v._ageless].join(":")).join());
@@ -225,7 +225,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(/moins de 18 ans/.test(await main(p)), "a minor of 19: refused in plain words");
   await ans(p, "agem", "12"); await pick(p, "fiction"); await next(p);
   await ans(p, "desc", "Tom, douze ans, collégien rêveur."); await skip(p); await skip(p); await next(p);
-  await pick(p, "yes"); await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.waitForTimeout(700);
+  await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.waitForTimeout(700);
   check(await p.evaluate(() => Object.values(S.elements.appearance.variants).filter(v => v._guided).every(v => v.age === 12 && v.age_basis === "declared") && ![...document.querySelectorAll("#welcome [data-gimgkind] option")].some(o => /intim|nu/.test(o.value))), "a minor's image carries the declared age 12; no intimate choice anywhere");
   await close(p);
   p = await open({ q: "?guide" });
@@ -240,7 +240,9 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* ---------- 3. a Checks error with « corriger »; the leave-page confirmation ---------- */
   p = await open({ q: "?guide" });
   await p.fill("#gq_name", "Zed"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "nonhuman"); await skip(p); await skip(p); await pick(p, "fiction"); await next(p);
-  await ans(p, "desc", "Un robot jardinier."); await skip(p); await skip(p); await next(p); await pick(p, "no"); await skip(p);
+  await ans(p, "desc", "Un robot jardinier."); await skip(p); await skip(p); await next(p); await p.click("#welcome .gcur [data-gnoimg]"); await W(p);
+  check(await cur(p) === "look" && !(await p.evaluate(() => Object.values((S.elements.appearance || {}).variants || {}).some(v => v._guided && (v.images || []).length))), "N4: « Je n'ai pas d'image » leads to the optional description, one step less");
+  await skip(p);
   /* the name emptied behind the mode's back: the Checks show the error, « corriger » reopens the name */
   await p.evaluate(() => { S.identities[S.defaultIdentity].name = ""; G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); });
   const ce = await p.evaluate(() => ({ t: document.querySelector("#welcome .gchecks")?.innerText || "", dis: document.querySelector("#welcome [data-gbuild]").disabled, fix: !!document.querySelector("#welcome [data-gfix]") }));

@@ -1507,6 +1507,8 @@ W2 = {
 "images non générées": ("images not generated","Bilder nicht erzeugt","imágenes no generadas","未生成图像","画像は生成されませんでした"),
 # lot 9 N3: a count written before the word
 "preset(s)": ("preset(s)","Preset(s)","preset(s)","个预设","件のプリセット"),
+# lot 9 N4: the guided image question in one step
+"Je n'ai pas d'image": ("I have no picture","Ich habe kein Bild","No tengo imagen","我没有图片","画像はありません"),
 }
 
 
