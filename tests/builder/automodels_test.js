@@ -18,7 +18,7 @@ async function ctxOf(browser, init) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, locale: "fr-FR" });
   ctx.calls = [];
   await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
-  await ctx.route(/^https:\/\/(generativelanguage\.googleapis\.com|api\.openai\.com|api\.anthropic\.com)\//, async rt => {
+  await ctx.route(/^https:\/\/(generativelanguage\.googleapis\.com|api\.openai\.com|api\.anthropic\.com|openrouter\.ai)\//, async rt => {
     const q = rt.request(), u = q.url(), h = q.headers();
     if (q.method() === "OPTIONS") return rt.fulfill({ status: 204, headers: CORS });
     ctx.calls.push(q.method() + " " + u.replace(/\?.*/, ""));
@@ -31,6 +31,7 @@ async function ctxOf(browser, init) {
     }
     if (/api\.openai\.com\/v1\/models$/.test(u)) return h.authorization === "Bearer " + O_OK ? json(200, { data: [{ id: "gpt-6-luna" }, { id: "gpt-image-2.6-flare" }] }) : json(401, { error: { message: "Incorrect API key provided: sk-***", type: "invalid_request_error", code: "invalid_api_key" } });
     if (/api\.anthropic\.com\/v1\/models/.test(u)) { if (h["x-api-key"] === A_NET) return rt.abort("failed"); return h["x-api-key"] === A_OK ? json(200, { data: [{ id: "claude-sonnet-5-5", type: "model" }, { id: "claude-haiku-5" }] }) : json(401, { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }); }
+    if (/openrouter\.ai\/api\/v1\/models$/.test(u)) return json(200, { data: [{ id: "openai/gpt-4.1-mini", created: 1700000000 }, { id: "mistralai/mistral-large", created: 1710000000 }] });   /* OpenRouter answers without checking the key */
     return json(404, { error: { message: "not stubbed" } });
   });
   if (init) await ctx.addInitScript(init);
@@ -53,10 +54,19 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
     const waitKs = re => p.waitForFunction(r => new RegExp(r).test((document.querySelector("#dlg [data-aikeystate]") || {}).textContent || ""), re.source, { timeout: 8000 });
     // Gemini: the list holds the default → ✓, the field shown, « ✓ figure dans la liste »
     await p.selectOption("#dlg [data-ai=provider]", "gemini"); await p.waitForTimeout(100);
+    check(!(await p.isVisible("#dlg [data-aimodelhint]")) && !(await p.isVisible("#dlg [data-aimodelreset]")), "lot 11 (A6) builder: folded, no « Les noms de modèles changent… », no « remettre le modèle par défaut »");
     check(ctx.calls.length === 0 && await p.isVisible("#dlg [data-aimodelline]") && /Modèle : gemini-3\.8-flash \(par défaut\) — modifier/.test(await p.textContent("#dlg [data-aimodelline]")), "builder: Gemini without a key → no request, one line « Modèle : gemini-3.8-flash (par défaut) — modifier »");
     await p.fill("#dlg [data-ai=key]", G_OK); check(models(ctx) === 0, "builder: typing the key asks nothing (not at each keystroke)");
     await p.press("#dlg [data-ai=key]", "Tab"); await waitKs(/Clé reconnue/);
-    check(/^✓ Clé reconnue par Google Gemini — 3 modèles$/.test((await ks()).trim()) && await p.isVisible("#dlg [data-ai=model]") && /✓ figure dans la liste de Google Gemini/.test(await p.textContent("#dlg [data-aimodellisted]")) && models(ctx) === 1, "builder: key changed → « ✓ Clé reconnue par Google Gemini — 3 modèles », the field shown, « ✓ figure dans la liste » (1 request)");
+    check(/^✓ Clé reconnue par Google Gemini — 3 modèles$/.test((await ks()).trim()) && await p.isVisible("#dlg [data-aimodelsel]") && !(await p.isVisible("#dlg [data-ai=model]")) && /✓ figure dans la liste de Google Gemini/.test(await p.textContent("#dlg [data-aimodellisted]")) && models(ctx) === 1, "builder: key changed → « ✓ Clé reconnue par Google Gemini — 3 modèles », the field shown, « ✓ figure dans la liste » (1 request)");
+    { const o = await p.evaluate(() => [...document.querySelectorAll("#dlg [data-aimodelsel] option")].map(x => x.value + (x.selected ? "*" : "")));
+      check(o.join() === "gemini-3.8-flash*,gemini-2.5-pro,__other", "lot 11 (A7) builder: a drop-down of the text models (no image model), newest version first, the current one selected, « Autre nom… » last: " + o.join(" | "));
+      await p.selectOption("#dlg [data-aimodelsel]", "gemini-2.5-pro"); await p.waitForTimeout(80);
+      check(await p.inputValue("#dlg [data-ai=model]") === "gemini-2.5-pro" && await p.evaluate(() => COFAI.settings.load().model) === "gemini-2.5-pro", "lot 11 (A7) builder: choosing in the drop-down writes the (hidden) field and the setting");
+      await p.selectOption("#dlg [data-aimodelsel]", "__other"); await p.waitForTimeout(80);
+      check(await p.isVisible("#dlg [data-ai=model]") && !(await p.isVisible("#dlg [data-aimodelsel]")), "lot 11 (A7) builder: « Autre nom… » shows the free field");
+      await p.fill("#dlg [data-ai=model]", "gemini-3.8-flash"); await p.waitForTimeout(50); }
+    check(/Vérification des modèles auprès de Google Gemini|Clé reconnue/.test(await ks()) && !/auprès de OpenAI|liste de OpenAI/.test(await p.evaluate(() => { setLang("fr"); return [t("Vérification des modèles auprès de {p}…"), t("✓ figure dans la liste de {p}")].map(x => aiDe(x.replace("{p}", "OpenAI ChatGPT"), "OpenAI ChatGPT")).join(" "); })), "lot 11 (A6): « auprès d'OpenAI ChatGPT », « liste d'OpenAI ChatGPT »");
     check(await p.evaluate(() => [...document.querySelectorAll("#dlg datalist option")].length) === 3 && await p.evaluate(() => COFAI.log.entries().some(e => e.kind === "models")), "builder: the list as suggestions; the request in the technical log as « models »");
     // a redraw / a provider switch and back: no second request, each provider keeps its key and state
     await p.selectOption("#dlg [data-ai=provider]", "openai"); await p.waitForTimeout(100); await p.selectOption("#dlg [data-ai=provider]", "gemini"); await p.waitForTimeout(200);
@@ -77,6 +87,8 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
     check(/OpenAI ChatGPT — 2 modèles/.test(await ks()) && /figure dans la liste/.test(await p.textContent("#dlg [data-aimodellisted]")), "builder: an OpenAI-shaped list ({data:[{id}]}) → ✓, the default listed");
     await p.fill("#dlg [data-ai=key]", "sk-wrong"); await p.press("#dlg [data-ai=key]", "Tab"); await waitKs(/refusée/);
     check(/✗ Clé refusée par OpenAI ChatGPT/.test(await ks()) && !(await p.isVisible("#dlg [data-ai=model]")), "builder: OpenAI 401 → « ✗ Clé refusée », the model stays one line");
+    await p.selectOption("#dlg [data-ai=provider]", "openrouter"); await p.fill("#dlg [data-ai=key]", "sk-or-anything"); await p.press("#dlg [data-ai=key]", "Tab"); await waitKs(/Liste des modèles/);
+    check((await ks()).trim() === "Liste des modèles lue chez OpenRouter — 2 modèles" && !/Clé reconnue/.test(await ks()), "lot 11 (A6) builder: OpenRouter's list does not prove the key → « Liste des modèles lue chez OpenRouter — 2 modèles »");
     // Anthropic-shaped answer; then a network failure: calm, « modifier » reaches the field, the test button usable
     await p.selectOption("#dlg [data-ai=provider]", "anthropic"); await p.fill("#dlg [data-ai=key]", A_OK); await p.press("#dlg [data-ai=key]", "Tab"); await waitKs(/Clé reconnue/);
     check(/Anthropic Claude — 2 modèles/.test(await ks()), "builder: an Anthropic-shaped list → ✓");
@@ -127,10 +139,10 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
     check(await p.isVisible("#suModelLine [data-medit]") && !(await p.isVisible("#suModel")) && /gemini-3\.8-flash/.test(await p.textContent("#suModelLine")), "player setup: before the key, one line « Modèle : gemini-3.8-flash (par défaut) — modifier », the input hidden but in the page");
     await p.fill("#suKey", G_OK); check(models(ctx) === 0, "player setup: typing asks nothing");
     await p.press("#suKey", "Tab"); await waitKs("su", /Clé reconnue/);
-    check(/^✓ Clé reconnue par Google Gemini — 3 modèles$/.test((await ks("su")).trim()) && await p.isVisible("#suModel") && /figure dans la liste/.test(await p.textContent("#suModelListed")) && models(ctx) === 1, "player setup: ✓ Clé reconnue, the field shown, « ✓ figure dans la liste » (1 request)");
+    check(/^✓ Clé reconnue par Google Gemini — 3 modèles$/.test((await ks("su")).trim()) && await p.isVisible("#suModelSel") && /figure dans la liste/.test(await p.textContent("#suModelListed")) && models(ctx) === 1, "player setup: ✓ Clé reconnue, the field shown, « ✓ figure dans la liste » (1 request)");
     // settings dialog: same provider + key → no second request
     await p.click("#btnSuMore"); await p.waitForSelector("#dlgSettings.on"); await p.waitForTimeout(200);
-    check(models(ctx) === 1 && /Clé reconnue/.test(await ks("set")) && await p.isVisible("#setModel"), "player settings: the same provider + key → the state kept, no second request");
+    check(models(ctx) === 1 && /Clé reconnue/.test(await ks("set")) && await p.isVisible("#setModelSel"), "player settings: the same provider + key → the state kept, no second request");
     await p.fill("#setKey", G_OTHER); await p.press("#setKey", "Tab"); await waitKs("set", /5 modèles/);
     const cand = await p.evaluate(() => [...document.querySelectorAll("#setModelListed [data-mpick]")].map(b => b.textContent));
     check(/Ce modèle ne figure pas/.test(await p.textContent("#setModelListed")) && cand.join("|") === "Utiliser gemini-4-flash|Utiliser gemini-4-flash-lite|Utiliser gemini-4-pro", "player: the default absent → remark + three candidates: " + cand.join(" · "));
@@ -140,6 +152,12 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
     check(/✗ Clé refusée par Google Gemini/.test(await ks("set")), "player: a refused key → « ✗ Clé refusée par Google Gemini »");
     await p.click("#provChips [data-p=openai]"); await p.fill("#setKey", O_OK); await p.press("#setKey", "Tab"); await waitKs("set", /Clé reconnue/);
     check(/OpenAI ChatGPT — 2 modèles/.test(await ks("set")), "player: an OpenAI-shaped list → ✓");
+    { const o = await p.evaluate(() => [...document.querySelectorAll("#setModelSel option")].map(x => x.value + (x.selected ? "*" : "")));
+      check(o.join() === "gpt-6-luna*,__other" && !(await p.isVisible("#setModel")), "lot 11 (A7) player: a drop-down of the text models (no gpt-image), « Autre nom… » last: " + o.join(" | "));
+      await p.selectOption("#setModelSel", "__other"); await p.waitForTimeout(80);
+      check(await p.isVisible("#setModel"), "lot 11 (A7) player: « Autre nom… » shows the free field"); }
+    await p.click("#provChips [data-p=openrouter]"); await p.fill("#setKey", "sk-or-anything"); await p.press("#setKey", "Tab"); await waitKs("set", /Liste des modèles/);
+    { const k = (await ks("set")).trim(); check(k === "Liste des modèles lue chez OpenRouter — 2 modèles", "lot 11 (A6) player: OpenRouter → « Liste des modèles lue chez OpenRouter — 2 modèles » (" + k + ")"); }
     await p.click("#provChips [data-p=anthropic]"); await p.fill("#setKey", A_NET); await p.press("#setKey", "Tab"); await waitKs("set", /indisponible/);
     check((await ks("set")).trim() === "Liste des modèles indisponible : le nom du modèle reste modifiable.", "player: a network failure → the calm line");
     await p.click("#setModelLine [data-medit]"); check(await p.isVisible("#setModel") && await p.isEnabled("#btnSetTest"), "player: « modifier » shows the field, the test button usable");

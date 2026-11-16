@@ -1225,6 +1225,19 @@ W2 = {
 # ---- retours14 R9: « Monde » greyed on the welcome screen
 "Monde": ("World","Welt","Mundo","世界","世界"),
 "Un univers, ses lieux, son histoire, ses règles": ("A setting, its places, its history, its rules","Eine Welt, ihre Orte, ihre Geschichte, ihre Regeln","Un universo, sus lugares, su historia, sus reglas","一个设定，它的地点、历史与规则","ひとつの世界、その場所と歴史と決まりごと"),
+# lot 11 A1: the guided precision of « autre (préciser) »
+# lot 11 A2
+"Ces pages ne peuvent pas recevoir le personnage directement : vous devrez y charger le fichier.": ("These pages cannot receive the character directly: you will need to load the file there.","Diese Seiten können die Figur nicht direkt empfangen: Sie müssen die Datei dort laden.","Estas páginas no pueden recibir el personaje directamente: tendrá que cargar el archivo en ellas.","这些页面无法直接接收角色：您需要在其中载入该文件。","これらのページはキャラクターを直接受け取れません。ファイルを読み込む必要があります。"),
+# lot 11 A6 / A7: ⚙ Paramétrage
+"Liste des modèles lue chez {p} — {n} modèle(s)": ("Model list read from {p} — {n} model(s)","Modellliste von {p} gelesen — {n} Modell(e)","Lista de modelos leída en {p} — {n} modelo(s)","已从 {p} 读取模型列表 — {n} 个模型","{p} からモデル一覧を読み込みました — {n} 件"),
+"{n} modèle(s) trouvé(s) sur {p}": ("{n} model(s) found on {p}","{n} Modell(e) auf {p} gefunden","{n} modelo(s) encontrado(s) en {p}","在 {p} 上找到 {n} 个模型","{p} で {n} 件のモデルが見つかりました"),
+"Requête refusée par le fournisseur : un réglage envoyé n'est pas accepté par ce modèle.": ("Request refused by the provider: a setting that was sent is not accepted by this model.","Anfrage vom Anbieter abgelehnt: Eine gesendete Einstellung wird von diesem Modell nicht akzeptiert.","Solicitud rechazada por el proveedor: este modelo no acepta un ajuste enviado.","请求被服务商拒绝：此模型不接受发送的某项设置。","プロバイダーがリクエストを拒否しました：送信した設定の一つをこのモデルは受け付けません。"),
+"Garder la clé sur cet appareil": ("Keep the key on this device","Den Schlüssel auf diesem Gerät behalten","Guardar la clave en este dispositivo","在此设备上保存密钥","このデバイスにキーを保存する"),
+"— choisir un modèle —": ("— choose a model —","— ein Modell wählen —","— elegir un modelo —","— 选择模型 —","— モデルを選択 —"),
+"(actuel)": ("(current)","(aktuell)","(actual)","（当前）","（現在）"),
+"Autre nom…": ("Other name…","Anderer Name…","Otro nombre…","其他名称…","別の名前…"),
+"Précisez son genre": ("Specify their gender","Geschlecht genauer angeben","Precise su género","具体说明其性别","性別を具体的に"),
+"Facultatif : vos mots (par exemple « non binaire », « fluide »). Laissé vide, une remarque le signale.": ("Optional: your own words (for example “non-binary”, “fluid”). Left empty, a remark says so.","Optional: Ihre eigenen Worte (zum Beispiel „nicht-binär“, „fluid“). Bleibt es leer, weist ein Hinweis darauf hin.","Opcional: sus propias palabras (por ejemplo «no binario», «fluido»). Si se deja vacío, una observación lo indica.","可选：用您自己的话（例如“非二元”“流动”）。留空时会有一条提示。","任意：ご自身の言葉で（例：「ノンバイナリー」「流動的」）。空欄のままだと注意が表示されます。"),
 "« {x} » arrive dans une prochaine version. En attendant, créez un personnage : tout reste modifiable.": ("“{x}” comes in a later version. Meanwhile, create a character: everything stays editable.","„{x}“ kommt in einer späteren Version. Erstellen Sie bis dahin eine Figur: alles bleibt bearbeitbar.","«{x}» llegará en una próxima versión. Mientras tanto, cree un personaje: todo sigue siendo editable.","“{x}”将在后续版本中推出。在此之前，请先创建角色：一切都可以修改。","「{x}」は今後のバージョンで登場します。それまではキャラクターを作成してください。すべて後から変更できます。"),
 # ---- retours14 R10
 "collez la clé ici": ("paste the key here","Schlüssel hier einfügen","pegue la clave aquí","在此粘贴密钥","ここにキーを貼り付け"),
@@ -1501,6 +1514,7 @@ W2 = {
 "Images proposées ici : visage, corps entier, tenue.": ("Pictures offered here: face, full body, outfit.","Hier angebotene Bilder: Gesicht, ganzer Körper, Outfit.","Imágenes propuestas aquí: rostro, cuerpo entero, atuendo.","此处可选图片：面部、全身、服装。","ここで選べる画像：顔、全身、服装。"),
 "(le builder s'ouvrira directement sur un personnage vide, en création manuelle)": ("(the builder will open straight on an empty character, in manual creation)","(der Builder öffnet sich direkt mit einer leeren Figur, in manueller Erstellung)","(el builder se abrirá directamente con un personaje vacío, en creación manual)","（构建器将直接打开一个空白角色，手动创建）","（ビルダーは空のキャラクターで、手動作成として直接開きます）"),
 "Le builder propose chaque partie du personnage : vous l'acceptez, la régénérez, la modifiez ou la passez. Réservé aux personnages fictifs. Le niveau de détail ne s'applique pas ici.": ("The builder proposes each part of the character: you accept it, regenerate it, edit it or skip it. For fictional characters only. The level of detail does not apply here.","Der Builder schlägt jeden Teil der Figur vor: Sie übernehmen ihn, erzeugen ihn neu, bearbeiten oder überspringen ihn. Nur für fiktive Figuren. Die Detailstufe gilt hier nicht.","El builder propone cada parte del personaje: usted la acepta, la regenera, la modifica o la omite. Solo para personajes ficticios. El nivel de detalle no se aplica aquí.","构建器逐一提出角色的各个部分：您可以接受、重新生成、修改或跳过。仅限虚构角色。此处不适用细节级别。","ビルダーがキャラクターの各部分を提案します：採用・再生成・編集・スキップできます。架空のキャラクター専用です。詳細度はここでは適用されません。"),
+"{n} section(s) sur {m}": ("{n} of {m} sections","{n} von {m} Abschnitten","{n} de {m} secciones","{m} 个部分中已完成 {n} 个","{m} セクション中 {n} 完了"),   
 "{n} sections sur {m}": ("{n} of {m} sections","{n} von {m} Abschnitten","{n} de {m} secciones","{m} 个部分中已完成 {n} 个","{m} セクション中 {n} 完了"),
 "1 section sur {m}": ("1 of {m} sections","1 von {m} Abschnitten","1 de {m} secciones","{m} 个部分中已完成 1 个","{m} セクション中 1 完了"),
 # lot 9 N2: a refused image stage, in one line

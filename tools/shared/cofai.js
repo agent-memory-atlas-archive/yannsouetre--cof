@@ -651,7 +651,14 @@
       const b = await logged(s, "models", { reqChars: 0 }, () => http(s, url, { method: "GET", headers: h }, tm.signal));
       const raw = Array.isArray(b && b.data) ? b.data : Array.isArray(b && b.models) ? b.models : [];
       const list = raw.map(m => String((m && (m.id || m.name)) || "").replace(/^models\//, "").trim()).filter(x => x && x.length < 200 && !/\s/.test(x));
-      return modelsRecord(o, s, { ok: true, models: Array.from(new Set(list)).sort().slice(0, 2000) });
+      /* lot 11 (A7): what the drop-down needs beside the ids — the creation date (OpenAI `created`, seconds; Anthropic `created_at`)
+         and Gemini's `supportedGenerationMethods` */
+      const meta = {};
+      for (const m of raw) { if (!m || typeof m !== "object") continue; const id = String(m.id || m.name || "").replace(/^models\//, "").trim(); if (!id) continue; const o2 = {};
+        const c = typeof m.created === "number" ? m.created * 1000 : m.created_at ? Date.parse(m.created_at) : NaN; if (isFinite(c)) o2.created = c;
+        if (Array.isArray(m.supportedGenerationMethods)) o2.methods = m.supportedGenerationMethods.map(String).slice(0, 20);
+        if (Object.keys(o2).length) meta[id] = o2; }
+      return modelsRecord(o, s, { ok: true, models: Array.from(new Set(list)).sort().slice(0, 2000), meta });
     } catch (e) { return modelsRecord(o, s, { ok: false, code: (e && e.code) || "error", models: [], message: e && e.message ? String(e.message).slice(0, 300) : "" }); }
     finally { tm.done(); }
   }
@@ -661,7 +668,7 @@
   const MODELS_SEEN = new Map(), AUTO_KEY = "cof-ai-automodels";
   const modelsFp = s => { let h = 2166136261; const x = [s.provider, s.baseUrl || "", s.key || ""].join("\u0000"); for (let i = 0; i < x.length; i++) { h ^= x.charCodeAt(i); h = Math.imul(h, 16777619); } return s.provider + ":" + (h >>> 0).toString(16); };
   function modelsRecord(o, s, r) {
-    if (!o.settings) { const st = r.ok ? (r.models.length ? "ok" : "none") : r.code === CODES.BAD_KEY ? "badkey" : "none"; MODELS_SEEN.set(modelsFp(s), { st, models: r.models, code: r.code || "", message: r.message || "" }); }
+    if (!o.settings) { const st = r.ok ? (r.models.length ? "ok" : "none") : r.code === CODES.BAD_KEY ? "badkey" : "none"; MODELS_SEEN.set(modelsFp(s), { st, models: r.models, meta: r.meta || {}, code: r.code || "", message: r.message || "" }); }
     return r;
   }
   function modelsReady(s) { const p = byId(s.provider); return !!p && s.provider !== "mock" && !(p.needsKey && !s.key) && !(s.provider === "custom" && !s.baseUrl); }
@@ -686,6 +693,25 @@
      tokens first, then the shorter id; three at most. */
   const MC_SKIP = /image|imagen|embed|tts|audio|whisper|moderation|realtime|transcribe|rerank/i;
   const mcTokens = x => new Set(String(x || "").toLowerCase().split(/[^a-z]+/).filter(Boolean));
+  /* lot 11 (A7, owner): the drop-down — TEXT models only (modelCheck's exclusions; for Gemini, generateContent when the field is
+     given), no dated duplicate (an id = another listed id + -YYYY-MM-DD / -YYYYMMDD / -MMDD), most recent first (the provider's
+     creation date; without one, the version number read in the id, highest first), 15 at most. The current model is always there:
+     first, `added: true`, when the rule left it out. */
+  const DATED = /^(.+)-(\d{4}-\d{2}-\d{2}|\d{8}|\d{4})$/;
+  const verOf = id => { const m = String(id).match(/(\d+(?:\.\d+)*)/); return m ? m[1].split(".").map(Number) : []; };
+  const verCmp = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (b[i] || 0) - (a[i] || 0); if (d) return d; } return 0; };
+  function textModels(models, meta, current, max) {
+    const L = Array.isArray(models) ? models : [], M = meta && typeof meta === "object" ? meta : {}, set = new Set(L);
+    let ids = L.filter(x => !MC_SKIP.test(x) && !(M[x] && Array.isArray(M[x].methods) && !M[x].methods.includes("generateContent")));
+    ids = ids.filter(x => { const d = x.match(DATED); return !(d && set.has(d[1])); });
+    const cr = x => (M[x] && isFinite(M[x].created) ? M[x].created : null);
+    ids.sort((a, b) => { const ca = cr(a), cb = cr(b); if (ca != null || cb != null) { if (ca == null) return 1; if (cb == null) return -1; if (cb !== ca) return cb - ca; }
+      return verCmp(verOf(a), verOf(b)) || a.length - b.length || (a < b ? -1 : a > b ? 1 : 0); });
+    ids = ids.slice(0, max || 15);
+    const cur = String(current || "").trim();
+    if (cur && !ids.includes(cur)) return { ids: [cur].concat(ids), added: true };
+    return { ids, added: false };
+  }
   function modelCheck(id, models, defaultId) {
     const m = String(id || "").trim(), L = Array.isArray(models) ? models : [];
     if (!m || !L.length || L.includes(m)) return { absent: false, suggest: [] };
@@ -838,7 +864,7 @@
     throw new CofAIError(CODES.UNSUPPORTED, "no image support for " + s.p.label, { provider: s.provider });
   }
 
-  const COFAI = { version: "1.2.3", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES, listModels, imageModelCheck, modelCheck, modelsAuto, modelsState, autoModels, modelProblem, replacementModel, log,
+  const COFAI = { version: "1.2.3", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES, listModels, imageModelCheck, modelCheck, textModels, modelsAuto, modelsState, autoModels, modelProblem, replacementModel, log,
     parseJsonLoose, customUrlProblem, isLoopback, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise, _scrub: scrub };
   return COFAI;
 });
