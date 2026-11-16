@@ -1490,6 +1490,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = COFAGE;
     licensed: { fr: "Personnage sous droits tiers ({v}) : fichier marqué « non original » ; seul l'auteur peut l'incarner tant que les droits ne sont pas précisés (étape Droits).", en: "Character under third-party rights ({v}): the file is marked “not original”; only the author may embody it until the rights are set (Rights step).", de: "Figur mit Rechten Dritter ({v}): Datei als „nicht original“ markiert; nur der Autor darf sie verkörpern, bis die Rechte geklärt sind (Schritt Rechte).", es: "Personaje con derechos de terceros ({v}): archivo marcado «no original»; solo el autor puede encarnarlo hasta precisar los derechos (paso Derechos).", zh: "第三方版权角色（{v}）：文件标记为“非原创”；在明确权利之前（“权利”步骤），只有作者可以扮演。", ja: "第三者の権利があるキャラクター（{v}）：ファイルは「オリジナルではない」と記録され、権利を設定するまで（「権利」ステップ）作者だけが演じられます。" },
     risk: { fr: "{n} nœud(s) de psyché à risque déclaré (inapproprié ou dangereux) : gardé(s), signalé(s) dans le fichier ; la purge « sans risque » du Build le(s) retire.", en: "{n} psyche node(s) with a declared risk (inappropriate or dangerous): kept and flagged in the file; the Build step's « no risk » purge removes them.", de: "{n} Psyche-Knoten mit erklärtem Risiko: behalten und markiert; die Bereinigung „ohne Risiko“ im Build entfernt sie.", es: "{n} nodo(s) de psique con riesgo declarado: conservado(s) y señalado(s); la purga «sin riesgo» del Build lo(s) quita.", zh: "{n} 个声明有风险的心理节点：保留并在文件中标记；构建步骤的“无风险”清理会移除它们。", ja: "リスクが宣言された心理ノード {n} 件：保持してファイルに記録します。ビルドの「リスクなし」パージで除外できます。" },
     secret: { fr: "{n} élément(s) secret(s) : gardé(s) (un hôte ne le(s) révèle pas) ; à vous de voir.", en: "{n} secret item(s): kept (a host never reveals them); your call.", de: "{n} Element(e) als geheim markiert: behalten (ein Host verrät sie nie); Ihre Entscheidung.", es: "{n} elemento(s) secreto(s): conservado(s) (un host nunca lo(s) revela); usted decide.", zh: "{n} 个秘密条目：已保留（宿主不会透露）；由您决定。", ja: "秘密の項目 {n} 件：保持します（ホストは明かしません）。判断はお任せします。" },
+    becauseLoop: { fr: "Psyché : le lien « à cause de » de « {a} » vers « {b} » formait une boucle (un nœud ne peut pas être sa propre cause) — retiré.", en: "Psyche: the “because” link from “{a}” to “{b}” closed a loop (a node cannot be its own cause) — removed.", de: "Psyche: Die „weil“-Verknüpfung von „{a}“ zu „{b}“ bildete eine Schleife (ein Knoten kann nicht seine eigene Ursache sein) — entfernt.", es: "Psique: el enlace «a causa de» de «{a}» a «{b}» cerraba un bucle (un nodo no puede ser su propia causa) — eliminado.", zh: "心理：从“{a}”到“{b}”的“因为”链接形成了循环（节点不能是自身的原因）——已移除。", ja: "サイキ：「{a}」から「{b}」への「〜のため」リンクが循環していました（ノードは自分自身の原因になれません）— 削除しました。" },
     contraSides: { fr: "Contradiction « {v} » laissée de côté : elle doit relier exactement deux nœuds par « conflicts ».", en: "Contradiction “{v}” left out: it must link exactly two nodes with “conflicts”.", de: "Widerspruch „{v}“ ausgelassen: er muss genau zwei Knoten mit „conflicts“ verbinden.", es: "Contradicción «{v}» omitida: debe enlazar exactamente dos nodos con «conflicts».", zh: "已略去矛盾“{v}”：它必须用“conflicts”恰好连接两个节点。", ja: "矛盾「{v}」を除外しました：「conflicts」でちょうど2つのノードをつなぐ必要があります。" },
     adultContent: { fr: "Contenu adulte signalé ({v}) : permis pour un personnage adulte, à vous de le garder ou non.", en: "Adult content flagged ({v}): allowed for an adult character; keep it or not, your call.", de: "Erwachseneninhalt markiert ({v}): für eine erwachsene Figur erlaubt; Ihre Entscheidung.", es: "Contenido adulto señalado ({v}): permitido para un personaje adulto; usted decide.", zh: "已标记成人内容（{v}）：成年角色允许；是否保留由您决定。", ja: "成人向けの内容を記録（{v}）：成人キャラクターには許可されます。残すかはお任せします。" },
     tagsDropped: { fr: "{n} étiquette(s) non gardée(s) ({ex}) : une étiquette COF s'écrit en lettres latines minuscules, chiffres et tirets (a-z, 0-9, -) — ajoutez-en une transcription si vous y tenez.", en: "{n} tag(s) not kept ({ex}): a COF tag is written in lowercase Latin letters, digits and hyphens (a-z, 0-9, -) — add a transliteration if you want it.", de: "{n} Tag(s) nicht übernommen ({ex}): ein COF-Tag besteht aus lateinischen Kleinbuchstaben, Ziffern und Bindestrichen (a-z, 0-9, -) — fügen Sie bei Bedarf eine Umschrift hinzu.", es: "{n} etiqueta(s) no conservada(s) ({ex}): una etiqueta COF se escribe con letras latinas minúsculas, cifras y guiones (a-z, 0-9, -) — añade una transliteración si la quieres.", zh: "{n} 个标签未保留（{ex}）：COF 标签只能使用小写拉丁字母、数字和连字符（a-z、0-9、-）——如需保留，请添加拉丁转写。", ja: "{n} 件のタグを保持しませんでした（{ex}）：COF のタグは小文字のラテン文字・数字・ハイフン（a-z、0-9、-）で書きます — 残したい場合はローマ字表記を追加してください。" },
@@ -1792,6 +1793,28 @@ if (typeof module !== "undefined" && module.exports) module.exports = COFAGE;
         for (const n of d.psyche.concat(d.memories)) if (n.links) { n.links = n.links.filter(l => !gone.has(l.to)); if (!n.links.length) delete n.links; }
       } }
     for (const n of d.psyche) if (n.kind === "contradiction") { let k = 0; n.links = n.links.filter(l => l.type !== "conflicts" || !l.to.startsWith("psyche/") || ++k <= 2); }
+    /* a node cannot be its own cause (cof validate: « `because` cycle », an ERROR that blocks the build). Owner's real run, 16 Nov. 2026:
+       the model wrote wound1 → fear1 → wound1 and the draft could not be built. The `because` link that closes a loop is left out, and
+       said; the pass is repeated until no loop is left (the nodes in list order, each node's links in order: the result is stable). */
+    for (let guard = 0; guard < 200; guard++) {
+      const by = {}; for (const n of d.psyche) by["psyche/" + n.id] = n;
+      const state = {}; let cut = null;
+      const visit = key => {
+        state[key] = 1;
+        for (const l of (by[key].links || [])) {
+          if (cut) return;
+          if (l.type !== "because" || !by[l.to]) continue;
+          if (state[l.to] === 1) { cut = { from: by[key], link: l }; return; }
+          if (!state[l.to]) visit(l.to);
+        }
+        state[key] = 2;
+      };
+      for (const n of d.psyche) { if (cut) break; if (!state["psyche/" + n.id]) visit("psyche/" + n.id); }
+      if (!cut) break;
+      const target = by[cut.link.to];
+      cut.from.links = cut.from.links.filter(l => l !== cut.link); if (!cut.from.links.length) delete cut.from.links;
+      N("becauseLoop", { a: cut.from.label || cut.from.id, b: target.label || target.id });
+    }
     /* preset, appearance, voice, rights */
     const P0 = isObj(s.preset) ? s.preset : {};
     d.preset = { label: str(P0.label, 80) || (I.name || "Default"), style: pick(P0.style, STYLES, "cartoon"), language: LANG_RE.test(str(P0.language, 20)) ? str(P0.language, 20) : d.language,

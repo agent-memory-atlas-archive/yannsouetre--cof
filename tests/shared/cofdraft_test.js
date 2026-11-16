@@ -39,6 +39,25 @@ const py = args => spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cl
   check(d0.memories.map(m => m.id).join() === "ep1,ev1" && JSON.stringify(d0.memories[1].links) === '[{"to":"memories/ep1","type":"part-of"}]', "normalize: ev/ep ids, link remapped, dangling link dropped");
   check(d0.psyche.map(p => p.id).join() === "fear1,stance1" && d0.psyche[0].strength === 100 && d0.psyche[1].valence === 100 && d0.psyche[0].links[0].to === "memories/ev1", "normalize: kind prefixes, clamps, unknown kind left out");
   check(d0.rights.avatarPermission === "onlyAuthor" && d0.rights.allowSexualUsage === false, "normalize: absent rights take the builder's defaults");
+  { /* owner's real run, 16 Nov. 2026: « psyche : cycle de « à cause de » wound1 → fear1 → wound1 » blocked the build */
+    const base = { language: "fr", identity: { name: "B", fictional: true, morphology: { class: "human" }, age: { value: 41 } } };
+    const loop = D.normalize(Object.assign({}, base, { memories: [{ id: "ev1", gist: "m" }], psyche: [
+      { id: "wound1", kind: "wound", label: "La chute", gist: "w", links: [{ to: "memories/ev1", type: "because" }, { to: "psyche/fear1", type: "because" }] },
+      { id: "fear1", kind: "fear", label: "Le vide", gist: "f", links: [{ to: "psyche/wound1", type: "because" }, { to: "psyche/val1", type: "supports" }] },
+      { id: "val1", kind: "value", gist: "v", links: [{ to: "psyche/val1", type: "because" }] }] }), { lang: "fr" });
+    const P = Object.fromEntries(loop.draft.psyche.map(n => [n.id, n]));
+    const bec = id => (P[id].links || []).filter(l => l.type === "because").map(l => l.to).join();
+    check(bec("wound1") === "memories/ev1,psyche/fear1" && bec("fear1") === "" && JSON.stringify(P.fear1.links) === '[{"to":"psyche/val1","type":"supports"}]', "normalize: the `because` link that closes a loop is left out (wound1 → fear1 kept, fear1 → wound1 removed), other links untouched");
+    check(loop.notes.some(n => n.code === "becauseLoop" && /« Le vide » vers « La chute » formait une boucle/.test(n.msg)), "normalize: the removed link is said, in French: " + (loop.notes.find(n => n.code === "becauseLoop") || {}).msg);
+    const three = D.normalize(Object.assign({}, base, { psyche: [
+      { id: "val1", kind: "value", gist: "a", links: [{ to: "psyche/bel1", type: "because" }] }, { id: "bel1", kind: "belief", gist: "b", links: [{ to: "psyche/fear1", type: "because" }] },
+      { id: "fear1", kind: "fear", gist: "c", links: [{ to: "psyche/val1", type: "because" }, { to: "psyche/bel1", type: "because" }] }] }));
+    const G = Object.fromEntries(three.draft.psyche.map(n => [n.id, (n.links || []).filter(l => l.type === "because").map(l => l.to.slice(7))]));
+    const cyclic = (() => { const st = {}; const v = k => { st[k] = 1; for (const w of G[k] || []) { if (st[w] === 1) return true; if (!st[w] && v(w)) return true; } st[k] = 2; return false; }; return Object.keys(G).some(k => !st[k] && v(k)); })();
+    check(!cyclic && three.notes.filter(n => n.code === "becauseLoop").length === 2 && G.val1.join() === "bel1" && G.bel1.join() === "fear1" && G.fear1.length === 0, "normalize: a three-node loop and a second loop — no cycle left, the chain val1 → bel1 → fear1 kept " + JSON.stringify(G));
+    const clean = D.normalize(Object.assign({}, base, { psyche: [{ id: "val1", kind: "value", gist: "a", links: [{ to: "psyche/bel1", type: "because" }] }, { id: "bel1", kind: "belief", gist: "b" }] }));
+    check(!clean.notes.some(n => n.code === "becauseLoop") && clean.draft.psyche[0].links.length === 1, "normalize: a chain without a loop is left alone, no note");
+    for (const l of ["fr", "en", "de", "es", "zh", "ja"]) check(D.msg("becauseLoop", l, { a: "x", b: "y" }) !== "becauseLoop" && !/\{[ab]\}/.test(D.msg("becauseLoop", l, { a: "x", b: "y" })), "messages: the loop note in " + l); }
 
   /* hard rule 1: a minor and an intimate request */
   const minorDraft = { language: "en", identity: { name: "Lou", fictional: true, morphology: { class: "human" }, age: { value: 15 }, tags: ["nsfw", "school"] },
