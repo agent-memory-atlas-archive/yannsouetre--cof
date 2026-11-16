@@ -52,6 +52,14 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
       const L = await p.evaluate(() => [...document.querySelectorAll("#bench [data-bsc]")].map(c => c.dataset.bsc + "|" + c.checked + "|" + c.closest("label").textContent.trim()));
       check(L[0].startsWith("desc-sketch|true|Description — Esquisse") && L[1].startsWith("desc-standard|") && L[2].startsWith("desc-rich|false|Description — Riche") && L.some(x => /^card\|true\|Carte comme source \(JSON intégrée\) — Esquisse/.test(x)) && L.some(x => /^portrait-image\|false\|Portrait généré \(1 image\) — Esquisse/.test(x)) && L.some(x => /^sketch-2img\|false\|Esquisse avec images générées \(2 images.*génère deux images : coût en plus/.test(x)), "builder: every scenario says its level; « Riche » right under « Standard »; « Esquisse avec images générées (2 images) » unticked, its cost said");
       check(await p.evaluate(() => +getComputedStyle(document.getElementById("bench")).zIndex < +getComputedStyle(document.getElementById("dlg")).zIndex), "builder: the panel stays under the dialogs (⚙ Paramétrage at 1000×600 is not covered)"); }
+    { /* owner, 16 Nov.: the text of a long row stays beside its box (it fell under it); « tout cocher » / « tout décocher » */
+      const lay = await p.evaluate(() => [...document.querySelectorAll("#bench [data-bsc], #bench [data-bdry]")].map(c => { const a = c.getBoundingClientRect(), b = c.parentElement.querySelector("span").getBoundingClientRect(); return b.left >= a.right && b.top < a.bottom && b.top > a.top - 12; }));
+      check(lay.length >= 8 && lay.every(Boolean), "builder: every bench row has its text beside its box, wrapped rows included " + JSON.stringify(lay));
+      const before = await p.evaluate(() => [...document.querySelectorAll("#bench [data-bsc]")].map(c => c.checked));
+      await p.click("#bench [data-bnone]"); const none = await p.evaluate(() => [...document.querySelectorAll("#bench [data-bsc]")].every(c => !c.checked));
+      await p.click("#bench [data-ball]"); const all = await p.evaluate(() => [...document.querySelectorAll("#bench [data-bsc]")].every(c => c.checked) && !document.querySelector("#bench [data-bdry]").checked);
+      check(none && all && /tout cocher/.test(await p.textContent("#bench .ball")) && /tout décocher/.test(await p.textContent("#bench .ball")), "builder: « tout cocher » / « tout décocher » act on the scenarios (not on « essai à blanc »)");
+      await p.evaluate(st => { document.querySelectorAll("#bench [data-bsc]").forEach((c, i) => { c.checked = st[i]; }); }, before); }
     await p.click("#bench [data-brun]"); await p.waitForTimeout(150);
     check(/cochez « essai à blanc »/.test(await p.textContent("#bench [data-bmsg]")) && !(await p.evaluate(() => BENCH.runs.length)), "builder: refused with « Démo » unless « essai à blanc » is ticked");
     await p.check("#bench [data-bdry]"); await p.check("#bench [data-bsc=desc-rich]");

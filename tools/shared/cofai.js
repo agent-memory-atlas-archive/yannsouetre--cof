@@ -750,14 +750,22 @@
       }
       needConfig(s); needKey(s);
       const ad = ADAPTERS[s.provider];
-      for (let adapted = 0; ; adapted++) {             // at most two adapted re-sends (the thinking field, the temperature)
+      /* Owner's real call (16 Nov. 2026, gpt-6-luna, a 16-token test): HTTP 400 « Could not finish the message because max_tokens or
+         model output limit was reached. Please try again with higher max_tokens. » — the model thought the whole limit away. Such a
+         refusal is sent again ONCE with four times the room (1024 at least); the log line says so. */
+      let raised = false;
+      for (let adapted = 0; ; adapted++) {             // at most three adapted re-sends (the thinking field, the temperature, the limit)
         const { url, init } = ad.build(s, oo);
         try { const r = ad.read(s, await http(s, url, init, oo.signal)); if (nImg) r.imagesSent = nImg; return r; }
         catch (e) {
-          const bad = e && e.code === CODES.BAD_REQUEST && adapted < 2, m = (e && e.message) || "";
+          const bad = e && e.code === CODES.BAD_REQUEST && adapted < 3, m = (e && e.message) || "";
+          if (bad && !raised && /output limit was reached|could not finish the message|higher max_tokens/i.test(m)) {
+            raised = true; oo = Object.assign({}, oo, { maxTokens: Math.min(32768, Math.max(1024, oo.maxTokens * 4)) });
+            if (holder.e) holder.e.note = [holder.e.note, "limit raised to " + oo.maxTokens + " (the model used the whole limit)"].filter(Boolean).join(" · "); continue;
+          }
           if (bad && /think/i.test(m) && thinksLow(s)) { NO_THINK_FIELD.add(s.modelId); continue; }   // this model refuses the thinking field: same request without it
           if (bad && /temperature/i.test(m) && sendsTemp(s)) {                                     // this model refuses the temperature: same request without it
-            NO_TEMP.add(tempKey(s)); if (holder.e) holder.e.note = "temperature not sent (refused by this model)"; continue;
+            NO_TEMP.add(tempKey(s)); if (holder.e) holder.e.note = [holder.e.note, "temperature not sent (refused by this model)"].filter(Boolean).join(" · "); continue;
           }                                    // a model without vision refuses the request: said as such
           if (nImg && e && e.code === CODES.BAD_REQUEST && /image|vision|multi.?modal/i.test(m)) throw new CofAIError(CODES.UNSUPPORTED, "this model does not accept images: " + e.message, { provider: s.provider, images: true });
           throw e;

@@ -609,6 +609,26 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     store.clear(); sess.clear(); COFAI.settings._reset();
   });
 
+  await t("real key, 16 Nov.: « max_tokens or model output limit was reached » (HTTP 400) is sent again once with more room; the log says so", async () => {
+    const okO = { choices: [{ message: { content: "OK" }, finish_reason: "stop" }], usage: { prompt_tokens: 9, completion_tokens: 1 } };
+    const cut = { status: 400, body: { error: { message: "Could not finish the message because max_tokens or model output limit was reached. Please try again with higher max_tokens.", type: "invalid_request_error" } } };
+    use("openai", { key: KEY, model: "lim-model-a" }); stub((u, i, k) => k === 1 ? cut : { body: okO });
+    let r = await COFAI.complete({ kind: "test", messages: [{ role: "user", content: "x" }], maxTokens: 16, temperature: 0 });
+    assert.strictEqual(r.text, "OK"); assert.strictEqual(calls.length, 2); assert.strictEqual(calls[0].body.max_completion_tokens, 16); assert.strictEqual(calls[1].body.max_completion_tokens, 1024, "a test: 1024 at least");
+    assert.ok(/limit raised to 1024 \(the model used the whole limit\)/.test(COFAI.log.text()), "the technical log says the limit was raised");
+    stub((u, i, k) => k === 1 ? cut : { body: okO });
+    await COFAI.complete({ messages: [{ role: "user", content: "x" }], maxTokens: 1000 });
+    assert.strictEqual(calls[0].body.max_completion_tokens, 6096); assert.strictEqual(calls[1].body.max_completion_tokens, 12096, "a creation call: four times the asked size, plus the room for the thinking");
+    stub(() => cut);
+    await assert.rejects(COFAI.complete({ messages: [{ role: "user", content: "x" }] }), e => e.code === COFAI.errors.BAD_REQUEST); assert.strictEqual(calls.length, 2, "still cut: one re-send, then the error as before");
+    use("openai", { key: KEY, model: "lim-model-b" });
+    const noTemp = { status: 400, body: { error: { message: "Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported." } } };
+    stub((u, i, k) => k === 1 ? noTemp : k === 2 ? cut : { body: okO });
+    r = await COFAI.test(); assert.strictEqual(r.ok, true); assert.strictEqual(calls.length, 3, "the owner's two refusals in a row: temperature, then the limit");
+    assert.ok(!("temperature" in calls[2].body) && calls[2].body.max_completion_tokens === 1024);
+    store.clear(); sess.clear(); COFAI.settings._reset();
+  });
+
   await t("M5: usage of a set of calls — requests, tokens in / out / thinking (missing = 0), images; a total line in the log", async () => {
     COFAI.log.clear(); use("mock");
     await COFAI.complete({ messages: [{ role: "user", content: "hello there" }] });
