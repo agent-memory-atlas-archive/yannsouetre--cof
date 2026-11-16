@@ -92,6 +92,8 @@
 
 - **Player bench — « essai à blanc » really costs nothing; a clear message from a folder** (tester and integrator, 15 November): with a real provider set, the player's dry run sent its requests to the provider; it now runs with the offline demo and puts the user's provider back. Opened from a folder (file://), the bench says at once that the Clara example cannot be loaded and asks for a file, instead of a 30-second timeout.
 
+- **Lot 9 — finishing touches after the retest** (tester and owner, 16 November): the bench panel names the provider in the page language (the report keeps the id); a refused image stage reads « sautée — images non générées (<the provider's sentence>) », once; real plurals instead of « (s) » in the builder and the player, six languages (`COFDRAFT.plural`); guided › Apparence opens on the file chooser with « Je n'ai pas d'image »; « Tenue par défaut » instead of « Preset default » in the guided remarks, and « Psyché (vie intérieure) », « Preset (présentation par défaut) » in the AI step lists; opened by double-click (file://), the guided end screen and « Ouvrir dans le player » say where the file is and give two plain links (player, explorer) with « puis déposez-y <nom>.cof », nothing technical; a grouped line of the Checks shows « ▸ voir le détail (n) »; after a test that worked, an image model absent from the provider's own list is said under its field (information only).
+
 ## 1.2.2 — 2026-11-15 (builder round-trip, tile view, agent hosts)
 
 **Open, edit, build: nothing else moves.** Tooling only, no change to the format: a 1.2.2 tool reads and writes exactly the files a 1.2.0 tool does.

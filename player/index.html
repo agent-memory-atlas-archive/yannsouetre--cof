@@ -421,7 +421,16 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
    * gemini-2.5-flash-image, documented replacement gemini-3.1-flash-lite-image — VERIFIED on 15 Nov. 2026 with the owner's key (HTTP 200, 3.1 s, image/jpeg 711 kB, landed as the portrait). OpenRouter's
    * openai/gpt-4.1-mini is kept: TO RE-CHECK (OpenRouter relays OpenAI's models under its own names). They are only defaults: the
    * user can type any model id in the settings (model / image model); a stored setting naming exactly an old default is moved to
-   * the new one when read (OLD_DEFAULTS below), and the settings dialog says so once. */
+   * the new one when read (OLD_DEFAULTS below), and the settings dialog says so once.
+   * Re-checked on 16 Nov. 2026 against the providers' pages (OpenAI's models page lists gpt-6-luna and gpt-image-2.6-flare;
+   * OpenRouter still lists openai/gpt-4.1-mini); real calls to OpenAI and Anthropic pending (owner, 16 Nov.).
+   * Alias or snapshot (from the names only — no page in this repository says more): every default here is a MOVING name, none is
+   * pinned. OpenAI gpt-6-luna / gpt-image-2.6-flare carry no date suffix (OpenAI's snapshots end in -YYYY-MM-DD); Anthropic
+   * claude-sonnet-5-5 has no -YYYYMMDD suffix (Anthropic's snapshots carry one); Google gemini-3.8-flash and
+   * gemini-3.1-flash-lite-image have no -001-style version (Google's pinned stable names carry one); OpenRouter's
+   * openai/gpt-4.1-mini is OpenRouter's slug for an OpenAI model that OpenAI has deprecated; Ollama's llama3.1 follows that tag.
+   * Hence a provider can change what a default answers with, or retire it: the connection test and the provider's own list
+   * (listModels, imageModelCheck) are the check, with the user's key, and no third-party registry is called. */
   const PROVIDERS = [
     { id: "openai", label: "OpenAI ChatGPT", needsKey: true, supportsImages: true,
       defaultModel: "gpt-6-luna", defaultImageModel: "gpt-image-2.6-flare", vision: true,
