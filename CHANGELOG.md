@@ -96,6 +96,8 @@
 
 - **Lot 10 — ⚙ Paramétrage reads the provider's list once a key is there** (owner, 16 November): builder and player; once per provider + key, with the user's key, no third-party list; a status line under the key (« ✓ Clé reconnue par … — n modèles », « ✗ Clé refusée par … », or a calm « liste indisponible »); before that the model is one line « Modèle : … (par défaut) — modifier », then the field with « ✓ figure dans la liste » or up to three « Utiliser <id> » (never automatic); a setting under « Avancé », on by default. The « Monde » tile reads « Un univers, ses lieux, son histoire, ses règles ».
 
+- **Lot 11 — Part A, the owner's evening of real calls** (16 November): guided mode — « autre (préciser) » asks the precision; a non-human declares its age (« adulte, ou sans âge » / « jeune ») so an undeclared bird is no longer treated as a minor by accident; « 0 section sur 8 »; section 8 « fait » once built; one plain sentence above the file:// links. ⚙ Paramétrage — a drop-down of recent text models once the provider's list is known (+ « Autre nom… »), « Liste des modèles lue chez OpenRouter » (no key claim), « n modèles trouvés » for a local server, « auprès d'OpenAI », a refused setting said as such, « Garder la clé sur cet appareil ». Player — the bench aligned with the builder's (cross, « essai à blanc » unticked, a report holds only its run), the demonstration block hidden after « Connexion réussie », a proposal that only retells an existing memory unticked (« redit un souvenir existant »), a cut reply said in plain words.
+
 ## 1.2.2 — 2026-11-15 (builder round-trip, tile view, agent hosts)
 
 **Open, edit, build: nothing else moves.** Tooling only, no change to the format: a 1.2.2 tool reads and writes exactly the files a 1.2.0 tool does.
