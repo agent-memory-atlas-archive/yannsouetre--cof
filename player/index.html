@@ -4901,13 +4901,13 @@ function modelProblemText(v, p, live) {
 /* lot 10 (M3/M4, owner 16 Nov.): the provider's own list read automatically once a key is there (COFAI.modelsAuto, once per provider
    + key); the model field shown once the key is recognised, one discreet line before. The model input stays in the page. */
 const MEDIT = {};   /* « modifier » clicked: the field shown for this dialog session, per provider */
-function modelsSync(p) { const st = COFAI.modelsState ? COFAI.modelsState() : null; if (st && st.st === "ok" && st.models.length && p) AI_MODELS[p.id] = st.models; return st; }
+function modelsSync(p) { const st = COFAI.modelsState ? COFAI.modelsState() : null; if (st && p) { if (st.st === "ok" && st.models.length) AI_MODELS[p.id] = st.models; else if (st.st !== "run") delete AI_MODELS[p.id]; } return st; }   // the list of THIS key
 function paintAutoModels(pre, p) {
   p = p || COFAI.provider(COFAI.settings.load().provider) || {};
   const st = modelsSync(p), n = provName(p);
   const ks = $("#" + pre + "KeyState");
   if (ks) { ks.textContent = !st ? "" : st.st === "run" ? t("amRun", { p: n }) : st.st === "ok" ? t("amOk", { p: n, n: st.models.length }) : st.st === "badkey" ? t("amBad", { p: n }) + " — " + t("err_bad-key") + (st.message ? " (" + st.message.slice(0, 240) + ")" : "") : t("amNone"); ks.hidden = !ks.textContent; ks.classList.toggle("bad", !!st && st.st === "badkey"); }
-  const hide = !!(p.needsKey && p.defaultModel && !MEDIT[p.id] && !(AI_MODELS[p.id] || []).length);
+  const hide = !!(p.needsKey && p.defaultModel && !MEDIT[p.id] && !(st && st.st === "ok" && st.models.length));
   const box = $("#" + pre + "ModelBox"), line = $("#" + pre + "ModelLine");
   if (box && line) {
     box.hidden = hide; line.hidden = !hide;

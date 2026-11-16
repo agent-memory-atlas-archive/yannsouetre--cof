@@ -6900,8 +6900,8 @@ if(typeof COFAI==="object"&&COFAI.image&&!COFAI._imgWrapped){const _img0=COFAI.i
    key is recognised (the list arrived). The model input stays in the DOM in every state (the connection test reads it). */
 const AI_EDIT={};   /* « modifier » clicked: the field shown for this dialog session, per provider */
 const aiPName=p=>p?aiProvName(p):"";
-function aiModelsSync(p){const st=COFAI.modelsState?COFAI.modelsState():null;if(st&&st.st==="ok"&&st.models.length&&p&&COFAI.settings.load().provider===p.id)AI_MODELS[p.id]=st.models;return st}
-function aiModelHide(p){aiModelsSync(p);return !!(p&&p.needsKey&&p.defaultModel&&!AI_EDIT[p.id]&&!(AI_MODELS[p.id]||[]).length)}
+function aiModelsSync(p){const st=COFAI.modelsState?COFAI.modelsState():null;if(p&&st&&COFAI.settings.load().provider===p.id){if(st.st==="ok"&&st.models.length)AI_MODELS[p.id]=st.models;else if(st.st!=="run")delete AI_MODELS[p.id]}return st}   /* the list of THIS key: a refused key or no list → none */
+function aiModelHide(p){const st=aiModelsSync(p);return !!(p&&p.needsKey&&p.defaultModel&&!AI_EDIT[p.id]&&!(st&&st.st==="ok"&&st.models.length))}
 function aiKeyStateText(p){const st=COFAI.modelsState?COFAI.modelsState():null;if(!st||!p)return "";const n=aiPName(p);
   if(st.st==="run")return t("Vérification des modèles auprès de {p}…").replace("{p}",n);
   if(st.st==="ok")return tp("✓ Clé reconnue par {p} — {n} modèle(s)",{p:n,n:st.models.length});
