@@ -1524,6 +1524,16 @@ W2 = {
 # lot 9 M1: the image model checked against the provider's list (information only)
 "Ce modèle ne figure pas dans la liste de votre fournisseur ; modèles d'images proposés : {l}": ("This model is not in your provider's list; image models it offers: {l}","Dieses Modell steht nicht in der Liste Ihres Anbieters; angebotene Bildmodelle: {l}","Este modelo no figura en la lista de su proveedor; modelos de imágenes disponibles: {l}","此模型不在您的服务商列表中；其提供的图像模型：{l}","このモデルはプロバイダーの一覧にありません。提供されている画像モデル：{l}"),
 "Ce modèle ne figure pas dans la liste de votre fournisseur.": ("This model is not in your provider's list.","Dieses Modell steht nicht in der Liste Ihres Anbieters.","Este modelo no figura en la lista de su proveedor.","此模型不在您的服务商列表中。","このモデルはプロバイダーの一覧にありません。"),
+# lot 10 M3/M4: the provider's list read once a key is there; the model field once the key is recognised
+"Vérification des modèles auprès de {p}…": ("Checking the models with {p}…","Modelle werden bei {p} geprüft…","Comprobando los modelos con {p}…","正在向 {p} 核对模型…","{p} にモデルを確認しています…"),
+"✓ Clé reconnue par {p} — {n} modèle(s)": ("✓ Key recognised by {p} — {n} model(s)","✓ Schlüssel von {p} erkannt — {n} Modell(e)","✓ Clave reconocida por {p} — {n} modelo(s)","✓ {p} 已识别密钥 — {n} 个模型","✓ {p} がキーを認識しました — モデル {n} 件"),
+"✗ Clé refusée par {p}": ("✗ Key refused by {p}","✗ Schlüssel von {p} abgelehnt","✗ Clave rechazada por {p}","✗ {p} 拒绝了密钥","✗ {p} がキーを拒否しました"),
+"Liste des modèles indisponible : le nom du modèle reste modifiable.": ("Model list unavailable: the model name can still be changed.","Modellliste nicht verfügbar: Der Modellname bleibt änderbar.","Lista de modelos no disponible: el nombre del modelo sigue siendo editable.","无法获取模型列表：模型名称仍可修改。","モデル一覧を取得できません。モデル名は変更できます。"),
+"Modèle :": ("Model:","Modell:","Modelo:","模型：","モデル："),
+"(par défaut)": ("(default)","(Standard)","(por defecto)","（默认）","（既定）"),
+"✓ figure dans la liste de {p}": ("✓ in {p}'s list","✓ steht in der Liste von {p}","✓ figura en la lista de {p}","✓ 在 {p} 的列表中","✓ {p} の一覧にあります"),
+"Utiliser {id}": ("Use {id}","{id} verwenden","Usar {id}","使用 {id}","{id} を使う"),
+"Vérifier les modèles auprès du fournisseur dès que la clé est saisie": ("Check the models with the provider as soon as the key is entered","Modelle beim Anbieter prüfen, sobald der Schlüssel eingegeben ist","Comprobar los modelos con el proveedor en cuanto se introduce la clave","输入密钥后立即向服务商核对模型","キーを入力したらすぐにプロバイダーでモデルを確認する"),
 "Ouverte depuis un dossier, la page ne peut pas transmettre le personnage à une autre page.": ("Opened from a folder, the page cannot pass the character to another page.","Aus einem Ordner geöffnet, kann die Seite die Figur nicht an eine andere Seite übergeben.","Abierta desde una carpeta, la página no puede pasar el personaje a otra página.","从文件夹打开时，此页面无法把角色传给另一个页面。","フォルダーから開いたページは、キャラクターを別のページに渡せません。"),
 }
 

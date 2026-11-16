@@ -43,8 +43,11 @@ const STUB = k => {
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.dismiss().catch(() => {}));
     await p.goto(BASE + "builder/"); await p.waitForTimeout(400);
     await p.evaluate(STUB, KEY);
+    await p.evaluate(() => COFAI.autoModels.set(false));   /* lot 10: this suite drives today's flow (list after a test); the automatic list has its own suite (automodels_test.js) */
     await p.click("#welcome .wtop [data-aiopen]"); await p.waitForSelector("#dlg.on .aipanel");
     await p.selectOption("#dlg [data-ai=provider]", "gemini");
+    check(await p.isVisible("#dlg [data-aimodelline]") && !(await p.isVisible("#dlg [data-ai=model]")) && await p.evaluate(() => !!document.querySelector("#dlg [data-ai=model]")), "lot 10: before the key is recognised, one line « Modèle : … — modifier »; the field stays in the page, hidden");
+    await p.click("#dlg [data-aimodeledit]");   /* lot 10: « modifier » shows the field (this suite then types in it as before) */
     const r0 = await p.evaluate(() => { const r = document.querySelector("#dlg [data-aitestout]"); const t = document.querySelector("#dlg [data-aitest]"); return { ok: r.dataset.ok, txt: r.textContent, full: r.getBoundingClientRect().width >= document.querySelector("#dlg .aiset").getBoundingClientRect().width - 4, below: r.getBoundingClientRect().top >= t.getBoundingClientRect().bottom,
       img: (document.querySelector("#dlg [data-ai=imageModel]")?.closest("label")?.textContent || "").trim(), imgHint: document.querySelector("#dlg [data-aiimghint]")?.textContent || "" }; });
     check(r0.ok === "" && /non testé/.test(r0.txt) && r0.full && r0.below, "builder: never tested → neutral « non testé », on its own full-width line under the button");
@@ -127,8 +130,11 @@ const STUB = k => {
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.dismiss().catch(() => {}));
     await p.goto(BASE + "player/"); await p.waitForSelector("#dlgSetup.on", { timeout: 4000 });
     await p.evaluate(STUB, KEY);
+    await p.evaluate(() => COFAI.autoModels.set(false));   /* lot 10: today's flow (list after a test); the automatic list: automodels_test.js */
     await p.click("#btnSuMore"); await p.waitForSelector("#dlgSettings.on");
     await p.click("#provChips [data-p=gemini]");
+    check(await p.isVisible("#setModelLine [data-medit]") && !(await p.isVisible("#setModel")), "lot 10 (player): before the key is recognised, one line « Modèle : … — modifier »; the field stays in the page, hidden");
+    await p.click("#setModelLine [data-medit]");
     let r = await p.evaluate(() => ({ st: document.querySelector("#setTestState").textContent, ok: document.querySelector("#setTestState").dataset.ok, model: document.querySelector("#setModel").value, chip: document.querySelector("#modelState")?.textContent || "", img: document.querySelector("label[for=setImgModel]").textContent }));
     check(r.ok === "" && /non testé/.test(r.st) && r.model === "gemini-3.8-flash" && /non testé/.test(r.chip) && !/✓|✗/.test(r.chip), "player: never tested → « non testé » in the dialog and in the header chip; the default shown in the field");
     check(r.img === "Modèle pour les images (illustrations, facultatif)", "player: the image model field renamed");
