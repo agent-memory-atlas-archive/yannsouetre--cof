@@ -1503,6 +1503,8 @@ W2 = {
 "Le builder propose chaque partie du personnage : vous l'acceptez, la régénérez, la modifiez ou la passez. Réservé aux personnages fictifs. Le niveau de détail ne s'applique pas ici.": ("The builder proposes each part of the character: you accept it, regenerate it, edit it or skip it. For fictional characters only. The level of detail does not apply here.","Der Builder schlägt jeden Teil der Figur vor: Sie übernehmen ihn, erzeugen ihn neu, bearbeiten oder überspringen ihn. Nur für fiktive Figuren. Die Detailstufe gilt hier nicht.","El builder propone cada parte del personaje: usted la acepta, la regenera, la modifica o la omite. Solo para personajes ficticios. El nivel de detalle no se aplica aquí.","构建器逐一提出角色的各个部分：您可以接受、重新生成、修改或跳过。仅限虚构角色。此处不适用细节级别。","ビルダーがキャラクターの各部分を提案します：採用・再生成・編集・スキップできます。架空のキャラクター専用です。詳細度はここでは適用されません。"),
 "{n} sections sur {m}": ("{n} of {m} sections","{n} von {m} Abschnitten","{n} de {m} secciones","{m} 个部分中已完成 {n} 个","{m} セクション中 {n} 完了"),
 "1 section sur {m}": ("1 of {m} sections","1 von {m} Abschnitten","1 de {m} secciones","{m} 个部分中已完成 1 个","{m} セクション中 1 完了"),
+# lot 9 N2: a refused image stage, in one line
+"images non générées": ("images not generated","Bilder nicht erzeugt","imágenes no generadas","未生成图像","画像は生成されませんでした"),
 }
 
 

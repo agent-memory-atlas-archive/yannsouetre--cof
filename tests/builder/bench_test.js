@@ -93,7 +93,7 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     await p.evaluate(() => { COFAI.image = async () => { throw new COFAI.errors.CofAIError("bad-request", "request refused: models/gemini-old-image is not found"); }; document.querySelectorAll("#bench [data-bsc]").forEach(c => { c.checked = ["portrait-image", "desc-sketch"].includes(c.dataset.bsc); }); });
     await p.click("#bench [data-brun]"); await p.waitForFunction(() => !BENCH.busy && BENCH.runs.length === 2, null, { timeout: 120000, polling: 300 });
     const r2 = await p.evaluate(() => ({ runs: BENCH.runs.map(x => ({ id: x.id, ok: x.ok, built: x.built })), rep: benchReport() }));
-    check(r2.runs.every(x => x.built) && /Images non générées : Le modèle pour les images a été refusé/.test(r2.rep) && /portrait in the \.cof: no/.test(r2.rep), "builder: a refused image is reported with the provider's sentence and never stops the scenarios (both built) " + JSON.stringify(r2.runs));
+    check(r2.runs.every(x => x.built) && /stage media: skip · images non générées \(Le modèle pour les images a été refusé/.test(r2.rep) && !/note: Images non générées/.test(r2.rep) && /portrait in the \.cof: no/.test(r2.rep), "builder: a refused image is reported with the provider's sentence and never stops the scenarios (both built) " + JSON.stringify(r2.runs));
     await ctx.close();
   }
 
