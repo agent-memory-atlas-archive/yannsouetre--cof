@@ -77,6 +77,10 @@ const STUB = k => {
     await p.waitForFunction(() => document.querySelector("#dlg [data-aitestout]")?.dataset.ok === "1" && document.querySelector("#dlg datalist"));
     r = await p.evaluate(() => ({ mark: document.querySelector("#dlg [data-aitestout] .atestmark").textContent, list: [...document.querySelectorAll("#dlg datalist option")].map(o => o.value), attr: document.querySelector("#dlg [data-ai=model]").getAttribute("list"), why: document.querySelector("#dlg [data-aitestout] .atestwhy")?.textContent || "", sent: window.__sent.map(s => s.method + " " + s.url.replace(/^https:\/\/[^/]+/, "")) }));
     check(/✓\s*Connexion réussie/.test(r.mark) && r.list.join() === "gemini-2.5-pro,gemini-3.8-flash" && r.attr && !r.why, "builder: ✓ Connexion réussie, the provider's models as suggestions under the field (" + r.sent.slice(-2).join(" | ") + ")");
+    { const m1 = await p.evaluate(() => { const el = document.querySelector("#dlg [data-aiimgnotlisted]"); const im = document.querySelector("#dlg [data-ai=imageModel]").value; const c = COFAI.imageModelCheck("gemini-old-image", ["gemini-3.8-flash", "gemini-3-pro-image", "imagen-5", "x-image-2", "y-image-3", "z-image-4"]);
+        return { txt: el ? el.textContent : "", im, same: document.querySelector("#dlg [data-ai=imageModel]").value === im, c, listed: COFAI.imageModelCheck("gemini-3.8-flash", ["gemini-3.8-flash"]), none: COFAI.imageModelCheck("x", []) }; });
+      check(m1.txt === "Ce modèle ne figure pas dans la liste de votre fournisseur." && m1.same && m1.c.absent && m1.c.suggest.join() === "gemini-3-pro-image,imagen-5,x-image-2" && !m1.listed.absent && !m1.none.absent,
+        "M1 (lot 9): after the test, the image model absent from the provider's list is said under its field (nothing changed: « " + m1.im + " »); with image ids in the list, up to three are proposed " + JSON.stringify(m1.c)); }
     await p.fill("#dlg [data-ai=key]", KEY + "x"); await p.waitForTimeout(80);
     check(await p.evaluate(() => document.querySelector("#dlg [data-aitestout]").dataset.ok === "" && /non testé/.test(document.querySelector("#dlg [data-aitestout]").textContent)), "lot 5: a changed key puts the result back to « non testé » at once");
     await p.fill("#dlg [data-ai=key]", KEY);
@@ -137,6 +141,8 @@ const STUB = k => {
     await p.click("#btnSetTest"); await p.waitForFunction(() => document.querySelector("#setTestState").dataset.ok === "1" && document.querySelector("#setModel").getAttribute("list"));
     r = await p.evaluate(() => ({ t: document.querySelector("#setTestState").textContent, list: [...document.querySelectorAll("#aiModelList option")].map(o => o.value).join(), chip: document.querySelector("#modelState").textContent }));
     check(/✓\s*Connexion réussie/.test(r.t) && r.list === "gemini-2.5-pro,gemini-3.8-flash" && /^✓ /.test(r.chip), "player: ✓ Connexion réussie, the list as suggestions, ✓ in the header chip (" + r.chip + ")");
+    { const m = await p.evaluate(() => { const el = document.querySelector("#setImgNotListed"); return { vis: !!el && !el.hidden, txt: el ? el.textContent : "", im: document.querySelector("#setImgModel").value }; });
+      check(m.vis && m.txt === "Ce modèle ne figure pas dans la liste de votre fournisseur." && !!m.im, "M1 (lot 9) player: the image model absent from the provider's list is said under its field, nothing changed (« " + m.im + " »)"); }
     await p.fill("#setKey", KEY + "x"); await p.waitForTimeout(80);
     check(await p.evaluate(() => document.querySelector("#setTestState").dataset.ok === "" && /non testé/.test(document.querySelector("#setTestState").textContent)), "lot 5 (player): a changed key puts the result back to « non testé » at once");
     await p.fill("#setKey", KEY); await p.click("#provChips [data-p=gemini]");

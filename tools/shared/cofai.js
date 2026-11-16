@@ -642,6 +642,14 @@
     finally { tm.done(); }
   }
 
+  /* lot 9 (M1): the provider's own list (fetched with the user's key after a test that worked) against the image model in use —
+     information only, nothing is changed: absent → up to three ids of the list that look like image models (id contains « image »). */
+  function imageModelCheck(id, models) {
+    const m = String(id || "").trim(), L = Array.isArray(models) ? models : [];
+    if (!m || !L.length || L.includes(m)) return { absent: false, suggest: [] };
+    return { absent: true, suggest: L.filter(x => /image/i.test(x)).slice(0, 3) };
+  }
+
   /* ---- complete --------------------------------------------------------------------------------------------------- */
   function withTimeout(signal, ms) {                // one signal for the caller's Stop and the timeout
     ms = Math.floor(Number(ms) || 0);
@@ -767,7 +775,7 @@
     throw new CofAIError(CODES.UNSUPPORTED, "no image support for " + s.p.label, { provider: s.provider });
   }
 
-  const COFAI = { version: "1.2.3", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES, listModels, modelProblem, replacementModel, log,
+  const COFAI = { version: "1.2.3", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES, listModels, imageModelCheck, modelProblem, replacementModel, log,
     parseJsonLoose, customUrlProblem, isLoopback, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise, _scrub: scrub };
   return COFAI;
 });

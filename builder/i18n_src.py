@@ -1521,6 +1521,9 @@ W2 = {
 "pourquoi ?": ("why?","warum?","¿por qué?","为什么？","なぜ？"),
 # lot 9 N8: a grouped line's fold says it opens
 "voir le détail ({n})": ("see the details ({n})","Details ansehen ({n})","ver el detalle ({n})","查看详情（{n}）","詳細を見る（{n}）"),
+# lot 9 M1: the image model checked against the provider's list (information only)
+"Ce modèle ne figure pas dans la liste de votre fournisseur ; modèles d'images proposés : {l}": ("This model is not in your provider's list; image models it offers: {l}","Dieses Modell steht nicht in der Liste Ihres Anbieters; angebotene Bildmodelle: {l}","Este modelo no figura en la lista de su proveedor; modelos de imágenes disponibles: {l}","此模型不在您的服务商列表中；其提供的图像模型：{l}","このモデルはプロバイダーの一覧にありません。提供されている画像モデル：{l}"),
+"Ce modèle ne figure pas dans la liste de votre fournisseur.": ("This model is not in your provider's list.","Dieses Modell steht nicht in der Liste Ihres Anbieters.","Este modelo no figura en la lista de su proveedor.","此模型不在您的服务商列表中。","このモデルはプロバイダーの一覧にありません。"),
 "Ouverte depuis un dossier, la page ne peut pas transmettre le personnage à une autre page.": ("Opened from a folder, the page cannot pass the character to another page.","Aus einem Ordner geöffnet, kann die Seite die Figur nicht an eine andere Seite übergeben.","Abierta desde una carpeta, la página no puede pasar el personaje a otra página.","从文件夹打开时，此页面无法把角色传给另一个页面。","フォルダーから開いたページは、キャラクターを別のページに渡せません。"),
 }
 
