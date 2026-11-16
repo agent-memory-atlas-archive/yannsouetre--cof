@@ -173,6 +173,24 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   { const e = await p.evaluate(() => ({ h: (document.querySelector("#welcome [data-gend] h3") || {}).textContent || "", acts: [...document.querySelectorAll("#welcome [data-gend] .gnext .btn")].map(b => b.textContent.trim()), focus: !!document.activeElement?.closest("[data-gend]") }));
     check(/^✓ Votre personnage est construit : clara-mercier\.cof \(\d+([,.]\d)? (Ko|Mo)\)\.$/.test(e.h) && e.acts.join("|") === "▶ L'ouvrir dans le player|L'ouvrir dans l'explorateur|Le modifier dans le mode avancé|Créer un autre personnage" && e.focus, "W4: after the build, the end screen — « " + e.h + " » and what to do next (" + e.acts.join(" · ") + ")"); }
   await p.waitForFunction(() => !document.querySelector("#busy.on"), null, { timeout: 15000 }).catch(() => { }); await p.waitForTimeout(400); await shot(p, "g9-end-after-build-fr-1440-dark.png");
+  check(!(await p.$("#welcome [data-gend] [data-fnplayer]")) && (await p.getAttribute("#welcome [data-gend] [data-gendviewer]", "href")) === "../viewer/index.html", "N6 (http): the end screen unchanged — the player button passes the character, the explorer link opens the explorer (empty, « puis déposez-y le fichier »)");
+  /* N6 (lot 9): the page opened by double-click (file://) — plain words, two plain links, nothing technical, six languages */
+  { const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+    await ctx.addInitScript(() => { window.__dl = []; HTMLAnchorElement.prototype.click = function () { }; });
+    const q = await ctx.newPage(); q.on("pageerror", e => errors.push(e.message));
+    await q.goto("file://" + path.join(ROOT, "builder", "index.html") + "?guide"); await q.waitForTimeout(400);
+    const TECH = /file:|GitHub|serveur|server|http|python|localhost|Servidor|服务器|サーバー/i;
+    for (const l of ["fr", "en", "de", "es", "zh", "ja"]) {
+      const r = await q.evaluate(l => { setLang(l); welcomeOpen(0); G.built = { name: "clara-mercier.cof", size: 42000 }; S._editedAfterBuild = false; G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); const g = document.querySelector("#welcome [data-gend]"); const A = [...g.querySelectorAll("[data-fnext] a")]; return { file: PAGE_FILE, txt: g.innerText, why: (g.querySelector("details") || {}).innerText || "", links: A.map(a => [a.textContent.trim(), a.getAttribute("href"), a.target, a.parentElement.innerText]), oldBtn: !!g.querySelector("[data-gendplayer]") }; }, l);
+      const plain = r.txt.replace(r.why, "");
+      check(r.file && !r.oldBtn && r.links.length === 2 && r.links[0][1] === "../player/index.html" && r.links[1][1] === "../viewer/index.html" && r.links.every(x => x[2] === "_blank" && /clara-mercier\.cof/.test(x[3])) && /clara-mercier\.cof/.test(plain) && !TECH.test(plain),
+        `N6 file:// ${l}: « ${plain.split("\n").filter(Boolean).slice(1, 4).join(" / ")} » — two links (target _blank, ../player/, ../viewer/), each « … clara-mercier.cof », no technical word`);
+      if (l === "fr") check(/^Le fichier clara-mercier\.cof est dans vos téléchargements\.$/m.test(r.txt) && r.links[0][0] === "▶ Ouvrir le player" && r.links[1][0] === "Ouvrir l'explorateur" && /puis déposez-y clara-mercier\.cof/.test(r.links[0][3]), "N6 file:// fr: the exact words");
+    }
+    await q.evaluate(() => { setLang("fr"); welcomeClose && welcomeClose(); });
+    const d = await q.evaluate(async () => { $("#btnBuild").onclick = async () => { S._builtAt = Date.now(); S._lastBuilt = { name: "clara-mercier.cof", size: 1 }; }; $("#btnToPlayer").click(); await new Promise(r => setTimeout(r, 300)); const b = document.querySelector("#dlg.on"); const o = b ? { txt: b.innerText, links: [...b.querySelectorAll("[data-fnext] a")].map(a => a.getAttribute("href") + "|" + a.target) } : null; if (b) b.querySelector(".dbtns button")?.click(); return o; });
+    check(d && d.links.join() === "../player/index.html|_blank,../viewer/index.html|_blank" && /Le fichier clara-mercier\.cof est dans vos téléchargements/.test(d.txt) && !/file:|GitHub|python|serveur/i.test(d.txt), "N6 file://: the advanced « Ouvrir dans le player » builds, then the same plain words and links (no file://, server or GitHub) " + JSON.stringify(d && d.links));
+    await q.close(); await ctx.close(); }
   let v = py(["-m", "cof_cli.cli", "validate", out]);
   check(v.status === 0, "the built file validates with this CLI " + (v.status ? (v.stdout + v.stderr).slice(-300) : ""));
   if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { v = py(["-m", "cof_cli.cli", "validate", out], REL_CLI); check(v.status === 0, "the built file validates with the released 1.2.2 CLI " + (v.status ? (v.stdout + v.stderr).slice(-300) : "")); }

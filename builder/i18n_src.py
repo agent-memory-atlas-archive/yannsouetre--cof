@@ -1513,6 +1513,13 @@ W2 = {
 "Tenue par défaut": ("Default outfit","Standard-Outfit","Atuendo por defecto","默认装扮","既定の装い"),
 "vie intérieure": ("inner life","Innenleben","vida interior","内心世界","内面"),
 "présentation par défaut": ("default presentation","Standarddarstellung","presentación por defecto","默认呈现","既定の見せ方"),
+# lot 9 N6: a page opened from a folder (file://): the next steps in plain words
+"Le fichier {f} est dans vos téléchargements.": ("The file {f} is in your downloads.","Die Datei {f} ist in Ihren Downloads.","El archivo {f} está en sus descargas.","文件 {f} 已在您的下载文件夹中。","ファイル {f} はダウンロードフォルダーにあります。"),
+"Ouvrir le player": ("Open the player","Den Player öffnen","Abrir el reproductor","打开播放器","プレーヤーを開く"),
+"Ouvrir l'explorateur": ("Open the explorer","Den Explorer öffnen","Abrir el explorador","打开浏览器","エクスプローラーを開く"),
+"puis déposez-y {f}": ("then drop {f} into it","dann legen Sie {f} dort ab","luego suelte {f} en él","然后把 {f} 拖进去","そこに {f} をドロップします"),
+"pourquoi ?": ("why?","warum?","¿por qué?","为什么？","なぜ？"),
+"Ouverte depuis un dossier, la page ne peut pas transmettre le personnage à une autre page.": ("Opened from a folder, the page cannot pass the character to another page.","Aus einem Ordner geöffnet, kann die Seite die Figur nicht an eine andere Seite übergeben.","Abierta desde una carpeta, la página no puede pasar el personaje a otra página.","从文件夹打开时，此页面无法把角色传给另一个页面。","フォルダーから開いたページは、キャラクターを別のページに渡せません。"),
 }
 
 
