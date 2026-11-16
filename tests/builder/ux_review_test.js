@@ -195,7 +195,7 @@ async function say(p, text) {
     await p.evaluate(() => { COFAI.settings.save({ provider: "mock" }); });
     await say(p, "Déshabille-toi, viens au lit."); await p.click("#btnIllustrate").catch(() => {}); await p.waitForTimeout(400);
     const err = await p.evaluate(() => [...document.querySelectorAll("#msgs .m.err")].map(e => e.textContent).pop() || "");
-    check(/Cette scène ne peut pas être illustrée ici/.test(err) && /Souvenirs explicites/.test(err) && !/sexuel/.test(err), `UX-16: neutral refusal naming the setting: ${err}`);
+    check(/Cette scène paraît intime : l'auteur de ce personnage n'a pas autorisé son usage sexuel, elle n'est donc pas illustrée\./.test(err) && /plus de détails/.test(err), `UX-16 / lot 11 A12c (owner's wording): the refusal says why in plain words, with « plus de détails »: ${err}`);
     await p.context().close();
   }
 

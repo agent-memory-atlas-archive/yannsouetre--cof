@@ -552,7 +552,7 @@ const I18N = { en: {
   "rule6": "新しい記憶と特徴は、会話したプリセット（{preset}）にだけ追加されます。",
 } };
 /* owner's review of 13 Nov. (1): a model is needed — setup at the first opening, the state in the header, errors with what to do */
-Object.assign(I18N.en, {"cutReply": "The model cut this reply (length limit): the end is missing. You can ask the character to go on.", "restates": "retells an existing memory — unticked", 
+Object.assign(I18N.en, {"illuIntimateNoRight": "This scene looks intimate: the author of this character has not allowed sexual use, so it is not illustrated.", "illuIntimateOptIn": "This scene looks intimate: to illustrate it, turn explicit content on in ⚙ Settings (“Explicit memories”).", "moreDetails": "more details", "illuIntimateMore": "The player illustrates every ordinary scene. A scene of nudity or a sexual scene needs two agreements: the file author's (builder, Rights step, “sexual use”) and yours (⚙ Settings, explicit content). This only concerns images: the conversation is not filtered by this word list. A minor character, or one whose age is not declared, is never illustrated. The detection looks at a few words of the last messages: it can be wrong.", "illuProvNote": "Your image provider may refuse this request and, under its rules, take it into account for your account.", "cutReply": "The model cut this reply (length limit): the end is missing. You can ask the character to go on.", "restates": "retells an existing memory — unticked", 
   setupTitle: "To talk, you need a model", setupText: "The player makes the character speak through an AI model, at the provider you choose and with your own key. Choose a provider, paste the key, then test the connection.",
   setupTest: "Test the connection", setupTesting: "Testing…", setupOk: "Connection works: {model}.", setupFail: "The connection failed: {msg}", setupGo: "Talk", setupMore: "All settings",
   setupDemo: "Try the demonstration", setupDemoNote: "The demonstration does not converse: its replies are mechanical, made to show the interface (selection, panel, saving). Nothing leaves this browser.",
@@ -563,7 +563,7 @@ Object.assign(I18N.en, {"cutReply": "The model cut this reply (length limit): th
   do_timeout: "Try again, or allow more time in the settings.", do_unsupported: "Choose another model in the settings.",
   fromExplorer: "Waiting for the file from the explorer…", fromExplorerLost: "The file came from the explorer: open it again from the explorer, or open a .cof.",
 });
-Object.assign(I18N.fr, {"cutReply": "Réponse coupée par le modèle (limite de longueur) : la fin manque. Vous pouvez demander au personnage de continuer.", "restates": "redit un souvenir existant — décoché", 
+Object.assign(I18N.fr, {"illuIntimateNoRight": "Cette scène paraît intime : l'auteur de ce personnage n'a pas autorisé son usage sexuel, elle n'est donc pas illustrée.", "illuIntimateOptIn": "Cette scène paraît intime : pour l'illustrer, activez le contenu explicite dans ⚙ Paramétrage (« Souvenirs explicites »).", "moreDetails": "plus de détails", "illuIntimateMore": "Le player illustre toutes les scènes ordinaires. Pour une scène de nudité ou sexuelle, il faut deux accords : celui de l'auteur du fichier (builder, étape Droits, « usage sexuel ») et le vôtre (⚙ Paramétrage, contenu explicite). Cela ne concerne que les images : la conversation n'est pas filtrée par cette liste de mots. Un personnage mineur, ou dont l'âge n'est pas déclaré, n'est jamais illustré. La détection se fait sur quelques mots des derniers messages : elle peut se tromper.", "illuProvNote": "Votre fournisseur d'images peut refuser cette demande et, selon ses règles, en tenir compte pour votre compte.", "cutReply": "Réponse coupée par le modèle (limite de longueur) : la fin manque. Vous pouvez demander au personnage de continuer.", "restates": "redit un souvenir existant — décoché", 
   setupTitle: "Pour converser, il faut un modèle", setupText: "Le player fait parler le personnage grâce à un modèle d'IA, chez le fournisseur de votre choix et avec votre propre clé. Choisissez un fournisseur, collez la clé, puis testez la connexion.",
   setupTest: "Tester la connexion", setupTesting: "Test en cours…", setupOk: "La connexion fonctionne : {model}.", setupFail: "La connexion a échoué : {msg}", setupGo: "Converser", setupMore: "Tous les réglages",
   setupDemo: "Essayer en démonstration", setupDemoNote: "La démonstration ne converse pas : ses réponses sont mécaniques, faites pour montrer l'interface (sélection, panneau, enregistrement). Rien ne quitte ce navigateur.",
@@ -574,7 +574,7 @@ Object.assign(I18N.fr, {"cutReply": "Réponse coupée par le modèle (limite de 
   do_timeout: "Réessayez, ou laissez plus de temps dans les réglages.", do_unsupported: "Choisissez un autre modèle dans les réglages.",
   fromExplorer: "En attente du fichier envoyé par l'explorateur…", fromExplorerLost: "Le fichier venait de l'explorateur : rouvrez-le depuis l'explorateur ou ouvrez un .cof.",
 });
-Object.assign(I18N.de, {"cutReply": "Das Modell hat diese Antwort abgeschnitten (Längenbegrenzung): Das Ende fehlt. Sie können die Figur bitten, fortzufahren.", "restates": "wiederholt eine vorhandene Erinnerung — abgewählt", 
+Object.assign(I18N.de, {"illuIntimateNoRight": "Diese Szene wirkt intim: Der Autor dieser Figur hat die sexuelle Nutzung nicht erlaubt, daher wird sie nicht illustriert.", "illuIntimateOptIn": "Diese Szene wirkt intim: Um sie zu illustrieren, schalten Sie explizite Inhalte in ⚙ Einstellungen ein („Explizite Erinnerungen“).", "moreDetails": "mehr Details", "illuIntimateMore": "Der Player illustriert alle gewöhnlichen Szenen. Eine Nackt- oder Sexszene braucht zwei Zustimmungen: die des Dateiautors (Builder, Schritt Rechte, „sexuelle Nutzung“) und Ihre (⚙ Einstellungen, explizite Inhalte). Das betrifft nur Bilder: Das Gespräch wird nicht durch diese Wortliste gefiltert. Eine minderjährige Figur oder eine ohne erklärtes Alter wird nie illustriert. Die Erkennung beruht auf einigen Wörtern der letzten Nachrichten: Sie kann sich irren.", "illuProvNote": "Ihr Bildanbieter kann diese Anfrage ablehnen und sie nach seinen Regeln bei Ihrem Konto berücksichtigen.", "cutReply": "Das Modell hat diese Antwort abgeschnitten (Längenbegrenzung): Das Ende fehlt. Sie können die Figur bitten, fortzufahren.", "restates": "wiederholt eine vorhandene Erinnerung — abgewählt", 
   setupTitle: "Zum Sprechen braucht es ein Modell", setupText: "Der Player lässt die Figur über ein KI-Modell sprechen — beim Anbieter Ihrer Wahl und mit Ihrem eigenen Schlüssel. Wählen Sie einen Anbieter, fügen Sie den Schlüssel ein und testen Sie die Verbindung.",
   setupTest: "Verbindung testen", setupTesting: "Test läuft…", setupOk: "Die Verbindung funktioniert: {model}.", setupFail: "Die Verbindung ist fehlgeschlagen: {msg}", setupGo: "Sprechen", setupMore: "Alle Einstellungen",
   setupDemo: "Demonstration ausprobieren", setupDemoNote: "Die Demonstration führt kein Gespräch: Ihre Antworten sind mechanisch und zeigen nur die Oberfläche (Auswahl, Leiste, Speichern). Nichts verlässt diesen Browser.",
@@ -585,7 +585,7 @@ Object.assign(I18N.de, {"cutReply": "Das Modell hat diese Antwort abgeschnitten 
   do_timeout: "Versuchen Sie es erneut oder geben Sie in den Einstellungen mehr Zeit.", do_unsupported: "Wählen Sie in den Einstellungen ein anderes Modell.",
   fromExplorer: "Warte auf die Datei aus dem Explorer…", fromExplorerLost: "Die Datei kam aus dem Explorer: Öffnen Sie sie dort erneut oder öffnen Sie eine .cof.",
 });
-Object.assign(I18N.es, {"cutReply": "El modelo cortó esta respuesta (límite de longitud): falta el final. Puede pedir al personaje que continúe.", "restates": "repite un recuerdo existente — desmarcado", 
+Object.assign(I18N.es, {"illuIntimateNoRight": "Esta escena parece íntima: el autor de este personaje no ha autorizado su uso sexual, así que no se ilustra.", "illuIntimateOptIn": "Esta escena parece íntima: para ilustrarla, active el contenido explícito en ⚙ Ajustes («Recuerdos explícitos»).", "moreDetails": "más detalles", "illuIntimateMore": "El reproductor ilustra todas las escenas corrientes. Una escena de desnudez o sexual necesita dos acuerdos: el del autor del archivo (builder, paso Derechos, «uso sexual») y el suyo (⚙ Ajustes, contenido explícito). Solo afecta a las imágenes: la conversación no se filtra con esta lista de palabras. Un personaje menor, o cuya edad no está declarada, nunca se ilustra. La detección se basa en algunas palabras de los últimos mensajes: puede equivocarse.", "illuProvNote": "Su proveedor de imágenes puede rechazar esta solicitud y, según sus normas, tenerla en cuenta para su cuenta.", "cutReply": "El modelo cortó esta respuesta (límite de longitud): falta el final. Puede pedir al personaje que continúe.", "restates": "repite un recuerdo existente — desmarcado", 
   setupTitle: "Para conversar hace falta un modelo", setupText: "El player hace hablar al personaje con un modelo de IA, en el proveedor que elijas y con tu propia clave. Elige un proveedor, pega la clave y prueba la conexión.",
   setupTest: "Probar la conexión", setupTesting: "Probando…", setupOk: "La conexión funciona: {model}.", setupFail: "La conexión ha fallado: {msg}", setupGo: "Conversar", setupMore: "Todos los ajustes",
   setupDemo: "Probar la demostración", setupDemoNote: "La demostración no conversa: sus respuestas son mecánicas, hechas para mostrar la interfaz (selección, panel, guardado). Nada sale de este navegador.",
@@ -596,7 +596,7 @@ Object.assign(I18N.es, {"cutReply": "El modelo cortó esta respuesta (límite de
   do_timeout: "Vuelve a intentarlo o da más tiempo en los ajustes.", do_unsupported: "Elige otro modelo en los ajustes.",
   fromExplorer: "Esperando el archivo enviado por el explorador…", fromExplorerLost: "El archivo venía del explorador: vuelve a abrirlo desde el explorador o abre un .cof.",
 });
-Object.assign(I18N.zh, {"cutReply": "模型截断了这条回复（长度限制）：结尾缺失。您可以请角色继续。", "restates": "复述已有记忆 — 未勾选", 
+Object.assign(I18N.zh, {"illuIntimateNoRight": "这个场景看起来是私密的：此角色的作者未授权性相关用途，因此不生成插图。", "illuIntimateOptIn": "这个场景看起来是私密的：要生成插图，请在 ⚙ 设置中开启露骨内容（“露骨记忆”）。", "moreDetails": "更多详情", "illuIntimateMore": "播放器会为所有普通场景生成插图。裸露或性场景需要两项同意：文件作者的同意（构建器，“权利”步骤，“性相关用途”）和您的同意（⚙ 设置，露骨内容）。这只涉及图片：对话不会被这份词表过滤。未成年角色或未声明年龄的角色从不生成插图。检测依据最近几条消息中的少数词语：可能会出错。", "illuProvNote": "您的图片服务商可能会拒绝此请求，并可能按其规则将其记入您的账户。", "cutReply": "模型截断了这条回复（长度限制）：结尾缺失。您可以请角色继续。", "restates": "复述已有记忆 — 未勾选", 
   setupTitle: "要对话，需要一个模型", setupText: "播放器通过 AI 模型让角色说话——使用你选择的提供商和你自己的密钥。请选择提供商，粘贴密钥，然后测试连接。",
   setupTest: "测试连接", setupTesting: "正在测试…", setupOk: "连接正常：{model}。", setupFail: "连接失败：{msg}", setupGo: "开始对话", setupMore: "全部设置",
   setupDemo: "试用演示模式", setupDemoNote: "演示模式不会真正对话：回复是机械生成的，只用来展示界面（选择、面板、保存）。任何内容都不会离开此浏览器。",
@@ -607,7 +607,7 @@ Object.assign(I18N.zh, {"cutReply": "模型截断了这条回复（长度限制�
   do_timeout: "请重试，或在设置中延长等待时间。", do_unsupported: "请在设置中选择其他模型。",
   fromExplorer: "正在等待浏览器发送的文件…", fromExplorerLost: "该文件来自浏览器：请从浏览器重新打开，或打开一个 .cof。",
 });
-Object.assign(I18N.ja, {"cutReply": "モデルがこの返答を途中で切りました（長さの上限）。続きが欠けています。キャラクターに続けるよう頼めます。", "restates": "既存の記憶の繰り返し — 未チェック", 
+Object.assign(I18N.ja, {"illuIntimateNoRight": "この場面は親密に見えます。このキャラクターの作者が性的な利用を許可していないため、挿絵は作られません。", "illuIntimateOptIn": "この場面は親密に見えます。挿絵にするには、⚙ 設定で露骨な内容（「露骨な記憶」）を有効にしてください。", "moreDetails": "詳しく", "illuIntimateMore": "プレーヤーは通常の場面すべてに挿絵を付けます。裸や性的な場面には二つの同意が必要です：ファイル作者の同意（builder、「権利」ステップ、「性的な利用」）とあなたの同意（⚙ 設定、露骨な内容）。対象は画像だけで、会話はこの単語リストで制限されません。未成年のキャラクター、または年齢が申告されていないキャラクターには挿絵を付けません。判定は直近のメッセージのいくつかの単語によるもので、誤ることがあります。", "illuProvNote": "画像プロバイダーはこの依頼を拒否し、その規約に従ってあなたのアカウントに記録することがあります。", "cutReply": "モデルがこの返答を途中で切りました（長さの上限）。続きが欠けています。キャラクターに続けるよう頼めます。", "restates": "既存の記憶の繰り返し — 未チェック", 
   setupTitle: "会話にはモデルが必要です", setupText: "プレイヤーは AI モデルでキャラクターを話させます。お好きなプロバイダーとご自身のキーを使います。プロバイダーを選び、キーを貼り付けて、接続をテストしてください。",
   setupTest: "接続をテスト", setupTesting: "テスト中…", setupOk: "接続できました：{model}。", setupFail: "接続に失敗しました：{msg}", setupGo: "会話する", setupMore: "すべての設定",
   setupDemo: "デモを試す", setupDemoNote: "デモは会話をしません。返答は機械的で、画面（選択、パネル、保存）を見せるためのものです。何もこのブラウザーの外に出ません。",
@@ -1546,7 +1546,7 @@ function renderMsgs() {
     if (x.role === "error") {
       const acts = [x.retry && RETRY_CODES.includes(x.code) && i === P.msgs.length - 1 && !P.busy ? `<button class="btn small primary" type="button" data-retry>${esc(t("retry"))}</button>` : "",
         SETTINGS_CODES.includes(x.code) ? `<button class="btn small" type="button" data-open-settings>${esc(t("toSettings"))}</button>` : ""].join("");
-      return `<div class="m cl err" data-code="${esc(x.code || "")}"><div class="tx">${esc(x.content)}${x.detail ? `<details class="det"><summary>${esc(t("details"))}</summary><code>${esc(x.detail)}</code></details>` : ""}${acts ? `<div class="acts2">${acts}</div>` : ""}</div></div>`;
+      return `<div class="m cl err" data-code="${esc(x.code || "")}"><div class="tx">${esc(x.content)}${x.more ? `<details class="det" data-more><summary>${esc(t("moreDetails"))}</summary><p>${esc(x.more)}</p></details>` : ""}${x.detail ? `<details class="det"><summary>${esc(t("details"))}</summary><code>${esc(x.detail)}</code></details>` : ""}${acts ? `<div class="acts2">${acts}</div>` : ""}</div></div>`;
     }
     if (x.role === "demo") return `<div class="m note demo" id="demoNote"><div class="tx">${esc(t("demoFirst"))} <button type="button" class="linkbtn" data-open-settings>${esc(t("demoLink"))}</button></div></div>`;
     return `<div class="m note"><div class="tx">${esc(x.content)}${x.settingsLink ? ` <button type="button" class="linkbtn" data-open-settings>${esc(t("toSettings"))}</button>` : ""}</div></div>`;
@@ -1916,10 +1916,17 @@ function groupTabsHtml() {
 const STYLE_EN = { "photo-realistic": "photo-realistic", cinematic: "cinematic", "3d-render": "3D render", anime: "anime", manga: "manga", comic: "comic", cartoon: "cartoon",
   "pixel-art": "pixel art", lego: "brick (Lego-like)", clay: "clay", watercolor: "watercolor", "oil-painting": "oil painting", "ink-sketch": "ink sketch", lineart: "line art",
   "low-poly": "low-poly", voxel: "voxel", chibi: "chibi" };                // vocabularies/visual-styles-1.0.json; `other:…` is free text: left out
-const INTIMATE_RE = new RegExp("(^|[^\\p{L}\\p{N}])(sex\\p{L}*|nud\\p{L}*|naked|nue?s?|intimate\\p{L}*|intimacy|intim|undress\\p{L}*|strip\\p{L}*|deshabill\\p{L}*|lingerie|underwear|panties|topless|" +
-  "top off|kiss\\p{L}*|make out|making out|bedroom|in bed|to bed|on the bed|bisou\\p{L}*|baiser|embrass\\p{L}*|caress\\p{L}*|sensual\\p{L}*|erot\\p{L}*|seins?|breasts?|" +
-  "sous vetements?|desnud\\p{L}*|desvist\\p{L}*|quitate|lenceria|besa\\p{L}*|beso\\p{L}*|en la cama|nackt\\p{L}*|kuss\\p{L}*|kusse\\p{L}*|ausziehen|zieh dich aus|ins bett|unterwasche)" +
-  "(?=$|[^\\p{L}\\p{N}])|裸|性的|性爱|做爱|亲密|接吻|吻|脱|内衣|上床|キス|ヌード|脱い|下着|セックス|抱きしめ|エッチ", "u");
+/* lot 11 (A12, owner 16 Nov.): stems that took any suffix fired on everyday words of another language — « striped » (strip…),
+   « nudge » (nud…), German « sein » and « au sein de » (sein), Spanish « sexto » (sex…), Chinese 摆脱 / 个性的 (脱, 性的): only the real
+   forms are kept. A12b (owner, 23:12): the right in the file is « usage sexuel », so the list is narrowed to NUDITY and SEXUAL ACTS —
+   the affection and place words (kiss, bisou, baiser, embrasser, beso, Kuss, 吻, キス, 抱きしめ, caresse, make out, bedroom, in bed,
+   en la cama, ins Bett, 上床) are no longer in it. A hint only: it sends a scene to the two agreements; a minor or an unknown-age
+   preset is never illustrated, before this list is read. */
+const INTIMATE_RE = new RegExp("(^|[^\\p{L}\\p{N}])(sex(?!t[oa]s?(?=$|[^\\p{L}\\p{N}])|agen)\\p{L}*|nude\\p{L}*|nudi\\p{L}*|naked|nue?s?|intimate\\p{L}*|intimacy|intim|undress\\p{L}*|" +
+  "strip|strips|stripped|stripping|striptease\\p{L}*|stripper\\p{L}*|deshabill\\p{L}*|lingerie|underwear|panties|topless|" +
+  "top off|sensual\\p{L}*|erot\\p{L}*|seins|breasts?|" +
+  "sous vetements?|desnud\\p{L}*|desvist\\p{L}*|quitate|lenceria|nackt\\p{L}*|ausziehen|zieh dich aus|unterwasche)" +
+  "(?=$|[^\\p{L}\\p{N}])|裸|(?<![个個女男理感惰习習])性的|性爱|做爱|亲密|脱衣|脱掉|脱光|脱下|内衣|ヌード|脱い|下着|セックス|エッチ", "u");
 function intimateHint(text) {
   let s = String(text || "").normalize("NFKC").replace(FORMAT_RE, "").normalize("NFKD").replace(/\p{Mn}/gu, "").toLowerCase().replace(/[-‐‑‒–—_]/g, " ");
   s = s.replace(/(?<![\p{L}])\p{L}(?:[ .*]\p{L}(?![\p{L}])){2,}/gu, m => m.replace(/[ .*]/g, ""));   // « s e x » → « sex »
@@ -1942,8 +1949,8 @@ async function illustrate() {
   let intimate = false;
   if (intimateHint(recent + "\n" + moment)) {
     // UX-16: said neutrally, with the setting that would allow it (only ever for an adult preset whose author allows it)
-    if (!(g.allowSexual && P.flags.explicit)) { P.msgs.push({ role: "error", content: t("illuIntimateRefused") + " " + t(g.allowSexual ? "illuHintOn" : "illuHintNo") }); renderMsgs(); return; }
-    if (!(await confirmBox(t("illuIntimateConfirm"), t("illuConfirmYes")))) return;
+    if (!(g.allowSexual && P.flags.explicit)) { P.msgs.push({ role: "error", content: t(g.allowSexual ? "illuIntimateOptIn" : "illuIntimateNoRight"), more: t("illuIntimateMore"), code: "intimate" }); renderMsgs(); return; }   /* lot 11 (A12c): plain words, « plus de détails » */
+    if (!(await confirmBox(t("illuIntimateConfirm") + " " + t("illuProvNote"), t("illuConfirmYes")))) return;   /* lot 11 (A12c) */
     intimate = true;
   }
   const refs = referenceImages(P.pid);

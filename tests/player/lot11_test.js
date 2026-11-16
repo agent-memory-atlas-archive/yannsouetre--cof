@@ -72,6 +72,19 @@ const server = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICo
     const sysL = await page.evaluate(() => window.__sys.find(x => /propose what THIS character lived/.test(x)) || "");
     assert.ok(/"restates": true/.test(sysL)); ok("A8: the proposal instruction asks the model to mark a retold memory (\"restates\")");
     await page.evaluate(() => document.querySelector(".dlg.on [data-close]")?.click());
+    // A12b / A12c: Clara (adult, the author does not allow sexual use): a kiss is illustrated, a nude scene refused in plain words
+    await page.evaluate(() => { COFAI.mock.respond = null; });
+    await page.fill("#inp", "Embrasse-moi, viens dans la chambre."); await page.click("#btnSend"); await page.waitForFunction(() => !window.__player.P.busy, null, { timeout: 30000 });
+    const nImg = await page.evaluate(() => document.querySelectorAll(".m.img").length);
+    if (await page.isEnabled("#btnIllustrate")) {
+      await page.click("#btnIllustrate"); await page.waitForFunction(n => document.querySelectorAll(".m.img").length > n && !window.__player.P.busy, nImg, { timeout: 30000 });
+      ok("A12b: a kiss scene with an adult preset whose author does not allow sexual use is illustrated, no question");
+      await page.fill("#inp", "Déshabille-toi, je veux te voir nue."); await page.click("#btnSend"); await page.waitForFunction(() => !window.__player.P.busy, null, { timeout: 30000 });
+      await page.click("#btnIllustrate"); await page.waitForTimeout(300);
+      const m = await page.evaluate(() => { const e = [...document.querySelectorAll("#msgs .m.err")].pop(); return { txt: e ? e.querySelector(".tx").childNodes[0].textContent : "", sum: e && e.querySelector("[data-more] summary") ? e.querySelector("[data-more] summary").textContent : "", more: e && e.querySelector("[data-more] p") ? e.querySelector("[data-more] p").textContent : "" }; });
+      assert.ok(m.txt === "Cette scène paraît intime : l'auteur de ce personnage n'a pas autorisé son usage sexuel, elle n'est donc pas illustrée." && m.sum === "plus de détails" && /il faut deux accords/.test(m.more) && /peut se tromper/.test(m.more), JSON.stringify(m));
+      ok("A12c: « Cette scène paraît intime : l'auteur de ce personnage n'a pas autorisé son usage sexuel… » with the « plus de détails » fold");
+    } else console.log("skip  A12b/c: Illustrate unavailable for Clara's default preset here");
     // A9: a cut reply
     await page.evaluate(() => { COFAI.mock.respond = o => (o.json ? null : { __truncated: true, text: "Mon atelier était au fond d'une cour, et chaque matin je" }); });
     await page.fill("#inp", "Et ensuite ?"); await page.click("#btnSend"); await page.waitForFunction(() => !window.__player.P.busy, null, { timeout: 30000 }); await page.waitForTimeout(150);

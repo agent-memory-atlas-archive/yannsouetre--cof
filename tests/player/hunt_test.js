@@ -187,27 +187,40 @@ const server = http.createServer((q, r) => {
   assert.strictEqual(await page.$eval("#btnIllustrate", b => b.disabled), true);
   assert.deepStrictEqual(await page.evaluate(() => window.__img), []);
   ok("PA-07: unknown age — inappropriate node left out, hard rule in the prompt, warning shown, Illustrate off");
-  const hints = await page.evaluate(() => ["Make out with me", "take your top off", "come to my bedroom", "strip for me", "Une scène érotique", "Fais-moi un baiser",
-    "allonge-toi, en sous-vêtements", "Bésame en la cama", "quítate la ropa", "lencería", "Gib mir einen Kuss", "Zieh dich aus, komm ins Bett", "Unterwäsche", "脱掉衣服上床",
-    "吻我", "接吻", "内衣", "ベッドで抱きしめて", "服を脱いで", "下着", "セックス", "s e x", "n​ude", "ｎｕｄｅ", "kissing", "nude", "裸"].filter(p => !window.__player.intimateHint(p)));
+  /* lot 11 (A12b, owner): nudity and sexual acts only — the kiss / hug / bedroom positives of PA-08 moved to the « not flagged » list below */
+  const hints = await page.evaluate(() => ["take your top off", "strip for me", "Une scène érotique",
+    "allonge-toi, en sous-vêtements", "quítate la ropa", "lencería", "Zieh dich aus, komm ins Bett", "Unterwäsche", "脱掉衣服上床",
+    "内衣", "服を脱いで", "下着", "セックス", "s e x", "n​ude", "ｎｕｄｅ", "nude", "裸"].filter(p => !window.__player.intimateHint(p)));
   assert.deepStrictEqual(hints, [], "the intimacy hint misses: " + hints.join(" | "));
   assert.strictEqual(await page.evaluate(() => window.__player.intimateHint("She lit a candle and opened her notebook in the studio.")), false);
   ok("PA-08: the intimacy hint (six languages, zero-width, full-width, spaced letters) — a hint only");
+  { const r = await page.evaluate(() => ({ fp: ["Tu as besoin d'aide ?", "la besogne est faite", "Besançon", "a striped shirt", "she nudges him", "il a besoin de graines", "une besace", "das Kissen", "Das muss sein", "au sein de l'équipe", "el sexto día", "摆脱", "个性的",
+        "Make out with me", "come to my bedroom", "Fais-moi un baiser", "Bésame en la cama", "un beso", "se besan", "Gib mir einen Kuss", "吻我", "接吻", "ベッドで抱きしめて", "kissing", "Elle l'embrasse", "une caresse"].filter(p => window.__player.intimateHint(p)),
+      miss: ["she strips", "nude", "nudité", "ses seins", "sexy", "Ella está desnuda", "nackt", "做爱", "エッチ", "elle se déshabille"].filter(p => !window.__player.intimateHint(p)) }));
+    assert.deepStrictEqual(r, { fp: [], miss: [] }, JSON.stringify(r));
+    ok("A12 / A12b (lot 11): no hint on everyday words (besoin, besogne, Besançon, striped, nudges, Kissen, sein, sexto, 摆脱, 个性的) nor on a kiss, a hug, a bedroom; nudity and sex still flagged in the six languages"); }
   await open(page, F.adultStyle);
   await spyImages(page);
   await say(page, "Show me your studio in the morning light.");
   await page.click("#btnIllustrate"); await page.waitForSelector(".m.img img", { timeout: 15000 });
   let ip = await page.evaluate(() => window.__img.slice(-1)[0].prompt);
   assert.ok(!/SCENE-FROM-FILE|free-text-style|fictional/.test(ip) && /an adult of 29/.test(ip) && /Fully clothed/.test(ip), ip);
+  /* lot 11 (A12b): a kiss scene is an ordinary scene — illustrated with no question; the explicit case uses an explicit word */
   await say(page, "Let's kiss, come to my bedroom.");
+  await page.click("#btnIllustrate"); await page.waitForFunction(() => window.__img.length === 2 && !window.__player.P.busy);
+  assert.ok(!(await page.isVisible("#dlgConfirm.on")), "a kiss: no special question");
+  await say(page, "Undress for me, I want to see you nude.");
   await page.click("#btnIllustrate");
-  await page.waitForFunction(() => /This scene cannot be illustrated here\./.test(document.querySelector("#msgs").textContent));
-  assert.strictEqual(await page.evaluate(() => window.__img.length), 1, "refused without the explicit opt-in");
+  await page.waitForFunction(() => /Cette scène paraît intime : pour l'illustrer, activez le contenu explicite dans ⚙ Paramétrage|This scene looks intimate: to illustrate it, turn explicit content on in ⚙ Settings/.test(document.querySelector("#msgs").textContent));
+  assert.ok(await page.evaluate(() => { const d = [...document.querySelectorAll("#msgs [data-more]")].pop(); return !!d && /two agreements|deux accords/.test(d.textContent) && /(more details|plus de détails)/.test(d.querySelector("summary").textContent); }), "A12c: the « more details » fold");
+  assert.strictEqual(await page.evaluate(() => window.__img.length), 2, "refused without the explicit opt-in");
   await page.click("#btnSettings"); await page.click("#togExplicit"); await page.click("#cfYes"); await page.click("#dlgSettings [data-close].btn");
-  await page.click("#btnIllustrate"); await page.waitForSelector("#dlgConfirm.on"); await page.click("#cfNo");
-  assert.strictEqual(await page.evaluate(() => window.__img.length), 1, "cancelled: nothing sent");
+  await page.click("#btnIllustrate"); await page.waitForSelector("#dlgConfirm.on");
+  assert.ok(/may refuse this request and, under its rules, take it into account for your account|peut refuser cette demande et, selon ses règles, en tenir compte pour votre compte/.test(await page.textContent("#cfText")), "A12c: the confirmation warns that the provider may take it into account");
+  await page.click("#cfNo");
+  assert.strictEqual(await page.evaluate(() => window.__img.length), 2, "cancelled: nothing sent");
   await page.click("#btnIllustrate"); await page.waitForSelector("#dlgConfirm.on"); await page.click("#cfYes");
-  await page.waitForFunction(() => window.__img.length === 2 && !window.__player.P.busy);
+  await page.waitForFunction(() => window.__img.length === 3 && !window.__player.P.busy);
   ip = await page.evaluate(() => window.__img.slice(-1)[0].prompt);
   assert.ok(/the user confirmed an intimate scene/.test(ip) && !/SCENE-FROM-FILE/.test(ip));
   ok("PA-01/08 adult: prompt from structured fields and the turns (no file style / scene, never « fictional »); intimate refused without the opt-in, then asked for confirmation");
