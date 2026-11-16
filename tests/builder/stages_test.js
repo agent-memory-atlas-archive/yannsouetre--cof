@@ -152,7 +152,7 @@ const DESC = "Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue, qui 
   { const p = await open();
     await start(p, "sketch"); await idle(p); await answerDialogs(p); await idle(p);
     const u = await p.evaluate(() => ({ sum: (document.querySelector("#welcome [data-ausage]") || {}).textContent || "", rows: (() => { const d = document.createElement("div"); d.innerHTML = asAutoHtml(); return [...d.querySelectorAll("[data-atok]")].map(x => x.textContent); })(), tot: COFAI.log.usage(asCalls()) }));
-    check(/Consommation : 6 requêtes · [\d\s\u00a0\u202f]+ jetons envoyés · [\d\s\u00a0\u202f]+ reçus · 0 image\(s\)/.test(u.sum) && /Le prix dépend de votre fournisseur/.test(u.sum) && u.rows.length === 6 && u.rows.every(r => /^1 req\. · ↑/.test(r)) && u.tot.input > 0, "M5: the summary says « Consommation : 6 requêtes · X jetons envoyés · Y reçus · 0 image(s) » and « le prix dépend de votre fournisseur »; each stage row its own count (" + u.sum.slice(0, 90) + ")");
+    check(/Consommation : 6 requêtes · [\d\s\u00a0\u202f]+ jetons envoyés · [\d\s\u00a0\u202f]+ reçus · 0 image(?!s)/.test(u.sum) && /Le prix dépend de votre fournisseur/.test(u.sum) && u.rows.length === 6 && u.rows.every(r => /^1 req\. · ↑/.test(r)) && u.tot.input > 0, "M5: the summary says « Consommation : 6 requêtes · X jetons envoyés · Y reçus · 0 image(s) » and « le prix dépend de votre fournisseur »; each stage row its own count (" + u.sum.slice(0, 90) + ")");
     if (SHOTS) await p.screenshot({ path: path.join(SHOTS, "2-summary-consumption-line-fr-1440.png") });
     await p.ctx.close(); }
 
@@ -187,7 +187,7 @@ const DESC = "Margaux Vidal, 41 ans, boulangère à Lyon, rieuse et têtue, qui 
     await p.evaluate(() => { window.__users = []; const c0 = COFAI.mock.respond; COFAI.mock.respond = o => { window.__users.push((o.messages[0] || {}).content || ""); return c0(o); }; });
     await start(p, "sketch"); await idle(p); await answerDialogs(p); await idle(p);
     const r = await p.evaluate(() => ({ ask: window.__users.filter(u => /^STEP: (psyche|memories)/m.test(u)).every(u => /AGE NOW: the character is 41 — every dated item/.test(u)), psy: Math.max(...(AS.draft.psyche || []).map(x => x.since_age || 0)), mem: Math.max(...(AS.draft.memories || []).map(x => (x.when && (x.when.age || x.when.to_age)) || 0)), notes: (AS.notes || []).map(n => n.msg).join(" | ") }));
-    check(r.ask && r.psy <= 41 && r.mem <= 41 && /élément\(s\) daté\(s\) après l'âge du personnage \(41 ans\) : ramené\(s\) à 41 ans/.test(r.notes), "N5: the psyche and memories requests say « AGE NOW: 41 »; a trait at 99 and a memory at 98 are clamped to 41, said in the notes " + JSON.stringify({ psy: r.psy, mem: r.mem }));
+    check(r.ask && r.psy <= 41 && r.mem <= 41 && /éléments? datés? après l'âge du personnage \(41 ans\) : ramenés? à 41 ans/.test(r.notes), "N5: the psyche and memories requests say « AGE NOW: 41 »; a trait at 99 and a memory at 98 are clamped to 41, said in the notes " + JSON.stringify({ psy: r.psy, mem: r.mem }));
     await p.ctx.close(); }
 
   /* lot 6 (N6): « Auteur / créateur (crédit) » on the creation screen → the rights' author; the warning gone; remembered on this device */

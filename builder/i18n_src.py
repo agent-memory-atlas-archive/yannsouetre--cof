@@ -1263,7 +1263,7 @@ W2 = {
 "{r} req.": ("{r} req.","{r} Anfr.","{r} sol.","{r} 次请求","{r} 件"),
 "dont {z} de réflexion": ("of which {z} thinking","davon {z} Denken","de los cuales {z} de razonamiento","其中 {z} 为思考","うち思考 {z}"),
 "{k} image(s)": ("{k} image(s)","{k} Bild(er)","{k} imagen(es)","{k} 张图像","画像 {k} 枚"),
-"Consommation : {r} requêtes · {i} jetons envoyés · {o} reçus": ("Consumption: {r} requests · {i} tokens sent · {o} received","Verbrauch: {r} Anfragen · {i} Token gesendet · {o} empfangen","Consumo: {r} solicitudes · {i} tokens enviados · {o} recibidos","消耗：{r} 次请求 · 发送 {i} 个令牌 · 接收 {o} 个","消費：リクエスト {r} 件 · 送信トークン {i} · 受信 {o}"),
+"Consommation : {r} requête(s) · {i} jetons envoyés · {o} reçus": ("Consumption: {r} request(s) · {i} tokens sent · {o} received","Verbrauch: {r} Anfrage(n) · {i} Token gesendet · {o} empfangen","Consumo: {r} solicitud(es) · {i} tokens enviados · {o} recibidos","消耗：{r} 次请求 · 发送 {i} 个令牌 · 接收 {o} 个","消費：リクエスト {r} 件 · 送信トークン {i} · 受信 {o}"),
 "Le prix dépend de votre fournisseur.": ("The price depends on your provider.","Der Preis hängt von Ihrem Anbieter ab.","El precio depende de su proveedor.","价格取决于您的服务商。","料金はプロバイダーによって異なります。"),
 "toujours gardés dans le .cof": ("always kept in the .cof","immer in der .cof behalten","siempre conservados en el .cof","始终保留在 .cof 中",".cof に常に保持"),
 "Le modèle pour les images a été refusé par le fournisseur : vérifiez « Modèle pour les images » dans ⚙ Paramétrage, ou remettez le modèle d'images par défaut.": ("The model for images was refused by the provider: check « Model for images » in ⚙ Settings, or restore the default image model.","Das Modell für Bilder wurde vom Anbieter abgelehnt: Prüfen Sie « Modell für Bilder » in ⚙ Einstellungen oder stellen Sie das Standard-Bildmodell wieder her.","El proveedor rechazó el modelo para las imágenes: compruebe « Modelo para las imágenes » en ⚙ Ajustes, o restablezca el modelo de imágenes predeterminado.","服务商拒绝了图像模型：请在 ⚙ 设置中检查“图像模型”，或恢复默认图像模型。","プロバイダーが画像用モデルを拒否しました。⚙ 設定の「画像用モデル」を確認するか、既定の画像モデルに戻してください。"),
@@ -1505,6 +1505,8 @@ W2 = {
 "1 section sur {m}": ("1 of {m} sections","1 von {m} Abschnitten","1 de {m} secciones","{m} 个部分中已完成 1 个","{m} セクション中 1 完了"),
 # lot 9 N2: a refused image stage, in one line
 "images non générées": ("images not generated","Bilder nicht erzeugt","imágenes no generadas","未生成图像","画像は生成されませんでした"),
+# lot 9 N3: a count written before the word
+"preset(s)": ("preset(s)","Preset(s)","preset(s)","个预设","件のプリセット"),
 }
 
 

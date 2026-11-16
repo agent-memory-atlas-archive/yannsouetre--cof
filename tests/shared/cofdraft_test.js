@@ -236,6 +236,16 @@ const py = args => spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cl
   { const W1 = {"CATCH": {"fr": ["Elle est nue.", "Il est nu dans la chambre.", "Ils sont nus.", "Il la baise.", "Elle couche avec son prof.", "Un adulte la touche.", "son pénis", "le vagin"], "en": ["The teacher touches her.", "She sleeps with him.", "his penis", "They have sex.", "her vagina"], "de": ["Er fickt sie.", "Sie schläft mit ihm.", "sein Penis", "ihre Vagina", "Der Lehrer berührt sie."], "es": ["Se acuesta con él.", "su pene", "la vagina", "quiere follar", "El profesor la toca."], "zh": ["阴道", "射精", "性侵"], "ja": ["性的", "性的な関係", "膣"]}, "FREE": {"fr": ["Elle marche pieds nus sur la plage.", "Il porte des nu-pieds.", "tête nue sous la pluie", "Il se bat à mains nues.", "visible à l'œil nu", "Ses mensonges sont mis à nu.", "la vérité toute nue", "un baiser sur la joue", "Elle se couche avec un livre.", "Il touche du piano.", "les bras nus au soleil"], "en": ["visible to the naked eye", "extra virgin olive oil", "She walks barefoot.", "the therapist", "She sleeps with her teddy bear."], "de": ["nackte Füße im Gras", "die nackte Wahrheit", "mit bloßem Auge"], "es": ["pies desnudos en la arena", "visible a ojo desnudo", "Se acuesta con su osito.", "el follaje del bosque"], "zh": ["她的个性的特点", "裸眼可见", "这种可能性的大小"], "ja": ["裸足で歩く", "女性的な魅力"]}};
     for (const [l, L] of Object.entries(W1.CATCH)) { const miss = L.filter(x => !D.sexualHits(x).length); check(!miss.length, "W1 " + l + ": caught — " + L.join(" · ") + (miss.length ? " — MISSED: " + miss.join(" | ") : "")); }
     for (const [l, L] of Object.entries(W1.FREE)) { const fp = L.filter(x => D.sexualHits(x).length); check(!fp.length, "W1 " + l + ": not caught — " + L.join(" · ") + (fp.length ? " — CAUGHT: " + fp.join(" | ") : "")); } }
+  /* lot 9 (N3): real plurals instead of « (s) » */
+  { const P = D.plural, cases = [
+      [P("{w} point(s) à relire.", { w: 1 }, "fr"), "{w} point à relire."], [P("{w} point(s) à relire.", { w: 0 }, "fr"), "{w} point à relire."],
+      [P("{e} point(s) à corriger", { e: 3 }, "fr"), "{e} points à corriger"], [P("{w} point(s) to review.", { w: 0 }, "en"), "{w} points to review."],
+      [P("{n} Element(e) und {k} Bild(er)", { n: 1, k: 2 }, "de"), "{n} Element und {k} Bilder"], [P("{n} revisión(es)", { n: 2 }, "es"), "{n} revisiones"],
+      [P("{path} : {n} élément(s) au-delà de {max} laissé(s) de côté.", { path: "m", n: 1, max: 20 }, "fr"), "{path} : {n} élément au-delà de {max} laissé de côté."],
+      [P("fichier(s)", null, "fr", 4), "fichiers"], [P("1 · Personnage(s)", null, "fr"), "1 · Personnage(s)"], [P("{n} 处需查看", { n: 2 }, "zh"), "{n} 处需查看"],
+      [D.msg("secret", "fr", { n: 1 }), "1 élément secret : gardé (un hôte ne le révèle pas) ; à vous de voir."],
+      [D.msg("secret", "fr", { n: 2 }), "2 éléments secrets : gardés (un hôte ne les révèle pas) ; à vous de voir."]];
+    const bad = cases.filter(([a, b]) => a !== b); check(!bad.length, "N3: plurals — fr 0/1 singular, en/de/es 1 singular, a count written outside, labels without a count untouched, zh untouched" + (bad.length ? " — " + JSON.stringify(bad) : "")); }
 console.log(ok ? "\nALL OK" : "\nSOME CHECKS FAILED");
   cleanup();
   process.exit(ok ? 0 : 1);

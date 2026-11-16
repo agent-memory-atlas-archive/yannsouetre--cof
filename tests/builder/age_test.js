@@ -97,20 +97,20 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   let M = await offered("default", "memories"), N = await offered("default", "psyche");
   check(JSON.stringify(ids(M, x => x.kind === "m")) === JSON.stringify(["ev1", "ev10", "ev11", "ev12", "ev13", "ev14", "ev2", "ev3", "ev4", "ev9"]) && !M.some(x => x.late), "default (29): the moments up to 29 are offered, ev5–ev8 (31–63) are not: " + ids(M, x => x.kind === "m").join(","));
   check(ids(M, x => x.kind === "p").join() === "ep1,ep2", "default (29): both periods offered (begun at 24 and 27)");
-  check(await line("default", "data-memfs") === "4 souvenir(s) après 29 ans non proposé(s)", "default: « 4 souvenir(s) après 29 ans non proposé(s) »");
+  check(await line("default", "data-memfs") === "4 souvenirs après 29 ans non proposés", "default: « 4 souvenirs après 29 ans non proposés » (lot 9: real plurals)");
   check(!ids(N).includes("bel4") && ids(N).includes("bel3") && ids(N).includes("contra1") && ids(N).length === 22, "default (29): bel4 (since ~45) not offered; bel3, contra1 (until ~45) offered; 22 of 23 nodes");
-  check(await line("default", "data-psyfs") === "1 nœud(s) non tenu(s) à 29 ans non proposé(s)", "default: « 1 nœud(s) non tenu(s) à 29 ans non proposé(s) »");
+  check(await line("default", "data-psyfs") === "1 nœud non tenu à 29 ans non proposé", "default: « 1 nœud non tenu à 29 ans non proposé » (lot 9: real plurals)");
   for (const pid of ["en-12", "fr-12"]) {
     M = await offered(pid, "memories"); N = await offered(pid, "psyche");
     check(ids(M, x => x.kind !== "g").join() === "ev1,ev11" && (await chips(pid, "data-memfs")).find(x => x.id === "ev1").st === "def", `${pid} (12): only ev1 and ev11 (8) offered, ev1 ticked: ${ids(M).join()}`);
-    check(await line(pid, "data-memfs") === "14 souvenir(s) après 12 ans non proposé(s)", `${pid}: « 14 souvenir(s) après 12 ans non proposé(s) »`);
+    check(await line(pid, "data-memfs") === "14 souvenirs après 12 ans non proposés", `${pid}: « 14 souvenirs après 12 ans non proposés »`);
     check(ids(N).join() === "bel2,fear2,fear3,hab1,hab2,need1,taste1,taste2,val2,val3,val4,want3" && ids(await chips(pid, "data-psyfs"), x => x.st === "def").join() === "hab2,taste1,val4", `${pid} (12): the 12 nodes held at 12 offered (contra1 holds from 28 since 3 Nov. evening), its three ticked`);
   }
   for (const pid of ["en-65", "fr-65"]) {
     M = await offered(pid, "memories"); N = await offered(pid, "psyche");
     check(ids(M, x => x.kind !== "g").length === 16 && !(await line(pid, "data-memfs")), `${pid} (65): all 16 memories offered, no line`);
     check(!ids(N).includes("bel3") && !ids(N).includes("contra1") && ids(N).includes("bel4") && ids(N).length === 21, `${pid} (65): bel3, contra1 (until ~45) not offered, bel4 offered`);
-    check(await line(pid, "data-psyfs") === "2 nœud(s) non tenu(s) à 65 ans non proposé(s)", `${pid}: « 2 nœud(s) non tenu(s) à 65 ans non proposé(s) »`);
+    check(await line(pid, "data-psyfs") === "2 nœuds non tenus à 65 ans non proposés", `${pid}: « 2 nœuds non tenus à 65 ans non proposés »`);
   }
   /* periods only: at 12 neither period nor a group of later moments */
   await presets(true);
@@ -230,7 +230,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   M = await offered("default", "memories"); N = await offered("default", "psyche");
   const wantM = LA.allM.filter(x => !x[1]).map(x => x[0]).sort(), lateM = LA.allM.filter(x => x[1]).map(x => x[0]);
   check(JSON.stringify(ids(M, x => x.kind === "m")) === JSON.stringify(wantM) && wantM.includes("ev5") && lateM.includes("ev8") && !M.some(x => x.late), `default (life 40): the moments up to 40 are offered, ev5 (31) included, ev8 (63) not: ${ids(M, x => x.kind === "m").join(",")}`);
-  check(new RegExp(`^${lateM.length} souvenir\\(s\\) après 40 ans non proposé\\(s\\)$`).test(await line("default", "data-memfs")), "the count line says « après 40 ans »: " + await line("default", "data-memfs"));
+  check(new RegExp(`^${lateM.length} souvenirs? après 40 ans non proposés?$`).test(await line("default", "data-memfs")), "the count line says « après 40 ans »: " + await line("default", "data-memfs"));
   check(ids(N).includes("bel4") && ids(N).length === 23 && !(await line("default", "data-psyfs")), "default (life 40): bel4 (since 36) is offered, all 23 nodes, no count line");
   iss = await checks(/default|bel4/);
   check(iss.some(l => /Preset default : déclare l'âge 40, mais ses déclinaisons montrent 25 \(cohérence\)/.test(l)), "the Checks step warns: « Preset default : déclare l'âge 40, mais ses déclinaisons montrent 25 (cohérence) »");
@@ -242,6 +242,9 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(pop && /^Ce preset a 12 ans, mais il retient/.test(pop.head), "lowering the declared age to 12 opens the pop-up with the declared age (the appearance still shows 25): " + (pop && pop.head)); await press("Garder — je corrige l'âge");
   await open(late);
 
+  /* lot 9 (N3): the page's tp() — real plurals in the six languages */
+  { const pl = await page.evaluate(() => { const o = {}; for (const l of ["fr", "en", "de", "es", "zh", "ja"]) { setLang(l); o[l] = [tp("{w} point(s) à relire.", { w: 1 }), tp("{e} point(s) à corriger avant de construire.", { e: 2 }), tp("fichier(s)", null, 3)]; } setLang("fr"); return o; });
+    check(pl.fr.join("|") === "1 point à relire.|2 points à corriger avant de construire.|fichiers" && /^1 point to review\.$/.test(pl.en[0]) && !Object.values(pl).some(L => L.some(x => /\((s|e|n|en|er|es)\)/.test(x))), "N3: tp() gives real plurals, no « (s) » left, six languages " + JSON.stringify(pl)); }
   /* ---- six languages ---- */
   const KEYS = ["{n} souvenir(s) après {a} ans non proposé(s)", "{n} nœud(s) non tenu(s) à {a} ans non proposé(s)", "afficher quand même", "après l'âge", "hérité, après l'âge", "non tenu à cet âge", "hérité, non tenu à cet âge", "retirer pour ce preset", "Âge du preset et sélection", "Ce preset a {a} ans, mais il retient {items} incompatibles avec cet âge :", "Ce preset a {a} ans, mais il retient {items} incompatible avec cet âge :", "{n} souvenirs", "{n} nœuds", "et {n} autres", "Désélectionner ces éléments", "Garder — je corrige l'âge", "après l'âge du preset — non proposé", "après l'âge du preset — clic pour retirer", "non tenu à l'âge du preset — non proposé", "non tenu à l'âge du preset — clic pour retirer", "depuis {a} ans", "jusqu'à {a} ans", "{a} ans"];
   KEYS.push("déclare l'âge {a}, mais ses déclinaisons montrent {v}");

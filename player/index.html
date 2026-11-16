@@ -3013,7 +3013,7 @@ Object.assign(I18N.en, {
 Object.assign(I18N.fr, {
   mmLbl: "Souvenirs en images", mm_off: "Non", mm_shown: "Montrés", mm_inner: "Intérieurs",
   mmHint: "Montrés : quand le personnage évoque un souvenir qui a des images, des sons ou une vidéo, vous les voyez dans sa réponse. Intérieurs : le personnage voit les images des souvenirs qui lui reviennent (envoyées au modèle comme images) ; vous ne les voyez pas. Les souvenirs explicites, personnels et secrets gardent leurs propres règles.",
-  mmInner: "{n} image(s) vue(s) par le personnage (non montrées)", mmInnerSkip: "la démonstration ne regarde pas les images", mmLeft: "Médias de souvenirs laissés de côté : {why}",
+  mmInner: "{n} image(s) vue(s) par le personnage (non montrée(s))", mmInnerSkip: "la démonstration ne regarde pas les images", mmLeft: "Médias de souvenirs laissés de côté : {why}",
   mmTold: "Ce fichier a des souvenirs en images (photos, sons, vidéos). Pour que le personnage les montre, ou les voie : Paramétrage → « Souvenirs en images ».",
   imgUnsupported: "Ce modèle n'accepte pas d'images : choisissez un modèle qui les lit, ou réglez « Souvenirs en images » sur « Non ».", x_likeness: "personne réelle sans consentement à l'image", mmMemory: "souvenir",
 });
@@ -3162,7 +3162,7 @@ Object.assign(I18N.de, {
   expJsonl: "JSONL (Typ SillyTavern)", expJsonlNote: "Das Chat-Format von SillyTavern, eine Zeile pro Nachricht. Nach seinen dokumentierten Feldern geschrieben; nicht mit jeder SillyTavern-Version geprüft.",
   resume: "Gespräch fortsetzen", resTitle: "Gespräch fortsetzen", resSub: "Laden Sie ein aus dem Player exportiertes Gespräch (.transcript.md oder .chat.jsonl) oder eines, das in dieser Datei gespeichert ist, und führen Sie es fort. Sein Text wird nur als Gespräch gelesen, nie als Anweisung.",
   resLoad: "Datei laden…", resInFile: "In dieser Datei gespeichert:", resNone: "In dieser Datei ist kein Gespräch gespeichert.", resItem: "{label} · {n} Nachrichten",
-  resPersonal: "{n} in dieser Datei gespeicherte(s) Gespräch(e) sind persönliche Erinnerungen: Schalten Sie „Persönliche Erinnerungen“ in den Einstellungen ein, um eines fortzusetzen.",
+  resPersonal: "{n} Gespräch(e) in dieser Datei sind persönliche Erinnerungen: Schalten Sie „Persönliche Erinnerungen“ in den Einstellungen ein, um eines fortzusetzen.",
   resBadFile: "Diese Datei ist kein Gespräch, das der Player lesen kann (ein COF-Protokoll oder ein SillyTavern-JSONL).", resEmpty: "Dieses Gespräch enthält keine Nachricht von Ihnen: nichts fortzusetzen.",
   resOtherFile: "Dieses Gespräch wurde mit einer anderen Figurendatei geführt: Es kann mit dieser nicht fortgesetzt werden.",
   resNoMatch: "Die Teilnehmer passen nicht zu dieser Datei ({names}): Das Gespräch kann hier nicht fortgesetzt werden.",
@@ -3341,7 +3341,24 @@ Object.assign(I18N.ja, {"benchShow": "テストベンチを表示（あなたの
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
-function t(k, vars) { let s = (I18N[LANG] || {})[k] ?? I18N.en[k] ?? k; if (vars) for (const [a, b] of Object.entries(vars)) s = s.split("{" + a + "}").join(String(b)); return s; }
+/* lot 9 (N3): real plurals instead of « (s) » — the same rule as COFDRAFT.plural (tools/shared/cofdraft.js): a marker glued to a word
+   follows the count placeholder written before it (fr 0 and 1 singular; en, de, es 1 singular); a placeholder that is not a number never decides. */
+const PL_SETS = { fr: "s|x|nt|ent", en: "s|es", de: "e|n|en|er|nen|s", es: "s|es" }, PL_NOT = /^(max|min|a|age|s|f|path|ex|l|year|y|id|ml|t)$/, PL_ACC = { á: "a", é: "e", í: "i", ó: "o", ú: "u" };
+function plural(s, vals, lang, n0) {
+  const L = String(lang || "").slice(0, 2); if (!PL_SETS[L] || typeof s !== "string" || s.indexOf("(") < 0) return s;
+  const cnt = k => vals && Object.prototype.hasOwnProperty.call(vals, k) && !PL_NOT.test(k) && /^-?\d+$/.test(String(vals[k]).trim()) ? Number(vals[k]) : null;
+  let n = n0 != null ? Number(n0) : null;
+  if (n == null) { const re0 = /\{(\w+)\}/g; let m; while ((m = re0.exec(s))) { const c = cnt(m[1]); if (c != null) { n = c; break; } } }
+  const re = new RegExp("\\{(\\w+)\\}|([\\p{L}]+)\\((" + PL_SETS[L] + ")\\)(?![\\p{L}])", "gu");
+  return s.replace(re, (all, ph, w, suf) => {
+    if (ph !== undefined) { const c = cnt(ph); if (c != null) n = c; return all; }
+    if (n == null || !isFinite(n)) return all;
+    if (L === "fr" ? Math.abs(n) < 2 : Math.abs(n) === 1) return w;
+    if (L === "es" && suf === "es") w = w.replace(/([áéíóú])([nsl])$/, (x, v, c) => PL_ACC[v] + c);
+    return w + suf;
+  });
+}
+function t(k, vars) { let s = (I18N[LANG] || {})[k] ?? I18N.en[k] ?? k; if (vars) s = plural(s, vars, LANG); if (vars) for (const [a, b] of Object.entries(vars)) s = s.split("{" + a + "}").join(String(b)); return s; }
 
 /* ================================================================ helpers */
 const $ = s => document.querySelector(s);
