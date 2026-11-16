@@ -133,10 +133,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(/Aucun souvenir pour l'instant/.test(await main(p)) && !!(await p.$("#welcome [data-gskipsec]")), "section Souvenirs: empty list, « Ajouter un souvenir », « Passer cette section »");
   await p.click("#welcome [data-gloopadd]"); await W(p); await pick(p, "moment"); await ans(p, "mtitle", "Le premier atelier");
   await ans(p, "mwhen", "30"); await ans(p, "mwhat", "Elle ouvre son atelier rue Mercière, un matin de pluie."); await ans(p, "mwho", "Paul");
+  await skip(p); await p.click("#welcome .gcur [data-gok]"); await W(p);   /* lot 11 (B4, B2): « Fait-il partie d'une période… ? » passed, no media */
   check(await p.evaluate(() => document.querySelector("#welcome [data-gsave]")?.textContent === "Enregistrer ce souvenir" && /Quand \? 30 ans/.test(document.querySelector('#welcome [data-gedit="mwhen"]').innerText.replace(/\s+/g, " "))), "the memory's answers folded (« Quand ? 30 ans »), « Enregistrer ce souvenir »");
   await shot(p, "g5-memories-fr-1440-dark.png");
   await p.click("#welcome [data-gsave]"); await W(p);
   await p.click("#welcome [data-gloopadd]"); await W(p); await pick(p, "period"); await ans(p, "mtitle", "Les années Beaux-Arts"); await ans(p, "mwhen", "à vingt ans, à Paris"); await ans(p, "mwhat", "Elle apprend la restauration."); await skip(p);
+  await p.click("#welcome .gcur [data-gok]"); await W(p);   /* lot 11 (B2): no media */
   await p.click("#welcome [data-gsave]"); await W(p);
   const ml = await p.evaluate(() => [...document.querySelectorAll("#welcome .gloop li span")].map(x => x.textContent).join(" | "));
   check(ml === "Le premier atelier | Les années Beaux-Arts · période" && await p.evaluate(() => Object.keys(S.memories).length === 2), "two memories in the list (moment, période) — « modifier », « retirer » (" + ml + ")");
