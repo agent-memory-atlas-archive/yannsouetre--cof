@@ -252,7 +252,7 @@ html.wc-on,html.wc-on body{overflow:hidden}
 #welcome .gmain h3{margin:0 0 12px}#welcome .gsum{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:0 0 6px;color:var(--muted);cursor:pointer;font:inherit}#welcome .gsum b{color:var(--fg);font-weight:600;flex:1;min-width:0;overflow-wrap:anywhere}
 #welcome .gcur{border:1px solid var(--accent);border-radius:10px;padding:14px 16px;margin:8px 0}#welcome .gcur .gl{display:block;font-size:17px;font-weight:600;margin:0 0 4px}#welcome .gq .gl{font-weight:600;margin:12px 0 6px}
 #welcome .gcur input[type=text],#welcome .gcur textarea,#welcome .gcur select{width:100%;font-size:16px;padding:9px 10px;box-sizing:border-box}#welcome .gcur textarea{min-height:120px}
-.aiset [hidden]{display:none!important}#welcome .gchoices{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#welcome .gch[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.aiset [hidden]{display:none!important}.aiset [data-aikeystate]{min-height:1.45em}#welcome .gchoices{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}#welcome .gch[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 #welcome .gfoot .btn:disabled,#welcome .gbtns .btn:disabled{opacity:.45;cursor:not-allowed}#welcome .gbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#welcome .gerr{color:var(--bad,#d33);margin:8px 0 0}#welcome .gok{color:var(--good,#2a8);margin:8px 0}
 #welcome .ginfo{border:1px dashed var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}#welcome .glist{margin:6px 0 10px;padding-left:20px}#welcome .glist li{margin:3px 0}
 #welcome .gimgrow{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:8px 0}#welcome .gimgrow label{display:grid;gap:4px;font-size:14px}
@@ -6914,7 +6914,16 @@ function aiModelListHtml(s,p){const L=AI_MODELS[p.id]||[];if(!L.length||p.id==="
 /* asks the list when it was never asked for this provider + key; the panel is redrawn when it arrives (focus kept) */
 function aiAutoModels(o,prov,redraw){if(!COFAI.modelsAuto||!COFAI.autoModels.on())return;const cur=COFAI.settings.load();if(cur.provider!==prov||prov==="mock")return;
   const a=COFAI.modelsAuto();if(!a||!a.fresh)return;const ks=o.querySelector("[data-aikeystate]");if(ks)ks.textContent=aiKeyStateText(COFAI.provider(prov));
-  a.promise.then(()=>{if(!o.isConnected||COFAI.settings.load().provider!==prov)return;const ae=document.activeElement,k=ae&&o.contains(ae)&&ae.dataset?ae.dataset.ai:"";redraw();if(k)o.querySelector(`[data-ai="${k}"]`)?.focus()})}
+  a.promise.then(()=>{if(!o.isConnected||COFAI.settings.load().provider!==prov)return;aiModelsPaint(o,prov)})}
+/* the list arrived: painted IN PLACE (no redraw — the user may be clicking another control of the panel) */
+function aiModelsPaint(o,prov){const p=COFAI.provider(prov),s=COFAI.settings.load();if(!p||s.provider!==prov)return;const hide=aiModelHide(p);
+  const ks=o.querySelector("[data-aikeystate]");if(ks)ks.textContent=aiKeyStateText(p);
+  const fld=o.querySelector("[data-aimodelfield]");if(fld)fld.hidden=hide;
+  o.querySelectorAll("[data-aimodelline],[data-aimodellisted],[data-aimodelabsent]").forEach(x=>x.remove());
+  const hint=o.querySelector("[data-aimodelhint]");if(hint)hint.insertAdjacentHTML("beforebegin",hide?aiModelLineHtml(s,p):aiModelListHtml(s,p));
+  const inp=o.querySelector("[data-ai=model]"),L=AI_MODELS[p.id]||[];o.querySelector(`datalist#aimodels-${CSS.escape(p.id)}`)?.remove();
+  if(inp){if(L.length){inp.setAttribute("list","aimodels-"+p.id);inp.insertAdjacentHTML("afterend",`<datalist id="aimodels-${esc(p.id)}">${L.map(m=>`<option value="${esc(m)}">`).join("")}</datalist>`)}else inp.removeAttribute("list")}
+  const it=o.querySelector("[data-aiimgtested]");if(it){o.querySelector("[data-aiimgnotlisted]")?.remove();const c=COFAI.imageModelCheck?COFAI.imageModelCheck(s.imageModel||p.defaultImageModel,L):{};if(c.absent)it.parentElement.insertAdjacentHTML("afterend",`<p class="hint awarn" data-aiimgnotlisted role="status">${esc(c.suggest.length?t("Ce modèle ne figure pas dans la liste de votre fournisseur ; modèles d'images proposés : {l}").replace("{l}",c.suggest.join(", ")):t("Ce modèle ne figure pas dans la liste de votre fournisseur."))}</p>`)}}
 function asSettingsHtml(){const s=COFAI.settings.load(),p=COFAI.provider(s.provider)||COFAI.providers[0];
   const cu=p.id==="custom",cuProb=cu&&s.baseUrl?COFAI.customUrlProblem(s.baseUrl):"";
   return `<fieldset class="aiset" data-prov="${esc(p.id)}">
@@ -6966,8 +6975,9 @@ function asSettingsBind(o,redraw){const s=()=>COFAI.settings.load();const prov=o
     if(k==="model"||k==="key"||k==="baseUrl"){if(!(AI_TESTRES[prov]&&AI_TESTRES[prov].busy)){delete AI_TESTRES[prov];const tr=o.querySelector("[data-aitestout]");if(tr)tr.outerHTML=aiTestResHtml(prov)}}
     if(k==="key"){if(e.type==="change")aiAutoModels(o,prov,redraw);else{const ks=o.querySelector("[data-aikeystate]");if(ks)ks.textContent=aiKeyStateText(COFAI.provider(prov))}}});   /* lot 10: on change (or paste), not at each keystroke */
   {const kf=o.querySelector("[data-ai=key]");if(kf)kf.addEventListener("paste",()=>setTimeout(()=>{if(kf.isConnected){kf.dispatchEvent(new Event("change"))}},0))}
-  const me=o.querySelector("[data-aimodeledit]");if(me)me.onclick=()=>{AI_EDIT[prov]=true;redraw();o.querySelector("[data-ai=model]")?.focus()};
-  o.querySelectorAll("[data-aipickmodel]").forEach(b=>b.onclick=()=>{const cur=s();if(cur.provider!==prov)return;_aiTouched=true;COFAI.settings.save({...cur,model:b.dataset.aipickmodel,provider:prov});delete AI_TESTRES[prov];redraw()});   /* never automatic */
+  if(!o._aiAuto){o._aiAuto=true;o.addEventListener("click",e=>{const pv=o.querySelector(".aiset")?.dataset.prov;if(!pv)return;
+    const me=e.target.closest&&e.target.closest("[data-aimodeledit]");if(me&&o.contains(me)){AI_EDIT[pv]=true;o._aiRedraw();o.querySelector("[data-ai=model]")?.focus();return}
+    const b=e.target.closest&&e.target.closest("[data-aipickmodel]");if(b&&o.contains(b)){const cur=COFAI.settings.load();if(cur.provider!==pv)return;_aiTouched=true;COFAI.settings.save({...cur,model:b.dataset.aipickmodel,provider:pv});delete AI_TESTRES[pv];o._aiRedraw()}})}   /* never automatic; one listener per panel */
   const am=o.querySelector("[data-aiautomodels]");if(am)am.onchange=()=>{COFAI.autoModels.set(am.checked);if(am.checked)aiAutoModels(o,prov,redraw)};
   setTimeout(()=>aiAutoModels(o,prov,redraw),0);   /* lot 5: also the remembered « dernier test » — the stored fingerprint no longer matches */
   const mr=o.querySelector("[data-aimodelreset]");if(mr)mr.onclick=()=>{const cur=s();if(cur.provider!==prov)return;_aiTouched=true;COFAI.settings.save({...cur,model:COFAI.provider(prov).defaultModel,provider:prov});delete AI_TESTRES[prov];redraw()};

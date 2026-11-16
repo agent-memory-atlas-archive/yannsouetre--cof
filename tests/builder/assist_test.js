@@ -152,7 +152,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(await p.evaluate(() => !document.querySelector("#welcome [data-wstart]").disabled && /OpenAI/.test(document.querySelector("#welcome .waiok").textContent)), "the panel closed: step 2 shows the AI in use, « Continuer » enabled");
   await p.click("#welcome [data-wstart]"); await p.waitForTimeout(100);
   check(await p.evaluate(() => !!document.querySelector("#welcome .wstep[data-wstep=assist] #aDesc") && !document.querySelector("#welcome .aiset") && !!document.querySelector("#welcome .aimg [data-aimg]")), "the assisted screen: its own form, no second AI form; « générer les images » since OpenAI makes images");
-  check(p.remote.length === 0, "nothing sent before a click (no request left the page)");
+  check(p.remote.every(u => /\/models$/.test(u)), "nothing sent before a click but the provider's model list (lot 10: read once a key is there, no tokens) " + JSON.stringify(p.remote)); p.remote.length = 0;
   /* errors: no key / quota / network, said plainly */
   await p.evaluate(() => { COFAI.settings.save({ provider: "openai", key: "" }); asRender(); });
   await p.fill("#aDesc", "A lighthouse keeper.");

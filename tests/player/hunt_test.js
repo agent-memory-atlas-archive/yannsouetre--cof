@@ -469,13 +469,14 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     await pg.evaluate(() => { window.__sent = []; COFAI._fetch = async (url, init) => { window.__sent.push({ url, auth: init.headers.authorization || "" }); throw new TypeError("Failed to fetch"); }; });
     await pg.click("#btnSetTest"); await pg.waitForFunction(() => /OpenRouter/.test(document.querySelector("#setTestState").textContent));
     let sent = await pg.evaluate(() => window.__sent);
-    assert.ok(sent.length === 1 && sent[0].url === "https://a.example.com/v1/chat/completions" && sent[0].auth === "Bearer ck-for-A-0123456789", JSON.stringify(sent));
+    { const chat = sent.filter(x => !/\/models$/.test(x.url));   /* lot 10: the automatic model list (GET …/models, same address, same key) may come first */
+      assert.ok(chat.length === 1 && chat[0].url === "https://a.example.com/v1/chat/completions" && chat[0].auth === "Bearer ck-for-A-0123456789" && sent.every(x => x.url.startsWith("https://a.example.com/v1/") && x.auth === "Bearer ck-for-A-0123456789"), JSON.stringify(sent)); }
     assert.ok(/OpenRouter, qui relaie/.test(await pg.textContent("#setTestState")), "custom: a network / CORS refusal gets its own hint (try OpenRouter)");
     await pg.fill("#setBase", "https://b.example.net/v1"); await pg.press("#setBase", "Tab");
     assert.ok((await pg.inputValue("#setKey")) === "" && await pg.isVisible("#baseNote [data-keydropped]"), "custom: another address drops the key, and the dialog says so");
     await pg.click("#btnSetTest"); await pg.waitForTimeout(150);
     sent = await pg.evaluate(() => window.__sent);
-    assert.ok(sent.slice(1).every(x => !x.auth), "nothing sent to address B with the key of A (R10: custom's key is optional — B may be tried without any key)");
+    assert.ok(sent.filter(x => !x.url.startsWith("https://a.example.com/")).every(x => !x.auth) && sent.filter(x => x.url.startsWith("https://a.example.com/")).length === sent.filter(x => x.auth).length, "nothing sent to address B with the key of A (R10: custom's key is optional — B may be tried without any key)");
     assert.strictEqual(await pg.evaluate(() => COFAI.settings.load().key), "");
     await pg.click("#provChips [data-p=openai]"); assert.strictEqual(await pg.inputValue("#setKey"), "sk-openai-only-0123456789", "OpenAI kept its own key");
     await ctx.close();
