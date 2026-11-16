@@ -66,7 +66,7 @@ function explicitText(d, m) {
     const input = fixture("ed02", explicitText);
     const page = await newPage("en"); await openCof(page, input);
     const { file, confirm } = await build(page, path.join(WORK, "ed02-out.cof"), "allaud");
-    check(/1 explicit memory\(ies\) without media removed whole/.test(confirm) && /allowSexualUsage becomes “no”/.test(confirm), "ED-02: the confirmation says exactly what the purge removes");
+    check(/1 explicit memory without media removed whole/.test(confirm) && /allowSexualUsage becomes “no”/.test(confirm), "ED-02: the confirmation says exactly what the purge removes");
     const m = zipJson(file, "manifest.json");
     check(!m.elements.memories.variants.ev99 && !m.presets.default.slots.memories.includes("ev99") && !zipNames(file).some(n => n.startsWith("elements/memories/ev99/")), "ED-02: the explicit memory without media left whole");
     check(m.presets.default.permissions_override.allowSexualUsage === false && !m.tags.content.some(c => c === "nudity" || c === "sexual"), "ED-13: allowSexualUsage false, nudity and sexual dropped (= cof extract --all-audiences)");
@@ -104,7 +104,7 @@ function explicitText(d, m) {
     const page = await newPage("en"); await openCof(page, input);
     const msgs = async () => page.evaluate(() => runChecks().map(i => i.msg).join("\n"));
     const m1 = await msgs();
-    check(await page.evaluate(() => !document.querySelector("#b_mem_droppers").checked) && /personal memory\(ies\) \(a user's data\): included in the build/.test(m1) && /personal node \(a user's data\): included in the build/.test(m1), "ED-12: box unticked (the file holds personal data) → the Checks say they are included");
+    check(await page.evaluate(() => !document.querySelector("#b_mem_droppers").checked) && /personal memor(y|ies) \(a user's data\): included in the build/.test(m1) && /personal node \(a user's data\): included in the build/.test(m1), "ED-12: box unticked (the file holds personal data) → the Checks say they are included");
     await page.evaluate(() => { const c = document.querySelector("#b_mem_droppers"); c.click(); });
     const m2 = await msgs();
     check(/dropped at build/i.test(m2) && !/included in the build/.test(m2), "ED-12: box ticked → the Checks say they are dropped");
