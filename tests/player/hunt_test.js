@@ -618,7 +618,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     assert.ok(inner.c.imgs.length >= 1 && inner.c.imgs.length <= 3, JSON.stringify(inner.c.imgs.length));
     assert.ok(inner.c.imgs.every(i => i.mime === "image/jpeg" && i.head[0] === 0xff && i.head[1] === 0xd8 && !i.exif), "re-encoded JPEG, no metadata");
     assert.ok(/character's own memories that come to mind now/.test(inner.c.system));
-    assert.ok(/image\(s\) seen by the character \(not shown\)/.test(inner.panel) && /does not look at images/.test(inner.panel), inner.panel);
+    assert.ok(/images? seen by the character \(not shown\)/.test(inner.panel) && /does not look at images/.test(inner.panel), inner.panel);
     assert.strictEqual(await pg.$$eval(".m.cl .mm", x => x.length), before, "inner: nothing shown to the user");
     // a model without vision: said at once, with what to do
     await pg.evaluate(() => { COFAI.complete = COFAI.__cmp0; COFAI.settings.save({ provider: "local" }); COFAI.settings.save(Object.assign(COFAI.settings.load(), { baseUrl: "http://localhost:9/v1" }));

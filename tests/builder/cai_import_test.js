@@ -56,7 +56,7 @@ const b64 = f => fs.readFileSync(f).toString("base64");
   await page.evaluate(() => go("memories")); await page.waitForTimeout(300);
   check(await page.evaluate(() => !!document.querySelector("#memList [data-caiimp]")), "memories: the « Import conversations » button is there");
   t = await run(() => caiImportChats([__f("zip", "Wren_Calloway_TavernHistory.zip", "application/zip"), __f("st", "sillytavern-chat.jsonl", "application/jsonl")]), null, 2);
-  check(/3 conversation\(s\)/.test(t[0]) && /each becomes a personal memory/.test(t[0]), "memories: the summary before importing — " + t[0].split("\n")[0]);
+  check(/3 conversations/.test(t[0]) && /each becomes a personal memory/.test(t[0]), "memories: the summary before importing — " + t[0].split("\n")[0]);
   const mem = await page.evaluate(() => Object.fromEntries(Object.entries(S.memories).map(([k, m]) => [k, { kind: m.kind, label: m.label, vis: m.node.visibility, origin: m.node.origin, disc: m.node.disclosure, when: m.node.when, links: m.node.links, media: m.media.map(a => [a.path, a.mediaType, a.license, a.language]) }])));
   const ids = Object.keys(mem).filter(k => mem[k].kind === "moment"), per = Object.keys(mem).filter(k => mem[k].kind === "period");
   check(ids.length === 3 && per.length === 2 && Object.keys(mem).every(k => mem[k].vis === "personal" && mem[k].origin === "lived" && mem[k].disc === "guarded"), "memories: one period per platform, 3 conversation moments, all personal, lived, guarded (" + Object.keys(mem).join(",") + ")");

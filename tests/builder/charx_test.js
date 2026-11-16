@@ -82,8 +82,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await page.evaluate(() => welcomeOpen()); await page.setInputFiles("#welcome [data-wcardfile]", X("maren.charx"));
   txt = await dlgText();
   check(/^\.charx card imported/.test(txt) && /Maren Holt/.test(txt) && /lorebook: 2 entries/.test(txt), "third-party: notice in English, 2 lorebook entries (" + txt.split("\n")[1] + ")");
-  check(/2 expression\(s\) → the same face/.test(txt) && /1 background\(s\) → Appearance, environment\(s\)/.test(txt), "third-party: 2 expressions, 1 background");
-  check(/1 remote resource\(s\), never downloaded: the link stays in the card/.test(txt) && /2 resource\(s\) not imported/.test(txt) && /2 entry\/entries with a dangerous path ignored/.test(txt), "third-party: remote 1, not imported 2 (user_icon, missing), dangerous paths 2");
+  check(/2 expressions → the same face/.test(txt) && /1 background → Appearance, environment/.test(txt), "third-party: 2 expressions, 1 background");
+  check(/1 remote resource, never downloaded: the link stays in the card/.test(txt) && /2 resources not imported/.test(txt) && /2 entry\/entries with a dangerous path ignored/.test(txt), "third-party: remote 1, not imported 2 (user_icon, missing), dangerous paths 2");
   check(!/written by COF/.test(txt), "third-party: no COF notice without x_cof.json");
   await dlgOk(); st = await state();
   const f2 = st.app.find(a => a.kind === "face");
@@ -121,7 +121,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await fresh("fr", "advanced"); dialogs.length = 0;
   await page.evaluate(() => welcomeOpen()); await page.setInputFiles("#welcome [data-wcardfile]", X("amp.charx")); txt = await dlgText(); await dlgOk(); st = await state();
   const nImg = st.app.reduce((n, v) => n + v.imgs.length, 0), nAssets = await page.evaluate(() => S.assets.length);
-  check(nImg === 2 && nAssets === 2 && /119 image\(s\) en double, importée\(s\) une fois/.test(txt), `BC-08: one 1 MB member named by the icon and 120 emotions → 2 images (icon, one expression), 119 duplicates said (${nImg} images, ${nAssets} assets)`);
+  check(nImg === 2 && nAssets === 2 && /119 images en double, importées une fois/.test(txt), `BC-08: one 1 MB member named by the icon and 120 emotions → 2 images (icon, one expression), 119 duplicates said (${nImg} images, ${nAssets} assets)`);
   await fresh("fr", "advanced"); dialogs.length = 0;
   await page.evaluate(() => { CHARX_LIM.imageBytes = 1.5 * 2 ** 20; welcomeOpen(); }); await page.setInputFiles("#welcome [data-wcardfile]", X("twobig.charx")); await page.waitForTimeout(1200); st = await state();
   check(dialogs.some(m => /^Fichier \.charx refusé : images de la carte trop volumineuses au total/.test(m)) && st.app.length === 0, `BC-08: over the total image bytes cap (lowered to 1.5 MB here, 256 MB in use) → refused, said plainly (${dialogs.join(" | ")})`);

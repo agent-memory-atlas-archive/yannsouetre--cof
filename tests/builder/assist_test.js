@@ -333,10 +333,10 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* file:// : said plainly, the download offered */
   p = await (async () => { const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } }); const pg = await ctx.newPage(); pg.ctx = ctx; pg.dialogs = []; pg.on("pageerror", e => errors.push(e.message)); pg.on("dialog", d => d.accept().catch(() => { }));
     await pg.goto("file://" + path.join(ROOT, "builder/index.html") + "?nowelcome"); return pg; })();
-  await p.evaluate(() => go("build")); await p.click("#btnToPlayer");
+  await p.evaluate(() => { go("build"); $("#btnBuild").onclick = async () => { S._builtAt = Date.now(); S._lastBuilt = { name: "clara-mercier.cof", size: 1 }; }; }); await p.click("#btnToPlayer");
   const ft = await dlgText(p);
-  check(/ouvert comme un fichier \(file:\/\/\)/.test(ft) && /serveur local/.test(ft) && await p.$("#dlg.on .dbtns .primary") !== null, "file://: the builder says the player needs the hosted pages or a local server, and offers the download");
-  await p.click("#dlg.on .dbtns button:not(.primary)");
+  check(/Le fichier clara-mercier\.cof est dans vos téléchargements/.test(ft) && /Ouvrir le player/.test(ft) && !/file:|serveur|GitHub|python/i.test(ft.replace(/pourquoi \?[\s\S]*$/, "")), "file:// (lot 9 N6): the builder builds the file, then says where it is and gives the plain links — no file://, server or GitHub");
+  await p.click("#dlg.on .dbtns button");
   /* file://: the kit cannot be fetched — said, no image, nothing broken */
   await p.evaluate(d => { COFAI.mock.respond = o => { const st = (((o.messages[0] || {}).content || "").match(/STEP: (\w+)/) || [])[1]; return st ? COFDRAFT.part(d, st) : null; }; welcomeOpen(); }, DRAFTS["pell-night-librarian"]);
   await automatic(p, "owl");

@@ -232,8 +232,8 @@ const server = http.createServer((q, r) => {
     assert.ok(/Clara Mercier: the conversation \(\d+ messages\) as a memory in “Conversations in the COF player”/.test(sumA) && /Not written: the character's secrets/.test(sumA) && !/text of the conversation itself/.test(sumA), sumA);
     await page.uncheck("#intAOn");                          // here, part B alone (the distilled memories), as before 13 Nov. (6)
     const sum = await page.textContent("#livedSum");
-    assert.ok(/Will be added to the preset Clara — young adult \(EN\): \d+ lived memory/.test(sum), sum);
-    assert.ok(/personal memory\(ies\) and 0 personal psyche node\(s\) will be included \(a user's data\)/.test(sum) && /do not share it as is/.test(sum), sum);
+    assert.ok(/Will be added to the preset Clara — young adult \(EN\): \d+ lived memor(y|ies)/.test(sum), sum);
+    assert.ok(/personal memor(y|ies) and 0 personal psyche nodes will be included \(a user's data\)/.test(sum) && /do not share it as is/.test(sum), sum);
     assert.ok(/Not written: the text of the conversation itself, the character's secrets/.test(sum), sum);
     assert.ok((await page.textContent("#btnDownload")).startsWith("Confirm and download"));
     const boxes = await page.$$("#livedList .mem input[type=checkbox]"); const was = [];

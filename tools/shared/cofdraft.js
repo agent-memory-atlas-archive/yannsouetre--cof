@@ -100,7 +100,7 @@
      es « recuerdo(s) » — follows the count placeholder written before it in the sentence (or the first count when none is before
      it; `n0` for a word whose count is written outside the string). fr: 0 and 1 singular; en, de, es: 1 singular. A placeholder
      that is not a count (max, a, age, s, f, path…) never decides. zh and ja have no such marker. */
-  const PL_SETS = { fr: "s|x|nt|ent", en: "s|es", de: "e|n|en|er|nen|s", es: "s|es" }, PL_NOT = /^(max|min|a|age|s|f|path|ex|l|year|y|id|ml|t)$/;
+  const PL_SETS = { fr: "s|x|nt|ent", en: "s|es|ies", de: "e|n|en|er|nen|s", es: "s|es" }, PL_NOT = /^(max|min|a|age|s|f|path|ex|l|year|y|id|ml|t)$/;
   const PL_ACC = { á: "a", é: "e", í: "i", ó: "o", ú: "u" };
   function plural(s, vals, lang, n0) {
     const L = String(lang || "").slice(0, 2); if (!PL_SETS[L] || typeof s !== "string" || s.indexOf("(") < 0) return s;
@@ -113,6 +113,7 @@
       if (n == null || !isFinite(n)) return all;
       if (L === "fr" ? Math.abs(n) < 2 : Math.abs(n) === 1) return w;
       if (L === "es" && suf === "es") w = w.replace(/([áéíóú])([nsl])$/, (x, v, c) => PL_ACC[v] + c);
+      if (suf === "ies") return w.replace(/y$/, "") + "ies";   /* en « memory(ies) » */
       return w + suf;
     });
   }

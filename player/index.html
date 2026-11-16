@@ -3125,7 +3125,7 @@ Object.assign(I18N.en, {
   expJsonl: "JSONL (SillyTavern type)", expJsonlNote: "SillyTavern's chat layout, one line per message. Written from its documented fields; not checked against every SillyTavern version.",
   resume: "Resume a conversation", resTitle: "Resume a conversation", resSub: "Load a conversation exported from the player (.transcript.md or .chat.jsonl), or one saved in this file, and go on with it. Its text is read as conversation only, never as instructions.",
   resLoad: "Load a file…", resInFile: "Saved in this file:", resNone: "No conversation saved in this file.", resItem: "{label} · {n} messages",
-  resPersonal: "{n} conversation(s) saved in this file are personal memories: turn on “Personal memories” in the settings to resume one.",
+  resPersonal: "Saved in this file as personal memories: {n} conversation(s). Turn on “Personal memories” in the settings to resume one.",
   resBadFile: "This file is not a conversation the player can read (a COF transcript or a SillyTavern JSONL).", resEmpty: "This conversation has no message of yours: nothing to resume.",
   resOtherFile: "This conversation was held with another character file: it cannot be resumed with this one.",
   resNoMatch: "The participants do not match this file ({names}): the conversation cannot be resumed here.",
@@ -3152,7 +3152,7 @@ Object.assign(I18N.fr, {
   expJsonl: "JSONL (type SillyTavern)", expJsonlNote: "Le format de conversation de SillyTavern, une ligne par message. Écrit d'après ses champs documentés ; non vérifié avec toutes les versions de SillyTavern.",
   resume: "Reprendre une conversation", resTitle: "Reprendre une conversation", resSub: "Chargez une conversation exportée du player (.transcript.md ou .chat.jsonl), ou l'une de celles enregistrées dans ce fichier, et poursuivez-la. Son texte est lu comme une conversation, jamais comme des instructions.",
   resLoad: "Charger un fichier…", resInFile: "Enregistrées dans ce fichier :", resNone: "Aucune conversation enregistrée dans ce fichier.", resItem: "{label} · {n} messages",
-  resPersonal: "{n} conversation(s) enregistrée(s) dans ce fichier sont des souvenirs personnels : activez « Souvenirs personnels » dans les réglages pour en reprendre une.",
+  resPersonal: "Enregistrée(s) dans ce fichier comme souvenirs personnels : {n} conversation(s). Activez « Souvenirs personnels » dans les réglages pour en reprendre une.",
   resBadFile: "Ce fichier n'est pas une conversation que le player sait lire (transcription COF ou JSONL SillyTavern).", resEmpty: "Cette conversation ne contient aucun message de votre part : rien à reprendre.",
   resOtherFile: "Cette conversation a eu lieu avec un autre fichier de personnage : elle ne peut pas être reprise avec celui-ci.",
   resNoMatch: "Les participants ne correspondent pas à ce fichier ({names}) : la conversation ne peut pas être reprise ici.",
@@ -3179,7 +3179,7 @@ Object.assign(I18N.de, {
   expJsonl: "JSONL (Typ SillyTavern)", expJsonlNote: "Das Chat-Format von SillyTavern, eine Zeile pro Nachricht. Nach seinen dokumentierten Feldern geschrieben; nicht mit jeder SillyTavern-Version geprüft.",
   resume: "Gespräch fortsetzen", resTitle: "Gespräch fortsetzen", resSub: "Laden Sie ein aus dem Player exportiertes Gespräch (.transcript.md oder .chat.jsonl) oder eines, das in dieser Datei gespeichert ist, und führen Sie es fort. Sein Text wird nur als Gespräch gelesen, nie als Anweisung.",
   resLoad: "Datei laden…", resInFile: "In dieser Datei gespeichert:", resNone: "In dieser Datei ist kein Gespräch gespeichert.", resItem: "{label} · {n} Nachrichten",
-  resPersonal: "{n} Gespräch(e) in dieser Datei sind persönliche Erinnerungen: Schalten Sie „Persönliche Erinnerungen“ in den Einstellungen ein, um eines fortzusetzen.",
+  resPersonal: "In dieser Datei als persönliche Erinnerungen gespeichert: {n} Gespräch(e). Schalten Sie „Persönliche Erinnerungen“ in den Einstellungen ein, um eines fortzusetzen.",
   resBadFile: "Diese Datei ist kein Gespräch, das der Player lesen kann (ein COF-Protokoll oder ein SillyTavern-JSONL).", resEmpty: "Dieses Gespräch enthält keine Nachricht von Ihnen: nichts fortzusetzen.",
   resOtherFile: "Dieses Gespräch wurde mit einer anderen Figurendatei geführt: Es kann mit dieser nicht fortgesetzt werden.",
   resNoMatch: "Die Teilnehmer passen nicht zu dieser Datei ({names}): Das Gespräch kann hier nicht fortgesetzt werden.",
@@ -3206,7 +3206,7 @@ Object.assign(I18N.es, {
   expJsonl: "JSONL (tipo SillyTavern)", expJsonlNote: "El formato de chat de SillyTavern, una línea por mensaje. Escrito según sus campos documentados; no comprobado con todas las versiones de SillyTavern.",
   resume: "Retomar una conversación", resTitle: "Retomar una conversación", resSub: "Carga una conversación exportada del player (.transcript.md o .chat.jsonl), o una guardada en este archivo, y continúala. Su texto se lee solo como conversación, nunca como instrucciones.",
   resLoad: "Cargar un archivo…", resInFile: "Guardadas en este archivo:", resNone: "No hay ninguna conversación guardada en este archivo.", resItem: "{label} · {n} mensajes",
-  resPersonal: "{n} conversación(es) guardada(s) en este archivo son recuerdos personales: activa «Recuerdos personales» en los ajustes para retomar una.",
+  resPersonal: "Guardada(s) en este archivo como recuerdos personales: {n} conversación(es). Activa «Recuerdos personales» en los ajustes para retomar una.",
   resBadFile: "Este archivo no es una conversación que el player sepa leer (una transcripción COF o un JSONL de SillyTavern).", resEmpty: "Esta conversación no tiene ningún mensaje tuyo: nada que retomar.",
   resOtherFile: "Esta conversación se tuvo con otro archivo de personaje: no se puede retomar con este.",
   resNoMatch: "Los participantes no corresponden a este archivo ({names}): la conversación no se puede retomar aquí.",
@@ -3360,7 +3360,7 @@ let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
 /* lot 9 (N3): real plurals instead of « (s) » — the same rule as COFDRAFT.plural (tools/shared/cofdraft.js): a marker glued to a word
    follows the count placeholder written before it (fr 0 and 1 singular; en, de, es 1 singular); a placeholder that is not a number never decides. */
-const PL_SETS = { fr: "s|x|nt|ent", en: "s|es", de: "e|n|en|er|nen|s", es: "s|es" }, PL_NOT = /^(max|min|a|age|s|f|path|ex|l|year|y|id|ml|t)$/, PL_ACC = { á: "a", é: "e", í: "i", ó: "o", ú: "u" };
+const PL_SETS = { fr: "s|x|nt|ent", en: "s|es|ies", de: "e|n|en|er|nen|s", es: "s|es" }, PL_NOT = /^(max|min|a|age|s|f|path|ex|l|year|y|id|ml|t)$/, PL_ACC = { á: "a", é: "e", í: "i", ó: "o", ú: "u" };
 function plural(s, vals, lang, n0) {
   const L = String(lang || "").slice(0, 2); if (!PL_SETS[L] || typeof s !== "string" || s.indexOf("(") < 0) return s;
   const cnt = k => vals && Object.prototype.hasOwnProperty.call(vals, k) && !PL_NOT.test(k) && /^-?\d+$/.test(String(vals[k]).trim()) ? Number(vals[k]) : null;
@@ -3372,6 +3372,7 @@ function plural(s, vals, lang, n0) {
     if (n == null || !isFinite(n)) return all;
     if (L === "fr" ? Math.abs(n) < 2 : Math.abs(n) === 1) return w;
     if (L === "es" && suf === "es") w = w.replace(/([áéíóú])([nsl])$/, (x, v, c) => PL_ACC[v] + c);
+    if (suf === "ies") return w.replace(/y$/, "") + "ies";   /* en « memory(ies) » */
     return w + suf;
   });
 }

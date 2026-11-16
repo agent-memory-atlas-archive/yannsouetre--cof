@@ -262,7 +262,7 @@ print(json.dumps([f, len(c.messages), c.character, c.dated, [m.is_user for m in 
     // resume from the .cof's own memory: personal, so only with « Personal memories » on
     await open(page, A2.file);
     await page.click("#btnResume"); await page.waitForTimeout(400);
-    assert.ok(/1 conversation\(s\) saved in this file are personal memories/.test(await page.textContent("#resList")));
+    assert.ok(/Saved in this file as personal memories: 1 conversation\. /.test(await page.textContent("#resList")));
     await page.click("#dlgResume .x");
     await page.click("#btnSettings"); await page.click("#togPersonal"); await page.click("#cfYes"); await page.click("#dlgSettings [data-close].btn");
     await page.click("#btnResume"); await page.waitForSelector("#resList [data-res]");

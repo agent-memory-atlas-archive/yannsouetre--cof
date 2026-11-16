@@ -39,7 +39,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(r.a > 0 && !r.err && r.sel === 0, "a turn with nothing to select: the demo answers, no error, an empty selection (" + r.a + " ch)");
     await p.click("#btnExport"); await p.waitForSelector("#dlgExport.on");
     const us = await p.textContent("#expUsage");
-    check(/Cette conversation a consommé 1 requête\(s\) · \d+ jetons envoyés · \d+ reçus · 0 image\(s\)\. Le prix dépend de votre fournisseur\./.test(us), "M5: the export dialog says what the conversation consumed (" + us + ")");
+    check(/Cette conversation a consommé 1 requête · \d+ jetons envoyés · \d+ reçus · 0 image\. Le prix dépend de votre fournisseur\./.test(us), "M5: the export dialog says what the conversation consumed (" + us + ")");
     await p.click("#dlgExport [data-close]");
     const sys = await p.evaluate(async () => { const W = window.__player; return await W.buildSystem(W.P.lastSel, {}); });
     const idx = ["Name: ", "File language: ", "Description: "].map(k => sys.indexOf(k));
