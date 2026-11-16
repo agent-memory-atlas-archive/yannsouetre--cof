@@ -411,6 +411,10 @@
    * a provider that refuses that field gets the same request again without it, once, and the model is remembered for the page's life. */
   const room = o => o.kind === "test" ? o.maxTokens : Math.min(65536, o.maxTokens * 2 + 4096);
   const NO_THINK_FIELD = new Set();
+  /* Owner's first real call to OpenAI (16 Nov. 2026): « Unsupported value: 'temperature' does not support 0 with this model. Only the
+   * default (1) value is supported. » Some models accept no temperature but their own: a request refused for that reason is sent
+   * again WITHOUT the field, once, and the provider + model is remembered for the page's life (the log line says so). */
+  const NO_TEMP = new Set(), tempKey = s => s.provider + "\u0000" + s.modelId, sendsTemp = s => !NO_TEMP.has(tempKey(s));
   const thinksLow = s => s.provider === "gemini" && /^gemini-3/i.test(s.modelId) && !/image/i.test(s.modelId) && !NO_THINK_FIELD.has(s.modelId);
   const ADAPTERS = {
     gemini: {
@@ -418,7 +422,7 @@
         const body = {
           contents: normalise(o.messages, true).map(m => ({ role: m.role === "assistant" ? "model" : "user",
             parts: (m.images || []).map(x => ({ inlineData: { mimeType: x.mime, data: x.base64 } })).concat([{ text: m.content }]) })),
-          generationConfig: { temperature: o.temperature, maxOutputTokens: room(o) },
+          generationConfig: { ...(sendsTemp(s) ? { temperature: o.temperature } : {}), maxOutputTokens: room(o) },
         };
         if (o.system) body.systemInstruction = { parts: [{ text: o.system }] };
         if (o.json) body.generationConfig.responseMimeType = "application/json";
@@ -440,7 +444,7 @@
       build(s, o) {
         const msgs = (o.system ? [{ role: "system", content: o.system }] : []).concat(normalise(o.messages, false).map(m => m.images ? { role: m.role,
           content: [{ type: "text", text: m.content }].concat(m.images.map(x => ({ type: "image_url", image_url: { url: "data:" + x.mime + ";base64," + x.base64 } }))) } : m));
-        const body = { model: s.modelId, messages: msgs, temperature: o.temperature };
+        const body = { model: s.modelId, messages: msgs, ...(sendsTemp(s) ? { temperature: o.temperature } : {}) };
         if (s.provider === "openai") body.max_completion_tokens = room(o); else body.max_tokens = s.provider === "openrouter" ? room(o) : o.maxTokens;
         if (o.json) body.response_format = { type: "json_object" };
         const headers = { "content-type": "application/json" };
@@ -460,7 +464,7 @@
     },
     anthropic: {
       build(s, o) {
-        const body = { model: s.modelId, max_tokens: o.maxTokens, temperature: Math.min(1, o.temperature), messages: normalise(o.messages, true).map(m => m.images ? { role: m.role,
+        const body = { model: s.modelId, max_tokens: o.maxTokens, ...(sendsTemp(s) ? { temperature: Math.min(1, o.temperature) } : {}), messages: normalise(o.messages, true).map(m => m.images ? { role: m.role,
           content: m.images.map(x => ({ type: "image", source: { type: "base64", media_type: x.mime, data: x.base64 } })).concat([{ type: "text", text: m.content }]) } : m) };
         const sys = [o.system, o.json ? JSON_RULE : ""].filter(Boolean).join("\n\n");
         if (sys) body.system = sys;
@@ -608,6 +612,7 @@
       if (e.tokens) f.push("tokens in " + e.tokens.input + " / out " + e.tokens.output + (e.tokens.thinking ? " / thinking " + e.tokens.thinking : ""));
       if (e.finish) f.push("finish " + e.finish);
       if (e.truncated) f.push("TRUNCATED");
+      if (e.note) f.push(e.note);
       if (e.json) f.push("json " + e.json);
       if (e.code) f.push("error " + e.code + ": " + e.message);
       lines.push(f.join(" · "));
@@ -745,16 +750,18 @@
       }
       needConfig(s); needKey(s);
       const ad = ADAPTERS[s.provider];
-      const { url, init } = ad.build(s, oo);
-      try { const r = ad.read(s, await http(s, url, init, oo.signal)); if (nImg) r.imagesSent = nImg; return r; }
-      catch (e) {
-        if (e && e.code === CODES.BAD_REQUEST && /think/i.test(e.message || "") && thinksLow(s)) {   // this model refuses the thinking field: same request without it
-          NO_THINK_FIELD.add(s.modelId);
-          const again = ad.build(s, oo);
-          const r = ad.read(s, await http(s, again.url, again.init, oo.signal)); if (nImg) r.imagesSent = nImg; return r;
-        }                                      // a model without vision refuses the request: said as such
-        if (nImg && e && e.code === CODES.BAD_REQUEST && /image|vision|multi.?modal/i.test(e.message || "")) throw new CofAIError(CODES.UNSUPPORTED, "this model does not accept images: " + e.message, { provider: s.provider, images: true });
-        throw e;
+      for (let adapted = 0; ; adapted++) {             // at most two adapted re-sends (the thinking field, the temperature)
+        const { url, init } = ad.build(s, oo);
+        try { const r = ad.read(s, await http(s, url, init, oo.signal)); if (nImg) r.imagesSent = nImg; return r; }
+        catch (e) {
+          const bad = e && e.code === CODES.BAD_REQUEST && adapted < 2, m = (e && e.message) || "";
+          if (bad && /think/i.test(m) && thinksLow(s)) { NO_THINK_FIELD.add(s.modelId); continue; }   // this model refuses the thinking field: same request without it
+          if (bad && /temperature/i.test(m) && sendsTemp(s)) {                                     // this model refuses the temperature: same request without it
+            NO_TEMP.add(tempKey(s)); if (holder.e) holder.e.note = "temperature not sent (refused by this model)"; continue;
+          }                                    // a model without vision refuses the request: said as such
+          if (nImg && e && e.code === CODES.BAD_REQUEST && /image|vision|multi.?modal/i.test(m)) throw new CofAIError(CODES.UNSUPPORTED, "this model does not accept images: " + e.message, { provider: s.provider, images: true });
+          throw e;
+        }
       }
     };
     const r = await once(o);

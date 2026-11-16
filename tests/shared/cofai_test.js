@@ -584,6 +584,31 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     store.clear(); sess.clear(); COFAI.settings._reset();
   });
 
+  await t("real key, 16 Nov.: a model that refuses the temperature gets the same request without it, once, remembered per provider + model; the log says so", async () => {
+    const okO = { choices: [{ message: { content: "OK" }, finish_reason: "stop" }], usage: { prompt_tokens: 9, completion_tokens: 1 } };
+    const refusal = { status: 400, body: { error: { message: "Unsupported value: 'temperature' does not support 0 with this model. Only the default (1) value is supported.", type: "invalid_request_error", param: "temperature", code: "unsupported_value" } } };
+    use("openai", { key: KEY, model: "tmp-model-a" }); stub((u, i, k) => k === 1 ? refusal : { body: okO });
+    let r = await COFAI.test();
+    assert.strictEqual(r.ok, true, "the connection test succeeds"); assert.strictEqual(calls.length, 2);
+    assert.strictEqual(calls[0].body.temperature, 0); assert.ok(!("temperature" in calls[1].body), "sent again without the field");
+    assert.strictEqual(calls[1].body.model, "tmp-model-a"); assert.strictEqual(calls[1].body.max_completion_tokens, calls[0].body.max_completion_tokens);
+    assert.ok(/temperature not sent \(refused by this model\)/.test(COFAI.log.text()), "the technical log says the temperature was not sent");
+    stub(() => ({ body: okO }));
+    await COFAI.complete({ messages: [{ role: "user", content: "x" }], temperature: 0.7 }); assert.strictEqual(calls.length, 1); assert.ok(!("temperature" in calls[0].body), "remembered for the page's life");
+    use("openai", { key: KEY, model: "tmp-model-b" }); stub(() => ({ body: okO }));
+    await COFAI.complete({ messages: [{ role: "user", content: "x" }], temperature: 0.7 }); assert.strictEqual(calls[0].body.temperature, 0.7, "another model still gets its temperature");
+    stub(() => refusal);
+    use("openai", { key: KEY, model: "tmp-model-c" });
+    await assert.rejects(COFAI.complete({ messages: [{ role: "user", content: "x" }] }), e => e.code === COFAI.errors.BAD_REQUEST); assert.strictEqual(calls.length, 2, "a model that still refuses: one re-send, then the error as before");
+    const okA = { content: [{ type: "text", text: "OK" }], usage: { input_tokens: 3, output_tokens: 1 }, stop_reason: "end_turn" };
+    use("anthropic", { key: KEY, model: "tmp-model-d" }); stub((u, i, k) => k === 1 ? { status: 400, body: { type: "error", error: { type: "invalid_request_error", message: "temperature is not supported with this model" } } } : { body: okA });
+    r = await COFAI.complete({ messages: [{ role: "user", content: "x" }] }); assert.strictEqual(r.text, "OK"); assert.ok("temperature" in calls[0].body && !("temperature" in calls[1].body), "Anthropic: the same");
+    const okG = { candidates: [{ content: { parts: [{ text: "OK" }] }, finishReason: "STOP" }], usageMetadata: {} };
+    use("gemini", { key: KEY, model: "tmp-model-e" }); stub((u, i, k) => k === 1 ? { status: 400, body: { error: { message: "Invalid value at 'generation_config.temperature'" } } } : { body: okG });
+    r = await COFAI.complete({ messages: [{ role: "user", content: "x" }] }); assert.strictEqual(r.text, "OK"); assert.ok("temperature" in calls[0].body.generationConfig && !("temperature" in calls[1].body.generationConfig), "Gemini: the same");
+    store.clear(); sess.clear(); COFAI.settings._reset();
+  });
+
   await t("M5: usage of a set of calls — requests, tokens in / out / thinking (missing = 0), images; a total line in the log", async () => {
     COFAI.log.clear(); use("mock");
     await COFAI.complete({ messages: [{ role: "user", content: "hello there" }] });
