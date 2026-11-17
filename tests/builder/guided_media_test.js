@@ -133,7 +133,7 @@ const wav = (() => { const n = 1600, b = Buffer.alloc(44 + n * 2); b.write("RIFF
   /* B2 (owner): in the advanced mode a memory video gets the motion videos' rule — a check line above 20 Mo, « accepté » once acknowledged */
   const vc = await q.evaluate(() => { const vid = Object.keys(S.memories).find(k => S.memories[k].label === "Le vernis"); const m = S.memories[vid]; memAttachOne(vid, m, new File([new Uint8Array(21000000)], "film.mp4", { type: "video/mp4" }));
     const a = memCheck().filter(x => /vidéo 21\.0 Mo > 20 Mo/.test(x[1])).map(x => x[0]); m._videoAck = true; const b = memCheck().filter(x => /vidéo 21\.0 Mo > 20 Mo \(accepté\)/.test(x[1])).map(x => x[0]); return [a.join(), b.join()]; });
-  check(vc[0] === "major" && vc[1] === "info", "B2: advanced mode — a 21 Mo memory video is a « major » check line, « info (accepté) » once acknowledged (as motion videos) " + vc.join(" / "));
+  check(vc[0] === "major" && vc[1] === "minor", "B2 / lot 12 E4: advanced mode — a 21 Mo memory video is a « major » check line, « (accepté) » once acknowledged, still under « À relire » (minor, not blocking) (as motion videos) " + vc.join(" / "));
   /* lot 11c (C8): through the page — a real 21 MB video dropped on a memory in the advanced mode, accepted: the weight line is there, as for a motion video */
   { const big = path.join(WORK, "big21.mp4"); fs.writeFileSync(big, Buffer.alloc(21000000));
     await q.evaluate(() => { go("memories"); }); await q.waitForTimeout(300);
@@ -141,7 +141,11 @@ const wav = (() => { const n = 1600, b = Buffer.alloc(44 + n * 2); b.write("RIFF
     const inp = await q.evaluateHandle(k => { const ds = [...document.querySelectorAll("#memList .drop")]; const d = ds.find(x => x.closest("[data-vid]")?.dataset.vid === k) || ds[0]; return d ? d.nextElementSibling : null; }, vid);
     await inp.asElement().setInputFiles(big); await q.waitForTimeout(800);
     const lines = await q.evaluate(() => runChecks().filter(i => i.msg.startsWith("memories." + window.__vk + " ") && /vidéo 21\.0 Mo > 20 Mo/.test(i.msg)).map(i => i.sev + " " + i.msg));
-    check(lines.length === 1 && /accepté/.test(lines[0]), "C8: a real 21 MB memory video, accepted through the page: « … vidéo 21.0 Mo > 20 Mo (accepté). » in the Checks, as for a motion video (" + lines.join(" | ") + ")");
+    check(lines.length === 1 && /^minor .*accepté/.test(lines[0]), "C8: a real 21 MB memory video, accepted through the page: « … vidéo 21.0 Mo > 20 Mo (accepté). » in the Checks, as for a motion video (" + lines.join(" | ") + ")");
+    /* E4: motion videos too — an accepted heavy motion video stays under « À relire » */
+    const mv = await q.evaluate(() => { const vid = addVariant("motion", { kind: "video", videos: [] }); const v = variants("motion")[vid]; const id = "a-vid-test"; const path = "elements/motion/" + vid + "/big.mp4"; S.files.set(path, new Blob([new Uint8Array(10)])); S.assets.push({ id, path, role: "motion-video", mediaType: "video/mp4", bytes: 21000000, sha256: "" }); v.videos.push(id); v.max_bytes_ack = true;
+      const r = runChecks().filter(i => i.msg.startsWith("motion." + vid + " ") && /> 20 Mo/.test(i.msg)).map(i => i.sev); delete variants("motion")[vid]; S.assets = S.assets.filter(a => a.id !== id); return r; });
+    check(mv.join() === "minor", "E4: an accepted heavy motion video is a « minor » line (« À relire »), not « info » (" + mv.join() + ")");
     fs.rmSync(big, { force: true }); }
   /* six languages for the new questions */
   const tr = await q.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); return [t("Fait-il partie d'une période de sa vie ?"), t("Ajouter une image, un son ou une courte vidéo (facultatif)"), t("Lié à un souvenir ?"), t("Agrandir")]; }));
