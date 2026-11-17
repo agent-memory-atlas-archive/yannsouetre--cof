@@ -72,6 +72,14 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const info = JSON.parse(py(["-c", "import json,zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);m=json.loads(z.read('manifest.json'));v=(m['elements'].get('memories') or {}).get('variants',{});p=(m['elements'].get('psyche') or {}).get('variants',{});print(json.dumps({'ev1':'ev1' in v,'risk':sys.argv[2] in p}))", built, await p.evaluate(() => window.__risk)]).stdout);
   check(info.ev1 && !info.risk && await p.evaluate(() => $("#b_mem_droppers").checked === false && purgeFlags().noRisk), "what is ticked is what is written: the personal memory kept (the build option follows), the inappropriate node left out (" + JSON.stringify(info) + ")");
   await p.evaluate(() => { setPurge(false, false); });
+  /* lot 12 E6: the advanced « Construire le .cof ? » window says which images the step-8 settings re-encode (buildImages(): views, sheets, references, pose images; the opened file's images only with « appliquer ») */
+  { const set = (l, m, f) => p.evaluate(([l, m, f]) => { $("#b_imgloaded").disabled = false; $("#b_imgloaded").value = l; $("#b_maxside").value = m; $("#b_imgfmt").value = f; }, [l, m, f]);
+    const n = await p.evaluate(() => buildImages().all.length);
+    await set("apply", "1024", "webp"); await p.click("#btnBuild"); await p.waitForSelector("#dlg.on [data-wcontains]", { timeout: 15000 }); const on = (await dlg(p)).body; await close(p);
+    await set("keep", "1024", "webp"); await p.click("#btnBuild"); await p.waitForSelector("#dlg.on [data-wcontains]", { timeout: 15000 }); const off = (await dlg(p)).body; await close(p);
+    await set("keep", "1024", "jpeg");
+    const line = (on.match(/[^\n]*à réencoder[^\n]*/) || [""])[0];
+    check(n > 0 && new RegExp("^" + n + " images? à réencoder : côté max 1024 px, format WebP\\.$").test(line) && !/réencoder|réduire|convertir au format/.test(off), "lot 12 E6: the advanced build window lists « " + line + " » when step 8 re-encodes the " + n + " image(s); none when the opened file's images are kept as they are"); }
 
   /* 3. the .cof exports (a character, a preset): the same popup */
   await p.evaluate(() => { window.__dl.length = 0; }); await p.click("#btnChars"); await p.waitForSelector("#dlg.on [data-wcontains]");
