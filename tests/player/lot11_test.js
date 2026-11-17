@@ -46,6 +46,11 @@ const server = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICo
     const rep = await page.evaluate(() => benchReport());
     assert.ok(!/déjà en cours/.test(rep) && !/^error:/m.test(rep) && /^✓ turn 1/m.test(rep), rep.slice(0, 600));
     ok("A4: a report holds only what belongs to its run (no stale « error: Une conversation est déjà en cours » line)");
+    /* lot 11c (C14): the bench stays under the dialogs — « Fermer » of ⚙ is reachable */
+    await page.click("#btnSettings"); await page.waitForSelector("#dlgSettings.on");
+    const z = await page.evaluate(() => { const zb = +getComputedStyle(document.getElementById("bench")).zIndex, zd = +getComputedStyle(document.getElementById("dlgSettings")).zIndex; const b = document.querySelector("#dlgSettings [data-close].btn"); b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { zb, zd, hit: !!hit && b.contains(hit) }; });
+    assert.ok(z.zb < z.zd && z.hit, JSON.stringify(z)); ok("C14: the bench (z-index " + z.zb + ") stays under the ⚙ dialog (" + z.zd + "); a click on « Fermer » lands on it");
+    await page.click("#dlgSettings [data-close].btn");
     await page.click("#bench [data-bclose]"); assert.ok(await page.evaluate(() => document.getElementById("bench").hidden)); ok("A4: the cross closes the bench");
     await page.ctx.close(); }
 
@@ -71,6 +76,8 @@ const server = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICo
     ok("A8: a proposal that only retells an existing memory is unticked, « redit un souvenir existant — décoché »; a new one stays ticked");
     const sysL = await page.evaluate(() => window.__sys.find(x => /propose what THIS character lived/.test(x)) || "");
     assert.ok(/"restates": true/.test(sysL)); ok("A8: the proposal instruction asks the model to mark a retold memory (\"restates\")");
+    { const c = await page.evaluate(() => ({ note: document.querySelector("#intANote").textContent, sum: document.querySelector("#livedSum").textContent })); const nm = (c.note.match(/« ([^»]+) »/) || [])[1] || "";
+      assert.ok(nm && c.sum.includes(nm) && (c.note + c.sum).split(nm).length >= 3, JSON.stringify(c).slice(0, 400)); ok("C16: one period name in the window (« " + nm + " ») — the note and the recap agree"); }
     await page.evaluate(() => document.querySelector(".dlg.on [data-close]")?.click());
     // A12b / A12c: Clara (adult, the author does not allow sexual use): a kiss is illustrated, a nude scene refused in plain words
     await page.evaluate(() => { COFAI.mock.respond = null; });
@@ -84,6 +91,11 @@ const server = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICo
       const m = await page.evaluate(() => { const e = [...document.querySelectorAll("#msgs .m.err")].pop(); return { txt: e ? e.querySelector(".tx").childNodes[0].textContent : "", sum: e && e.querySelector("[data-more] summary") ? e.querySelector("[data-more] summary").textContent : "", more: e && e.querySelector("[data-more] p") ? e.querySelector("[data-more] p").textContent : "" }; });
       assert.ok(m.txt === "Cette scène paraît intime : l'auteur de ce personnage n'a pas autorisé son usage sexuel, elle n'est donc pas illustrée." && m.sum === "plus de détails" && /il faut deux accords/.test(m.more) && /peut se tromper/.test(m.more), JSON.stringify(m));
       ok("A12c: « Cette scène paraît intime : l'auteur de ce personnage n'a pas autorisé son usage sexuel… » with the « plus de détails » fold");
+      await page.evaluate(() => { document.getElementById("msgs").scrollTop = 0; window.scrollTo(0, 0); });
+      await page.evaluate(() => { const d = [...document.querySelectorAll("#msgs [data-more]")].pop(); d.open = true; });
+      await page.waitForTimeout(300);
+      const vis = await page.evaluate(() => { const d = [...document.querySelectorAll("#msgs [data-more]")].pop(), r = d.getBoundingClientRect(); return { open: d.open, bottom: Math.round(r.bottom), top: Math.round(r.top), h: innerHeight }; });
+      assert.ok(vis.open && vis.top >= 0 && vis.bottom <= vis.h, JSON.stringify(vis)); ok("C15: the « plus de détails » fold, opened, is scrolled into view");
     } else console.log("skip  A12b/c: Illustrate unavailable for Clara's default preset here");
     // A9: a cut reply
     await page.evaluate(() => { COFAI.mock.respond = o => (o.json ? null : { __truncated: true, text: "Mon atelier était au fond d'une cour, et chaque matin je" }); });

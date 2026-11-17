@@ -774,7 +774,7 @@ Object.assign(I18N.en, {
   resExplicitNo: "This conversation is marked explicit, and this preset can have no explicit content: it cannot be resumed here.",
   resExplicitFlag: "This conversation is marked explicit: turn on “Explicit memories” in the settings to resume it.",
   resReplace: "Resuming replaces the conversation in progress in this tab.", resDone: "Conversation resumed ({file}, {n} messages): go on writing.",
-  intA: "The conversation itself, as a memory", intANote: "One memory per character, in the period “Conversations in the COF player”, with the verbatim transcript — personal, never canon. Saved again after going on, it is updated, never doubled.",
+  intA: "The conversation itself, as a memory", intANote: "One memory per character, in the period “{period}”, with the verbatim transcript — personal, never canon. Saved again after going on, it is updated, never doubled.",
   intAUpd: "Already in this file: it will be updated.", intSum: "Gist written by the model (one sentence) instead of the mechanical one", intSumNo: "(needs a real model, not the demonstration)",
   intB: "What the character keeps from it (memories proposed by the model)", intBusy: "The model writes the gist…",
   sumConv: "{name}: the conversation ({n} messages) as a memory in “{period}” ({state}), with its transcript.", sumConvUpd: "{name}: the memory of this conversation is updated ({n} messages), with its transcript.",
@@ -801,7 +801,7 @@ Object.assign(I18N.fr, {
   resExplicitNo: "Cette conversation est marquée explicite et ce preset ne peut avoir aucun contenu explicite : elle ne peut pas être reprise ici.",
   resExplicitFlag: "Cette conversation est marquée explicite : activez « Souvenirs explicites » dans les réglages pour la reprendre.",
   resReplace: "Reprendre remplace la conversation en cours dans cet onglet.", resDone: "Conversation reprise ({file}, {n} messages) : continuez à écrire.",
-  intA: "La conversation elle-même, en souvenir", intANote: "Un souvenir par personnage, dans la période « Conversations dans le player COF », avec la transcription intégrale — personnel, jamais canon. Réenregistré après avoir continué, il est mis à jour, jamais dédoublé.",
+  intA: "La conversation elle-même, en souvenir", intANote: "Un souvenir par personnage, dans la période « {period} », avec la transcription intégrale — personnel, jamais canon. Réenregistré après avoir continué, il est mis à jour, jamais dédoublé.",
   intAUpd: "Déjà dans ce fichier : il sera mis à jour.", intSum: "Résumé écrit par le modèle (une phrase) au lieu du résumé mécanique", intSumNo: "(il faut un vrai modèle, pas la démonstration)",
   intB: "Ce que le personnage en garde (souvenirs proposés par le modèle)", intBusy: "Le modèle écrit le résumé…",
   sumConv: "{name} : la conversation ({n} messages) en souvenir dans « {period} » ({state}), avec sa transcription.", sumConvUpd: "{name} : le souvenir de cette conversation est mis à jour ({n} messages), avec sa transcription.",
@@ -828,7 +828,7 @@ Object.assign(I18N.de, {
   resExplicitNo: "Dieses Gespräch ist als explizit markiert, und dieses Preset darf keine expliziten Inhalte haben: Es kann hier nicht fortgesetzt werden.",
   resExplicitFlag: "Dieses Gespräch ist als explizit markiert: Schalten Sie „Explizite Erinnerungen“ in den Einstellungen ein, um es fortzusetzen.",
   resReplace: "Fortsetzen ersetzt das laufende Gespräch in diesem Tab.", resDone: "Gespräch fortgesetzt ({file}, {n} Nachrichten): Schreiben Sie weiter.",
-  intA: "Das Gespräch selbst, als Erinnerung", intANote: "Eine Erinnerung pro Figur, im Zeitraum „Gespräche im COF-Player“, mit dem wörtlichen Protokoll — persönlich, nie Kanon. Nach dem Weiterreden erneut gespeichert, wird sie aktualisiert, nie verdoppelt.",
+  intA: "Das Gespräch selbst, als Erinnerung", intANote: "Eine Erinnerung pro Figur, im Zeitraum „{period}“, mit dem wörtlichen Protokoll — persönlich, nie Kanon. Nach dem Weiterreden erneut gespeichert, wird sie aktualisiert, nie verdoppelt.",
   intAUpd: "Schon in dieser Datei: Sie wird aktualisiert.", intSum: "Vom Modell geschriebene Zusammenfassung (ein Satz) statt der mechanischen", intSumNo: "(braucht ein echtes Modell, nicht die Demonstration)",
   intB: "Was die Figur davon behält (vom Modell vorgeschlagene Erinnerungen)", intBusy: "Das Modell schreibt die Zusammenfassung…",
   sumConv: "{name}: das Gespräch ({n} Nachrichten) als Erinnerung in „{period}“ ({state}), mit seinem Protokoll.", sumConvUpd: "{name}: die Erinnerung an dieses Gespräch wird aktualisiert ({n} Nachrichten), mit seinem Protokoll.",
@@ -855,7 +855,7 @@ Object.assign(I18N.es, {
   resExplicitNo: "Esta conversación está marcada como explícita y este preset no puede tener contenido explícito: no se puede retomar aquí.",
   resExplicitFlag: "Esta conversación está marcada como explícita: activa «Recuerdos explícitos» en los ajustes para retomarla.",
   resReplace: "Retomar sustituye la conversación en curso en esta pestaña.", resDone: "Conversación retomada ({file}, {n} mensajes): sigue escribiendo.",
-  intA: "La conversación misma, como recuerdo", intANote: "Un recuerdo por personaje, en el período «Conversaciones en el player COF», con la transcripción literal — personal, nunca canon. Guardado de nuevo tras continuar, se actualiza, nunca se duplica.",
+  intA: "La conversación misma, como recuerdo", intANote: "Un recuerdo por personaje, en el período «{period}», con la transcripción literal — personal, nunca canon. Guardado de nuevo tras continuar, se actualiza, nunca se duplica.",
   intAUpd: "Ya está en este archivo: se actualizará.", intSum: "Resumen escrito por el modelo (una frase) en lugar del mecánico", intSumNo: "(hace falta un modelo real, no la demostración)",
   intB: "Lo que el personaje guarda de ella (recuerdos propuestos por el modelo)", intBusy: "El modelo escribe el resumen…",
   sumConv: "{name}: la conversación ({n} mensajes) como recuerdo en «{period}» ({state}), con su transcripción.", sumConvUpd: "{name}: el recuerdo de esta conversación se actualiza ({n} mensajes), con su transcripción.",
@@ -882,7 +882,7 @@ Object.assign(I18N.zh, {
   resExplicitNo: "这段对话被标记为露骨，而此预设不能有露骨内容：不能在这里继续。",
   resExplicitFlag: "这段对话被标记为露骨：要继续，请在设置中打开“露骨记忆”。",
   resReplace: "继续这段对话会替换此标签页中正在进行的对话。", resDone: "已继续对话（{file}，{n} 条消息）：请接着写。",
-  intA: "对话本身，作为一段记忆", intANote: "每个角色一段记忆，归入“在 COF 播放器中的对话”这一时期，附逐字记录——属于个人，绝不属于正典。继续聊之后再次保存会更新它，不会重复。",
+  intA: "对话本身，作为一段记忆", intANote: "每个角色一段记忆，归入“{period}”这一时期，附逐字记录——属于个人，绝不属于正典。继续聊之后再次保存会更新它，不会重复。",
   intAUpd: "此文件中已有：将会更新。", intSum: "由模型写摘要（一句话），代替机械摘要", intSumNo: "（需要真正的模型，不能用演示）",
   intB: "角色从中记住的内容（模型提议的记忆）", intBusy: "模型正在写摘要…",
   sumConv: "{name}：这段对话（{n} 条消息）作为记忆归入“{period}”（{state}），附记录。", sumConvUpd: "{name}：这段对话的记忆将更新（{n} 条消息），附记录。",
@@ -909,7 +909,7 @@ Object.assign(I18N.ja, {
   resExplicitNo: "この会話は露骨と記されており、このプリセットは露骨な内容を持てません。ここでは再開できません。",
   resExplicitFlag: "この会話は露骨と記されています。再開するには設定で「露骨な記憶」をオンにしてください。",
   resReplace: "再開すると、このタブで進行中の会話が置き換えられます。", resDone: "会話を再開しました（{file}、メッセージ {n} 件）。続けて書いてください。",
-  intA: "会話そのものを記憶として", intANote: "キャラクターごとに 1 つの記憶を、期間「COF プレイヤーでの会話」の中に、逐語の記録つきで — 個人的なもので、正典にはなりません。続けたあとでもう一度保存すると更新され、重複しません。",
+  intA: "会話そのものを記憶として", intANote: "キャラクターごとに 1 つの記憶を、期間「{period}」の中に、逐語の記録つきで — 個人的なもので、正典にはなりません。続けたあとでもう一度保存すると更新され、重複しません。",
   intAUpd: "このファイルにすでにあります：更新されます。", intSum: "機械的な要約の代わりにモデルが書く要約（1 文）", intSumNo: "（デモではなく本物のモデルが必要です）",
   intB: "キャラクターがそこから残すもの（モデルが提案する記憶）", intBusy: "モデルが要約を書いています…",
   sumConv: "{name}：この会話（メッセージ {n} 件）を「{period}」（{state}）の記憶として、記録つきで。", sumConvUpd: "{name}：この会話の記憶を更新します（メッセージ {n} 件）、記録つき。",
@@ -1578,6 +1578,8 @@ function errParts(e) {                               // the translated message; 
 }
 const RETRY_CODES = ["timeout", "network", "server", "quota", "empty", "bad-json", "aborted"], SETTINGS_CODES = ["no-key", "bad-key", "quota", "unsupported", "network", "timeout", "config"];
 function errMsg(e, retry) { return Object.assign({ role: "error", retry: !!retry }, errParts(e)); }
+/* lot 11c (C15): a « plus de détails » fold that opens is scrolled into view (it opened behind the input area) */
+document.addEventListener("toggle", e => { const d = e.target; if (d && d.matches && d.matches("details[data-more]") && d.open) { try { d.scrollIntoView({ block: "nearest" }); } catch (x) { } } }, true);
 function errHtml(e) { const x = errParts(e); return `${esc(x.content)}${x.detail ? `<details class="det"><summary>${esc(t("details"))}</summary><code>${esc(x.detail)}</code></details>` : ""}`; }
 
 /* ================================================================ the side panel */
@@ -2834,6 +2836,7 @@ function updateDownload(list) {
   const n = items.length + (A ? convPids().length : 0);
   const b = $("#btnDownload"); b.textContent = t("downloadOk", { n }); b.disabled = n === 0 || !!list.done || !!list.loading;
   $("#livedSum").innerHTML = livedSummary(list);
+  { const n = $("#intANote"); if (n) n.textContent = t("intANote", { period: convTxt(convLang()).period }); }   /* lot 11c (C16): one name in the window — the one written into the file (in the conversation's language, decided in lot 8) */
   $("#livedDest").textContent = t("dest", { file: livedFileName() });
   $("#rule6").textContent = t("rule6", { preset: P.group ? P.group.members.map(p => (M().presets[p] || {}).label || p).join(", ") : (M().presets[P.pid] || {}).label || P.pid });
   b.onclick = async () => {
@@ -3352,7 +3355,7 @@ function benchToggle(on) { const b = document.getElementById("bench"); if (on) {
 function benchMount(force) {
   if ((!BENCH_ON && !force) || document.getElementById("bench")) return;
   const st = document.createElement("style");
-  st.textContent = "#bench .bhead{position:relative;padding-right:28px;margin-bottom:6px}#bench .bclose{position:absolute;top:-4px;right:-4px;width:28px;height:28px;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer;border-radius:6px}#bench .brow{position:sticky;bottom:-10px;background:var(--bg2,#1d1f24);padding:6px 0}#bench{position:fixed;right:12px;bottom:12px;z-index:100000;box-sizing:border-box;width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--bg2,#1d1f24);color:var(--ink,#eee);border:2px solid #7b5cff;border-radius:10px;padding:10px 12px;font-size:13px;box-shadow:0 6px 30px rgba(0,0,0,.4)}#bench .brow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#bench table{border-collapse:collapse;width:100%}#bench td{border-top:1px solid #555;padding:3px 4px;font-size:12px;vertical-align:top}#bench .bok{color:#4cc46b;font-weight:700}#bench .bko{color:#ff6b60;font-weight:700}";
+  st.textContent = "#bench .bhead{position:relative;padding-right:28px;margin-bottom:6px}#bench .bclose{position:absolute;top:-4px;right:-4px;width:28px;height:28px;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer;border-radius:6px}#bench .brow{position:sticky;bottom:-10px;background:var(--bg2,#1d1f24);padding:6px 0}#bench{position:fixed;right:12px;bottom:12px;z-index:45;box-sizing:border-box;width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;background:var(--bg2,#1d1f24);color:var(--ink,#eee);border:2px solid #7b5cff;border-radius:10px;padding:10px 12px;font-size:13px;box-shadow:0 6px 30px rgba(0,0,0,.4)}#bench .brow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}#bench table{border-collapse:collapse;width:100%}#bench td{border-top:1px solid #555;padding:3px 4px;font-size:12px;vertical-align:top}#bench .bok{color:#4cc46b;font-weight:700}#bench .bko{color:#ff6b60;font-weight:700}";
   document.head.appendChild(st);
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};
   const b = document.createElement("aside"); b.id = "bench"; b.setAttribute("aria-label", bt("title"));
