@@ -54,6 +54,15 @@ const server = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICo
     await page.click("#bench [data-bclose]"); assert.ok(await page.evaluate(() => document.getElementById("bench").hidden)); ok("A4: the cross closes the bench");
     await page.ctx.close(); }
 
+  /* ---- lot 12: E3 the setting's new label and confirmation, E5 the key sentence after its checkbox ---- */
+  { const page = await newPage(false); await page.waitForSelector("#dlgSetup.on", { timeout: 5000 });
+    const r = await page.evaluate(() => ({ lab: t("togExplicit"), cf: t("cf_explicit"), opt: t("illuIntimateOptIn"),
+      order: [["#setRemember", "#lockBox [data-t=keyLock]"], ["#suRemember", "#suRememberRow [data-t=keyLock]"]].map(([a, b]) => { const x = document.querySelector(a), y = document.querySelector(b); return !!x && !!y && !!(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING); }) }));
+    assert.ok(r.lab === "Contenu explicite : souvenirs et images (preset adulte dont les droits le permettent)" && /^Le contenu explicite \(souvenirs intimes, et images de scènes intimes avec « Illustrer »\)/.test(r.cf) && /« Contenu explicite : souvenirs et images »/.test(r.opt), JSON.stringify(r));
+    ok("E3: « Contenu explicite : souvenirs et images (…) », its confirmation « Le contenu explicite (souvenirs intimes, et images de scènes intimes avec « Illustrer ») … », « Illustrer » names it");
+    assert.deepStrictEqual(r.order, [true, true]); ok("E5: in both player dialogs the sentence « 🔒 Votre clé reste… » comes after « Garder la clé sur cet appareil »");
+    await page.ctx.close(); }
+
   /* ---- A5: the first-run box ---- */
   { const page = await newPage(false); await page.waitForSelector("#dlgSetup.on", { timeout: 5000 });
     await page.evaluate(() => { COFAI._fetch = async (url, init) => ({ ok: true, status: 200, text: async () => JSON.stringify(/models\?/.test(url) ? { models: [{ name: "models/gemini-3.8-flash" }] } : { candidates: [{ content: { parts: [{ text: "OK" }] }, finishReason: "STOP" }], modelVersion: "gemini-3.8-flash" }) }); COFAI.autoModels.set(false); });
