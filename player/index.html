@@ -4989,6 +4989,7 @@ function paintAutoModels(pre, p) {
       sel.innerHTML = (cur ? "" : `<option value="" selected>${esc(t("amPick"))}</option>`) + r.ids.map((x, i) => `<option value="${esc(x)}"${x === cur ? " selected" : ""}>${esc(x)}${r.added && i === 0 ? " " + esc(t("amCur")) : ""}</option>`).join("") + `<option value="__other">${esc(t("amOther"))}</option>`;
       const cu = $("#" + pre + "ModelCut"); if (cu) { cu.textContent = r.cut ? t("amCut", { n: r.max }) : ""; cu.hidden = !r.cut; } }   /* lot 11c (C9) */
     if (mode !== "select") { const cu = $("#" + pre + "ModelCut"); if (cu) cu.hidden = true; }
+    { const cnt = $("#" + pre + "ModelCount"); if (cnt && mode === "select") cnt.hidden = true; }   /* H10 (lot 14) */
   }
 }
 const MOTHER = {};   /* « Autre nom… » chosen: the free field for this dialog session, per provider */
@@ -5020,7 +5021,7 @@ function paintModelHelp(pre, p) {
   if (list.length) { $("#aiModelList").innerHTML = list.map(m => `<option value="${esc(m)}">`).join(""); inp.setAttribute("list", "aiModelList"); } else inp.removeAttribute("list");
   if (prob) { const tx = modelProblemText(inp.value, p, true); prob.textContent = tx; prob.hidden = !tx; }
   if (rs) { rs.hidden = !p.defaultModel || p.id === "mock"; rs.textContent = t("modelReset") + " (" + (p.defaultModel || "") + ")"; }
-  if (cnt) { cnt.hidden = !list.length; cnt.textContent = list.length ? t("modelListed", { n: list.length }) : ""; }
+  if (cnt) { const sel = $("#" + pre + "ModelSel"); cnt.hidden = !list.length || !!(sel && !sel.hidden); cnt.textContent = list.length ? t("modelListed", { n: list.length }) : ""; }   /* H10 (lot 14): the suggestion count adds nothing next to the drop-down */
 }
 /* « Utiliser <id> »: the replacement model the provider's refusal named fills the field, and the test runs again */
 function useModel(e, pre) {

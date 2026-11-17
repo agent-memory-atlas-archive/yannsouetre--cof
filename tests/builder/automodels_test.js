@@ -101,6 +101,12 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
     /* lot 11c: C9a the note when the list is cut; C10 a refused setting; C11 custom's words */
     await p.selectOption("#dlg [data-ai=provider]", "openai"); await p.fill("#dlg [data-ai=key]", "sk-openai-long"); await p.press("#dlg [data-ai=key]", "Tab"); await waitKs(/21 modèles/);
     check(await p.isVisible("#dlg [data-aimodelcut]") && (await p.textContent("#dlg [data-aimodelcut]")) === "Les 15 modèles de texte les plus récents. « Autre nom… » pour un autre.", "lot 11c (C9a) builder: the list cut at 15 says so under the select");
+    /* lot 14 H10: the labels « Fournisseur d'IA » and « Modèle » on one line and their two fields on one line, at the dialog's widths and on a phone; the cut notice under both; no « Suggestions » line next to the drop-down */
+    for (const w of [1040, 1440, 390]) { await p.setViewportSize({ width: w, height: 900 }); await p.waitForTimeout(120);
+      const g = await p.evaluate(() => { const r = e => e.getBoundingClientRect(); const pl = document.querySelector("#dlg [data-ai=provider]").closest("label"), ml = document.querySelector("#dlg [data-aimodelpick]"); const ps = document.querySelector("#dlg [data-ai=provider]"), ms = document.querySelector("#dlg [data-aimodelsel]"); const cut = document.querySelector("#dlg [data-aimodelcut]"), cnt = document.querySelector("#dlg [data-aimodelcount]");
+        return { lt: Math.round(r(pl).top - r(ml).top), ft: Math.round(r(ps).top - r(ms).top), stacked: r(ml).top > r(pl).bottom - 1, cutBelow: r(cut).top >= Math.max(r(ps).bottom, r(ms).bottom) - 1, cut: !cut.hidden, count: !!cnt && !cnt.hidden && getComputedStyle(cnt).display !== "none" }; });
+      check((g.stacked || (g.lt === 0 && g.ft === 0)) && g.cut && g.cutBelow && !g.count, `H10 builder at ${w} px: ${g.stacked ? "the two fields stacked" : "labels and fields on one line"}; the cut notice under them; no « Suggestions » line ` + JSON.stringify(g)); }
+    await p.setViewportSize({ width: 1440, height: 900 });
     await p.fill("#dlg [data-ai=key]", "sk-openai-setting"); await p.press("#dlg [data-ai=key]", "Tab"); await p.waitForTimeout(300);
     await p.evaluate(() => { const o = document.querySelector("#dlg [data-aimodeledit]"); if (o) o.click(); }); await p.waitForTimeout(80);
     await p.click("#dlg [data-aitest]"); await p.waitForFunction(() => document.querySelector("#dlg [data-aitestout]")?.dataset.ok === "0", null, { timeout: 8000 });
@@ -172,6 +178,7 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
     check(/✗ Clé refusée par Google Gemini/.test(await ks("set")), "player: a refused key → « ✗ Clé refusée par Google Gemini »");
     await p.click("#provChips [data-p=openai]"); await p.fill("#setKey", O_OK); await p.press("#setKey", "Tab"); await waitKs("set", /Clé reconnue/);
     check(/OpenAI ChatGPT — 2 modèles/.test(await ks("set")), "player: an OpenAI-shaped list → ✓");
+    check(await p.evaluate(() => { const c = document.getElementById("setModelCount"); return !c || c.hidden; }), "H10 player: no « Suggestions : la liste des modèles du fournisseur » line next to the drop-down");
     { const o = await p.evaluate(() => [...document.querySelectorAll("#setModelSel option")].map(x => x.value + (x.selected ? "*" : "")));
       check(o.join() === "gpt-6-luna*,__other" && !(await p.isVisible("#setModel")), "lot 11 (A7) player: a drop-down of the text models (no gpt-image), « Autre nom… » last: " + o.join(" | "));
       await p.selectOption("#setModelSel", "__other"); await p.waitForTimeout(80);
