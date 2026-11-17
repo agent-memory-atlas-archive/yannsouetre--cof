@@ -107,6 +107,10 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
         return { lt: Math.round(r(pl).top - r(ml).top), ft: Math.round(r(ps).top - r(ms).top), stacked: r(ml).top > r(pl).bottom - 1, cutBelow: r(cut).top >= Math.max(r(ps).bottom, r(ms).bottom) - 1, cut: !cut.hidden, count: !!cnt && !cnt.hidden && getComputedStyle(cnt).display !== "none" }; });
       check((g.stacked || (g.lt === 0 && g.ft === 0)) && g.cut && g.cutBelow && !g.count, `H10 builder at ${w} px: ${g.stacked ? "the two fields stacked" : "labels and fields on one line"}; the cut notice under them; no « Suggestions » line ` + JSON.stringify(g)); }
     await p.setViewportSize({ width: 1440, height: 900 });
+    /* lot 14 H17: the version line, last of the panel — the shared constant of tools/shared/cofai.js */
+    { const src = fs.readFileSync(path.join(ROOT, "tools", "shared", "cofai.js"), "utf8"); const pb = (src.match(/pageBuild: "([^"]+)"/) || [])[1], vv = (src.match(/const COFAI = \{ version: "([^"]+)"/) || [])[1]; global.__VER = "Version : outils " + vv + " · page " + pb;
+      const v = await p.evaluate(() => { const e = document.querySelector("#dlg [data-aiversion]"); const all = [...document.querySelectorAll("#dlg .aiset > *")]; return { txt: e && e.textContent, last: all[all.length - 1] === e, tag: COFAI.buildTag }; });
+      check(pb === "r23" && v.txt === global.__VER && v.txt === "Version : " + v.tag && v.last, "H17 builder: « " + v.txt + " », the last line of ⚙ Paramétrage, from the shared constant (COFAI.buildTag)"); }
     await p.fill("#dlg [data-ai=key]", "sk-openai-setting"); await p.press("#dlg [data-ai=key]", "Tab"); await p.waitForTimeout(300);
     await p.evaluate(() => { const o = document.querySelector("#dlg [data-aimodeledit]"); if (o) o.click(); }); await p.waitForTimeout(80);
     await p.click("#dlg [data-aitest]"); await p.waitForFunction(() => document.querySelector("#dlg [data-aitestout]")?.dataset.ok === "0", null, { timeout: 8000 });
@@ -178,6 +182,7 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
     check(/✗ Clé refusée par Google Gemini/.test(await ks("set")), "player: a refused key → « ✗ Clé refusée par Google Gemini »");
     await p.click("#provChips [data-p=openai]"); await p.fill("#setKey", O_OK); await p.press("#setKey", "Tab"); await waitKs("set", /Clé reconnue/);
     check(/OpenAI ChatGPT — 2 modèles/.test(await ks("set")), "player: an OpenAI-shaped list → ✓");
+    { const pv = await p.evaluate(() => [document.getElementById("setVersion")?.textContent, COFAI.buildTag]); check(pv[0] === global.__VER && pv[0] === "Version : " + pv[1], "H17 player: the same « " + pv[0] + " » as the builder (the shared constant)"); }
     check(await p.evaluate(() => { const c = document.getElementById("setModelCount"); return !c || c.hidden; }), "H10 player: no « Suggestions : la liste des modèles du fournisseur » line next to the drop-down");
     { const o = await p.evaluate(() => [...document.querySelectorAll("#setModelSel option")].map(x => x.value + (x.selected ? "*" : "")));
       check(o.join() === "gpt-6-luna*,__other" && !(await p.isVisible("#setModel")), "lot 11 (A7) player: a drop-down of the text models (no gpt-image), « Autre nom… » last: " + o.join(" | "));

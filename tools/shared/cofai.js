@@ -603,7 +603,7 @@
   }
   function logText(opts) {
     const o = opts || {};
-    const lines = [(o.page || "COF") + " — technical log / journal technique (COFAI " + COFAI.version + ")",
+    const lines = [(o.page || "COF") + " — technical log / journal technique (COFAI " + COFAI.version + " · page " + COFAI.pageBuild + ")",
       "copied: " + new Date().toISOString() + " · calls recorded: " + LOG.length + " (never the key, never the prompts or the answers)"];
     if (o.provider) lines.push("settings: provider " + o.provider + (o.model ? " · model « " + o.model + " »" : "") + (o.host ? " · host " + o.host : ""));
     LOG.forEach((e, i) => {
@@ -870,7 +870,9 @@
     throw new CofAIError(CODES.UNSUPPORTED, "no image support for " + s.p.label, { provider: s.provider });
   }
 
-  const COFAI = { version: "1.2.3", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES, listModels, imageModelCheck, modelCheck, textModels, modelsAuto, modelsState, autoModels, modelProblem, replacementModel, log,
+  const COFAI = { version: "1.2.3", pageBuild: "r23", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES, listModels, imageModelCheck, modelCheck, textModels, modelsAuto, modelsState, autoModels, modelProblem, replacementModel, log,
     parseJsonLoose, customUrlProblem, isLoopback, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise, _scrub: scrub };
+  /* H17 (lot 14): the delivered pages' build, one place for the builder and the player (the owner bumps « r » at each delivery; at the release it goes) */
+  COFAI.buildTag = "outils " + COFAI.version + (COFAI.pageBuild ? " · page " + COFAI.pageBuild : "");
   return COFAI;
 });

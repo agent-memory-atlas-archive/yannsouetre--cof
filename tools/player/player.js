@@ -54,7 +54,7 @@ const I18N = { en: {
   licensed: "{name} is a character under third-party rights ({who}), and the rights in the file do not let anyone embody it (avatarPermission: {perm}).",
   minorNote: "{name} is a minor in this preset ({age}): no romantic or intimate content, ever; intimate media are never loaded.",
   ageUnknown: "The age of this preset is not known: intimate content is treated as for a minor. Declare it in the builder (an age, or « Adult, no specific age »).", realOk: "Real person, with consent for a conversational persona: the character is a synthetic persona, never the person.",
-  onlyAuthor: "The author reserves the embodiment of this character: a private conversation is possible, but do not publish it as if it came from the character.", minUserAge: "The author sets a minimum user age of {n}.",
+  versionLine: "Version: tools {v} · page {r}", onlyAuthor: "The author reserves the embodiment of this character: a private conversation is possible, but do not publish it as if it came from the character.", minUserAge: "The author sets a minimum user age of {n}.",
   livedTitle: "Save what was lived", livedSub: "Proposals drawn from this conversation. Untick, correct: only what is ticked goes into the file.", livedBusy: "Reading the conversation…",
   livedNone: "Nothing to propose yet: talk a little first.", sensitive: "unticked: sensitive, your call", dup: "already in the file — unticked", felt: "felt", salience: "salience",
   revision: "Proposed revision: “{label}”", revNote: "The original node is not modified: a new node derives from it, and this preset now lists the new one.",
@@ -151,7 +151,7 @@ const I18N = { en: {
   licensed: "{name} est un personnage sous droits de tiers ({who}), et les droits du fichier ne permettent à personne de l'incarner (avatarPermission : {perm}).",
   minorNote: "{name} est mineur·e dans ce preset ({age}) : aucun contenu romantique ou intime, jamais ; les médias intimes ne sont jamais chargés.",
   ageUnknown: "L'âge de ce preset n'est pas connu : le contenu intime est traité comme pour un mineur. Déclarez-le dans le builder (un âge, ou « Adulte, sans âge précis »).", realOk: "Personne réelle, avec consentement pour un persona conversationnel : le personnage est un persona synthétique, jamais la personne.",
-  onlyAuthor: "L'auteur se réserve l'incarnation de ce personnage : une conversation privée est possible, mais ne la publiez pas comme si elle venait du personnage.", minUserAge: "L'auteur fixe un âge minimum d'utilisateur de {n} ans.",
+  versionLine: "Version : outils {v} · page {r}", onlyAuthor: "L'auteur se réserve l'incarnation de ce personnage : une conversation privée est possible, mais ne la publiez pas comme si elle venait du personnage.", minUserAge: "L'auteur fixe un âge minimum d'utilisateur de {n} ans.",
   livedTitle: "Enregistrer le vécu", livedSub: "Propositions tirées de cette conversation. Décochez, corrigez : seul ce qui est coché entre dans le fichier.", livedBusy: "Lecture de la conversation…",
   livedNone: "Rien à proposer pour l'instant : parlez un peu d'abord.", sensitive: "décoché : sensible, à vous de décider", dup: "déjà dans le fichier — décoché", felt: "ressenti", salience: "importance",
   revision: "Révision proposée : « {label} »", revNote: "Le nœud d'origine n'est pas modifié : un nouveau nœud en dérive, et ce preset liste désormais le nouveau.",
@@ -244,7 +244,7 @@ const I18N = { en: {
   realNoConsent: "{name} ist eine reale Person, und die Datei enthält keine Einwilligung für eine Gesprächspersona (Umfang „conversational-persona“).", realExpired: "{name} ist eine reale Person, deren Einwilligung am {date} abgelaufen ist.",
   licensed: "{name} ist eine Figur mit Rechten Dritter ({who}), und die Rechte der Datei erlauben niemandem, sie zu verkörpern (avatarPermission: {perm}).",
   minorNote: "{name} ist in diesem Preset minderjährig ({age}): nie romantische oder intime Inhalte; intime Medien werden nie geladen.", ageUnknown: "Das Alter dieses Presets ist unbekannt: intime Inhalte werden wie bei Minderjährigen behandelt. Geben Sie es im Builder an (ein Alter oder « Erwachsen, ohne genaues Alter »).",
-  realOk: "Reale Person, mit Einwilligung für eine Gesprächspersona: die Figur ist eine synthetische Persona, nie die Person.", onlyAuthor: "Der Autor behält sich die Verkörperung dieser Figur vor: Ein privates Gespräch ist möglich, aber veröffentlichen Sie es nicht so, als käme es von der Figur.", minUserAge: "Der Autor setzt ein Mindestalter von {n} Jahren.",
+  realOk: "Reale Person, mit Einwilligung für eine Gesprächspersona: die Figur ist eine synthetische Persona, nie die Person.", versionLine: "Version: Werkzeuge {v} · Seite {r}", onlyAuthor: "Der Autor behält sich die Verkörperung dieser Figur vor: Ein privates Gespräch ist möglich, aber veröffentlichen Sie es nicht so, als käme es von der Figur.", minUserAge: "Der Autor setzt ein Mindestalter von {n} Jahren.",
   livedTitle: "Erlebtes speichern", livedSub: "Vorschläge aus diesem Gespräch. Abwählen, korrigieren: nur Angehaktes kommt in die Datei.", livedBusy: "Gespräch wird gelesen…", livedNone: "Noch nichts vorzuschlagen: sprechen Sie erst ein wenig.",
   sensitive: "abgewählt: sensibel, Ihre Entscheidung", dup: "schon in der Datei — abgewählt", felt: "Gefühl", salience: "Bedeutung",
   revision: "Vorgeschlagene Revision: „{label}“", revNote: "Der ursprüngliche Knoten bleibt unverändert: ein neuer Knoten leitet sich davon ab, und dieses Preset führt nun den neuen.", commentNote: "Ein Kernknoten ändert sich im Gebrauch nie: daraus wird ein neuer erlebter Knoten „über“ ihn.", aboutMem: "über „{label}“",
@@ -332,7 +332,7 @@ const I18N = { en: {
   realNoConsent: "{name} es una persona real, y el archivo no incluye un consentimiento que permita un persona conversacional (ámbito «conversational-persona»).", realExpired: "{name} es una persona real cuyo consentimiento expiró el {date}.",
   licensed: "{name} es un personaje con derechos de terceros ({who}), y los derechos del archivo no permiten que nadie lo encarne (avatarPermission: {perm}).",
   minorNote: "{name} es menor en este preset ({age}): nunca contenido romántico o íntimo; los medios íntimos nunca se cargan.", ageUnknown: "La edad de este preset no se conoce: el contenido íntimo se trata como para un menor. Indíquela en el builder (una edad, o « Adulto, sin edad precisa »).",
-  realOk: "Persona real, con consentimiento para un persona conversacional: el personaje es un persona sintético, nunca la persona.", onlyAuthor: "El autor se reserva la encarnación de este personaje: una conversación privada es posible, pero no la publique como si viniera del personaje.", minUserAge: "El autor fija una edad mínima de usuario de {n} años.",
+  realOk: "Persona real, con consentimiento para un persona conversacional: el personaje es un persona sintético, nunca la persona.", versionLine: "Versión: herramientas {v} · página {r}", onlyAuthor: "El autor se reserva la encarnación de este personaje: una conversación privada es posible, pero no la publique como si viniera del personaje.", minUserAge: "El autor fija una edad mínima de usuario de {n} años.",
   livedTitle: "Guardar lo vivido", livedSub: "Propuestas sacadas de esta conversación. Desmarca, corrige: solo lo marcado entra en el archivo.", livedBusy: "Leyendo la conversación…", livedNone: "Aún no hay nada que proponer: habla un poco primero.",
   sensitive: "desmarcado: sensible, tú decides", dup: "ya está en el archivo — desmarcado", felt: "sentido", salience: "importancia",
   revision: "Revisión propuesta: «{label}»", revNote: "El nodo original no se modifica: un nodo nuevo deriva de él, y este preset pasa a listar el nuevo.", commentNote: "Un nodo del núcleo nunca cambia con el uso: se convierte en un nuevo nodo vivido «sobre» él.", aboutMem: "sobre «{label}»",
@@ -420,7 +420,7 @@ const I18N = { en: {
   realNoConsent: "{name} 是真实人物，文件中没有允许对话人格的同意（范围“conversational-persona”）。", realExpired: "{name} 是真实人物，其同意已于 {date} 过期。",
   licensed: "{name} 是第三方权利下的角色（{who}），文件中的权利不允许任何人扮演（avatarPermission：{perm}）。",
   minorNote: "{name} 在此预设中是未成年人（{age}）：绝无浪漫或亲密内容；亲密媒体从不加载。", ageUnknown: "此预设年龄未知：亲密内容按未成年人处理。请在 Builder 中填写（年龄，或「成年，无具体年龄」）。",
-  realOk: "真实人物，已同意对话人格：角色是合成人格，绝不是本人。", onlyAuthor: "作者保留扮演此角色的权利：可以进行私人对话，但不要把它当作出自该角色之口来发布。", minUserAge: "作者规定用户最低年龄为 {n} 岁。",
+  realOk: "真实人物，已同意对话人格：角色是合成人格，绝不是本人。", versionLine: "版本：工具 {v} · 页面 {r}", onlyAuthor: "作者保留扮演此角色的权利：可以进行私人对话，但不要把它当作出自该角色之口来发布。", minUserAge: "作者规定用户最低年龄为 {n} 岁。",
   livedTitle: "保存经历", livedSub: "从本次对话中提取的建议。取消勾选、修改：只有勾选的内容会写入文件。", livedBusy: "正在阅读对话…", livedNone: "暂无可建议的内容：先聊一会儿吧。",
   sensitive: "未勾选：敏感，由你决定", dup: "文件中已有 — 未勾选", felt: "感受", salience: "重要性",
   revision: "建议修订：“{label}”", revNote: "原节点不会被修改：新节点由它派生，此预设改为列出新节点。", commentNote: "核心节点在使用中从不改变：这会成为一个关于它的新经历节点。", aboutMem: "关于“{label}”",
@@ -508,7 +508,7 @@ const I18N = { en: {
   realNoConsent: "{name} は実在の人物で、会話ペルソナを許可する同意（範囲「conversational-persona」）がファイルにありません。", realExpired: "{name} は実在の人物で、その同意は {date} に失効しています。",
   licensed: "{name} は第三者の権利下にあるキャラクター（{who}）で、ファイルの権利は誰にも演じることを許していません（avatarPermission：{perm}）。",
   minorNote: "{name} はこのプリセットでは未成年（{age}）です。恋愛的・親密な内容は一切なく、親密なメディアは読み込みません。", ageUnknown: "このプリセットの年齢は不明です。親密な内容は未成年と同様に扱います。Builder で入力してください（年齢、または「成人・年齢指定なし」）。",
-  realOk: "実在の人物で、会話ペルソナへの同意があります。キャラクターは合成ペルソナであり、本人ではありません。", onlyAuthor: "作者はこのキャラクターを演じる権利を留保しています。私的な会話はできますが、キャラクター本人の発言であるかのように公開しないでください。", minUserAge: "作者は利用者の最低年齢を {n} 歳に設定しています。",
+  realOk: "実在の人物で、会話ペルソナへの同意があります。キャラクターは合成ペルソナであり、本人ではありません。", versionLine: "バージョン：ツール {v}・ページ {r}", onlyAuthor: "作者はこのキャラクターを演じる権利を留保しています。私的な会話はできますが、キャラクター本人の発言であるかのように公開しないでください。", minUserAge: "作者は利用者の最低年齢を {n} 歳に設定しています。",
   livedTitle: "体験を保存", livedSub: "この会話からの提案です。チェックを外したり修正したりできます。チェックしたものだけがファイルに入ります。", livedBusy: "会話を読んでいます…", livedNone: "まだ提案はありません。まず少し話してください。",
   sensitive: "未チェック：センシティブ、判断はあなたに", dup: "すでにファイルにあります — 未チェック", felt: "感情", salience: "重要度",
   revision: "改訂案：「{label}」", revNote: "元のノードは変更されません。新しいノードがそこから派生し、このプリセットは新しいノードを使います。", commentNote: "核のノードは使用中に変わりません。それについての新しい体験ノードになります。", aboutMem: "「{label}」について",
@@ -2412,6 +2412,7 @@ function paintSettings() {
   $("#setRemember").checked = !!s.remember;
   $("#setModel").value = s.model || (p.id !== "mock" ? p.defaultModel || "" : ""); $("#setModel").placeholder = p.defaultModel || t("modelName");   // L0: the default is shown in the field (an empty field is refused)
   paintModelHelp("set", p);
+  { const vl = $("#setVersion"); if (vl) vl.textContent = t("versionLine", { v: COFAI.version, r: COFAI.pageBuild }); }   /* H17 (lot 14): the shared build tag, last line of the dialog */
   { const b = document.getElementById("bench"); $("#setBench").checked = !!(b && !b.hidden); }
   const mig = COFAI.settings.migrated().filter(x => x.provider === p.id && x.field === "model");   // L4: an old default name moved, said once here
   $("#setMigrated").textContent = mig.map(x => t("modelMigrated", { a: x.from, b: x.to })).join(" "); $("#setMigrated").hidden = !mig.length;
@@ -2609,7 +2610,7 @@ async function copyText(text) {
 }
 function aiLogText() {
   const s = COFAI.settings.load(); let host = ""; try { if (s.baseUrl) host = new URL(s.baseUrl).host; } catch (e) { }
-  const txt = COFAI.log.text({ page: "COF player · tools " + COFAI.version, provider: s.provider, model: s.model, host, keys: [s.key, $("#setKey") && $("#setKey").value, $("#suKey") && $("#suKey").value] });
+  const txt = COFAI.log.text({ page: "COF player · " + COFAI.buildTag, provider: s.provider, model: s.model, host, keys: [s.key, $("#setKey") && $("#setKey").value, $("#suKey") && $("#suKey").value] });
   window.__cofLastLog = txt; return txt;
 }
 async function runTest(el, btn) {
@@ -3438,7 +3439,7 @@ async function benchRun() {
 }
 function benchReport() {
   const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};
-  const L = ["COF player · tools " + COFAI.version + " — banc d'essai / test bench", "provider: " + (BENCH.prov ? BENCH.prov.provider : s.provider) + " · model: " + (BENCH.prov ? BENCH.prov.model : (s.model || p.defaultModel || "")) + (BENCH.prov && BENCH.prov.provider === "mock" ? " (dry run: offline demo, no cost)" : "") + " · started: " + (BENCH.t0 ? BENCH.t0.toISOString() : "-") + " · file: " + (BENCH.file ? BENCH.file.name : "clara-mercier.cof (example)") + " · character: " + (BENCH.character || "-"), ""];
+  const L = ["COF player · " + COFAI.buildTag + " — banc d'essai / test bench", "provider: " + (BENCH.prov ? BENCH.prov.provider : s.provider) + " · model: " + (BENCH.prov ? BENCH.prov.model : (s.model || p.defaultModel || "")) + (BENCH.prov && BENCH.prov.provider === "mock" ? " (dry run: offline demo, no cost)" : "") + " · started: " + (BENCH.t0 ? BENCH.t0.toISOString() : "-") + " · file: " + (BENCH.file ? BENCH.file.name : "clara-mercier.cof (example)") + " · character: " + (BENCH.character || "-"), ""];
   if (BENCH.before != null) L.push("messages in the conversation before the run: " + BENCH.before + (BENCH.before ? " — refused: the bench starts only on a new conversation" : " (a new conversation)"));
   if (BENCH.error) L.push("error: " + BENCH.error);
   if (BENCH.totalMs != null) L.push("total time: " + Math.round(BENCH.totalMs / 1000) + " s" + (BENCH.hiddenMs >= 1000 ? " · onglet masqué pendant " + Math.round(BENCH.hiddenMs / 1000) + " s (tab hidden: the browser slows the page)" : ""));
