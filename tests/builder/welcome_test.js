@@ -160,7 +160,12 @@ const UPMODE = { fr: "Passer au mode avancé", en: "Switch to advanced mode", de
     check(T[1].pressed === "true" && T[5].pressed === "false" && soon === "« D'après une source en ligne » arrive en version 1.2.4.", "F1: the greyed tile never selected by the mouse; its status message « " + soon + " »");
     await q.evaluate(() => { document.querySelector("#welcome [data-whowsoon]").hidden = true; }); await q.focus("[data-whow=online]"); await q.keyboard.press("Enter"); await q.keyboard.press("Space"); T = await tiles(q);
     check(T[1].pressed === "true" && T[5].pressed === "false" && await q.evaluate(() => !document.querySelector("#welcome [data-whowsoon]").hidden), "F1: … nor by the keyboard (Enter, Space): the same message");
-    check(await q.evaluate(() => document.querySelector("#welcome [data-wdrafthint]").textContent) === "Un brouillon s'ouvre pour être relu : dans le mode avancé, ou dans le mode simple s'il y tient (au choix, à la fin).", "F1: the line under the second row says where a draft opens");
+    /* lot 13b: the draft line belongs to the second row — shown only while one of its tiles is selected */
+    const draft = () => q.evaluate(() => { const n = document.querySelector("#welcome [data-wdrafthint]"); return (n.hidden || getComputedStyle(n).display === "none") ? "" : n.textContent; });
+    const dGuided = await draft(); await q.click("[data-whow=easy]"); const dEasy = await draft(); await q.click("[data-whow=advanced]"); const dAdv = await draft();
+    check(dGuided === "" && dEasy === "" && dAdv === "", "F1: no draft line under « Simple », « Guidé », « Avancé » (they open no draft)");
+    await q.click("[data-whow=random]"); const dRnd = await draft(); await q.click("[data-whow=source]"); const dSrc = await draft(); await q.click("[data-whow=guided]");
+    check(dRnd === "Un brouillon s'ouvre pour être relu : dans le mode avancé, ou dans le mode simple s'il y tient (au choix, à la fin)." && dSrc === dRnd && await draft() === "", "F1: under « Aléatoire » and « D'après un texte ou un fichier » the line says where a draft opens; gone again under « Guidé »");
     for (const [w, n] of [[800, 1], [390, 1]]) { await q.setViewportSize({ width: w, height: 900 }); await q.waitForTimeout(100); const U = await tiles(q); check(same(U) && U[1].top > U[0].top, `F1: at ${w} px the tiles stack, still all the same size (${U.map(x => x.w + "×" + x.h).join(" ")})`); }
     await q.setViewportSize({ width: 1440, height: 900 });
     /* each live tile opens what it should; the last one started is remembered */
