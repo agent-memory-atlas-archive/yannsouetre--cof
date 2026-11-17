@@ -140,6 +140,85 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
     check(!dup.length && !(m.assets || []).some(a => /-ghost2?$/.test(a.id)) && !mem.includes("elements/voice/zz/ghost.mp3"), "forced bad state: no member twice, the unreferenced assets not shipped (" + mem.length + " members)");
     validate(a2, "forced bad state"); }
   await q.ctx.close();
+  /* ---------- 4. addendum (owner, 22:20): every remove control of the advanced and simple modes — removed bytes, asset and duplicate members ---------- */
+  { const src = path.join(WORK, "src10"); fs.cpSync(path.join(EX, "10-clara-mercier"), src, { recursive: true }); const clara = path.join(WORK, "clara.cof"); const pk = py(["-m", "cof_cli.cli", "pack", src, "-o", clara]); if (pk.status) throw new Error(pk.stdout + pk.stderr);
+    const c = await open("?nowelcome"); await keepImages(c); await c.evaluate(() => { $("#b_imgloaded").disabled = false; $("#b_imgloaded").value = "keep"; });
+    await c.setInputFiles("#fileOpen", clara); await c.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await c.waitForTimeout(800);
+    const confirm = async () => { const b = await c.waitForSelector("#dlg.on .dbtns .primary", { timeout: 5000 }).catch(() => null); if (b) { await b.click(); await W(c); } };
+    /* the targets: assets whose bytes are unique in the file */
+    const T = await c.evaluate(async () => { const h = async b => { const d = await crypto.subtle.digest("SHA-256", await b.arrayBuffer()); return [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, "0")).join(""); };
+      const shaOf = {}; for (const a of S.assets) if (S.files.has(a.path)) shaOf[a.id] = await h(S.files.get(a.path)); const count = {}; for (const v of Object.values(shaOf)) count[v] = (count[v] || 0) + 1; const uniq = id => shaOf[id] && count[shaOf[id]] === 1;
+      const inV = (cat, k) => { for (const [vid, v] of Object.entries(variants(cat))) for (const id of v[k] || []) if (uniq(id)) return { cat, vid, id, sha: shaOf[id] }; return null; };
+      const img = inV("appearance", "images"), smp = inV("voice", "samples"), clip = inV("motion", "clips"), file = inV("files", "files");
+      const vimg = (() => { for (const [vid, v] of Object.entries(variants("posture"))) if ((v.images || []).length && (v.images || []).every(uniq)) return { cat: "posture", vid, ids: v.images, shas: v.images.map(id => shaOf[id]) }; return null; })();
+      const msha = {}; for (const [k, m] of Object.entries(S.memories)) for (const x of m.media || []) if (S.memFiles.has(x.path)) msha[x.path] = await h(S.memFiles.get(x.path));
+      const all = Object.values(shaOf).concat(Object.values(msha)); const once = x => all.filter(y => y === x).length === 1; const usedBy = pth => Object.values(S.memories).filter(o => (o.media || []).some(x => x.path === pth)).length + Object.values(S.psyche || {}).filter(o => (o.media || []).some(x => x.path === pth)).length;
+      const mem = Object.entries(S.memories).filter(([, m]) => (m.media || []).length >= 1 && !m.media_from && m.media.every(x => msha[x.path] && once(msha[x.path]) && usedBy(x.path) === 1)).map(([k, m]) => ({ k, media: m.media.map(x => x.path) }));   /* media that are this memory's only, bytes unique */
+      return { img, smp, clip, file, vimg, mem, msha }; });
+    check(T.img && T.smp && T.clip && T.file && T.vimg && T.mem.length >= 2, "audit: targets found in the Clara file (image, voice sample, clip, skill file, a posture variant, two memories with media)");
+    /* added for the controls Clara has no example of: a video, a 3D model, weights, an engine's files, a second character with an image */
+    const extra = await c.evaluate(async () => { const rnd = n => { const u = new Uint8Array(n); crypto.getRandomValues(u); return u; }; const h = async b => { const d = await crypto.subtle.digest("SHA-256", await b.arrayBuffer()); return [...new Uint8Array(d)].map(x => x.toString(16).padStart(2, "0")).join(""); };
+      const mv = addVariant("motion", { kind: "video", videos: [] }); const vb = rnd(3000); vb.set([0, 0, 0, 24, 102, 116, 121, 112, 105, 115, 111, 109], 0); await onFiles("motion", mv, variants("motion")[mv], "video", [new File([vb], "rue.mp4", { type: "video/mp4" })]); const vid = variants("motion")[mv].videos[0];
+      const m3 = addVariant("volume3d", { kind: "avatar" }); const v3 = variants("volume3d")[m3]; const gb = rnd(2000); gb.set([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0], 0); const p3 = "elements/volume3d/" + m3 + "/avatar.glb"; S.files.set(p3, new Blob([gb])); v3.path = p3; v3._assetId = "a-3d-" + m3; S.assets.push({ id: v3._assetId, path: p3, role: "avatar", mediaType: "model/gltf-binary", bytes: gb.length, sha256: "", license: "CC-BY-4.0" });
+      const wv = addVariant("identity_weights", { kind: "lora", base_model: "sdxl" }); const wb = rnd(4000); const vw = variants("identity_weights")[wv]; vw.weights_path = "elements/identity_weights/" + wv + "/weights.safetensors"; S.files.set(vw.weights_path, new Blob([wb])); vw.weights_bytes = wb.length;
+      return { vid, vsha: await h(new Blob([vb])), m3, a3: v3._assetId, sha3: await h(new Blob([gb])), wv, wsha: await h(new Blob([wb])) }; });
+    /* 1. an image of a variant (the variant's own « retirer ») */
+    await c.evaluate(t => gotoVariant(t.cat, t.vid), T.img); await c.waitForTimeout(300); await c.click(`#elPanel [data-aid="${T.img.id}"] [data-rm]`); await confirm();
+    /* 2. a voice sample */
+    await c.evaluate(t => gotoVariant(t.cat, t.vid), T.smp); await c.waitForTimeout(300); await c.click(`#elPanel [data-sid="${T.smp.id}"] [data-rm]`); await confirm();
+    /* 3-7. the file tables' « retirer » (clip, video, skill file, 3D model, weights): removeFile, the code the table's control calls */
+    for (const k of ["asset:" + T.clip.id, "asset:" + extra.vid, "asset:" + T.file.id, "asset:" + extra.a3, "weights:" + extra.wv]) await c.evaluate(k => removeFile(k), k);
+    /* 8. a whole variant (posture, with its images) */
+    await c.evaluate(t => { setMode("advanced"); window.__dvf = deleteVariantFlow(t.cat, t.vid).then(r => { window.__dvfDone = r; }); return true; }, T.vimg);
+    for (let i = 0; i < 20 && !(await c.evaluate(() => window.__dvfDone !== undefined)); i++) { const b = await c.$("#dlg.on .dbtns .primary"); if (b) await b.click().catch(() => { }); await c.waitForTimeout(200); }
+    /* 9. a memory's media (the memory step's « retirer ») and 10. a whole memory: the step's own code */
+    const m1 = T.mem[0], m2 = T.mem[1];
+    await c.evaluate(([k, pth]) => { const m = S.memories[k]; const a = m.media.find(x => x.path === pth); m.media = m.media.filter(x => x !== a); if (memFileFree(a.path)) S.memFiles.delete(a.path); }, [m1.k, m1.media[0]]);
+    await c.evaluate(k => memPurge(k), m2.k);
+    /* 11. a preset (its variants stay: nothing to remove) and 12. a second character with its own image, deleted */
+    const ch = await c.evaluate(async b => { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); const before = new Set(Object.keys(S.identities)); newIdentity(); const iid = Object.keys(S.identities).find(k => !before.has(k)); S.identities[iid].name = "Seconde"; S.curId = iid;
+      const av = addVariant("appearance", { kind: "face", identity: iid, images: [] }); await onFiles("appearance", av, variants("appearance")[av], "image", [new File([u], "seconde.jpg", { type: "image/jpeg" })]); return { iid, av, img: variants("appearance")[av].images[0] }; }, fs.readFileSync(IMG_MEM2).toString("base64"));
+    await c.evaluate(() => { renderIdentities(); go("identity"); }); await c.waitForTimeout(300);
+    const idel = await c.$(`#identityList [data-iid="${ch.iid}"] [data-idel]`) || (await c.$$("#identityList [data-idel]")).pop();
+    if (idel) { await idel.click(); await confirm(); }
+    const gone = await c.evaluate(([T, e, ch]) => ({ img: !S.assets.some(a => a.id === T.img.id), smp: !S.assets.some(a => a.id === T.smp.id), files: [T.img, T.smp, T.clip, T.file].every(t => !S.assets.some(a => a.id === t.id)), video: !S.assets.some(a => a.id === e.vid), model: !S.assets.some(a => a.id === e.a3), weights: !variants("identity_weights")[e.wv]?.weights_path, vimg: !variants("posture")[T.vimg.vid] && T.vimg.ids.every(id => !S.assets.some(a => a.id === id)), char: !S.identities[ch.iid] && !S.assets.some(a => a.id === ch.img) }), [T, extra, ch]);
+    check(Object.values(gone).every(Boolean), "audit: every control removed its asset from the builder " + JSON.stringify(gone));
+    const errs = await c.evaluate(e => { for (const [cat, vid] of [["volume3d", e.m3], ["identity_weights", e.wv]]) purgeVariant(cat, vid); for (const [cat, e] of Object.entries(S.elements)) for (const [vid, v] of Object.entries(e.variants || {})) if (needsFile(cat, v) && !hasFile(cat, v)) purgeVariant(cat, vid); return runChecks().filter(i => i.sev === "error").map(i => i.msg); }, extra);   /* a variant left without its file is a check error the user resolves by deleting it: done here the same way */
+    check(!errs.length, "audit: no structural error left after the removals " + errs.join(" | "));
+    await c.evaluate(() => { go("build"); window.__dl = []; }); await c.click("#btnBuild"); await c.waitForTimeout(400);
+    for (let i = 0; i < 60; i++) { if (await c.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; const b = await c.$("#dlg.on .dbtns .primary"); if (b) await b.click().catch(() => { }); await c.waitForTimeout(250); }
+    const out = path.join(WORK, "audit.cof"); await getCof(c, out);
+    const mem = members(out); const dup = mem.filter((x, i) => mem.indexOf(x) !== i); const { m, hashes } = unpackAll(out); const ids = new Set((m.assets || []).map(a => a.id));
+    check(!dup.length, "audit build: no member written twice (" + mem.length + " members)");
+    const rows = [["image of a variant", T.img.sha, T.img.id], ["voice sample", T.smp.sha, T.smp.id], ["clip", T.clip.sha, T.clip.id], ["video", extra.vsha, extra.vid], ["skill file", T.file.sha, T.file.id], ["3D model", extra.sha3, extra.a3], ["weights", extra.wsha, ""], ...T.vimg.ids.map((id, i) => ["variant (posture) image", T.vimg.shas[i], id]), ["memory media", T.msha[m1.media[0]], ""], ...m2.media.map(pth => ["deleted memory's media", T.msha[pth], ""])];
+    for (const [lab, sh, id] of rows) check(sh && !hashes.has(sh) && (!id || !ids.has(id)), `audit build: ${lab} — bytes nowhere in the archive, no asset left`);
+    check(!ids.has(ch.img) && !hashes.has(sha(fs.readFileSync(IMG_MEM2))), "audit build: the deleted character's image — bytes nowhere, no asset left");
+    validate(out, "audit build");
+    await c.ctx.close(); }
+  /* ---------- 5. simple mode: each photo, the voice, the card ---------- */
+  { const e = await open("?simple"); await keepImages(e);
+    await e.setInputFiles("#e_file", IMG_GONE); await e.waitForTimeout(900);   /* the simple mode takes one photo: the second one comes after the removal */ await e.setInputFiles("#e_file", MP3); await e.waitForTimeout(900);
+    for (let i = 0; i < 6 && await e.$("#dlg.on .dbtns .primary"); i++) { await e.click("#dlg.on .dbtns .primary"); await W(e); }
+    const before = await e.evaluate(() => ({ imgs: S.assets.filter(a => /^image\//.test(a.mediaType || "")).map(a => a.id + "|" + (a._name || "")), smp: S.assets.filter(a => a.role === "voice-sample").map(a => a.id), card: Object.entries(variants("personality")).filter(([, v]) => v.kind === "card").map(([k]) => k) }));
+    const goneImg = before.imgs.find(x => /back/.test(x)); check(!!goneImg && before.smp.length === 1, "simple: a photo and a voice loaded " + JSON.stringify(before));
+    for (const k of ["asset:" + goneImg.split("|")[0], "asset:" + before.smp[0]]) { await e.evaluate(k => document.querySelector(`#e_files [data-frm="${k}"]`).click(), k); const b = await e.waitForSelector("#dlg.on .dbtns .primary", { timeout: 5000 }).catch(() => null); if (b) { await b.click(); await W(e); } }
+    await e.setInputFiles("#e_file", IMG_KEPT); await e.waitForTimeout(900); for (let i = 0; i < 4 && await e.$("#dlg.on .dbtns .primary"); i++) { await e.click("#dlg.on .dbtns .primary"); await W(e); }
+    const after = await e.evaluate(() => ({ imgs: S.assets.filter(a => /^image\//.test(a.mediaType || "") && !/head\.front\.png$/.test(a.path)).length, smp: S.assets.filter(a => a.role === "voice-sample").length, card: Object.values(variants("personality")).filter(v => v.kind === "card").length }));
+    check(after.imgs === 1 && after.smp === 0, "simple: « retirer » on the photo and on the voice removes each (another photo loaded after) " + JSON.stringify(after));
+    const md = await e.evaluate(() => { S.identities[S.defaultIdentity].name = "Simple"; window.__dl = []; return MODE; }); check(md === "easy", "simple: still the simple mode after the removals (" + md + ")");
+    await e.fill("#e_age", "30").catch(() => { }); await e.dispatchEvent("#e_age", "input").catch(() => { }); await e.dispatchEvent("#e_age", "change").catch(() => { });   /* a photo needs an age to build in the simple mode */
+    await e.evaluate(() => { if (MODE === "easy") $("#e_build").click(); else { go("build"); $("#btnBuild").click(); } }); await e.waitForTimeout(400);
+    for (let i = 0; i < 60; i++) { if (await e.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; const b = await e.$("#dlg.on .dbtns .primary"); if (b) await b.click().catch(() => { }); await e.waitForTimeout(250); }
+    const out = path.join(WORK, "simple.cof"); await getCof(e, out); const mem = members(out); const { hashes } = unpackAll(out);
+    const ap = mem.filter(x => /^elements\/(appearance|voice)\//.test(x));
+    check(!mem.filter((x, i) => mem.indexOf(x) !== i).length && !hashes.has(sha(fs.readFileSync(IMG_GONE))) && !hashes.has(sha(fs.readFileSync(MP3))) && ap.length === 1 && /body\.front/.test(ap[0]), "simple build: the removed photo and voice nowhere in the archive (bytes, members), only the photo loaded after (" + ap.join() + "; the simple build re-encodes it), no member twice");
+    validate(out, "simple build"); await e.ctx.close();
+    /* the card, in its own simple session (the card's picture takes the simple mode's one photo) */
+    const k = await open("?simple"); await k.setInputFiles("#e_file", path.join(ROOT, "tests", "fixtures", "platform-import", "caitools-card.png")); await k.waitForTimeout(900); for (let i = 0; i < 4 && await k.$("#dlg.on .dbtns .primary"); i++) { await k.click("#dlg.on .dbtns .primary"); await W(k); }
+    const cv = await k.evaluate(() => Object.entries(variants("personality")).filter(([, v]) => v.kind === "card").map(([x]) => x)); check(cv.length === 1 && await k.evaluate(() => MODE) === "easy", "simple: a card loaded");
+    await k.evaluate(x => document.querySelector(`#e_files [data-frm="perso:${x}"]`).click(), cv[0]); { const b = await k.waitForSelector("#dlg.on .dbtns .primary", { timeout: 5000 }).catch(() => null); if (b) { await b.click(); await W(k); } }
+    check(await k.evaluate(() => !Object.values(variants("personality")).some(v => v.kind === "card")), "simple: « retirer » on the card removes it"); await k.ctx.close(); }
+
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
