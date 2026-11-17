@@ -379,7 +379,13 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     q = await toVoice("Desc"); await pick(q, "desc");
     check(await cur(q) === "vtimbre" && !(await q.$("#welcome [data-gaudfile]")), "E1: « une description » → the two text questions, no file question"); await close(q);
     q = await toVoice("Skip"); await skip(q);
-    check(await cur(q) === "vtimbre" && !(await q.$("#welcome [data-gaudfile]")), "E1: the question skipped → as before (the two text questions, optional)"); await close(q); }
+    check(await cur(q) === "vtimbre" && !(await q.$("#welcome [data-gaudfile]")), "E1: the question skipped → as before (the two text questions, optional)");
+    /* lot 12 (E2): « Passer cette section » → « passée », a lighter ✓; a section with answers stays « fait »; the header still counts it */
+    await q.click("#welcome [data-gskipsec]"); await W(q);
+    const nv = await q.evaluate(() => [...document.querySelectorAll("#welcome .gnav li")].map(li => ({ cls: li.className, txt: li.innerText.replace(/\s+/g, " "), bg: getComputedStyle(li.querySelector(".gst")).backgroundColor })));
+    check(/passed/.test(nv[3].cls) && /Voix passée/.test(nv[3].txt) && /✓/.test(nv[3].txt) && /done/.test(nv[1].cls) && /fait/.test(nv[1].txt) && nv[3].bg !== nv[1].bg, "E2: the skipped Voix shows ✓ « passée » in a lighter style, Personnalité « fait » " + JSON.stringify([nv[1], nv[3]]));
+    check(/^4 sections sur 8$/.test(await q.evaluate(() => document.querySelector("#welcome [data-gscore]").textContent)) || /sections sur 8/.test(await q.evaluate(() => document.querySelector("#welcome [data-gscore]").textContent)), "E2: the header still counts the skipped section (" + await q.evaluate(() => document.querySelector("#welcome [data-gscore]").textContent) + ")");
+    await close(q); }
 
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();

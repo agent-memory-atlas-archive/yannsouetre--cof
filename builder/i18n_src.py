@@ -1282,6 +1282,8 @@ W2 = {
 "un enregistrement": ("a recording","eine Aufnahme","una grabación","一段录音","録音"),
 "une description": ("a description","eine Beschreibung","una descripción","一段描述","説明"),
 "les deux": ("both","beides","ambas","两者都有","両方"),
+# lot 12 E2: a skipped section
+"passée": ("skipped","übersprungen","omitida","已跳过","スキップ済み"),
 "Précisez son genre": ("Specify their gender","Geschlecht genauer angeben","Precise su género","具体说明其性别","性別を具体的に"),
 "Facultatif : vos mots (par exemple « non binaire », « fluide »). Laissé vide, une remarque le signale.": ("Optional: your own words (for example “non-binary”, “fluid”). Left empty, a remark says so.","Optional: Ihre eigenen Worte (zum Beispiel „nicht-binär“, „fluid“). Bleibt es leer, weist ein Hinweis darauf hin.","Opcional: sus propias palabras (por ejemplo «no binario», «fluido»). Si se deja vacío, una observación lo indica.","可选：用您自己的话（例如“非二元”“流动”）。留空时会有一条提示。","任意：ご自身の言葉で（例：「ノンバイナリー」「流動的」）。空欄のままだと注意が表示されます。"),
 "« {x} » arrive dans une prochaine version. En attendant, créez un personnage : tout reste modifiable.": ("“{x}” comes in a later version. Meanwhile, create a character: everything stays editable.","„{x}“ kommt in einer späteren Version. Erstellen Sie bis dahin eine Figur: alles bleibt bearbeitbar.","«{x}» llegará en una próxima versión. Mientras tanto, cree un personaje: todo sigue siendo editable.","“{x}”将在后续版本中推出。在此之前，请先创建角色：一切都可以修改。","「{x}」は今後のバージョンで登場します。それまではキャラクターを作成してください。すべて後から変更できます。"),
