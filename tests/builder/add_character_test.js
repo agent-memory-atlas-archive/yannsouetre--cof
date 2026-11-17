@@ -47,7 +47,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* D'après une source, then Retour: unchanged (no « Déroulement » when adding: always in one go) */
   await p.click("#btnAddIdentity"); await p.click("#dlg [data-whow=source]"); await p.waitForSelector("#welcome.on #aDesc");
   check(!(await p.$("#welcome [data-aflowbox]")), "adding a character: no « étape par étape » (the merged result comes from the one-go run)");
-  check(dialogs.length === 0 && /ajouté au fichier ouvert/.test(await p.textContent("#welcome .wscreen .lead")) && /Création d'après une source/.test(await p.textContent("#wcTitle")), "D'après une source: its screen, says the result is added to the open file; no loss confirmation");
+  check(dialogs.length === 0 && /ajouté au fichier ouvert/.test(await p.textContent("#welcome .wscreen .lead")) && /Création d'après un texte ou un fichier/.test(await p.textContent("#wcTitle")), "D'après une source: its screen, says the result is added to the open file; no loss confirmation");
   await p.click("#welcome [data-aback]"); await p.waitForTimeout(200);
   check(!(await p.evaluate(() => welcomeIsOn())) && await state() === s0 && await p.evaluate(() => S._step === "identity"), "« Retour »: back to the open file, unchanged");
   /* D'après une source (ma description): added, nothing of Clara lost */

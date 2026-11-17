@@ -95,7 +95,7 @@ const UPMODE = { fr: "Passer au mode avancé", en: "Switch to advanced mode", de
   await p.click("#welcome .wtop [data-aiopen]"); await p.selectOption("#dlg [data-ai=provider]", "mock"); await p.click("#dlg .dbtns button"); await p.waitForTimeout(100);
   check(await p.evaluate(() => !document.querySelector("#welcome .wnoai") && /Démo/.test(document.querySelector("#welcome .waiok").textContent) && !document.querySelector("[data-wstart]").disabled), "the demo chosen in the panel (top bar ⚙): the AI line, « Continuer » enabled");
   await p.click("[data-wstart]"); await p.waitForTimeout(150);
-  check(await step(p) === "assist" && await p.evaluate(() => !!document.querySelector("#welcome #aDesc") && /Création d'après une source/.test(document.getElementById("wcTitle").textContent) && !document.querySelector("#welcome .aiset")), "« Continuer »: the assisted screen (its own form; no settings form in it)");
+  check(await step(p) === "assist" && await p.evaluate(() => !!document.querySelector("#welcome #aDesc") && /Création d'après un texte ou un fichier/.test(document.getElementById("wcTitle").textContent) && !document.querySelector("#welcome .aiset")), "« Continuer »: the assisted screen (its own form; no settings form in it)");
   await p.keyboard.press("Escape"); check(await step(p) === "create", "Escape on the assisted form: back to step 2");
   await p.click("[data-whow=easy]"); await p.keyboard.press("Escape"); check(await step(p) === "start", "Escape on step 2: back to step 1");
   await toCreate(p); await p.click("[data-wback]"); check(await step(p) === "start", "« ← Retour »: step 1");

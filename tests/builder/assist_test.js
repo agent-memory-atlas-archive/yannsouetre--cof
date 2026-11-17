@@ -437,7 +437,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   }
 
   /* ---------- 8. six languages, screenshots (desktop / mobile, light / dark, fr / en), 390 px ---------- */
-  const TITLE = { fr: "Création d'après une source", en: "Creation from a source", de: "Erstellung aus einer Quelle", es: "Creación a partir de una fuente", zh: "根据来源创建", ja: "ソースからの作成" };
+  const TITLE = { fr: "Création d'après un texte ou un fichier", en: "Creation from a text or a file", de: "Erstellung aus einem Text oder einer Datei", es: "Creación a partir de un texto o un archivo", zh: "根据文本或文件创建", ja: "テキストまたはファイルからの作成" };   /* lot 14 H6: the screen's new name */
   const NOTE = { fr: "Votre clé reste", en: "Your key stays", de: "Ihr Schlüssel bleibt", es: "Su clave se queda", zh: "您的密钥只留在", ja: "キーはブラウザ内" };
   for (const l of Object.keys(TITLE)) {
     p = await open({ lang: l });
