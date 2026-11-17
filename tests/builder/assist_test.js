@@ -186,6 +186,13 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await shot(p, "assisted-identity-fr-1400.png");
   await p.fill("#aNote", "un autre nom de famille"); await p.click("#welcome [data-aregen]"); await p.waitForSelector("#welcome [data-aaccept]");
   check(await p.evaluate(() => document.querySelector('#welcome [data-af="identity.name"]').value === "Inès Marchal" && /un autre nom de famille/.test(window.__calls[1].user) && /YOUR PREVIOUS PROPOSAL/.test(window.__calls[1].user)), "Régénérer: a new proposal; the remark and the previous proposal reach the prompt");
+  /* lot 14 H11 (owner: « Régénérer » moved to the next step): without a remark, Enter in the remark field, a double click — the step stays « Identité » */
+  { const st = () => p.evaluate(() => [AS.step, document.querySelector("#welcome .asteps li.cur")?.textContent || "", !!document.querySelector('#welcome [data-af="identity.name"]')]);
+    await p.click("#welcome [data-aregen]"); await p.waitForSelector("#welcome [data-aaccept]"); const s1 = await st();
+    await p.fill("#aNote", "plus jeune"); await p.press("#aNote", "Enter"); await p.waitForTimeout(300); const s2 = await st();
+    await p.dblclick("#welcome [data-aregen]"); await p.waitForTimeout(200); await p.waitForSelector("#welcome [data-aaccept]"); await p.waitForTimeout(300); const s3 = await st();
+    check([s1, s2, s3].every(x => x[0] === 0 && /Identité/.test(x[1]) && x[2]), "H11: « Régénérer » without a remark, Enter in the remark field, a double click — still the « Identité » step " + JSON.stringify([s1, s2, s3]));
+ }
   await p.click("#welcome [data-aedit]");
   await p.fill('#welcome [data-af="identity.name"]', "Inès Marchand-Roy");
   await p.click("#welcome [data-aaccept]"); await p.waitForSelector("#welcome .asteps li.cur:nth-child(2)");
