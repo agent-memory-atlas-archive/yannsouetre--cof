@@ -1266,6 +1266,12 @@ W2 = {
 "Lié à un souvenir ?": ("Linked to a memory?","Mit einer Erinnerung verbunden?","¿Ligado a un recuerdo?","与某段记忆相关吗？","記憶と結びついていますか？"),
 "Facultatif : le souvenir d'où il vient, ou dont il parle.": ("Optional: the memory it comes from, or that it is about.","Optional: die Erinnerung, aus der er stammt oder von der er handelt.","Opcional: el recuerdo del que viene o del que habla.","可选：它源自或涉及的那段记忆。","任意：その特徴の由来となった、または関係する記憶。"),
 "— aucun —": ("— none —","— keiner —","— ninguno —","— 无 —","— なし —"),
+# lot 11c
+"{n} an(s)": ("{n} year(s)","{n} Jahr(e)","{n} año(s)","{n} 岁","{n} 歳"),
+"Image agrandie": ("Enlarged picture","Vergrößertes Bild","Imagen ampliada","放大的图片","拡大した画像"),
+"souvenir : {l}": ("memory: {l}","Erinnerung: {l}","recuerdo: {l}","记忆：{l}","記憶：{l}"),
+"période : {l}": ("period: {l}","Lebensabschnitt: {l}","periodo: {l}","时期：{l}","時期：{l}"),
+"Cette image pèse {n} Mo : elle alourdit le fichier. Une image de moins de 2 Mo suffit.": ("This picture weighs {n} MB: it makes the file heavier. A picture under 2 MB is enough.","Dieses Bild ist {n} MB groß: Es macht die Datei schwerer. Ein Bild unter 2 MB genügt.","Esta imagen pesa {n} MB: hace más pesado el archivo. Basta con una imagen de menos de 2 MB.","此图片大小为 {n} MB：会让文件变大。小于 2 MB 的图片就足够了。","この画像は {n} MB あります。ファイルが重くなります。2 MB 未満の画像で十分です。"),
 "Précisez son genre": ("Specify their gender","Geschlecht genauer angeben","Precise su género","具体说明其性别","性別を具体的に"),
 "Facultatif : vos mots (par exemple « non binaire », « fluide »). Laissé vide, une remarque le signale.": ("Optional: your own words (for example “non-binary”, “fluid”). Left empty, a remark says so.","Optional: Ihre eigenen Worte (zum Beispiel „nicht-binär“, „fluid“). Bleibt es leer, weist ein Hinweis darauf hin.","Opcional: sus propias palabras (por ejemplo «no binario», «fluido»). Si se deja vacío, una observación lo indica.","可选：用您自己的话（例如“非二元”“流动”）。留空时会有一条提示。","任意：ご自身の言葉で（例：「ノンバイナリー」「流動的」）。空欄のままだと注意が表示されます。"),
 "« {x} » arrive dans une prochaine version. En attendant, créez un personnage : tout reste modifiable.": ("“{x}” comes in a later version. Meanwhile, create a character: everything stays editable.","„{x}“ kommt in einer späteren Version. Erstellen Sie bis dahin eine Figur: alles bleibt bearbeitbar.","«{x}» llegará en una próxima versión. Mientras tanto, cree un personaje: todo sigue siendo editable.","“{x}”将在后续版本中推出。在此之前，请先创建角色：一切都可以修改。","「{x}」は今後のバージョンで登場します。それまではキャラクターを作成してください。すべて後から変更できます。"),

@@ -44,6 +44,8 @@ const wav = (() => { const n = 1600, b = Buffer.alloc(44 + n * 2); b.write("RIFF
   check(await p.isVisible("#welcome .glist [data-gzoom] img"), "B1: the loaded image shows as a thumbnail next to « corps entier · 1 fichier »");
   await p.click("#welcome .glist [data-gzoom]"); await W(p);
   check(await p.isVisible("#gzoom img"), "B1: a click on the thumbnail opens it large in an overlay");
+  { const z = await p.evaluate(() => { const d = document.getElementById("gzoom"), i = d.querySelector("img"), r = i.getBoundingClientRect(); return { role: d.getAttribute("role"), modal: d.getAttribute("aria-modal"), name: d.getAttribute("aria-label"), x: d.querySelector("[data-gzx]").getAttribute("aria-label"), w: r.width / innerWidth, h: r.height / innerHeight, fit: getComputedStyle(i).objectFit }; });
+    check(z.role === "dialog" && z.modal === "true" && z.name === "Image agrandie" && z.x === "Fermer" && z.w <= 0.91 && z.h <= 0.91 && z.w > 0.85 && z.fit === "contain", "C3: the picture fitted to 90 % of the screen (ratio kept), role dialog, aria-modal, « Image agrandie », × labelled « Fermer » " + JSON.stringify(z)); }
   await p.keyboard.press("Escape"); await W(p);
   check(!(await p.$("#gzoom")) && await p.evaluate(() => !!document.activeElement?.closest("[data-gzoom]")), "B1: Esc closes it and the focus returns to the thumbnail");
   await p.click("#welcome .glist [data-gzoom]"); await W(p); await p.click("#gzoom [data-gzx]"); await W(p); check(!(await p.$("#gzoom")), "B1: the × closes it too");
@@ -56,11 +58,15 @@ const wav = (() => { const n = 1600, b = Buffer.alloc(44 + n * 2); b.write("RIFF
   await sel(p, "mperiod", "__new");
   check(await cur(p) === "mpname", "B4: « + Nouvelle période… » asks its name inline");
   await ans(p, "mpname", "Les années à Lyon"); await ans(p, "mpwhen", "24");
+  { const t0 = await main(p); check((t0.match(/Les années à Lyon/g) || []).length === 1 && /Les années à Lyon — 24 ans/.test(t0) && !/Nom de la période/.test(t0) && !/Quand commence-t-elle/.test(t0), "C1 / C2: the new period shown once, inside its row: « Les années à Lyon — 24 ans »"); }
   check(await cur(p) === "mmedia", "B2: « Ajouter une image, un son ou une courte vidéo (facultatif) »");
   await p.setInputFiles("#welcome [data-gmmfile]", { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("x") }); await W(p);
   check(/Ce fichier n'est ni une image, ni un son, ni une vidéo\./.test(await main(p)), "B2: a text file is refused in plain words");
   await p.setInputFiles("#welcome [data-gmmfile]", { name: "film.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(21 * 1000 * 1000) }); await W(p);
   check(/Cette vidéo pèse 21 Mo : le mode guidé accepte les vidéos jusqu'à 20 Mo \(quelques secondes suffisent\)\. Pour une vidéo plus lourde, passez par le mode avancé\./.test(await main(p)), "B2: a 21 Mo video is refused: « Cette vidéo pèse 21 Mo : le mode guidé accepte les vidéos jusqu'à 20 Mo… »");
+  await p.setInputFiles("#welcome [data-gmmfile]", { name: "lourde.png", mimeType: "image/png", buffer: Buffer.alloc(5600000) }); await W(p);
+  check(/Cette image pèse 5,6 Mo : elle alourdit le fichier\. Une image de moins de 2 Mo suffit\./.test(await main(p)), "C7: an image above 5 Mo is kept and said under its thumbnail");
+  await p.click("#welcome .gmm li:last-child [data-gmmdel]"); await W(p);
   await p.setInputFiles("#welcome [data-gmmfile]", IMG); await W(p);
   await p.setInputFiles("#welcome [data-gmmfile]", { name: "atelier.wav", mimeType: "audio/wav", buffer: wav }); await W(p);
   await p.setInputFiles("#welcome [data-gmmfile]", { name: "rue.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(2000) }); await W(p);
@@ -91,10 +97,17 @@ const wav = (() => { const n = 1600, b = Buffer.alloc(44 + n * 2); b.write("RIFF
   await p.click("#welcome [data-gmore]"); await W(p); await ans(p, "pstr", "70");
   const ev = await p.evaluate(() => Object.entries(S.memories).find(([, m]) => m.label === "Le premier atelier")[0]);
   check(/— aucun —/.test(await p.textContent("#gq_plink")), "B5: « Lié à un souvenir ? » — « — aucun — » by default, then the memories entered");
+  { const o = await p.evaluate(() => [...document.querySelectorAll("#gq_plink option")].map(x => x.textContent)); check(o.join("|") === "— aucun —|souvenir : Le premier atelier|souvenir : Le vernis|période : Les années à Lyon", "C6: the list labelled, moments first then periods: " + o.join(" | ")); }
   await sel(p, "plink", ev); await p.click("#welcome [data-gsave]"); await W(p);
+  /* C6 (a): a value linked to a memory gets the neutral link */
+  await p.click("#welcome [data-gloopadd]"); await W(p); await sel(p, "pkind", "value"); await ans(p, "ptext", "Le travail bien fait."); await skip(p); await sel(p, "plink", ev); await p.click("#welcome [data-gsave]"); await W(p);
+  check(await p.evaluate(k => { const v = Object.values(S.psyche).find(x => x.kind === "value"); return (v.node.links || []).map(l => l.type + ">" + l.to).join() === "about>memories/" + k; }, ev), "C6: a value linked to a memory writes « à propos de » (about), not « à cause de »");
   /* build */
   await p.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); });
-  await p.click("#welcome [data-gbuild]"); await p.waitForSelector("#dlg.on", { timeout: 5000 });
+  await p.click('#welcome [data-gwantexp="no"]'); await W(p);
+  check(await p.evaluate(() => { const b = document.querySelector("#welcome [data-gwantedit]"); return !!b && /Voulez-vous aussi un export pour une autre application \?/.test(b.textContent) && /non/.test(b.querySelector("b").textContent) && !document.querySelector("#welcome [data-gwantexp]"); }), "C5: the export question folds into an answered row « … non ✎ »");
+  await p.click("#welcome [data-gwantedit]"); await W(p); check(!!(await p.$('#welcome [data-gwantexp="yes"]')), "C5: the row reopens the question"); await p.click('#welcome [data-gwantexp="no"]'); await W(p);
+  await p.click("#welcome [data-gbuild]"); await p.waitForTimeout(400);
   for (let i = 0; i < 80; i++) { if (await p.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; const b = await p.$("#dlg.on .dbtns .primary"); if (b) await b.click().catch(() => { }); await p.waitForTimeout(250); }
   const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); if (!b) return ""; const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
   const out = path.join(WORK, "clara.cof"); fs.writeFileSync(out, Buffer.from(b64, "base64"));
@@ -121,6 +134,15 @@ const wav = (() => { const n = 1600, b = Buffer.alloc(44 + n * 2); b.write("RIFF
   const vc = await q.evaluate(() => { const vid = Object.keys(S.memories).find(k => S.memories[k].label === "Le vernis"); const m = S.memories[vid]; memAttachOne(vid, m, new File([new Uint8Array(21000000)], "film.mp4", { type: "video/mp4" }));
     const a = memCheck().filter(x => /vidéo 21\.0 Mo > 20 Mo/.test(x[1])).map(x => x[0]); m._videoAck = true; const b = memCheck().filter(x => /vidéo 21\.0 Mo > 20 Mo \(accepté\)/.test(x[1])).map(x => x[0]); return [a.join(), b.join()]; });
   check(vc[0] === "major" && vc[1] === "info", "B2: advanced mode — a 21 Mo memory video is a « major » check line, « info (accepté) » once acknowledged (as motion videos) " + vc.join(" / "));
+  /* lot 11c (C8): through the page — a real 21 MB video dropped on a memory in the advanced mode, accepted: the weight line is there, as for a motion video */
+  { const big = path.join(WORK, "big21.mp4"); fs.writeFileSync(big, Buffer.alloc(21000000));
+    await q.evaluate(() => { go("memories"); }); await q.waitForTimeout(300);
+    const vid = await q.evaluate(() => { const k = Object.keys(S.memories).find(x => S.memories[x].label === "Le premier atelier"); window.__vk = k; memReveal(k); renderMemories(); return k; }); await q.waitForTimeout(300);
+    const inp = await q.evaluateHandle(k => { const ds = [...document.querySelectorAll("#memList .drop")]; const d = ds.find(x => x.closest("[data-vid]")?.dataset.vid === k) || ds[0]; return d ? d.nextElementSibling : null; }, vid);
+    await inp.asElement().setInputFiles(big); await q.waitForTimeout(800);
+    const lines = await q.evaluate(() => runChecks().filter(i => i.msg.startsWith("memories." + window.__vk + " ") && /vidéo 21\.0 Mo > 20 Mo/.test(i.msg)).map(i => i.sev + " " + i.msg));
+    check(lines.length === 1 && /accepté/.test(lines[0]), "C8: a real 21 MB memory video, accepted through the page: « … vidéo 21.0 Mo > 20 Mo (accepté). » in the Checks, as for a motion video (" + lines.join(" | ") + ")");
+    fs.rmSync(big, { force: true }); }
   /* six languages for the new questions */
   const tr = await q.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); return [t("Fait-il partie d'une période de sa vie ?"), t("Ajouter une image, un son ou une courte vidéo (facultatif)"), t("Lié à un souvenir ?"), t("Agrandir")]; }));
   check(tr.every(x => x.every(y => !/période|souvenir|facultatif|Agrandir/.test(y))), "six languages: the new questions translated " + tr.map(x => x[0]).join(" | "));

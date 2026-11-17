@@ -49,8 +49,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const getCof = async (p, out) => { await p.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 60000 });
     const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
     fs.writeFileSync(out, Buffer.from(b64, "base64")); };
-  const buildGuided = async (p, out) => { await p.click("#welcome [data-gbuild]"); await p.waitForSelector("#dlg.on", { timeout: 5000 });
-    const first = await p.evaluate(() => document.querySelector("#dlg.on .dbody").innerText);
+  const buildGuided = async (p, out) => { await p.click("#welcome [data-gbuild]"); await p.waitForTimeout(400);   /* lot 11c (C4): no note window first; the builder's « Construire le .cof ? » only when something is reduced or removed */
+    const first = await p.evaluate(() => (document.querySelector("#dlg.on h3") || {}).textContent || "");
     p.buildDlgs = [];
     for (let i = 0; i < 80; i++) { if (await p.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; const b = await p.$("#dlg.on .dbtns .primary"); if (b) { p.buildDlgs.push(await p.evaluate(() => document.querySelector("#dlg.on h3").textContent)); await b.click(); } await p.waitForTimeout(250); }
     await getCof(p, out); return first; };
@@ -171,7 +171,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(/Aucune erreur/.test(fl) && /clara-mercier\.cof/.test(fl), "section Fichier: the Checks in plain words (no error), the file name");
   await shot(p, "g8-file-fr-1440-dark.png");
   const out = path.join(WORK, "guided.cof"); const firstDlg = await buildGuided(p, out);
-  check(/Une fois le \.cof construit, vous pourrez le modifier dans le mode avancé \(Ouvrir un \.cof\)\./.test(firstDlg), "« Construire le fichier »: first the note « Une fois le .cof construit… (Ouvrir un .cof). », then the builder's build dialog");
+  check(!/Une fois le \.cof construit/.test(firstDlg) && (firstDlg === "" || /Construire le \.cof/.test(firstDlg)), "lot 11c (C4): « Construire le fichier » opens no note window first — only the builder's « Construire le .cof ? » when something is reduced (« " + firstDlg + " »)");
   { const e = await p.evaluate(() => ({ h: (document.querySelector("#welcome [data-gend] h3") || {}).textContent || "", acts: [...document.querySelectorAll("#welcome [data-gend] .gnext .btn")].map(b => b.textContent.trim()), focus: !!document.activeElement?.closest("[data-gend]") }));
     check(/^✓ Votre personnage est construit : clara-mercier\.cof \(\d+([,.]\d)? (Ko|Mo)\)\.$/.test(e.h) && e.acts.join("|") === "L'ouvrir dans le player|L'ouvrir dans l'explorateur|Le modifier dans le mode avancé|Créer un autre personnage" && e.focus, "W4: after the build, the end screen — « " + e.h + " » and what to do next (" + e.acts.join(" · ") + ")");
     check(await p.evaluate(() => !!document.querySelector("#welcome [data-gend] [data-gendplayer] svg.ico-player")), "16 Nov.: the end screen's player button carries the player's mark (figure and speech bubble), not a bare ▶"); }
@@ -327,6 +327,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.selectOption("#gq_gender", "other"); await W(p);
     check(await cur(p) === "genderl" && await p.isVisible("#gq_genderl"), "A1: « autre (préciser) » asks the precision");
     await ans(p, "genderl", "fluide");
+    check(!/Précisez son genre/.test(await main(p)) && (await main(p)).match(/fluide/g).length === 1, "C1 (lot 11c): the precision shown once, inside « Son genre : autre — fluide »");
     check(/autre — fluide/.test(await main(p)) && await p.evaluate(() => S.identities[S.defaultIdentity].gender_label === "fluide" && !runChecks().some(i => /sans précision/.test(i.msg))), "A1: the answered row « Son genre : autre — fluide », written in gender_label (the advanced field); the remark gone");
     await next(p);
     await ans(p, "desc", "Un petit oiseau jaune."); await skip(p); await skip(p); await next(p); await p.click("#welcome .gcur [data-gnoimg]"); await W(p); await skip(p);
