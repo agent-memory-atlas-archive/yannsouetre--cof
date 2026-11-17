@@ -385,6 +385,15 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const nv = await q.evaluate(() => [...document.querySelectorAll("#welcome .gnav li")].map(li => ({ cls: li.className, txt: li.innerText.replace(/\s+/g, " "), bg: getComputedStyle(li.querySelector(".gst")).backgroundColor })));
     check(/passed/.test(nv[3].cls) && /Voix passée/.test(nv[3].txt) && /✓/.test(nv[3].txt) && /done/.test(nv[1].cls) && /fait/.test(nv[1].txt) && nv[3].bg !== nv[1].bg, "E2: the skipped Voix shows ✓ « passée » in a lighter style, Personnalité « fait » " + JSON.stringify([nv[1], nv[3]]));
     check(/^4 sections sur 8$/.test(await q.evaluate(() => document.querySelector("#welcome [data-gscore]").textContent)) || /sections sur 8/.test(await q.evaluate(() => document.querySelector("#welcome [data-gscore]").textContent)), "E2: the header still counts the skipped section (" + await q.evaluate(() => document.querySelector("#welcome [data-gscore]").textContent) + ")");
+    /* lot 13c (G2): the skipped Voix revisited says « Section passée », no ✓; one answer → « ✓ Section terminée. » and « fait » */
+    await q.click('#welcome [data-gsec="3"]'); await W(q);
+    const pv = await q.evaluate(() => ({ p: (document.querySelector("#welcome [data-gpassed]") || {}).textContent || "", ok: !!document.querySelector("#welcome .gok"), col: getComputedStyle(document.querySelector("#welcome [data-gpassed]") || document.body).color, ink: getComputedStyle(document.body).color }));
+    check(pv.p === "Section passée : aucune réponse. Cliquez sur une ligne (✎) pour répondre." && !pv.ok && !/✓/.test(pv.p) && pv.col !== pv.ink, "G2: a skipped section revisited: « " + pv.p + " » (muted), no « ✓ Section terminée. »");
+    await q.click('#welcome [data-gedit="vmode"]'); await W(q); await pick(q, "desc"); while (await q.$("#welcome .gcur [data-gskip]")) await skip(q);
+    const pa = await q.evaluate(() => ({ p: !!document.querySelector("#welcome [data-gpassed]"), ok: (document.querySelector("#welcome .gok") || {}).textContent || "" }));
+    await q.click('#welcome [data-gsec="2"]'); await W(q);
+    const nav3 = await q.evaluate(() => document.querySelectorAll("#welcome .gnav li")[3].innerText.replace(/\s+/g, " "));
+    check(!pa.p && pa.ok === "✓ Section terminée." && /fait/.test(nav3) && !/passée/.test(nav3), "G2: after one answer: « " + pa.ok + " », the list says « " + nav3 + " »");
     await close(q); }
 
   /* ---------- 8. lot 12 (E7): the simple mode's blip() when a section becomes « fait », and at the build; the 🔔/🔕 toggle ---------- */
@@ -412,6 +421,27 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* ---------- 9. lot 13 (F4): « Pas dans le mode guidé » — « Contenu intime (adultes) » last ---------- */
   { const q = await open({ q: "?guide" }); const L = await q.evaluate(() => [...document.querySelectorAll("#welcome .glater li")].map(li => li.textContent));
     check(L.length === 10 && /^Poids d'identité \(LoRA\) — /.test(L[0]) && /^Vues graphe et chronologie — /.test(L[8]) && L[9] === "Contenu intime (adultes) — disponible dans le mode avancé", "F4: the fold lists « Contenu intime (adultes) » last, after « Vues graphe et chronologie » (" + L.map(x => x.split(" — ")[0]).join(" · ") + ")");
+    await close(q); }
+
+  /* ---------- 10. lot 13c (G1): « Ne plus afficher au démarrage » opens the last mode used, the guided mode included ---------- */
+  { const q = await open(); const st = (o) => q.evaluate(o => { for (const [k, v] of Object.entries(o)) { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } }, o);
+    const where = () => q.evaluate(() => ({ on: welcomeIsOn(), step: welcomeIsOn() ? WSTEPS[_wcStep].id : "", q1: !!document.querySelector("#welcome #gq_name"), mode: MODE }));
+    await st({ "cof-welcome": "off", "cof-welcome-how": "guided" }); await q.reload(); await q.waitForTimeout(400); let w = await where();
+    check(w.on && w.step === "guide" && w.q1, "G1: box ticked + last start « Guidé » → the guided mode's first question " + JSON.stringify(w));
+    await q.click("#welcome [data-ghome]"); await W(q); w = await where();
+    check(w.on && w.step === "start" && await q.isChecked("#welcome [data-wnever]"), "G1: 🏠 from the guided mode → the welcome screen (the box still ticked, no loop) " + JSON.stringify(w));
+    await q.uncheck("#welcome [data-wnever]"); await q.reload(); await q.waitForTimeout(400); w = await where();
+    check(w.on && w.step === "start", "G1: the box unticked there → the normal start (the welcome screen) " + JSON.stringify(w));
+    await st({ "cof-welcome": "off", "cof-welcome-how": "easy", "cof-mode": "easy" }); await q.reload(); await q.waitForTimeout(400); w = await where();
+    check(!w.on && w.mode === "easy", "G1: box + last start Simple → the simple form " + JSON.stringify(w));
+    await st({ "cof-welcome-how": "advanced", "cof-mode": "advanced" }); await q.reload(); await q.waitForTimeout(400); w = await where();
+    check(!w.on && w.mode === "advanced", "G1: box + last start Avancé → the advanced form " + JSON.stringify(w));
+    await st({ "cof-welcome-how": null, "cof-mode": null }); await q.reload(); await q.waitForTimeout(400); w = await where();
+    check(!w.on && w.mode === "advanced", "G1: box + nothing stored → the advanced form (« guidé » by default on the welcome screen does not count) " + JSON.stringify(w));
+    await st({ "cof-welcome": null, "cof-welcome-how": "guided" }); await q.goto(q.url().split("?")[0] + "?nowelcome"); await q.waitForTimeout(400); w = await where();
+    check(!w.on && w.step === "", "G1: nowelcome in the URL with « Guidé » stored → the form, not the guided mode " + JSON.stringify(w));
+    await st({ "cof-welcome": "off" }); await q.goto(q.url().split("?")[0] + "?nowelcome"); await q.waitForTimeout(400); w = await where();
+    check(!w.on, "G1: nowelcome + the box + « Guidé » → still the form (nowelcome wins) " + JSON.stringify(w));
     await close(q); }
 
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
