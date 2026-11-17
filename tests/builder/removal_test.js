@@ -219,6 +219,13 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
     await k.evaluate(x => document.querySelector(`#e_files [data-frm="perso:${x}"]`).click(), cv[0]); { const b = await k.waitForSelector("#dlg.on .dbtns .primary", { timeout: 5000 }).catch(() => null); if (b) { await b.click(); await W(k); } }
     check(await k.evaluate(() => !Object.values(variants("personality")).some(v => v.kind === "card")), "simple: « retirer » on the card removes it"); await k.ctx.close(); }
 
+  /* ---------- 6. lot 14 H12: « Lancer les contrôles » shows that it ran ---------- */
+  { const k = await open("?nowelcome"); await k.evaluate(() => { setMode("advanced"); go("checks"); }); await k.waitForTimeout(300);
+    await k.click("#btnRunChecks"); const busy = await k.evaluate(() => [document.getElementById("btnRunChecks").disabled, document.getElementById("chkRunStatus").textContent]); await k.waitForTimeout(500);
+    const s1 = await k.textContent("#chkRunStatus");
+    await k.evaluate(() => { S.identities[S.defaultIdentity].name = "Quelqu'un"; }); await k.click("#btnRunChecks"); await k.waitForTimeout(500); const s2 = await k.textContent("#chkRunStatus");
+    check(busy[0] && busy[1] === "Contrôles en cours…" && /^Contrôles relancés à \d\d:\d\d:\d\d — rien n'a changé\.$/.test(s1) && /^Contrôles relancés à \d\d:\d\d:\d\d — \d+ changements?\.$/.test(s2) && await k.evaluate(() => document.getElementById("chkRunStatus").getAttribute("role")) === "status", "H12: a short busy state, then « " + s1 + " »; after a change « " + s2 + " » (role=status)");
+    await k.ctx.close(); }
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
