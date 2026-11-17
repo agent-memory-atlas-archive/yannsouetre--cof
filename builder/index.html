@@ -306,6 +306,7 @@ main>div,.row>div,.easy-main>div,.easy-icons>div{min-width:0}fieldset{min-width:
   <span id="charBar" class="charbar" style="display:none"><span>Personnage :</span><select id="charSel"></select></span>
   <button class="btn small" id="btnGuide" type="button" style="display:none">📖 Guide</button>
   <div class="spacer"></div>
+  <button class="btn small" id="btnOpenEmpty" type="button" style="display:none">Ouvrir un .cof</button>
   <button class="btn small" id="btnMode" type="button">Passer au mode avancé</button>
   <button class="btn small" id="btnWelcome" type="button" title="Revenir à l'écran d'accueil"><span aria-hidden="true">🏠</span><span class="vh">Accueil</span></button>
   <select id="langSel" class="small" title="Langue de l'interface"></select>
@@ -4297,7 +4298,10 @@ function _renderIdentities(){const L=$("#identityList");L.innerHTML="";const ids
       for(const pid of ps)delete S.presets[pid];for(const [cat,vid] of es)purgeVariant(cat,vid);delete S.identities[iid];if(S.defaultIdentity===iid){S.defaultIdentity=Object.keys(S.identities)[0];S.defaultPreset=charDefaultPreset(S.defaultIdentity)}S.tags.forEach(tg=>tg.presets=tg.presets.filter(x=>S.presets[x]));if(S.curId===iid)S.curId=S.defaultIdentity;renderIdentities()};
     L.appendChild(d)}
   hdr()}
-function hdr(){const I=S.identities[S.defaultIdentity]||{};const n=Object.keys(S.identities).length;$("#hdrName").textContent=(I.name||t("Nouveau personnage"))+(n>1?` + ${n-1}`:"")}
+/* F6 (lot 13): « Ouvrir un .cof » in the advanced header while nothing has been entered (welcomeDirty(), the 🏠 confirmation's test) — the welcome's
+   own path (#fileOpen → openCofFile); never in the simple or guided mode; once something is entered or a file is open, 🏠 Accueil is the way */
+function openEmptySync(){const b=document.getElementById("btnOpenEmpty");if(!b)return;const on=typeof MODE!=="undefined"&&MODE==="advanced"&&!(typeof welcomeIsOn==="function"&&welcomeIsOn())&&!(typeof welcomeDirty==="function"&&welcomeDirty());b.style.display=on?"":"none"}
+function hdr(){setTimeout(openEmptySync,0);const I=S.identities[S.defaultIdentity]||{};const n=Object.keys(S.identities).length;$("#hdrName").textContent=(I.name||t("Nouveau personnage"))+(n>1?` + ${n-1}`:"")}
 $("#btnAddIdentity").onclick=()=>addCharacterChooser();   /* Manuel · Assisté · Aléatoire · D'après une source (13 Nov.): the welcome screen's choices set only the first identity */
 
 /* ============================ éléments ============================ */
@@ -5201,6 +5205,7 @@ async function cannyPng(blob){const img=await createImageBitmap(blob);const w=im
   for(let i=0;i<mag.length;i+=7)vals.push(mag[i]);vals.sort((a,b)=>a-b);const thr=vals[Math.floor(vals.length*0.92)]||40;const out=ctx.createImageData(w,h);for(let i=0;i<w*h;i++){const v=mag[i]>thr?0:255;out.data[i*4]=out.data[i*4+1]=out.data[i*4+2]=v;out.data[i*4+3]=255}ctx.putImageData(out,0,0);return (await new Promise(r=>cv.toBlob(r,"image/png"))).arrayBuffer()}
 
 async function openCofFile(f){if(typeof welcomeClose==="function")welcomeClose();try{const m=await withBusy(t("Ouverture du .cof…"),t("Lecture et vérification des fichiers."),async()=>{const {m,files}=await readCof(f);resetState();await loadManifest(m,files,{});return m});if(MODE==="easy"){setMode("advanced");$("#buildLog").textContent=t("Fichier .cof ouvert : passage en mode avancé.")}await busyDone(t("Fichier chargé")+" : "+m.name)}catch(err){alert(t("Ouverture impossible")+" : "+err.message)}}
+$("#btnOpenEmpty").onclick=()=>$("#fileOpen").click();document.addEventListener("input",()=>setTimeout(openEmptySync,0),true);document.addEventListener("change",()=>setTimeout(openEmptySync,0),true);
 $("#fileOpen").onchange=async e=>{const f=e.target.files[0];if(!f)return;await openCofFile(f);e.target.value=""};
 $("#fileMerge").onchange=async e=>{await withBusy(t("Import en cours…"),"Lecture et fusion des fichiers.",async()=>{for(const f of e.target.files){try{const {m,files}=await readCof(f);await loadManifest(m,files,{merge:true});}catch(err){alert("Fusion impossible ("+f.name+") : "+err.message)}}});renderIdentities();renderTabs();renderPanel();renderPresets();runChecks();go("presets");e.target.value=""};
 async function readCof(f){const files=await zipRead(await f.arrayBuffer());if(dec.decode(files.get("mimetype")||new Uint8Array()).trim()!==MIME)throw new Error(t("pas un fichier COF (mimetype)"));const m=JSON.parse(dec.decode(files.get("manifest.json")));if(!/^(0\.[45]|1\.\d+)$/.test(String(m.cof)))throw new Error("version "+m.cof+" : "+t("lancez `cof migrate` (format 1.x attendu)"));if(String(m.cof)==="0.4")migrate45(m);if(String(m.cof)==="0.5")m.cof="1.0";
@@ -5279,7 +5284,7 @@ async function loadManifest(m,files,{merge}){files=scrubPaths(m,files);const pre
 /* ============================ mode simple (« version facile » before 1.2.3) ============================ */
 let MODE="advanced",MODE_STORED=false;try{const m=localStorage.getItem("cof-mode");if(m==="easy"||m==="advanced"){MODE=m;MODE_STORED=true}}catch(e){}
 const EASY_CATS=[["personality","📝","Personnalité",true],["appearance","🖼️","Apparence",true],["voice","👄","Voix",true],["identity_weights",ICON_LORA,"Poids d'identité (LoRA)",false],["volume3d","🧊","3D",false],["posture","🏃","Postures",false],["motion","🎥","Mouvements",false],["files","📁","Compétences et fichiers",false]];
-function setMode(m){MODE=m;try{localStorage.setItem("cof-mode",m)}catch(e){}if(m!=="advanced")guideClose();$("#easy").style.display=m==="easy"?"block":"none";$("main").style.display=m==="easy"?"none":"";$("#btnMode").textContent=t("Passer au mode avancé");$("#btnMode").style.display=m==="easy"?"":"none";   /* F3 (lot 13): always up to the advanced mode, never down */if(typeof modeBtnWidth==="function")modeBtnWidth();if(m==="easy")renderEasy();else{renderIdentities();renderTabs();renderPanel()}guideSync()}
+function setMode(m){MODE=m;try{localStorage.setItem("cof-mode",m)}catch(e){}if(m!=="advanced")guideClose();$("#easy").style.display=m==="easy"?"block":"none";$("main").style.display=m==="easy"?"none":"";$("#btnMode").textContent=t("Passer au mode avancé");$("#btnMode").style.display=m==="easy"?"":"none";if(typeof openEmptySync==="function")setTimeout(openEmptySync,0);   /* F3 (lot 13): always up to the advanced mode, never down */if(typeof modeBtnWidth==="function")modeBtnWidth();if(m==="easy")renderEasy();else{renderIdentities();renderTabs();renderPanel()}guideSync()}
 function easyLoaded(cat){return Object.values(S.elements[cat]?.variants||{}).some(v=>(v.images||[]).length||(v.samples||[]).length||v.kind==="card"||(v.kind==="description"&&v.text))}
 function renderEasy(animate){const I=S.identities[S.defaultIdentity]||{};$("#e_name").value=I.name||"";const hasImg=easyLoaded("appearance")&&Object.values(S.elements.appearance?.variants||{}).some(v=>(v.images||[]).length);$("#e_ageBox").style.visibility=hasImg?"visible":"hidden";
   const rv=Object.values(S.elements.appearance?.variants||{}).find(v=>EASY_AGE_KINDS.includes(v.kind)&&hasAge(v));const al=!!(rv&&rv._ageless&&Number(rv.age)===18);
@@ -6919,10 +6924,10 @@ function welcomeRender(){let o=document.getElementById("welcome");
   st.bind(o);return o}
 function welcomeFocus(){const o=document.getElementById("welcome");if(!o)return;const id=WSTEPS[_wcStep]?.id;const el=id==="start"?o.querySelector("[data-wtype=character]"):id==="assist"?(o.querySelector("[data-afocus]")||o.querySelector("#aDesc")||o.querySelector("#wcTitle")):id==="guide"?(o.querySelector(".gcur [data-gin],.gcur .gch")||o.querySelector("#wcTitle")):o.querySelector("#wcTitle");(el||o.querySelector(".wbox")).focus({preventScroll:false})}
 const WC_INERT=["header","#easy","main"];
-function welcomeOpen(step){const was=welcomeIsOn();if(!was)_wcStep=step||0;_wcBack=was?_wcBack:document.activeElement;const o=welcomeRender();o.classList.add("on");document.documentElement.classList.add("wc-on");
+function welcomeOpen(step){const was=welcomeIsOn();if(!was)_wcStep=step||0;_wcBack=was?_wcBack:document.activeElement;const o=welcomeRender();o.classList.add("on");document.documentElement.classList.add("wc-on");openEmptySync();
   for(const s of WC_INERT)document.querySelectorAll(s).forEach(el=>el.inert=true);o.scrollTop=0;if(!was)welcomeFocus()}
 function welcomeClose(asEmpty){const o=document.getElementById("welcome");if(!o||!o.classList.contains("on"))return;if(typeof AS==="object"&&AS.busy&&AS.ctrl)AS.ctrl.abort();   /* leaving the screen cancels a request in progress */
-  o.classList.remove("on");document.documentElement.classList.remove("wc-on");for(const s of WC_INERT)document.querySelectorAll(s).forEach(el=>el.inert=false);const boot=_wcBoot,back=_wcBack;_wcBoot=false;_wcBack=null;
+  o.classList.remove("on");document.documentElement.classList.remove("wc-on");setTimeout(openEmptySync,0);for(const s of WC_INERT)document.querySelectorAll(s).forEach(el=>el.inert=false);const boot=_wcBoot,back=_wcBack;_wcBoot=false;_wcBack=null;
   if(boot||!back||back===document.body||!back.isConnected||back.closest("#welcome")){if(asEmpty){const el=MODE==="easy"?$("#e_name"):document.querySelector("#identityList input[type=text]");if(el)el.focus({preventScroll:true})}return}
   back.focus({preventScroll:true})}
 function welcomeDirty(){return !!S.loadedManifest||Object.values(S.identities).some(I=>(I.name||"").trim())||Object.values(S.elements).some(e=>Object.keys(e.variants||{}).length)||Object.keys(S.memories||{}).length>0||Object.keys(S.psyche||{}).length>0}
