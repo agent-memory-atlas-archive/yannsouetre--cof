@@ -89,6 +89,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await toAssist(p, "source");
     await p.fill("#aDesc", desc);
     if (!o.audience) await p.click(`#welcome [data-ach=audience][data-v=${/pell|quill|owl|archive|chouette/i.test(desc) ? "non-human" : "adult"}]`);   /* R2: the declaration is required on the source screen */
+    if (o.name) await p.fill("#welcome [data-aname]", o.name);
     if (o.images) await p.check("#welcome [data-aimg]");
     if (o.audience) { await p.click(`#welcome [data-ach=audience][data-v=${o.audience}]`); }
     await p.click("#welcome [data-astart]");
@@ -471,6 +472,22 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     if (w === 390) check(hs1 <= 0 && hs2 <= 0 && hs3 <= 0, `${tag}: no horizontal scroll (setup, proposal, progress)`);
     await p.close(); await p.ctx.close();
   }
+  { /* lot 14 H15: « Nom du personnage (facultatif) » — exactly that name in the draft, both flows; empty: today's behaviour */
+    p = await open({ mode: "advanced" }); await mock(p, DRAFTS["ines-marchand"]);
+    const lab = await p.evaluate(() => { welcomeOpen(0); welcomeGo("create"); return true; }); await toAssist(p, "source");
+    const f = await p.evaluate(() => ({ lab: document.querySelector('#welcome label[for="aName"]')?.textContent, hint: document.querySelector("#welcome [data-aname] + .hint")?.textContent, inWho: !!document.querySelector("#welcome .awho [data-aname]") }));
+    check(f.lab === "Nom du personnage (facultatif)" && f.hint === "Laissez vide : l'IA le reprend de la source ou l'invente." && f.inWho, "H15: « Nom du personnage (facultatif) » in the block « Personnage », with its hint");
+    await p.close(); await p.ctx.close();
+    p = await open({ mode: "advanced" }); await mock(p, DRAFTS["ines-marchand"]); await automatic(p, "Une restauratrice de meubles.", { name: "Roboplouf Ier" });
+    const r1 = await p.evaluate(() => ({ name: S.identities[S.defaultIdentity].name, idp: (window.__calls.find(c => c.step === "identity") || {}).user || "", later: window.__calls.filter(c => c.step !== "identity").some(c => /Roboplouf Ier/.test(c.user)) }));
+    check(r1.name === "Roboplouf Ier" && /The character's name is exactly: Roboplouf Ier/.test(r1.idp) && r1.later, "H15 d'une traite: the draft carries exactly the name typed; the identity stage is told, the later stages see it " + JSON.stringify({ name: r1.name, later: r1.later }));
+    await p.close(); await p.ctx.close();
+    p = await open({ mode: "advanced" }); await mock(p, DRAFTS["ines-marchand"]); await toAssist(p, "source"); await p.fill("#aDesc", "Une restauratrice."); await p.fill("#welcome [data-aname]", "Roboplouf Ier"); await p.click("#welcome [data-aflow=steps]"); await p.click("#welcome [data-ach=audience][data-v=adult]"); await p.click("#welcome [data-astart]"); await p.waitForSelector("#welcome [data-aaccept]");
+    check(await p.evaluate(() => document.querySelector('#welcome [data-af="identity.name"]').value) === "Roboplouf Ier", "H15 étape par étape: the identity proposal carries the name typed");
+    await p.close(); await p.ctx.close();
+    p = await open({ mode: "advanced" }); await mock(p, DRAFTS["ines-marchand"]); await automatic(p, "Une restauratrice de meubles.");
+    check(await p.evaluate(() => S.identities[S.defaultIdentity].name === "Inès Marchand" && !/The character's name is exactly/.test((window.__calls.find(c => c.step === "identity") || {}).user || "")), "H15: left empty → today's behaviour (the model's name)");
+    await p.close(); await p.ctx.close(); }
   { /* A (owner, 15 Nov.): « Déroulement : d'une traite / étape par étape » on « D'après une source » · « Ma description » */
     p = await open({ mode: "advanced" });
     await toAssist(p, "source");
