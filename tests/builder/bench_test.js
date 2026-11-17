@@ -138,7 +138,7 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
       await q.evaluate(() => { document.getElementById("setAdvanced").open = true; });
       await q.check("#setBench"); const on = await q.evaluate(() => !!document.getElementById("bench") && !document.getElementById("bench").hidden); await q.uncheck("#setBench");
       check(on && await q.evaluate(() => document.getElementById("bench").hidden), "player: the settings box shows and hides the bench at once"); await q.close(); }
-    await p.goto(BASE + "player/?bench"); await p.waitForSelector("#bench");
+    await p.goto(BASE + "player/?bench"); await p.waitForSelector("#bench"); await p.evaluate(() => { if (document.querySelector(".dlg.on")) openDlg(); });   /* lot 11c (C14): the bench is under the dialogs — the first-run box closed first, as a user would */
     check(await p.evaluate(() => { const b = document.getElementById("bench"), r = b.getBoundingClientRect(), run = b.querySelector("[data-brun]").getBoundingClientRect(); return getComputedStyle(b).position === "fixed" && innerWidth - r.right < 30 && innerHeight - r.bottom < 30 && run.bottom <= innerHeight && /votre clé et votre crédit/.test(b.textContent); }), "player: the floating panel bottom right, « Lancer » in view, with what it costs (N1)");
     await p.click("#bench [data-brun]"); await p.waitForTimeout(150);
     const m0 = await p.textContent("#bench [data-bmsg]");
@@ -166,7 +166,7 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
     await p.goto(BASE + "builder/?bench&lang=fr"); await p.waitForSelector("#bench");
     await p.evaluate(k => { COFAI.settings.save({ provider: "gemini" }); COFAI.settings.save(Object.assign(COFAI.settings.load(), { key: k, model: "gemini-3.8-flash", remember: true })); }, KEY);
-    await p.reload(); await p.waitForSelector("#bench");
+    await p.reload(); await p.waitForSelector("#bench"); await p.evaluate(() => { if (document.querySelector(".dlg.on")) openDlg(); });
     await p.evaluate(() => { window.__net = 0; COFAI._fetch = async () => { window.__net++; return { ok: false, status: 500, text: async () => "{}" }; }; });
     for (const b of await p.$$("#bench [data-bsc]")) if ((await b.getAttribute("data-bsc")) !== "desc-sketch") await b.uncheck(); else await b.check();
     await p.check("#bench [data-bdry]"); await p.click("#bench [data-brun]");
@@ -179,9 +179,9 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
   /* tester, 15 Nov.: the same in the player — with a real provider set, « essai à blanc » sent five requests to the provider */
   { const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "fr-FR" }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
-    await p.goto(BASE + "player/?bench"); await p.waitForSelector("#bench");
+    await p.goto(BASE + "player/?bench"); await p.waitForSelector("#bench"); await p.evaluate(() => { if (document.querySelector(".dlg.on")) openDlg(); });   /* lot 11c (C14): the bench is under the dialogs — the first-run box closed first, as a user would */
     await p.evaluate(k => { COFAI.settings.save({ provider: "gemini" }); COFAI.settings.save(Object.assign(COFAI.settings.load(), { key: k, model: "gemini-3.8-flash", remember: true })); }, KEY);
-    await p.reload(); await p.waitForSelector("#bench");
+    await p.reload(); await p.waitForSelector("#bench"); await p.evaluate(() => { if (document.querySelector(".dlg.on")) openDlg(); });
     await p.evaluate(() => { window.__net = 0; COFAI._fetch = async () => { window.__net++; return { ok: false, status: 500, text: async () => "{}" }; }; });
     await p.check("#bench [data-bdry]"); await p.click("#bench [data-brun]");
     await p.waitForFunction(() => window.__bench && !window.__bench.busy && window.__bench.done, null, { timeout: 300000, polling: 500 });
