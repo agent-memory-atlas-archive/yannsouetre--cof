@@ -306,7 +306,7 @@ main>div,.row>div,.easy-main>div,.easy-icons>div{min-width:0}fieldset{min-width:
   <span id="charBar" class="charbar" style="display:none"><span>Personnage :</span><select id="charSel"></select></span>
   <button class="btn small" id="btnGuide" type="button" style="display:none">📖 Guide</button>
   <div class="spacer"></div>
-  <button class="btn small" id="btnMode" type="button">Mode simple</button>
+  <button class="btn small" id="btnMode" type="button">Passer au mode avancé</button>
   <button class="btn small" id="btnWelcome" type="button" title="Revenir à l'écran d'accueil"><span aria-hidden="true">🏠</span><span class="vh">Accueil</span></button>
   <select id="langSel" class="small" title="Langue de l'interface"></select>
   <button class="btn small" id="btnTheme" type="button" title="Basculer clair / sombre">🌙 Sombre</button>
@@ -4118,7 +4118,7 @@ let guidePage=0;
 function gu(k){return (GUIDE_UI[LANG]||GUIDE_UI.en)[k]||k}
 /* the header's right-hand group never moves when the mode changes (owner's reviewer, 13 Nov.): « Mode simple / Mode avancé » first, its width
    that of the longer label; « Guide » (advanced mode only) sits left of the spacer, outside the group */
-function modeBtnWidth(){const b=document.getElementById("btnMode");if(!b||!b.offsetParent)return;const cur=b.textContent;b.style.minWidth="";let w=0;for(const k of ["Mode simple","Mode avancé"]){b.textContent=t(k);w=Math.max(w,b.offsetWidth)}b.textContent=cur;b.style.minWidth=w+"px"}
+function modeBtnWidth(){const b=document.getElementById("btnMode");if(!b||!b.offsetParent)return;const cur=b.textContent;b.style.minWidth="";let w=0;for(const k of ["Passer au mode avancé"]){b.textContent=t(k);w=Math.max(w,b.offsetWidth)}b.textContent=cur;b.style.minWidth=w+"px"}
 function guideSync(){const b=document.getElementById("btnGuide");if(!b)return;b.style.display=MODE==="advanced"?"":"none";modeBtnWidth();b.textContent="📖 "+gu("Guide");b.title=gu("Guide du mode avancé");const o=document.getElementById("guide");if(o&&o.classList.contains("on"))guideRender()}
 function guideRender(){const P=GUIDE[LANG]||GUIDE.en,n=P.length;guidePage=Math.max(0,Math.min(n-1,guidePage));const o=document.getElementById("guide");
   o.querySelector(".gtitle").textContent=gu("Guide du mode avancé");o.querySelector(".gh").textContent=P[guidePage].t;o.querySelector(".gbody").innerHTML=P[guidePage].h;
@@ -5279,7 +5279,7 @@ async function loadManifest(m,files,{merge}){files=scrubPaths(m,files);const pre
 /* ============================ mode simple (« version facile » before 1.2.3) ============================ */
 let MODE="advanced",MODE_STORED=false;try{const m=localStorage.getItem("cof-mode");if(m==="easy"||m==="advanced"){MODE=m;MODE_STORED=true}}catch(e){}
 const EASY_CATS=[["personality","📝","Personnalité",true],["appearance","🖼️","Apparence",true],["voice","👄","Voix",true],["identity_weights",ICON_LORA,"Poids d'identité (LoRA)",false],["volume3d","🧊","3D",false],["posture","🏃","Postures",false],["motion","🎥","Mouvements",false],["files","📁","Compétences et fichiers",false]];
-function setMode(m){MODE=m;try{localStorage.setItem("cof-mode",m)}catch(e){}if(m!=="advanced")guideClose();$("#easy").style.display=m==="easy"?"block":"none";$("main").style.display=m==="easy"?"none":"";$("#btnMode").textContent=t(m==="easy"?"Mode avancé":"Mode simple");if(typeof modeBtnWidth==="function")modeBtnWidth();if(m==="easy")renderEasy();else{renderIdentities();renderTabs();renderPanel()}guideSync()}
+function setMode(m){MODE=m;try{localStorage.setItem("cof-mode",m)}catch(e){}if(m!=="advanced")guideClose();$("#easy").style.display=m==="easy"?"block":"none";$("main").style.display=m==="easy"?"none":"";$("#btnMode").textContent=t("Passer au mode avancé");$("#btnMode").style.display=m==="easy"?"":"none";   /* F3 (lot 13): always up to the advanced mode, never down */if(typeof modeBtnWidth==="function")modeBtnWidth();if(m==="easy")renderEasy();else{renderIdentities();renderTabs();renderPanel()}guideSync()}
 function easyLoaded(cat){return Object.values(S.elements[cat]?.variants||{}).some(v=>(v.images||[]).length||(v.samples||[]).length||v.kind==="card"||(v.kind==="description"&&v.text))}
 function renderEasy(animate){const I=S.identities[S.defaultIdentity]||{};$("#e_name").value=I.name||"";const hasImg=easyLoaded("appearance")&&Object.values(S.elements.appearance?.variants||{}).some(v=>(v.images||[]).length);$("#e_ageBox").style.visibility=hasImg?"visible":"hidden";
   const rv=Object.values(S.elements.appearance?.variants||{}).find(v=>EASY_AGE_KINDS.includes(v.kind)&&hasAge(v));const al=!!(rv&&rv._ageless&&Number(rv.age)===18);
@@ -5338,7 +5338,7 @@ function easyBlockers(){const r=[];const ni=Object.keys(S.identities).length,np=
     else if(cat==="appearance"&&!["reference-set","face","body","character-sheet"].includes(vs[0].kind))r.push(lab+" : "+vs[0].kind)}
   return r}
 $("#btnGuide").onclick=guideOpen;
-$("#btnMode").onclick=()=>trySetMode(MODE==="easy"?"advanced":"easy");   /* the refusal window lives in trySetMode (welcome window too) */
+$("#btnMode").onclick=()=>{if(MODE==="easy")trySetMode("advanced")};   /* the refusal window lives in trySetMode (welcome window too) */
 $("#langSel").innerHTML=Object.entries(LANG_NAMES).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");$("#langSel").value=LANG;$("#langSel").onchange=e=>{setLang(e.target.value);setMode(MODE);if(window.paintTheme)paintTheme()};
 /* the sticky header's height, so that scrollIntoView lands below it (scroll-margin-top on the cards) */
 const _hdr=()=>{const h=document.querySelector("header");if(h)document.documentElement.style.setProperty("--hdr",h.offsetHeight+"px")};_hdr();window.addEventListener("resize",_hdr);if(window.ResizeObserver){const h=document.querySelector("header");if(h)new ResizeObserver(_hdr).observe(h)}
@@ -8025,7 +8025,7 @@ Object.assign(I18N.ja,{"Le texte « Who she is » (la psyché rendue par cof exp
 $("#btnWelcome").onclick=()=>goHome();$("#btnAiSet").onclick=()=>openAiSettings();document.addEventListener("keydown",welcomeKey,true);
 {const _sl=setLang;setLang=function(l){_sl(l);if(welcomeIsOn())welcomeRender()}}
 /* the mode button keeps one width whatever its label (the header does not move when the mode changes; 13 Nov.) */
-function modeBtnWidth(){const b=$("#btnMode");if(!b)return;b.style.minWidth="";const keep=b.textContent;let w=0;for(const k of ["Mode simple","Mode avancé"]){b.textContent=t(k);w=Math.max(w,b.getBoundingClientRect().width)}b.textContent=keep;if(w)b.style.minWidth=Math.ceil(w)+"px"}
+function modeBtnWidth(){const b=$("#btnMode");if(!b)return;b.style.minWidth="";const keep=b.textContent;let w=0;for(const k of ["Passer au mode avancé"]){b.textContent=t(k);w=Math.max(w,b.getBoundingClientRect().width)}b.textContent=keep;if(w)b.style.minWidth=Math.ceil(w)+"px"}
 {const _ai=applyI18n;applyI18n=function(){_ai();modeBtnWidth()}}modeBtnWidth();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(modeBtnWidth);
 /* ---- L8 (owner, 15 Nov.): « Banc d'essai (vraie IA) » — builder/?bench only, linked from nowhere. The owner runs it in HIS browser
    with HIS key (the provider set in ⚙ Paramétrage); the demo only with « essai à blanc ». Each scenario drives the SAME screens as a
