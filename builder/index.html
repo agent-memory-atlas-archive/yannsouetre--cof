@@ -7769,7 +7769,7 @@ const GSECTIONS=[
   {id:"rred",l:"Peut-on le partager, le redistribuer ?",h:"Redistribution du fichier. Par défaut : non.",kind:"choice",opts:[["no","non"],["yes","oui"]],get:()=>G.answered.rred?(S.perms.allowRedistribution?"yes":"no"):"",set:v=>{S.perms.allowRedistribution=v==="yes"}},
   {id:"rtrain",l:"Peut-on s'en servir pour entraîner une IA ?",h:"Entraînement d'IA. Par défaut : non.",kind:"choice",opts:[["no","non"],["yes","oui"]],get:()=>G.answered.rtrain?(S.perms.allowTraining==="none"?"no":"yes"):"",set:v=>{S.perms.allowTraining=v==="yes"?"any":"none"}}]},
  {id:"file",l:"Fichier",qs:[{id:"checks",l:"Vérification et fichier",kind:"file",optional:true}]}];
-const GLATER=["Contenu intime (adultes)","Poids d'identité (LoRA)","3D","Postures","Mouvements","Compétences et fichiers","Plusieurs looks ou presets","Plusieurs personnages","Personne réelle, personnage sous licence","Vues graphe et chronologie"];
+const GLATER=["Poids d'identité (LoRA)","3D","Postures","Mouvements","Compétences et fichiers","Plusieurs looks ou presets","Plusieurs personnages","Personne réelle, personnage sous licence","Vues graphe et chronologie","Contenu intime (adultes)"];   /* F4 (lot 13): the intimate content last */
 function gImgList(){return Object.entries(S.elements.appearance?.variants||{}).filter(([k,v])=>v&&v._guided&&v.kind!=="description")}
 const gSec=()=>GSECTIONS[G.sec];
 /* lot 11c (C2): a number given for « Quand ? » is an age — « 1 an », « 8 ans » (plural rule); free text stays as typed */
