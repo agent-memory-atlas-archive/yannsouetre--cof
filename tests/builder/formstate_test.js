@@ -62,7 +62,7 @@ const FIELDS = ["description", "personality", "scenario", "first_mes", "mes_exam
     const m = await p.evaluate(() => { setMode("advanced"); addVariant("personality", { kind: "card", card: { description: "x" } }); curCat = "personality"; go("elements"); const P = document.querySelector("#elPanel");
       const r = k => P.querySelector(`[data-card="${k}"]`).getBoundingClientRect(); const H = ["description", "personality", "scenario", "first_mes", "mes_example", "behavior", "system_prompt", "creator_notes"].map(k => Math.round(r(k).height));
       return { H, gb: Math.round(r("goals").bottom), fb: Math.round(r("fears").bottom), gh: Math.round(r("goals").height), col: Math.round(P.querySelector('[data-card="role"]').closest("div[style]").getBoundingClientRect().bottom) }; });
-    check(new Set(m.H).size === 1 && Math.abs(m.gb - m.col) <= 2 && m.gb === m.fb && m.gh > m.H[0], "P4: every text box of the card the same height (" + m.H[0] + " px); « Buts » and « Craintes » a little taller (" + m.gh + " px), their bottom on the bottom of « Valeurs » + « Rôle narratif » (" + m.gb + " / " + m.col + ")");
+    check(new Set(m.H).size === 1 && m.gb === m.fb && m.gh === m.H[0], "P4 / lot 14 H13 (owner: every box as tall as « Buts »): every text box of the card the same height (" + m.H[0] + " px), « Buts » and « Craintes » too (" + m.gh + " px), side by side (" + m.gb + " / " + m.fb + ")");
     await p.close(); await p.ctx.close(); }
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
