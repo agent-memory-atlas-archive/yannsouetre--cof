@@ -61,6 +61,7 @@ const server = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICo
     assert.ok(r.lab === "Contenu explicite : souvenirs et images (preset adulte dont les droits le permettent)" && /^Le contenu explicite \(souvenirs intimes, et images de scènes intimes avec « Illustrer »\)/.test(r.cf) && /« Contenu explicite : souvenirs et images »/.test(r.opt), JSON.stringify(r));
     ok("E3: « Contenu explicite : souvenirs et images (…) », its confirmation « Le contenu explicite (souvenirs intimes, et images de scènes intimes avec « Illustrer ») … », « Illustrer » names it");
     assert.deepStrictEqual(r.order, [true, true]); ok("E5: in both player dialogs the sentence « 🔒 Votre clé reste… » comes after « Garder la clé sur cet appareil »");
+    { const h = await page.evaluate(() => t("onlyAuthor")); assert.strictEqual(h, "L'auteur se réserve l'incarnation de ce personnage : une conversation privée est possible, mais ne la publiez pas comme si elle venait du personnage."); ok("lot 14 H16: « … une conversation privée est possible, mais ne la publiez pas comme si elle venait du personnage. »"); }
     await page.ctx.close(); }
 
   /* ---- A5: the first-run box ---- */
