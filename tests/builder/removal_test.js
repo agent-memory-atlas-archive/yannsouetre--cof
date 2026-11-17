@@ -50,6 +50,7 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
   const getCof = async (p, out) => { await p.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 60000 });
     const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
     fs.writeFileSync(out, Buffer.from(b64, "base64")); };
+  const dropOn = (p, sel, file, name, type) => p.evaluate(([sel, b, name, type]) => { const z = document.querySelector(sel); const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); const dt = new DataTransfer(); dt.items.add(new File([u], name, { type })); z.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); }, [sel, file ? fs.readFileSync(file).toString("base64") : Buffer.from("not audio").toString("base64"), name, type]);
   const keepImages = p => p.evaluate(() => { $("#b_maxside").value = "0"; $("#b_imgfmt").value = "keep"; });   /* images written as loaded, so their bytes can be looked for */
 
   /* ---------- 1. guided mode ---------- */
@@ -62,10 +63,18 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
   await p.click("#welcome [data-gimgdel]"); await W(p);
   const st1 = await p.evaluate(p0 => ({ assets: S.assets.filter(a => a.role === "view").length, file: p0.some(x => S.files.has(x)) }), gone0);
   check(gone0.length === 1 && st1.assets === 0 && !st1.file, "guided Apparence « retirer »: the image's asset and file are gone (" + gone0.join() + ")");
-  await p.setInputFiles("#welcome [data-gimgfile]", IMG_KEPT); await p.waitForTimeout(700);
+  /* H4 (lot 14): the image goes in through the drop zone (same handler as the file field) */
+  { const z = await p.evaluate(() => { const d = document.querySelector("#welcome .gcur [data-gdrop]"); return d ? [d.textContent.trim(), d.getAttribute("tabindex"), d.getAttribute("role"), d.classList.contains("drop")] : null; });
+    check(z && z[0] === "⬇ Déposez un fichier ici, ou cliquez pour choisir" && z[1] === "0" && z[2] === "button" && z[3], "H4: Apparence — a drop zone « Déposez un fichier ici, ou cliquez pour choisir », the simple mode's look (.drop), keyboard reachable " + JSON.stringify(z));
+    await p.focus("#welcome .gcur [data-gdrop]"); const [fc] = await Promise.all([p.waitForEvent("filechooser", { timeout: 5000 }).catch(() => null), p.keyboard.press("Enter")]);
+    check(!!fc, "H4: Enter on the drop zone opens the file chooser"); }
+  await dropOn(p, "#welcome .gcur [data-gdrop]", IMG_KEPT, "body.front.jpg", "image/jpeg"); await p.waitForTimeout(700);
+  check(await p.evaluate(() => S.assets.filter(a => a.role === "view").length) === 1, "H4: an image dropped on the zone is added");
   await p.click("#welcome .gcur [data-gok]").catch(() => { }); await W(p); await next(p);
   /* Voix: a recording, « retirer », the same file again, twice (the owner's steps) */
   await pick(p, "rec");
+  await dropOn(p, "#welcome .gcur [data-gdrop]", null, "notes.txt", "text/plain"); await W(p);
+  check(/Ce fichier n'est pas un enregistrement audio\./.test(await p.evaluate(() => document.querySelector("#welcome .gmain").innerText)) && await p.evaluate(() => !S.assets.some(a => a.role === "voice-sample")), "H4: Voix — a text file dropped on the zone is refused with today's sentence");
   for (let i = 0; i < 3; i++) { await p.setInputFiles("#welcome [data-gaudfile]", MP3); await p.waitForTimeout(900); if (i < 2) { await p.click("#welcome [data-gauddel]"); await W(p); } }
   const vs = await p.evaluate(() => ({ assets: S.assets.filter(a => a.role === "voice-sample").map(a => a.path), files: [...S.files.keys()].filter(k => /samples\//.test(k)) }));
   check(vs.assets.length === 1 && vs.files.length === 1, "guided Voix: added, « retirer », added again twice → one voice-sample asset, one file " + JSON.stringify(vs));
