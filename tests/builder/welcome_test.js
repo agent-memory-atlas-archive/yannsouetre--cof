@@ -152,6 +152,8 @@ const UPMODE = { fr: "Passer au mode avancé", en: "Switch to advanced mode", de
     const same = arr => arr.every(x => Math.abs(x.w - arr[0].w) <= 1 && Math.abs(x.h - arr[0].h) <= 1);
     check(same(T) && T[0].top === T[2].top && T[3].top > T[0].top + T[0].h, "F1: the six tiles the same width and height at 1440 px, three per row (" + T.map(x => x.w + "×" + x.h).join(" ") + ")");
     check(T[1].pressed === "true" && T.filter(x => x.pressed === "true").length === 1, "F2: Guidé preselected on a fresh profile");
+    { const L = []; for (const id of ["easy", "guided", "advanced", "random", "source"]) { await q.click(`[data-whow=${id}]`); L.push(await q.evaluate(() => document.querySelector("#welcome [data-wstart]").textContent)); } await q.click("[data-whow=guided]");
+      check(L.every(x => x === "Commencer"), "lot 14 H8: the button says « Commencer » for the five live tiles (" + L.join(" · ") + ")"); }
     check(T.slice(0, 3).map(x => x.bars).join() === "1,2,3" && T.slice(0, 3).every(x => /<svg/.test(x.ico)) && T.every(x => x.hidden === "true") && T.slice(3).map(x => x.ico).join("") === "🎲📖🌐" && await q.evaluate(() => [...document.querySelectorAll("#welcome [data-wuse] .wico")].map(e => e.textContent).join("")) === "🎭💼", "F1: icons — level bars 1 / 2 / 3, 🎲 📖 🌐, 🎭 Personnel, 💼 Pro (aria-hidden)");
     const proCls = await q.evaluate(() => document.querySelector("[data-wuse=pro]").className);
     check(T[5].later && T[5].dis === "true" && proCls === (await q.evaluate(() => document.querySelector("[data-whow=online]").className)), "F1: « D'après une source en ligne » greyed exactly like « Pro » (" + proCls + ")");
