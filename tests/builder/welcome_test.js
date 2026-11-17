@@ -117,6 +117,12 @@ const UPMODE = { fr: "Passer au mode avancé", en: "Switch to advanced mode", de
   /* 🏠 with work in progress */
   await p.fill("#identityList input[type=text]", "Lou"); await p.dispatchEvent("#identityList input[type=text]", "input");
   await p.waitForTimeout(50); check(await p.evaluate(() => getComputedStyle(document.getElementById("btnOpenEmpty")).display === "none"), "lot 13 F6: a name typed → « Ouvrir un .cof » gone (🏠 is the way from there)");
+  /* lot 14 H9: emptied again (the name field, then the first name that makes the name) → the button comes back, live, both ways */
+  { const vis = () => p.evaluate(() => getComputedStyle(document.getElementById("btnOpenEmpty")).display !== "none");
+    await p.fill("#identityList [data-i=name]", ""); await p.waitForTimeout(80); const a1 = await vis();
+    await p.fill("#identityList [data-i=given_name]", "Lou"); await p.waitForTimeout(80); const a2 = await vis(); await p.fill("#identityList [data-i=given_name]", ""); await p.waitForTimeout(80); const a3 = await vis();
+    check(a1 && !a2 && a3 && await p.evaluate(() => !welcomeDirty() && !S.identities[S.defaultIdentity].name), "H9: everything empty again → « Ouvrir un .cof » is back (name field " + a1 + "; first name typed " + !a2 + "; erased " + a3 + ")");
+    await p.fill("#identityList [data-i=name]", "Lou"); await p.dispatchEvent("#identityList [data-i=name]", "input"); await p.waitForTimeout(80); }
   await p.click("#btnWelcome"); await p.waitForSelector("#dlg.on");
   const hd = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, b: document.querySelector("#dlg .dbody").textContent, btns: [...document.querySelectorAll("#dlg .dbtns button")].map(x => x.textContent) }));
   check(hd.h === "Revenir à l'accueil ?" && /Toutes les modifications en cours seront perdues/.test(hd.b) && hd.btns.join("|") === "Annuler|Revenir à l'accueil|Construire d'abord", "🏠 with work in progress: « all changes in progress will be lost », « Construire d'abord » offered (" + hd.btns.join("|") + ")");
