@@ -69,6 +69,9 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
   for (let i = 0; i < 3; i++) { await p.setInputFiles("#welcome [data-gaudfile]", MP3); await p.waitForTimeout(900); if (i < 2) { await p.click("#welcome [data-gauddel]"); await W(p); } }
   const vs = await p.evaluate(() => ({ assets: S.assets.filter(a => a.role === "voice-sample").map(a => a.path), files: [...S.files.keys()].filter(k => /samples\//.test(k)) }));
   check(vs.assets.length === 1 && vs.files.length === 1, "guided Voix: added, « retirer », added again twice → one voice-sample asset, one file " + JSON.stringify(vs));
+  /* H2 (lot 14): one recording in the guided mode — the file field gone, the name, the player and « retirer » kept, the hint */
+  { const h = await p.evaluate(() => ({ field: !!document.querySelector("#welcome [data-gaudfile]"), rows: document.querySelectorAll("#welcome [data-gaudrow]").length, player: !!document.querySelector("#welcome [data-gaudrow] audio"), del: !!document.querySelector("#welcome [data-gauddel]"), hint: (document.querySelector("#welcome [data-gaudone]") || {}).textContent || "" }));
+    check(!h.field && h.rows === 1 && h.player && h.del && h.hint === "Pour en charger un autre, retirez d'abord celui-ci.", "H2: a recording there → no file field; its name, player and « retirer »; « " + h.hint + " »"); }
   await p.click("#welcome .gcur [data-gok]").catch(() => { }); await W(p);
   while (await p.$("#welcome .gcur [data-gskip]")) await skip(p);
   await next(p);
