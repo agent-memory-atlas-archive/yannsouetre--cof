@@ -103,16 +103,16 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* ---------- 1. the welcome window: Mode simple preselected, doors ready, the settings panel ---------- */
   let p = await open({});
   await p.click("#welcome [data-wtype=character]");
-  check(await p.evaluate(() => MODE === "easy" && document.querySelector("#welcome [data-wmode=easy]").getAttribute("aria-pressed") === "true" && localStorage.getItem("cof-mode") === null),
-    "no stored mode: step 2 preselects Mode simple (not remembered until the user starts)");
-  check(await p.evaluate(() => ASSISTED_READY && !document.querySelector("#welcome [data-whow=assisted]") && !!document.querySelector("#welcome [data-whow=guided]") && !!document.querySelector("#welcome [data-whow=source]") && !!document.querySelector("#welcome [data-whow=random]") && !document.querySelector("#welcome [data-whow] .soonb")), "« Guidé », « Aléatoire », « D'après une source » ready (no « bientôt »); « Assisté » is no tile any more (an option of the source)");
+  check(await p.evaluate(() => MODE === "easy" && document.querySelector("#welcome [data-whow=guided]").getAttribute("aria-pressed") === "true" && !document.querySelector("#welcome [data-wmode]") && localStorage.getItem("cof-mode") === null),
+    "no stored mode: step 2 preselects Guidé (lot 13: no « Mode du builder » control; nothing remembered until the user starts)");
+  check(await p.evaluate(() => ASSISTED_READY && !document.querySelector("#welcome [data-whow=assisted]") && !!document.querySelector("#welcome [data-whow=guided]") && !!document.querySelector("#welcome [data-whow=source]") && !!document.querySelector("#welcome [data-whow=random]") && !document.querySelector("#welcome [data-whow]:not([data-whow=online]) .soonb")), "« Guidé », « Aléatoire », « D'après un texte ou un fichier » ready (no « bientôt »; only « D'après une source en ligne » is, lot 13); « Assisté » is no tile any more (an option of the source)");
   await p.close(); await p.ctx.close();
   p = await open({ query: "?nowelcome" });
   check(await p.evaluate(() => MODE === "advanced"), "?nowelcome: the builder's own default (advanced) is unchanged");
   await p.close(); await p.ctx.close();
   p = await open({ mode: "advanced" });
   await p.click("#welcome [data-wtype=character]");
-  check(await p.evaluate(() => MODE === "advanced" && document.querySelector("#welcome [data-wmode=advanced]").getAttribute("aria-pressed") === "true"), "a stored mode is preselected");
+  check(await p.evaluate(() => MODE === "advanced" && document.querySelector("#welcome [data-whow=guided]").getAttribute("aria-pressed") === "true"), "a stored builder mode stays the builder's (advanced behind the screen); the tile is the last creation mode started — Guidé when none (lot 13 F2)");
   await p.click("#welcome [data-whow=source]");
   check(await p.evaluate(() => document.querySelector("#welcome [data-wstart]").disabled && /Aucune IA n'est configurée/.test(document.querySelector("#welcome .wnoai").textContent)), "D'après une source without any AI setting: said, « Continuer » disabled");
   await panel(p);
