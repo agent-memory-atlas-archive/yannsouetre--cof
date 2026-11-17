@@ -29,7 +29,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.ctx.close();
   }
   { const p = await open("builder/?simple&lang=en"); const s = await state(p);
-    check(!s.welcome && s.mode === "easy" && s.lang === "en" && /Advanced mode|Simple mode/.test(await p.textContent("#btnMode")), "?simple&lang=en: Mode simple, the interface in English (" + (await p.textContent("#btnMode")).trim() + ")");
+    check(!s.welcome && s.mode === "easy" && s.lang === "en" && /^Switch to advanced mode$/.test((await p.textContent("#btnMode")).trim()), "?simple&lang=en: Mode simple, the interface in English (" + (await p.textContent("#btnMode")).trim() + ")");
     await p.ctx.close(); }
   { const p = await open("builder/?nowelcome", { mode: "advanced" }); const s = await state(p);
     check(s.mode === "advanced", "without ?simple, the stored mode is kept (no simple by accident)"); await p.ctx.close(); }
@@ -40,8 +40,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.click("#btnMode"); await p.waitForTimeout(300);
     const adv = await p.evaluate(() => ({ mode: MODE, name: S.identities[S.defaultIdentity] && S.identities[S.defaultIdentity].name, field: [...document.querySelectorAll("#identityList input[type=text]")].map(i => i.value).join("|"), age: presetAge(S.defaultPreset), photos: (S.assets || []).length }));
     check(adv.mode === "advanced" && adv.name === "Lina Moreau" && adv.field.includes("Lina Moreau") && adv.age === 29 && adv.photos > 0, "header switch → Mode avancé: the name, the photo and the age given in Mode simple are in the advanced steps (" + JSON.stringify(adv) + ")");
-    await p.click("#btnMode"); await p.waitForTimeout(300);
-    const back = await state(p); check(back.mode === "easy" && back.name === "Lina Moreau" && await p.inputValue("#e_age") === "29" && await p.evaluate(() => (S.assets || []).length) > 0, "and back to Mode simple: the fields are still there");
+    const back = await p.evaluate(() => getComputedStyle(document.getElementById("btnMode")).display); check(back === "none" && await p.evaluate(() => MODE === "advanced"), "lot 13 F3: no way back to Mode simple from the advanced mode (the header button is gone)");
     await p.ctx.close(); }
   { const p = await open("builder/?simple");
     await p.click("#btnWelcome"); await p.waitForTimeout(300);

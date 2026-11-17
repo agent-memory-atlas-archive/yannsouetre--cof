@@ -190,7 +190,7 @@ Every builder test opens `builder/index.html?nowelcome`: the welcome screen, sho
 `welcome_test.js` checks the screen itself: a full screen (opaque, the builder's header, form and footer inert), its own top bar
 (language, light / dark, ⚙ Paramétrage; no mode toggle), focus on « Un personnage », « Un personnage » and « Un agent » of equal size
 and the drop zone as tall as both, « Un agent » greyed (« bientôt », version 1.3), step 2 (« ← Retour », « Personnel » preselected,
-« Pro » greyed, Manuel → Mode simple / Mode avancé and « Commencer »), D'après une source without an AI setting (the line that says to configure
+« Pro » greyed; since lot 13 six tiles Simple · Guidé · Avancé / Aléatoire · D'après un texte ou un fichier · D'après une source en ligne (greyed), Guidé preselected then the last one started, each live tile opened, no way down from the advanced mode, « Ouvrir un .cof » in an untouched advanced header), D'après un texte ou un fichier without an AI setting (the line that says to configure
 the API with ⚙ Paramétrage, its button opening the single panel, « Continuer » disabled until a setting is usable), Escape (back, then
 the form), « Ne plus afficher au démarrage », `?nowelcome` / `#nowelcome`, the doors (the open input, a `.cof` dropped on the screen,
 a Character.AI card and history zip, a PNG card in simple mode); inside the builder: no « Ouvrir un .cof », 🏠 (at once when empty;

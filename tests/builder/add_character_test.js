@@ -38,8 +38,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const s0 = await state();
   /* the chooser */
   await p.click("#btnAddIdentity"); await p.waitForSelector("#dlg.on .wpick");
-  const ch = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, picks: [...document.querySelectorAll("#dlg .wpick")].map(b => b.dataset.whow), cls: !!document.querySelector("#dlg .wpicks.four") }));
-  check(ch.h === "Ajouter un personnage" && ch.picks.join() === "manual,random,source" && ch.cls, "« + Ajouter un personnage »: a chooser Manuel · Aléatoire · D'après une source (« Guidé » makes the first character only; « Assisté » is now the stepwise option of the source), the cards of welcome step 2 (" + ch.picks.join() + ")");
+  const ch = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, picks: [...document.querySelectorAll("#dlg .wpick")].map(b => b.dataset.whow), labels: [...document.querySelectorAll("#dlg .wpick b")].map(b => b.textContent).join("|"), cls: !!document.querySelector("#dlg .wpicks.four") }));
+  check(ch.h === "Ajouter un personnage" && ch.picks.join() === "manual,random,source" && ch.labels === "Avancé|Aléatoire|D'après un texte ou un fichier" && ch.cls, "« + Ajouter un personnage »: a chooser Avancé · Aléatoire · D'après un texte ou un fichier (lot 13: the welcome's names) (« Guidé » makes the first character only; « Assisté » is now the stepwise option of the source), the cards of welcome step 2 (" + ch.picks.join() + ")");
   await p.click("#dlg [data-whow=manual]"); await p.waitForTimeout(200);
   const s1 = JSON.parse(await state());
   check(s1.ids.length === JSON.parse(s0).ids.length + 1 && dialogs.length === 0, "Manuel: an empty identity added, as before, no confirmation");

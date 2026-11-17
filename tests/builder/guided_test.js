@@ -59,8 +59,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* ---------- 1. the welcome tile, then the whole guided creation ---------- */
   let p = await open({ dsf: 2 });
   await p.click("#welcome [data-wtype=character]"); await W(p);
-  const tiles = await p.evaluate(() => ({ ids: [...document.querySelectorAll("#welcome [data-whow]")].map(b => b.dataset.whow).join(), h: document.querySelector("#welcome [data-whow=guided] span")?.textContent }));
-  check(tiles.ids === "manual,guided,random,source" && tiles.h === "Pas à pas : des questions simples, un écran par section. Sans IA.", "welcome: tiles Manuel · Guidé · Aléatoire · D'après une source, « Guidé » with its line (" + tiles.ids + ")");
+  const tiles = await p.evaluate(() => ({ ids: [...document.querySelectorAll("#welcome [data-whow]")].map(b => b.dataset.whow).join(), h: document.querySelector("#welcome [data-whow=guided] b + span")?.textContent }));
+  check(tiles.ids === "easy,guided,advanced,random,source,online" && tiles.h === "Pas à pas : des questions simples, un écran par section. Sans IA.", "welcome (lot 13): tiles Simple · Guidé · Avancé · Aléatoire · D'après un texte ou un fichier · D'après une source en ligne, « Guidé » with its line (" + tiles.ids + ")");
   await p.click("#welcome [data-whow=guided]"); await W(p);
   check(await p.evaluate(() => !document.querySelector("#welcome [data-wmode]") && !!document.querySelector("#welcome [data-wguidehint]")), "« Guidé »: no AI line, no simple / advanced choice, « Commencer »");
   await p.click("#welcome [data-wstart]"); await p.waitForTimeout(200);
@@ -407,6 +407,11 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await q.reload(); await q.waitForTimeout(400); check(await btn() === "🔕|Son coupé", "E7: the toggle's state survives a reload (" + await btn() + ")");
     const tr = await q.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => (I18N[l] || {})["Son activé"] + " / " + (I18N[l] || {})["Son coupé"]));
     check(tr.every(x => !/undefined/.test(x)), "E7: six languages for the two names " + tr.join(" | "));
+    await close(q); }
+
+  /* ---------- 9. lot 13 (F4): « Pas dans le mode guidé » — « Contenu intime (adultes) » last ---------- */
+  { const q = await open({ q: "?guide" }); const L = await q.evaluate(() => [...document.querySelectorAll("#welcome .glater li")].map(li => li.textContent));
+    check(L.length === 10 && /^Poids d'identité \(LoRA\) — /.test(L[0]) && /^Vues graphe et chronologie — /.test(L[8]) && L[9] === "Contenu intime (adultes) — disponible dans le mode avancé", "F4: the fold lists « Contenu intime (adultes) » last, after « Vues graphe et chronologie » (" + L.map(x => x.split(" — ")[0]).join(" · ") + ")");
     await close(q); }
 
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));

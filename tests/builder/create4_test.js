@@ -62,8 +62,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* ---------- 1. welcome step 2: the four tiles ---------- */
   let p = await open({ dsf: 2 });
   await p.click("#welcome [data-wtype=character]"); await p.waitForTimeout(100);
-  const tiles = await p.evaluate(() => ({ ids: [...document.querySelectorAll("#welcome [data-whow]")].map(b => b.dataset.whow), labels: [...document.querySelectorAll("#welcome [data-whow] b")].map(b => b.textContent), four: !!document.querySelector("#welcome .wpicks.four"), auto: /Automatique/.test(document.querySelector("#welcome").innerText) }));
-  check(tiles.ids.join() === "manual,guided,random,source" && tiles.labels.join() === "Manuel,Guidé,Aléatoire,D'après une source" && tiles.four && !tiles.auto, "step 2: four tiles Manuel · Guidé · Aléatoire · D'après une source, « Automatique » gone (" + tiles.labels.join(" · ") + ")");
+  const tiles = await p.evaluate(() => ({ ids: [...document.querySelectorAll("#welcome [data-whow]")].map(b => b.dataset.whow), labels: [...document.querySelectorAll("#welcome [data-whow] b")].map(b => b.textContent), six: !!document.querySelector("#welcome .wpicks.wsix"), auto: /Automatique/.test(document.querySelector("#welcome").innerText) }));
+  check(tiles.ids.join() === "easy,guided,advanced,random,source,online" && tiles.labels.join() === "Simple,Guidé,Avancé,Aléatoire,D'après un texte ou un fichier,D'après une source en ligne bientôt · 1.2.4" && tiles.six && !tiles.auto, "step 2 (lot 13): six tiles Simple · Guidé · Avancé · Aléatoire · D'après un texte ou un fichier · D'après une source en ligne, « Automatique » gone (" + tiles.labels.join(" · ") + ")");
   await p.click("#welcome [data-whow=source]");
   check(await p.evaluate(() => document.querySelector("#welcome [data-wstart]").disabled && !!document.querySelector("#welcome [data-aiopen]")), "« D'après une source » without an AI setting: « Continuer » disabled, the line to ⚙ Paramétrage");
   await p.click("#welcome [data-whow=random]");

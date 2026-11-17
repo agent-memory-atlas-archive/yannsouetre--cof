@@ -31,7 +31,7 @@ let r = py(["-m", "cof_cli.cli", "pack", src, "-o", clara]); if (r.status !== 0)
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png" };
 const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); const b = fs.readFileSync(f); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(b); } catch (e) { s.writeHead(404); s.end(); } });
 const TITLE = { fr: "Bienvenue dans le builder COF", en: "Welcome to the COF builder", de: "Willkommen im COF-Builder", es: "Bienvenido al builder de COF", zh: "欢迎使用 COF builder", ja: "COF Builder へようこそ" };
-const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanced mode"], de: ["Einfacher Modus", "Erweiterter Modus"], es: ["Modo simple", "Modo avanzado"], zh: ["简易模式", "高级模式"], ja: ["シンプルモード", "詳細モード"] };
+const UPMODE = { fr: "Passer au mode avancé", en: "Switch to advanced mode", de: "Zum erweiterten Modus", es: "Pasar al modo avanzado", zh: "切换到高级模式", ja: "詳細モードに切り替える" };   /* lot 13 F3: the header's only mode button (simple mode) */
 
 (async () => {
   await new Promise(r => server.listen(0, r)); const URL = `http://localhost:${server.address().port}/builder/`;
@@ -60,7 +60,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   /* 1. at opening: a screen, keyboard */
   { const pw = await open(); const w = await pw.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const rows = [...document.querySelectorAll("#welcome .wrows li")].map(x => Math.round(x.getBoundingClientRect().height)); const d = r("#welcome .doors"), b = r("#welcome .wbottom"), l = r("#welcome .wnever"); const txt = document.querySelector("#welcome .wnever"); const rng = document.createRange(); rng.selectNodeContents(txt); const lines = [...rng.getClientRects()].map(x => Math.round(x.top)).filter((v, i, a) => a.indexOf(v) === i).length; return { rows, edges: [Math.round(b.left - d.left), Math.round(d.right - b.right)], lw: Math.round(l.width), dw: Math.round(d.width), lines }; });
     check(new Set(w.rows).size === 1 && w.edges.every(x => Math.abs(x) <= 1) && w.lw >= w.dw - 2, "W: « Importer »'s three rows the same height (" + w.rows.join("/") + "); the bottom line within the columns' edges, the label one sentence across their width " + JSON.stringify(w)); await pw.context().close(); }
-  { const pw = await open(); check(/^\(le builder s'ouvrira directement sur un personnage vide, en création manuelle\)$/.test(await pw.textContent("#welcome [data-wneverwhere]")), "lot 5: « Ne plus afficher au démarrage » says where the builder then opens, in one short sentence (lot 8, C7)"); await pw.context().close(); }
+  { const pw = await open(); check(/^\(le builder s'ouvrira directement sur un personnage vide, dans le dernier mode utilisé : simple ou avancé — avancé si aucun ne l'a été\)$/.test(await pw.textContent("#welcome [data-wneverwhere]")), "lot 5 / lot 13 F2: « Ne plus afficher au démarrage » says where the builder then opens (the last mode used), in one short sentence"); await pw.context().close(); }
   let p = await open();
   check(await on(p) && await step(p) === "start", "shown at the opening of the builder, step 1");
   check(await p.evaluate(() => { const w = document.getElementById("welcome"), cs = getComputedStyle(w); const r = w.getBoundingClientRect(); return r.width === innerWidth && r.height === innerHeight && !/rgba\(.*, 0\.\d+\)|transparent/.test(cs.backgroundColor) && cs.backdropFilter === "none" && document.querySelector("header").inert && document.querySelector("main").inert && document.getElementById("easy").inert; }), "a full screen: opaque background, no blur, the builder's header, form and footer inert behind it");
@@ -82,7 +82,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   check(await step(p) === "create" && await p.evaluate(() => document.activeElement?.id === "wcTitle"), "Enter on « Un personnage »: step 2, focus on its title");
   const s2 = await p.evaluate(() => ({ back: !!document.querySelector("#welcome [data-wback]"), pers: document.querySelector("[data-wuse=personal]").getAttribute("aria-pressed"), pro: [document.querySelector("[data-wuse=pro]").classList.contains("later"), document.querySelector("[data-wuse=pro]").getAttribute("aria-disabled"), /bientôt · 1\.3/i.test(document.querySelector("[data-wuse=pro]").textContent)], hows: [...document.querySelectorAll("[data-whow]")].map(b => b.dataset.whow + ":" + b.getAttribute("aria-pressed")).join(","), modes: [...document.querySelectorAll("#welcome [data-wmode]")].map(b => b.dataset.wmode + ":" + b.getAttribute("aria-pressed")).join(","), start: document.querySelector("[data-wstart]")?.textContent }));
   check(s2.back && s2.pers === "true" && s2.pro.join() === "true,true,true", "step 2: « ← Retour », « Personnel » preselected, « Pro » greyed « bientôt · 1.3 »");
-  check(s2.hows === "manual:true,guided:false,random:false,source:false" && s2.modes === "easy:true,advanced:false" && s2.start === "Commencer", "Manuel preselected, then Mode simple (none stored) / Mode avancé and « Commencer » (" + s2.modes + ")");
+  check(s2.hows === "easy:false,guided:true,advanced:false,random:false,source:false,online:false" && s2.modes === "" && s2.start === "Commencer", "lot 13: Guidé preselected on a fresh profile, no « Mode du builder » control, « Commencer » (" + s2.hows + ")");
   await p.click("[data-wuse=pro]", { force: true }); check(await p.evaluate(() => document.querySelector("[data-wuse=personal]").getAttribute("aria-pressed") === "true" && /1\.3/.test(document.querySelector("#welcome .wq .wsoon").textContent)), "« Pro » cannot be chosen: a note says 1.3");
   await p.click("[data-whow=source]");
   const noai = await p.evaluate(() => ({ modes: document.querySelectorAll("#welcome [data-wmode]").length, line: document.querySelector("#welcome .wnoai")?.textContent || "", btn: !!document.querySelector("#welcome .wnoai [data-aiopen]"), dis: document.querySelector("[data-wstart]").disabled }));
@@ -97,7 +97,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   await p.click("[data-wstart]"); await p.waitForTimeout(150);
   check(await step(p) === "assist" && await p.evaluate(() => !!document.querySelector("#welcome #aDesc") && /Création d'après une source/.test(document.getElementById("wcTitle").textContent) && !document.querySelector("#welcome .aiset")), "« Continuer »: the assisted screen (its own form; no settings form in it)");
   await p.keyboard.press("Escape"); check(await step(p) === "create", "Escape on the assisted form: back to step 2");
-  await p.click("[data-whow=manual]"); await p.keyboard.press("Escape"); check(await step(p) === "start", "Escape on step 2: back to step 1");
+  await p.click("[data-whow=easy]"); await p.keyboard.press("Escape"); check(await step(p) === "start", "Escape on step 2: back to step 1");
   await toCreate(p); await p.click("[data-wback]"); check(await step(p) === "start", "« ← Retour »: step 1");
   await p.keyboard.press("Escape");
   check(!(await on(p)) && await p.evaluate(() => MODE === "easy" && document.activeElement?.id === "e_name" && localStorage.getItem("cof-mode") === null && !document.querySelector("header").inert), "Escape on step 1: the form, Manuel in the preselected mode (Mode simple when none is stored), focus on the name");
@@ -105,20 +105,18 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   { const t4 = await emptyTop(p); check(t4.io === 0 && !t4.bad.length, "Mode simple after the welcome screen: #importOrigin hidden has zero height, no empty bordered box at the top " + JSON.stringify(t4)); }
   await p.click("#btnWelcome"); check(await on(p) && await step(p) === "start", "🏠 on an empty builder: the welcome screen at once");
   await toCreate(p);
-  { const gap = await p.evaluate(() => { const l = document.getElementById("wcModeL"), g = l && l.nextElementSibling; return l && g ? Math.round(g.getBoundingClientRect().top - l.getBoundingClientRect().bottom) : -1; });
-    check(gap >= 6, `step 2: « Mode du builder » does not touch its buttons (${gap}px of air)`); }
-  await p.click("#welcome [data-wmode=advanced]"); await p.click("[data-wstart]"); await p.waitForTimeout(200);
-  check(!(await on(p)) && await p.evaluate(() => MODE === "advanced" && localStorage.getItem("cof-mode") === "advanced"), "Manuel + Mode avancé + « Commencer »: the builder in Mode avancé, remembered");
-  check(await p.evaluate(() => document.getElementById("btnMode").textContent) === "Mode simple", "header button reads « Mode simple » in advanced mode");
+  check(await p.evaluate(() => !document.getElementById("wcModeL") && !document.querySelector("#welcome [data-wmode]")), "lot 13 F1: no « Mode du builder » control on step 2");
+  await p.click("#welcome [data-whow=advanced]"); await p.click("[data-wstart]"); await p.waitForTimeout(200);
+  check(!(await on(p)) && await p.evaluate(() => MODE === "advanced" && localStorage.getItem("cof-mode") === "advanced"), "Avancé + « Commencer »: the builder in Mode avancé, remembered");
+  check(await p.evaluate(() => getComputedStyle(document.getElementById("btnMode")).display === "none"), "lot 13 F3: no « Mode simple » button in the advanced header");
   { const t4 = await emptyTop(p); check(t4.io === 0 && !t4.bad.length, "Mode avancé after the welcome screen: #importOrigin hidden has zero height, no empty bordered box at the top " + JSON.stringify(t4)); }
   /* header: order and stability */
   const order = await p.evaluate(() => [...document.querySelector("header").querySelectorAll("button,select")].filter(e => e.offsetParent !== null).map(e => e.id));
-  check(order.join(",") === "btnGuide,btnMode,btnWelcome,langSel,btnTheme,btnAiSet", "header: Guide (left of the group), mode first of the right-hand group, 🏠, language, light / dark, ⚙ Paramétrage (" + order.join(",") + ")");
-  const pos = () => p.evaluate(() => Object.fromEntries(["btnMode", "btnWelcome", "langSel", "btnTheme", "btnAiSet"].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [id, [Math.round(r.left), Math.round(r.right), Math.round(r.top)]]; })));
-  const pA = await pos(); await p.click("#btnMode"); await p.waitForTimeout(150); const pE = await pos(); await p.click("#btnMode"); await p.waitForTimeout(150);
-  check(JSON.stringify(pA) === JSON.stringify(pE), "the mode button and everything right of it stay in place when the mode changes (" + JSON.stringify(pA.btnMode) + " / " + JSON.stringify(pE.btnMode) + ")");
+  check(order.join(",") === "btnGuide,btnOpenEmpty,btnWelcome,langSel,btnTheme,btnAiSet", "header (lot 13 F3, F6): Guide (left of the group), « Ouvrir un .cof » first of the right-hand group while the character is untouched, 🏠, language, light / dark, ⚙ Paramétrage (" + order.join(",") + ")");
+  check(await p.evaluate(() => { const b = document.getElementById("btnOpenEmpty"); return b.textContent === "Ouvrir un .cof" && b.className === "btn small" && b.tagName === "BUTTON"; }), "lot 13 F6: « Ouvrir un .cof », small plain button (not primary)");
   /* 🏠 with work in progress */
   await p.fill("#identityList input[type=text]", "Lou"); await p.dispatchEvent("#identityList input[type=text]", "input");
+  await p.waitForTimeout(50); check(await p.evaluate(() => getComputedStyle(document.getElementById("btnOpenEmpty")).display === "none"), "lot 13 F6: a name typed → « Ouvrir un .cof » gone (🏠 is the way from there)");
   await p.click("#btnWelcome"); await p.waitForSelector("#dlg.on");
   const hd = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, b: document.querySelector("#dlg .dbody").textContent, btns: [...document.querySelectorAll("#dlg .dbtns button")].map(x => x.textContent) }));
   check(hd.h === "Revenir à l'accueil ?" && /Toutes les modifications en cours seront perdues/.test(hd.b) && hd.btns.join("|") === "Annuler|Revenir à l'accueil|Construire d'abord", "🏠 with work in progress: « all changes in progress will be lost », « Construire d'abord » offered (" + hd.btns.join("|") + ")");
@@ -139,10 +137,59 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   await p.context().close();
   for (const suf of ["?nowelcome", "#nowelcome"]) { p = await open({ suffix: suf }); check(!(await on(p)), `${suf} skips it`); await p.context().close(); }
   p = await open({ mode: "easy" }); await toCreate(p);
-  check(await p.evaluate(() => document.querySelector("#welcome [data-wmode=easy]").getAttribute("aria-pressed") === "true"), "a stored mode is preselected on step 2");
+  check(await p.evaluate(() => document.querySelector("#welcome [data-whow=guided]").getAttribute("aria-pressed") === "true"), "lot 13 F2: a stored builder mode (cof-mode) does not choose the tile — Guidé when no creation mode was started");
   await p.keyboard.press("Escape"); await p.keyboard.press("Escape");
-  check(await p.evaluate(() => MODE === "easy" && document.getElementById("btnMode").textContent === "Mode avancé"), "a mode stored before 1.2.3 (cof-mode = easy) still opens the simple mode");
+  check(await p.evaluate(() => MODE === "easy" && document.getElementById("btnMode").textContent === "Passer au mode avancé"), "a mode stored before 1.2.3 (cof-mode = easy) still opens the simple mode, with « Passer au mode avancé »");
   await p.context().close();
+
+  /* 1b. lot 13 (owner, 17 Nov.): six tiles in two titled rows, remembered, the greyed sixth, each live tile, the header (F1, F2, F3, F6) */
+  { const tiles = q => q.evaluate(() => [...document.querySelectorAll("#welcome [data-whow]")].map(b => { const r = b.getBoundingClientRect(); return { id: b.dataset.whow, w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top), pressed: b.getAttribute("aria-pressed"), later: b.classList.contains("later"), dis: b.getAttribute("aria-disabled"), ico: (b.querySelector(".wico") || {}).innerHTML || "", bars: b.querySelectorAll(".wico svg rect[fill='var(--accent)']").length, hidden: (b.querySelector(".wico") || {}).getAttribute?.("aria-hidden"), t: b.querySelector("b").textContent.replace(/\s+/g, " ").trim(), h2: (b.querySelector("b + span") || {}).textContent }; }));
+    let q = await open(); await toCreate(q);
+    let T = await tiles(q);
+    const rows = await q.evaluate(() => [...document.querySelectorAll("#welcome .wrowt")].map(e => e.textContent + "|" + getComputedStyle(e).textTransform));
+    check(T.map(x => x.id).join() === "easy,guided,advanced,random,source,online" && rows.join() === "Vous remplissez vous-même|uppercase,Ou partir d'un brouillon tout fait|uppercase", "F1: six tiles in two titled rows (" + T.map(x => x.t).join(" · ") + ") " + rows.join(" / "));
+    check(T.map(x => x.t).join("|") === "Simple|Guidé|Avancé|Aléatoire|D'après un texte ou un fichier|D'après une source en ligne bientôt · 1.2.4" && T[0].h2 === "Une fiche, des photos, une voix : l'essentiel sur un seul écran." && T[2].h2 === "Le formulaire complet : souvenirs, psyché, presets, droits." && T[3].h2 === "Un personnage original tiré au hasard : une fiche sans IA, ou un personnage complet avec l'IA." && T[4].h2 === "Votre description ou une carte de personnage : l'IA en tire un brouillon. À relire avant tout." && T[5].h2 === "Une page de wiki, une recherche : l'IA en tire un brouillon.", "F1: the six titles and sentences");
+    const same = arr => arr.every(x => Math.abs(x.w - arr[0].w) <= 1 && Math.abs(x.h - arr[0].h) <= 1);
+    check(same(T) && T[0].top === T[2].top && T[3].top > T[0].top + T[0].h, "F1: the six tiles the same width and height at 1440 px, three per row (" + T.map(x => x.w + "×" + x.h).join(" ") + ")");
+    check(T[1].pressed === "true" && T.filter(x => x.pressed === "true").length === 1, "F2: Guidé preselected on a fresh profile");
+    check(T.slice(0, 3).map(x => x.bars).join() === "1,2,3" && T.slice(0, 3).every(x => /<svg/.test(x.ico)) && T.every(x => x.hidden === "true") && T.slice(3).map(x => x.ico).join("") === "🎲📖🌐" && await q.evaluate(() => [...document.querySelectorAll("#welcome [data-wuse] .wico")].map(e => e.textContent).join("")) === "🎭💼", "F1: icons — level bars 1 / 2 / 3, 🎲 📖 🌐, 🎭 Personnel, 💼 Pro (aria-hidden)");
+    const proCls = await q.evaluate(() => document.querySelector("[data-wuse=pro]").className);
+    check(T[5].later && T[5].dis === "true" && proCls === (await q.evaluate(() => document.querySelector("[data-whow=online]").className)), "F1: « D'après une source en ligne » greyed exactly like « Pro » (" + proCls + ")");
+    await q.click("[data-whow=online]", { force: true }); T = await tiles(q);
+    const soon = await q.evaluate(() => { const n = document.querySelector("#welcome [data-whowsoon]"); return n.hidden ? "" : n.textContent; });
+    check(T[1].pressed === "true" && T[5].pressed === "false" && soon === "« D'après une source en ligne » arrive en version 1.2.4.", "F1: the greyed tile never selected by the mouse; its status message « " + soon + " »");
+    await q.evaluate(() => { document.querySelector("#welcome [data-whowsoon]").hidden = true; }); await q.focus("[data-whow=online]"); await q.keyboard.press("Enter"); await q.keyboard.press("Space"); T = await tiles(q);
+    check(T[1].pressed === "true" && T[5].pressed === "false" && await q.evaluate(() => !document.querySelector("#welcome [data-whowsoon]").hidden), "F1: … nor by the keyboard (Enter, Space): the same message");
+    check(await q.evaluate(() => document.querySelector("#welcome [data-wdrafthint]").textContent) === "Un brouillon s'ouvre pour être relu : dans le mode avancé, ou dans le mode simple s'il y tient (au choix, à la fin).", "F1: the line under the second row says where a draft opens");
+    for (const [w, n] of [[800, 1], [390, 1]]) { await q.setViewportSize({ width: w, height: 900 }); await q.waitForTimeout(100); const U = await tiles(q); check(same(U) && U[1].top > U[0].top, `F1: at ${w} px the tiles stack, still all the same size (${U.map(x => x.w + "×" + x.h).join(" ")})`); }
+    await q.setViewportSize({ width: 1440, height: 900 });
+    /* each live tile opens what it should; the last one started is remembered */
+    await q.click("[data-whow=easy]"); await q.click("[data-wstart]"); await q.waitForTimeout(200);
+    check(!(await on(q)) && await q.evaluate(() => MODE === "easy" && localStorage.getItem("cof-welcome-how") === "easy" && getComputedStyle(document.getElementById("btnMode")).display !== "none" && document.getElementById("btnMode").textContent === "Passer au mode avancé" && getComputedStyle(document.getElementById("btnOpenEmpty")).display === "none"), "Simple → the simple form; the header offers « Passer au mode avancé » (F3), no « Ouvrir un .cof » (F6)");
+    await q.reload(); await q.waitForTimeout(400); await toCreate(q); T = await tiles(q);
+    check(T[0].pressed === "true" && T.filter(x => x.pressed === "true").length === 1, "F2: after a reload the last choice (Simple) is preselected");
+    await q.click("[data-whow=advanced]"); await q.click("[data-wstart]"); await q.waitForTimeout(200);
+    check(!(await on(q)) && await q.evaluate(() => MODE === "advanced" && getComputedStyle(document.getElementById("btnMode")).display === "none" && getComputedStyle(document.getElementById("btnOpenEmpty")).display !== "none"), "Avancé → the advanced form; no « Mode simple » button (F3); « Ouvrir un .cof » shown (F6)");
+    { const g = await q.evaluate(() => { go("presets"); const b = document.querySelector("#step-presets > .inline").getBoundingClientRect(), c = document.querySelector("#presetList .variant").getBoundingClientRect(); go("identity"); return Math.round(c.top - b.bottom); });
+      check(g >= 12, "F5: step « Presets », an empty character: " + g + " px between the buttons and the first preset"); }
+    const [fc] = await Promise.all([q.waitForEvent("filechooser"), q.click("#btnOpenEmpty")]);
+    check(await fc.element().evaluate(x => x.id) === "fileOpen", "F6: « Ouvrir un .cof » opens the welcome's own file chooser (#fileOpen)");
+    await fc.setFiles(clara); await q.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await q.waitForTimeout(300);
+    check(await q.evaluate(() => /Clara/.test(S.loadedManifest.name || S.identities[S.defaultIdentity].name) && getComputedStyle(document.getElementById("btnOpenEmpty")).display === "none"), "F6: the file opened through the same path; then the button is gone");
+    await q.evaluate(() => localStorage.setItem("cof-welcome-how", "online")); await q.reload(); await q.waitForTimeout(400); await toCreate(q).catch(() => {}); T = await tiles(q);
+    check(T[1].pressed === "true", "F2: a stored value naming the greyed tile falls back to Guidé");
+    await q.evaluate(() => localStorage.setItem("cof-welcome-how", "manual")); await q.reload(); await q.waitForTimeout(400); await toCreate(q).catch(() => {}); T = await tiles(q);
+    check(T[1].pressed === "true", "F2: an unknown stored value (« manual », before lot 13) falls back to Guidé");
+    await q.click("[data-whow=guided]"); await q.click("[data-wstart]"); await q.waitForTimeout(300);
+    check(await q.evaluate(() => WSTEPS[_wcStep].id === "guide" && welcomeIsOn() && getComputedStyle(document.getElementById("btnOpenEmpty")).display === "none" && localStorage.getItem("cof-welcome-how") === "guided"), "Guidé → the guided mode; no « Ouvrir un .cof » (F6)");
+    await q.context().close();
+    q = await open(); await toCreate(q); await q.click("[data-whow=random]"); await q.click("[data-wstart]"); await q.waitForTimeout(200);
+    check(await q.evaluate(() => WSTEPS[_wcStep].id === "assist" && !!document.querySelector("#welcome [data-arnd=seed]")), "Aléatoire → the random screen");
+    await q.keyboard.press("Escape"); await q.click("[data-whow=source]");
+    await q.click("#welcome .wtop [data-aiopen]"); await q.selectOption("#dlg [data-ai=provider]", "mock"); await q.click("#dlg .dbtns button"); await q.waitForTimeout(100);
+    await q.click("[data-wstart]"); await q.waitForTimeout(200);
+    check(await q.evaluate(() => WSTEPS[_wcStep].id === "assist" && !!document.querySelector("#welcome #aDesc") && localStorage.getItem("cof-welcome-how") === "source"), "D'après un texte ou un fichier → the description / card screen");
+    await q.context().close(); }
 
   /* 2. the doors */
   p = await open();
@@ -175,6 +222,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
   await p.context().close();
 
   /* 3. six languages, header, layout, screenshots */
+  let FR_TILES = [];
   for (const l of Object.keys(TITLE)) {
     p = await open({ lang: l });
     const t = await p.evaluate(() => document.getElementById("wcTitle").textContent);
@@ -182,10 +230,11 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
     const TILE = { fr: "Un export d'une plateforme d'IA", en: "An AI platform export", de: "Ein Export einer KI-Plattform", es: "Una exportación de una plataforma de IA", zh: "AI 平台的导出文件", ja: "AI プラットフォームのエクスポート" };
     check(!!tile && tile[0] === TILE[l] && /ChatGPT/.test(tile[1]) && tile[2].trim() && (l === "fr" || tile[2] !== "bientôt"), `${l}: the import tile « ${tile && tile.join(" / ")} »`);
     await toCreate(p);
-    const mb = await p.evaluate(() => [document.getElementById("btnMode").textContent, [...document.querySelectorAll("#welcome [data-wmode]")].map(b => b.textContent)]);
+    const mb = await p.evaluate(() => [document.getElementById("btnMode").textContent, [...document.querySelectorAll("#welcome [data-whow]")].map(b => b.querySelector("b").firstChild.textContent.trim() + " — " + b.querySelector("b + span").textContent), [...document.querySelectorAll("#welcome .wrowt, #welcome [data-wdrafthint]")].map(e => e.textContent)]);
+    if (l === "fr") FR_TILES = mb[1].concat(mb[2]);
     await p.keyboard.press("Escape"); await p.keyboard.press("Escape");
     const hdr = await p.evaluate(() => document.querySelector("header").offsetHeight);
-    check(t === TITLE[l] && mb[0] === MODES[l][1] && mb[1].join("|") === MODES[l].join("|") && hdr < 70, `${l}: title, « ${MODES[l][0]} / ${MODES[l][1]} » on step 2 (the header offers « ${MODES[l][1]} »), header on one line at 1440 px (${hdr}px)`);
+    check(t === TITLE[l] && mb[0] === UPMODE[l] && mb[1].length === 6 && (l === "fr" || mb[1].concat(mb[2]).every(x => !FR_TILES.includes(x))) && hdr < 70, `${l}: title, the six tiles and row titles in ${l} (no French left: ${mb[1].map(x => x.split(" — ")[0]).join(" | ")}), the header offers « ${UPMODE[l]} », header on one line at 1440 px (${hdr}px)`);
     await p.context().close();
     p = await open({ lang: l, vp: { width: 390, height: 844 } });
     const scr = async () => p.evaluate(() => { const b = document.querySelector("#welcome .wbox"); return { page: document.documentElement.scrollWidth, win: document.getElementById("welcome").scrollWidth, box: b.scrollWidth - b.clientWidth, w: innerWidth }; });
@@ -202,7 +251,7 @@ const MODES = { fr: ["Mode simple", "Mode avancé"], en: ["Simple mode", "Advanc
     await p.click("[data-whow=source]"); await p.screenshot({ path: path.join(SHOTS, `welcome-step2-noapi-${tag}-${scheme}-${l}.png`) });
     await p.context().close();
   }
-  check(fs.readdirSync(SHOTS).filter(f => /^welcome-.*\.png$/.test(f)).length === 24, "24 screenshots (step 1, step 2 Manuel, step 2 D'après une source without API; 1440×900 and 390×844, light and dark, fr and en) in " + SHOTS);
+  check(fs.readdirSync(SHOTS).filter(f => /^welcome-.*\.png$/.test(f)).length === 24, "24 screenshots (step 1, step 2, step 2 D'après un texte ou un fichier without API; 1440×900 and 390×844, light and dark, fr and en) in " + SHOTS);
   check(errors.length === 0, "no page errors " + errors.join(" | "));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
