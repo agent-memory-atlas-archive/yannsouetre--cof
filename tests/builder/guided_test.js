@@ -118,16 +118,18 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await p.click("#welcome .gcur [data-gok]"); await W(p);
   await next(p);
   /* 4 Voix */
-  check((await cur(p)) === "vtimbre" && !!(await p.$("#welcome [data-gskipsec]")), "section Voix (optional): « Passer cette section » offered");
-  await ans(p, "vtimbre", "douce, un peu grave"); await ans(p, "vstyle", "posée, des phrases courtes");
-  await p.click("#welcome [data-gmore]"); await W(p); await pick(p, "yes");
+  check((await cur(p)) === "vmode" && !!(await p.$("#welcome [data-gskipsec]")) && /Sa voix : un enregistrement, une description, ou les deux \?/.test(await main(p)) && !(await p.$("#welcome .gcur [aria-pressed=true]")), "lot 12 (E1): section Voix opens on « Sa voix : un enregistrement, une description, ou les deux ? » (no answer pre-selected); « Passer cette section » offered");
+  await pick(p, "both");
+  check((await cur(p)) === "vfile", "E1: « les deux » → the file question first, without « Aller plus loin »");
   const MP3 = path.join(ROOT, "spec", "examples", "10-clara-mercier", "elements", "voice", "v1", "samples", "clara-mercier.mp3");
   await p.setInputFiles("#welcome [data-gaudfile]", IMG); await p.waitForTimeout(300);
   check(/pas un enregistrement audio/.test(await main(p)), "voice sample: an image file is refused in plain words (Mode simple's audio check)");
   await p.setInputFiles("#welcome [data-gaudfile]", MP3); await p.waitForTimeout(900);
+  check(await p.isVisible("#welcome .gcur [data-gaudrow] audio") && /clara-mercier\.mp3/.test(await p.textContent("#welcome .gcur [data-gaudrow]")) && await p.isVisible("#welcome .gcur [data-gaudrow] [data-gauddel]"), "E1: the chosen file shows its name, a small player and « retirer »");
+  await p.click("#welcome .gcur [data-gok]"); await W(p);
+  await ans(p, "vtimbre", "douce, un peu grave"); await ans(p, "vstyle", "posée, des phrases courtes");
   await shot(p, "g4-voice-fr-1440-dark.png");
   check(await p.evaluate(() => Object.values(S.elements.voice.variants).map(v => v.kind + ":" + (v.samples || []).length).sort().join() === "described:0,samples:1" && !runChecks().some(i => i.sev === "error")), "voice: the description and one sample (two voice variants of different kinds, no Checks error)");
-  await p.click("#welcome .gcur [data-gok]"); await W(p);
   await next(p);
   /* 5 Souvenirs: a loop, a simple editable list */
   check(/Aucun souvenir pour l'instant/.test(await main(p)) && !!(await p.$("#welcome [data-gskipsec]")), "section Souvenirs: empty list, « Ajouter un souvenir », « Passer cette section »");
@@ -356,6 +358,28 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await ans(p, "agem", "19"); check(/moins de 18 ans/.test(await main(p)), "A10: a young non-human of 19 refused in plain words");
     await ans(p, "agem", "8"); check(await p.evaluate(() => S.presets[S.defaultPreset].age_override === 8 && !S.presets[S.defaultPreset]._ageless && S.identities[S.defaultIdentity].morph !== "human"), "A10: a young non-human is declared 8 (treated as a minor), its form kept");
     await close(p); }
+
+  /* ---------- 7. lot 12 (E1): the voice — recording only / description only / skipped ---------- */
+  { const toVoice = async (name) => { const q = await open({ q: "?guide" }); await q.fill("#gq_name", name); await q.press("#gq_name", "Enter"); await W(q); await pick(q, "adult"); await skip(q); await pick(q, "fiction"); await next(q);
+      await ans(q, "desc", "Une restauratrice de tableaux."); await skip(q); await skip(q); await next(q); await q.click("#welcome .gcur [data-gnoimg]"); await W(q); await skip(q); await next(q); return q; };
+    const MP3b = path.join(ROOT, "spec", "examples", "10-clara-mercier", "elements", "voice", "v1", "samples", "clara-mercier.mp3");
+    let q = await toVoice("Rec");
+    await pick(q, "rec"); check(await cur(q) === "vfile", "E1: « un enregistrement » → the file question");
+    await q.setInputFiles("#welcome [data-gaudfile]", MP3b); await q.waitForTimeout(900); await q.click("#welcome .gcur [data-gok]"); await W(q);
+    check(await cur(q) === "" && !/Comment sonne sa voix/.test(await main(q)), "E1: recording only — no description questions");
+    const rp = await q.evaluate(() => { const I = S.identities[S.defaultIdentity]; const f0 = I.fictional; I.fictional = false; const r = runChecks().filter(i => /voi|voix|consent/i.test(i.msg)).map(i => i.sev + ": " + i.msg); I.fictional = f0; return r; });
+    console.log("info E1 real person with a guided voice sample → " + (rp.join(" | ") || "(no voice line)"));
+    await q.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); });
+    const outR = path.join(WORK, "rec.cof"); await buildGuided(q, outR);
+    { const d = unpack(outR); const m = JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8")); const sm = (m.assets || []).filter(a => a.role === "voice-sample");
+      check(sm.length === 1 && fs.existsSync(path.join(d, sm[0].path)), "E1: the built file carries the voice sample (" + (sm[0] || {}).path + ")");
+      let v = py(["-m", "cof_cli.cli", "validate", outR]); check(v.status === 0, "E1: valid with this CLI " + (v.status ? (v.stdout + v.stderr).slice(-200) : ""));
+      if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { v = py(["-m", "cof_cli.cli", "validate", outR], REL_CLI); check(v.status === 0, "E1: valid with the released 1.2.2 CLI " + (v.status ? (v.stdout + v.stderr).slice(-200) : "")); } }
+    await close(q);
+    q = await toVoice("Desc"); await pick(q, "desc");
+    check(await cur(q) === "vtimbre" && !(await q.$("#welcome [data-gaudfile]")), "E1: « une description » → the two text questions, no file question"); await close(q);
+    q = await toVoice("Skip"); await skip(q);
+    check(await cur(q) === "vtimbre" && !(await q.$("#welcome [data-gaudfile]")), "E1: the question skipped → as before (the two text questions, optional)"); await close(q); }
 
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
