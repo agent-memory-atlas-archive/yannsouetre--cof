@@ -57,8 +57,8 @@ const wav = (() => { const n = 1600, b = Buffer.alloc(44 + n * 2); b.write("RIFF
   check(await cur(p) === "mperiod" && /— aucune —/.test(await p.textContent("#gq_mperiod")) && /\+ Nouvelle période…/.test(await p.textContent("#gq_mperiod")), "B4: « Fait-il partie d'une période de sa vie ? » — « — aucune — », « + Nouvelle période… »");
   await sel(p, "mperiod", "__new");
   check(await cur(p) === "mpname", "B4: « + Nouvelle période… » asks its name inline");
-  await ans(p, "mpname", "Les années à Lyon"); await ans(p, "mpwhen", "24");
-  { const t0 = await main(p); check((t0.match(/Les années à Lyon/g) || []).length === 1 && /Les années à Lyon — 24 ans/.test(t0) && !/Nom de la période/.test(t0) && !/Quand commence-t-elle/.test(t0), "C1 / C2: the new period shown once, inside its row: « Les années à Lyon — 24 ans »"); }
+  await ans(p, "mpname", "Les années à Lyon"); await ans(p, "mpwhen", "24"); await skip(p);   /* lot 14 H3: « Quand finit-elle ? » (mpwto) left empty */
+  { const t0 = await main(p); check((t0.match(/Les années à Lyon/g) || []).length === 1 && /Les années à Lyon — 24 ans/.test(t0) && !/Nom de la période/.test(t0) && !/Quand commence-t-elle/.test(t0) && !/Quand finit-elle/.test(t0), "C1 / C2: the new period shown once, inside its row: « Les années à Lyon — 24 ans »"); }
   check(await cur(p) === "mmedia", "B2: « Ajouter une image, un son ou une courte vidéo (facultatif) »");
   await p.setInputFiles("#welcome [data-gmmfile]", { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("x") }); await W(p);
   check(/Ce fichier n'est ni une image, ni un son, ni une vidéo\./.test(await main(p)), "B2: a text file is refused in plain words");

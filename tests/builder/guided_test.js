@@ -139,7 +139,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(await p.evaluate(() => document.querySelector("#welcome [data-gsave]")?.textContent === "Enregistrer ce souvenir" && /Quand \? 30 ans/.test(document.querySelector('#welcome [data-gedit="mwhen"]').innerText.replace(/\s+/g, " "))), "the memory's answers folded (« Quand ? 30 ans »), « Enregistrer ce souvenir »");
   await shot(p, "g5-memories-fr-1440-dark.png");
   await p.click("#welcome [data-gsave]"); await W(p);
-  await p.click("#welcome [data-gloopadd]"); await W(p); await pick(p, "period"); await ans(p, "mtitle", "Les années Beaux-Arts"); await ans(p, "mwhen", "à vingt ans, à Paris"); await ans(p, "mwhat", "Elle apprend la restauration."); await skip(p);
+  await p.click("#welcome [data-gloopadd]"); await W(p); await pick(p, "period"); await ans(p, "mtitle", "Les années Beaux-Arts"); await ans(p, "mfrom", "à vingt ans, à Paris"); await skip(p);   /* lot 14 H3: a period asks its start (mfrom) and its end (mto, skipped here) */ await ans(p, "mwhat", "Elle apprend la restauration."); await skip(p);
   await p.click("#welcome .gcur [data-gok]"); await W(p);   /* lot 11 (B2): no media */
   await p.click("#welcome [data-gsave]"); await W(p);
   const ml = await p.evaluate(() => [...document.querySelectorAll("#welcome .gloop li span")].map(x => x.textContent).join(" | "));
@@ -442,6 +442,44 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(!w.on && w.step === "", "G1: nowelcome in the URL with « Guidé » stored → the form, not the guided mode " + JSON.stringify(w));
     await st({ "cof-welcome": "off" }); await q.goto(q.url().split("?")[0] + "?nowelcome"); await q.waitForTimeout(400); w = await where();
     check(!w.on, "G1: nowelcome + the box + « Guidé » → still the form (nowelcome wins) " + JSON.stringify(w));
+    await close(q); }
+
+  /* ---------- 11. lot 14 (H3): a period asks its start and its end, on both paths ---------- */
+  { const q = await open({ q: "?guide" }); const sel = async (id, v) => { await q.selectOption("#gq_" + id, v); await W(q); };
+    const fin = async () => { for (let i = 0; i < 10 && await q.$("#welcome .gcur"); i++) { if (await q.$("#welcome .gcur [data-gskip]")) await skip(q); else { await q.click("#welcome .gcur [data-gok]"); await W(q); } } };
+    await q.fill("#gq_name", "Périodes"); await q.press("#gq_name", "Enter"); await W(q); await pick(q, "adult"); await skip(q); await pick(q, "fiction"); await next(q);
+    await ans(q, "desc", "Quelqu'un qui se souvient."); await skip(q); await skip(q); await next(q); await q.click("#welcome .gcur [data-gnoimg]"); await W(q); await skip(q); await next(q);
+    await q.click("#welcome [data-gskipsec]"); await W(q);   /* Voix passed: Souvenirs */
+    /* direct path */
+    await q.click("#welcome [data-gloopadd]"); await W(q); await pick(q, "period"); await ans(q, "mtitle", "L'école");
+    const a1 = [await cur(q), await q.evaluate(() => document.querySelector("#welcome .gcur label, #welcome .gcur .gq")?.textContent || document.querySelector("#welcome .gcur")?.innerText || "")];
+    await ans(q, "mfrom", "6");
+    const a2 = [await cur(q), await q.evaluate(() => document.querySelector("#welcome .gcur")?.innerText || "")];
+    await ans(q, "mto", "3"); const err = await main(q);
+    check(a1[0] === "mfrom" && /Quand commence-t-elle \? \(facultatif\)/.test(a1[1]) && a2[0] === "mto" && /Quand finit-elle \? \(facultatif\)/.test(a2[1]) && /Laissez vide si elle dure encore\./.test(a2[1]) && /La fin ne peut pas précéder le début\./.test(err) && await cur(q) === "mto", "H3: a period created directly asks « Quand commence-t-elle ? » then « Quand finit-elle ? » (« Laissez vide si elle dure encore. »); an end before the start is refused");
+    await ans(q, "mto", "11"); await ans(q, "mwhat", "Les années d'école."); await fin();
+    check(/6 ans/.test(await main(q)) && /11 ans/.test(await main(q)), "H3: the answered rows « 6 ans », « 11 ans »");
+    await q.click("#welcome [data-gsave]"); await W(q);
+    /* words, not ages */
+    await q.click("#welcome [data-gloopadd]"); await W(q); await pick(q, "period"); await ans(q, "mtitle", "La jeunesse"); await ans(q, "mfrom", "l'enfance"); await ans(q, "mto", "le lycée"); await ans(q, "mwhat", "Grandir."); await fin(); await q.click("#welcome [data-gsave]"); await W(q);
+    /* from a memory */
+    await q.click("#welcome [data-gloopadd]"); await W(q); await pick(q, "moment"); await ans(q, "mtitle", "La plage"); await skip(q); await ans(q, "mwhat", "Un été au bord de la mer."); await skip(q);
+    await sel("mperiod", "__new"); await ans(q, "mpname", "Les vacances"); const a3 = await cur(q); await ans(q, "mpwhen", "9");
+    const a4 = await cur(q); await ans(q, "mpwto", "8"); const err2 = await main(q); await ans(q, "mpwto", "10");
+    check(a3 === "mpwhen" && a4 === "mpwto" && /La fin ne peut pas précéder le début\./.test(err2) && /Les vacances — 9 ans → 10 ans/.test(await main(q)), "H3: a period created from a memory asks the same: its name, its start, its end (refused before the start); the row « Les vacances — 9 ans → 10 ans »");
+    await fin(); await q.click("#welcome [data-gsave]"); await W(q);
+    /* reopened: both values */
+    const ek = await q.evaluate(() => Object.entries(S.memories).find(([, m]) => m.label === "L'école")[0]); await q.click(`#welcome [data-gloopedit="${ek}"]`); await W(q);
+    check(await q.inputValue("#gq_mfrom").catch(() => "") === "6" || /6 ans/.test(await main(q)) && /11 ans/.test(await main(q)), "H3: reopened for editing, both values shown");
+    const jk = await q.evaluate(() => Object.entries(S.memories).find(([, m]) => m.label === "La jeunesse")[0]); await q.click("#welcome [data-gcancel]"); await W(q); await q.click(`#welcome [data-gloopedit="${jk}"]`); await W(q);
+    check(/l'enfance/.test(await main(q)) && /le lycée/.test(await main(q)), "H3: words read back on both sides (« l'enfance », « le lycée »)"); await q.click("#welcome [data-gcancel]"); await W(q);
+    await q.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); });
+    const out = path.join(WORK, "periods.cof"); await buildGuided(q, out); const d = unpack(out); const m = JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8")); const mv = m.elements.memories.variants;
+    const W_ = lab => { const k = Object.keys(mv).find(x => mv[x].label === lab); return JSON.parse(fs.readFileSync(path.join(d, mv[k].memory), "utf8")).when || {}; };
+    const w1 = W_("L'école"), w2 = W_("Les vacances"), w3 = W_("La jeunesse");
+    check(w1.from?.age?.value === 6 && w1.to?.age?.value === 11 && w2.from?.age?.value === 9 && w2.to?.age?.value === 10 && Object.values(w3.label || {})[0] === "l'enfance – le lycée" && !w3.from && !w3.to, "H3: written as the advanced mode writes a period (from.age / to.age; words in the label) " + JSON.stringify([w1, w2, w3]));
+    let v = py(["-m", "cof_cli.cli", "validate", out]); check(v.status === 0, "H3: valid with this CLI");
+    if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { v = py(["-I", "-m", "cof_cli.cli", "validate", out], REL_CLI); check(v.status === 0, "H3: valid with the released 1.2.2 CLI " + (v.status ? (v.stdout + v.stderr).split("\n").filter(l => /ERROR/.test(l)).join(" | ") : "")); }
     await close(q); }
 
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
