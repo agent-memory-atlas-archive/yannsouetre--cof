@@ -387,6 +387,28 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(/^4 sections sur 8$/.test(await q.evaluate(() => document.querySelector("#welcome [data-gscore]").textContent)) || /sections sur 8/.test(await q.evaluate(() => document.querySelector("#welcome [data-gscore]").textContent)), "E2: the header still counts the skipped section (" + await q.evaluate(() => document.querySelector("#welcome [data-gscore]").textContent) + ")");
     await close(q); }
 
+  /* ---------- 8. lot 12 (E7): the simple mode's blip() when a section becomes « fait », and at the build; the 🔔/🔕 toggle ---------- */
+  { const q = await open({ q: "?guide" }); const n = () => q.evaluate(() => window.__gChimes || 0); const btn = () => q.evaluate(() => { const b = document.querySelector("#welcome [data-gsound]"); return b ? b.textContent + "|" + b.getAttribute("aria-label") : ""; });
+    check(await n() === 0 && await btn() === "🔔|Son activé", "E7: the toggle in the guided header, on by default (" + await btn() + ")");
+    await q.fill("#gq_name", "Son"); await q.press("#gq_name", "Enter"); await W(q); await pick(q, "adult"); await skip(q); await pick(q, "fiction");
+    check(await n() === 0, "E7: no sound on each answer");
+    await next(q); check(await n() === 1, "E7: the first section really answered, then left → one sound (" + await n() + ")");
+    await ans(q, "desc", "Une restauratrice de tableaux."); await skip(q); await skip(q); await next(q); check(await n() === 2, "E7: Personnalité « fait » → one more sound (" + await n() + ")");
+    await q.click("#welcome .gcur [data-gnoimg]"); await W(q); await skip(q); await next(q); const n3 = await n();
+    await q.click("#welcome [data-gskipsec]"); await W(q); check(await n() === n3, "E7: a skipped section (« passée ») → no sound (" + n3 + " → " + await n() + ")");
+    await q.click('#welcome [data-gsec="1"]'); await W(q); await q.click('#welcome [data-gsec="2"]'); await W(q); await q.click('#welcome [data-gsec="4"]'); await W(q);
+    check(await n() === n3, "E7: revisiting finished sections → no sound (" + await n() + ")");
+    await q.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); }); const nb = await n();
+    await buildGuided(q, path.join(WORK, "son.cof")); await q.waitForFunction(() => document.querySelector("#welcome [data-gend]"), null, { timeout: 30000 });
+    check(await n() === nb + 1, "E7: the build (« Votre personnage est construit ») → one sound (" + nb + " → " + await n() + ")");
+    await q.click("#welcome [data-gsound]"); await W(q);
+    check(await btn() === "🔕|Son coupé" && await q.evaluate(() => localStorage.getItem("cofb-guided-sound")) === "off", "E7: the toggle turns it off (" + await btn() + ")");
+    const n4 = await n(); await q.evaluate(() => { G.chimed.delete(1); gRender(); gChime(); }); check(await n() === n4, "E7: toggle off → no sound (a section newly « fait », the build)");
+    await q.reload(); await q.waitForTimeout(400); check(await btn() === "🔕|Son coupé", "E7: the toggle's state survives a reload (" + await btn() + ")");
+    const tr = await q.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => (I18N[l] || {})["Son activé"] + " / " + (I18N[l] || {})["Son coupé"]));
+    check(tr.every(x => !/undefined/.test(x)), "E7: six languages for the two names " + tr.join(" | "));
+    await close(q); }
+
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
