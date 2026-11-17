@@ -672,11 +672,11 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
   await t("lot 11 (A7): textModels — text models only, no dated duplicate, most recent first (created / created_at / version), 15 at most, the current model kept; listModels keeps the metadata", async () => {
     let r = COFAI.textModels(["gpt-6-luna", "gpt-6-luna-2026-05-13", "gpt-6-luna-20260513", "gpt-6-luna-0513", "gpt-image-2.6-flare", "gpt-5", "o9", "whisper-2", "text-embedding-4", "gpt-realtime-1", "omni-moderation-3", "tts-2"],
       { "gpt-6-luna": { created: 3e12 }, "gpt-5": { created: 1e12 }, "o9": { created: 2e12 }, "gpt-6-luna-2026-05-13": { created: 4e12 } }, "gpt-6-luna");
-    assert.deepStrictEqual(r, { ids: ["gpt-6-luna", "o9", "gpt-5"], added: false }, "OpenAI-shaped: by `created`, dated copies dropped, image / audio / embedding / moderation left out");
+    assert.deepStrictEqual({ ids: r.ids, added: r.added }, { ids: ["gpt-6-luna", "o9", "gpt-5"], added: false }, "OpenAI-shaped: by `created`, dated copies dropped, image / audio / embedding / moderation left out");
     r = COFAI.textModels(["claude-haiku-5", "claude-sonnet-5-5", "claude-opus-5"], { "claude-haiku-5": { created: Date.parse("2026-03-01") }, "claude-sonnet-5-5": { created: Date.parse("2026-09-01") }, "claude-opus-5": { created: Date.parse("2026-06-01") } }, "claude-sonnet-5-5");
     assert.deepStrictEqual(r.ids, ["claude-sonnet-5-5", "claude-opus-5", "claude-haiku-5"], "Anthropic-shaped: by created_at");
     r = COFAI.textModels(["gemini-2.5-pro", "gemini-3.8-flash", "gemini-3.1-flash-lite-image", "embedding-001", "gemini-3.8-flash-lite", "aqa", "gemini-10-flash"], { aqa: { methods: ["generateAnswer"] }, "gemini-3.8-flash": { methods: ["generateContent", "countTokens"] } }, "gemini-old-1");
-    assert.deepStrictEqual(r, { ids: ["gemini-old-1", "gemini-10-flash", "gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-2.5-pro"], added: true }, "Gemini-shaped: generateContent only, by version (10 > 3.8 > 2.5), the current model first when left out");
+    assert.deepStrictEqual({ ids: r.ids, added: r.added }, { ids: ["gemini-old-1", "gemini-10-flash", "gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-2.5-pro"], added: true }, "Gemini-shaped: generateContent only, by version (10 > 3.8 > 2.5), the current model first when left out");
     const many = Array.from({ length: 30 }, (_, i) => "m-" + (i + 1)); assert.strictEqual(COFAI.textModels(many, {}, "m-30").ids.length, 15);
     assert.deepStrictEqual(COFAI.textModels([], {}, "").ids, []);
     use("openai", { key: KEY }); stub(() => ({ body: { data: [{ id: "gpt-b", created: 1700000000 }, { id: "gpt-a" }] } }));
@@ -686,6 +686,14 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     use("anthropic", { key: KEY }); stub(() => ({ body: { data: [{ id: "c-1", created_at: "2026-09-01T00:00:00Z", display_name: "C 1" }] } }));
     assert.deepStrictEqual((await COFAI.listModels()).meta, { "c-1": { created: Date.parse("2026-09-01T00:00:00Z") } });
     store.clear(); sess.clear(); COFAI.settings._reset(); COFAI.autoModels._reset();
+  });
+
+  await t("lot 11c (C9): textModels — Gemini copies (-001, -latest, -preview…, -exp…) dropped when the base is listed, kept otherwise; the default's family first; `cut` counted", async () => {
+    let r = COFAI.textModels(["gemma-3-27b", "gemini-4-flash", "gemini-4-flash-001", "gemini-4-flash-latest", "gemini-4-pro-preview-05-20", "gemini-3.8-flash", "gemini-3.8-flash-exp-0827", "gemma-4"], {}, "gemini-4-flash", 15, "gemini-3.8-flash");
+    assert.deepStrictEqual(r.ids, ["gemini-4-flash", "gemini-4-pro-preview-05-20", "gemini-3.8-flash", "gemma-4", "gemma-3-27b"]); assert.strictEqual(r.cut, 0);
+    r = COFAI.textModels(Array.from({ length: 20 }, (_, i) => "gpt-" + (i + 1)), {}, "gpt-20", 15, "gpt-6-luna"); assert.strictEqual(r.ids.length, 15); assert.strictEqual(r.cut, 5); assert.strictEqual(r.max, 15);
+    r = COFAI.textModels(["mistralai/mistral-large", "openai/gpt-6-luna", "anthropic/claude-sonnet-5-5"], { "mistralai/mistral-large": { created: 3 }, "openai/gpt-6-luna": { created: 1 }, "anthropic/claude-sonnet-5-5": { created: 2 } }, "openai/gpt-4.1-mini", 15, "openai/gpt-4.1-mini");
+    assert.deepStrictEqual(r.ids, ["openai/gpt-4.1-mini", "openai/gpt-6-luna", "mistralai/mistral-large", "anthropic/claude-sonnet-5-5"], "OpenRouter: the default's family (openai/gpt…) first, the absent default added first");
   });
 
   console.log(`\n${n} cofai tests passed`);

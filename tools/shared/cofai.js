@@ -700,17 +700,23 @@
   const DATED = /^(.+)-(\d{4}-\d{2}-\d{2}|\d{8}|\d{4})$/;
   const verOf = id => { const m = String(id).match(/(\d+(?:\.\d+)*)/); return m ? m[1].split(".").map(Number) : []; };
   const verCmp = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (b[i] || 0) - (a[i] || 0); if (d) return d; } return 0; };
-  function textModels(models, meta, current, max) {
+  /* lot 11c (C9): Gemini's copies (-001, -002, -latest, -preview…, -exp…) dropped when their base is listed; the family of the
+     provider's default model first (gemini… before gemma…); `cut` = how many text models the 15 left out */
+  const VARIANT = /^(.+?)-(\d{3}|latest|preview\b.*|exp\b.*)$/;
+  const familyOf = d => { const m = String(d || "").toLowerCase().match(/^[a-z\/]*[a-z]/); return m ? m[0] : ""; };
+  function textModels(models, meta, current, max, defaultId) {
     const L = Array.isArray(models) ? models : [], M = meta && typeof meta === "object" ? meta : {}, set = new Set(L);
     let ids = L.filter(x => !MC_SKIP.test(x) && !(M[x] && Array.isArray(M[x].methods) && !M[x].methods.includes("generateContent")));
     ids = ids.filter(x => { const d = x.match(DATED); return !(d && set.has(d[1])); });
-    const cr = x => (M[x] && isFinite(M[x].created) ? M[x].created : null);
-    ids.sort((a, b) => { const ca = cr(a), cb = cr(b); if (ca != null || cb != null) { if (ca == null) return 1; if (cb == null) return -1; if (cb !== ca) return cb - ca; }
+    ids = ids.filter(x => { const v = x.match(VARIANT); return !(v && set.has(v[1])); });
+    const cr = x => (M[x] && isFinite(M[x].created) ? M[x].created : null), fam = familyOf(defaultId), inFam = x => !!fam && x.toLowerCase().startsWith(fam);
+    ids.sort((a, b) => { const fa = inFam(a), fb = inFam(b); if (fa !== fb) return fa ? -1 : 1; const ca = cr(a), cb = cr(b); if (ca != null || cb != null) { if (ca == null) return 1; if (cb == null) return -1; if (cb !== ca) return cb - ca; }
       return verCmp(verOf(a), verOf(b)) || a.length - b.length || (a < b ? -1 : a > b ? 1 : 0); });
-    ids = ids.slice(0, max || 15);
+    const n = max || 15, cut = Math.max(0, ids.length - n);
+    ids = ids.slice(0, n);
     const cur = String(current || "").trim();
-    if (cur && !ids.includes(cur)) return { ids: [cur].concat(ids), added: true };
-    return { ids, added: false };
+    if (cur && !ids.includes(cur)) return { ids: [cur].concat(ids), added: true, cut, max: n };
+    return { ids, added: false, cut, max: n };
   }
   function modelCheck(id, models, defaultId) {
     const m = String(id || "").trim(), L = Array.isArray(models) ? models : [];

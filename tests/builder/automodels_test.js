@@ -18,7 +18,7 @@ async function ctxOf(browser, init) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, locale: "fr-FR" });
   ctx.calls = [];
   await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
-  await ctx.route(/^https:\/\/(generativelanguage\.googleapis\.com|api\.openai\.com|api\.anthropic\.com|openrouter\.ai)\//, async rt => {
+  await ctx.route(/^https:\/\/(generativelanguage\.googleapis\.com|api\.openai\.com|api\.anthropic\.com|openrouter\.ai|gw\.example\.com)\//, async rt => {
     const q = rt.request(), u = q.url(), h = q.headers();
     if (q.method() === "OPTIONS") return rt.fulfill({ status: 204, headers: CORS });
     ctx.calls.push(q.method() + " " + u.replace(/\?.*/, ""));
@@ -29,6 +29,11 @@ async function ctxOf(browser, init) {
       if (k === G_OTHER) return json(200, { models: [{ name: "models/gemini-4-flash" }, { name: "models/gemini-4-flash-lite" }, { name: "models/gemini-4-pro" }, { name: "models/text-embedding-9" }, { name: "models/gemini-4-pro-image" }] });
       return json(400, { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } });
     }
+    /* lot 11c */
+    if (/api\.openai\.com\/v1\/models$/.test(u) && h.authorization === "Bearer sk-openai-long") return json(200, { data: Array.from({ length: 20 }, (_, i) => ({ id: "gpt-" + (i + 1), created: 1700000000 + i })).concat([{ id: "o3", created: 1600000000 }]) });
+    if (/api\.openai\.com\/v1\/chat\/completions$/.test(u) && h.authorization === "Bearer sk-openai-setting") return json(400, { error: { message: "Unsupported parameter: 'top_p' is not supported with this model.", type: "invalid_request_error" } });
+    if (/openrouter\.ai\/api\/v1\/models$/.test(u) && h.authorization === "Bearer sk-or-nodefault") return json(200, { data: [{ id: "openai/gpt-6-luna", created: 1780000000 }, { id: "anthropic/claude-sonnet-5-5", created: 1790000000 }] });
+    if (/gw\.example\.com\/v1\/models$/.test(u)) return json(200, { data: [{ id: "team-a" }, { id: "team-b" }, { id: "team-c" }] });
     if (/api\.openai\.com\/v1\/models$/.test(u)) return h.authorization === "Bearer " + O_OK ? json(200, { data: [{ id: "gpt-6-luna" }, { id: "gpt-image-2.6-flare" }] }) : json(401, { error: { message: "Incorrect API key provided: sk-***", type: "invalid_request_error", code: "invalid_api_key" } });
     if (/api\.anthropic\.com\/v1\/models/.test(u)) { if (h["x-api-key"] === A_NET) return rt.abort("failed"); return h["x-api-key"] === A_OK ? json(200, { data: [{ id: "claude-sonnet-5-5", type: "model" }, { id: "claude-haiku-5" }] }) : json(401, { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }); }
     if (/openrouter\.ai\/api\/v1\/models$/.test(u)) return json(200, { data: [{ id: "openai/gpt-4.1-mini", created: 1700000000 }, { id: "mistralai/mistral-large", created: 1710000000 }] });   /* OpenRouter answers without checking the key */
@@ -49,6 +54,7 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push("builder: " + e.message)); p.on("dialog", d => d.dismiss().catch(() => { }));
     await p.goto(BASE + "builder/"); await p.waitForTimeout(400);
     await p.click("#welcome .wtop [data-aiopen]"); await p.waitForSelector("#dlg.on .aipanel"); await p.waitForTimeout(200);
+    check(!(await p.isVisible("#dlg [data-ai=model]")) && !(await p.isVisible("#dlg [data-aimodelsel]")) && !/Démo : réponses fixes/.test(await p.textContent("#dlg .aipanel")), "lot 11c (C13) builder, fresh profile: no model field, no demo text while no provider is chosen");
     check(/— choisir un fournisseur —/.test(await p.textContent("#dlg [data-ai=provider]")) && ctx.calls.length === 0, "builder, fresh profile: « — choisir un fournisseur — » and no request before a key");
     const ks = () => p.textContent("#dlg [data-aikeystate]");
     const waitKs = re => p.waitForFunction(r => new RegExp(r).test((document.querySelector("#dlg [data-aikeystate]") || {}).textContent || ""), re.source, { timeout: 8000 });
@@ -88,7 +94,20 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
     await p.fill("#dlg [data-ai=key]", "sk-wrong"); await p.press("#dlg [data-ai=key]", "Tab"); await waitKs(/refusée/);
     check(/✗ Clé refusée par OpenAI ChatGPT/.test(await ks()) && !(await p.isVisible("#dlg [data-ai=model]")), "builder: OpenAI 401 → « ✗ Clé refusée », the model stays one line");
     await p.selectOption("#dlg [data-ai=provider]", "openrouter"); await p.fill("#dlg [data-ai=key]", "sk-or-anything"); await p.press("#dlg [data-ai=key]", "Tab"); await waitKs(/Liste des modèles/);
+    { await p.fill("#dlg [data-ai=key]", "sk-or-nodefault"); await p.press("#dlg [data-ai=key]", "Tab"); await p.waitForTimeout(500);
+      check(/Ce modèle ne figure pas dans la liste de votre fournisseur\./.test((await p.textContent("#dlg [data-aimodelabsent]").catch(() => "")) || ""), "lot 11c (C9d) builder: OpenRouter's default absent from the list read → the remark");
+      await p.fill("#dlg [data-ai=key]", "sk-or-anything"); await p.press("#dlg [data-ai=key]", "Tab"); await p.waitForTimeout(300); }
     check((await ks()).trim() === "Liste des modèles lue chez OpenRouter — 2 modèles" && !/Clé reconnue/.test(await ks()), "lot 11 (A6) builder: OpenRouter's list does not prove the key → « Liste des modèles lue chez OpenRouter — 2 modèles »");
+    /* lot 11c: C9a the note when the list is cut; C10 a refused setting; C11 custom's words */
+    await p.selectOption("#dlg [data-ai=provider]", "openai"); await p.fill("#dlg [data-ai=key]", "sk-openai-long"); await p.press("#dlg [data-ai=key]", "Tab"); await waitKs(/21 modèles/);
+    check(await p.isVisible("#dlg [data-aimodelcut]") && (await p.textContent("#dlg [data-aimodelcut]")) === "Les 15 modèles de texte les plus récents. « Autre nom… » pour un autre.", "lot 11c (C9a) builder: the list cut at 15 says so under the select");
+    await p.fill("#dlg [data-ai=key]", "sk-openai-setting"); await p.press("#dlg [data-ai=key]", "Tab"); await p.waitForTimeout(300);
+    await p.evaluate(() => { const o = document.querySelector("#dlg [data-aimodeledit]"); if (o) o.click(); }); await p.waitForTimeout(80);
+    await p.click("#dlg [data-aitest]"); await p.waitForFunction(() => document.querySelector("#dlg [data-aitestout]")?.dataset.ok === "0", null, { timeout: 8000 });
+    { const r = await p.textContent("#dlg [data-aitestout]"); check(/un réglage envoyé n'est pas accepté par ce modèle/.test(r) && !/Vérifiez d'abord le champ « Modèle »/.test(r) && /Le journal technique \(bouton ci-dessous\) aide à comprendre/.test(r), "lot 11c (C10) builder: a refused setting is not followed by « Vérifiez d'abord le champ « Modèle »… »"); }
+    await p.selectOption("#dlg [data-ai=provider]", "custom"); await p.fill("#dlg [data-ai=baseUrl]", "https://gw.example.com/v1"); await p.press("#dlg [data-ai=baseUrl]", "Tab"); await p.waitForTimeout(200);
+    await p.fill("#dlg [data-ai=model]", "team-a"); await p.fill("#dlg [data-ai=key]", "ck-1"); await p.press("#dlg [data-ai=key]", "Tab"); await waitKs(/3 modèles/);   /* custom needs its model name before any request */
+    check((await ks()).trim() === "Liste des modèles lue sur ce service — 3 modèles", "lot 11c (C11) builder: custom — « Liste des modèles lue sur ce service — 3 modèles »");
     // Anthropic-shaped answer; then a network failure: calm, « modifier » reaches the field, the test button usable
     await p.selectOption("#dlg [data-ai=provider]", "anthropic"); await p.fill("#dlg [data-ai=key]", A_OK); await p.press("#dlg [data-ai=key]", "Tab"); await waitKs(/Clé reconnue/);
     check(/Anthropic Claude — 2 modèles/.test(await ks()), "builder: an Anthropic-shaped list → ✓");
@@ -107,7 +126,7 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
       check(!tx.includes(G_OK) && !/\((s|e|n|en|er|es)\)/.test(tx) && /3/.test(tx) && !/Clé reconnue/.test(l === "fr" ? "" : tx), `builder ${l}: « ${tx} » — no raw key, no « (s) »`);
     }
     await p.evaluate(() => setLang("fr"));
-    check(models(ctx) <= 9, "builder: one request per provider + key (" + models(ctx) + " requests for 7 provider + key pairs)");
+    check(models(ctx) <= 12, "builder: one request per provider + key (" + models(ctx) + " requests for 12 provider + key pairs) " + ctx.calls.filter(x => /models/.test(x)).join(" "));
     await ctx.close();
   }
   /* builder: a stored key → asked once at opening; the setting off → nothing at opening */
@@ -132,6 +151,7 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push("player: " + e.message)); p.on("dialog", d => d.dismiss().catch(() => { }));
     await p.goto(BASE + "player/"); await p.waitForSelector("#dlgSetup.on", { timeout: 5000 }); await p.waitForTimeout(200);
     check(models(ctx) === 0, "player, fresh profile: the setup dialog, no request before a key");
+    check(await p.evaluate(() => t("keyLock")) === "Votre clé reste dans votre navigateur, jamais dans le fichier. Elle n'est envoyée qu'à votre fournisseur ; décochée, elle est oubliée à la fermeture de l'onglet.", "lot 11c (C12): the player's sentence under the key is the builder's");
     const ks = pre => p.textContent("#" + pre + "KeyState");
     const waitKs = (pre, re) => p.waitForFunction(o => new RegExp(o.r).test((document.querySelector("#" + o.pre + "KeyState") || {}).textContent || ""), { pre, r: re.source }, { timeout: 8000 });
     // setup dialog: Gemini
@@ -157,6 +177,9 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
       await p.selectOption("#setModelSel", "__other"); await p.waitForTimeout(80);
       check(await p.isVisible("#setModel"), "lot 11 (A7) player: « Autre nom… » shows the free field"); }
     await p.click("#provChips [data-p=openrouter]"); await p.fill("#setKey", "sk-or-anything"); await p.press("#setKey", "Tab"); await waitKs("set", /Liste des modèles/);
+    await p.fill("#setKey", "sk-or-nodefault"); await p.press("#setKey", "Tab"); await p.waitForTimeout(500);
+    check(/Ce modèle ne figure pas/.test(await p.textContent("#setModelListed")) && await p.isVisible("#setModelListed"), "lot 11c (C9d) player: OpenRouter's default absent → the remark");
+    await p.fill("#setKey", "sk-or-anything"); await p.press("#setKey", "Tab"); await waitKs("set", /Liste des modèles/); await p.waitForTimeout(200);
     { const k = (await ks("set")).trim(); check(k === "Liste des modèles lue chez OpenRouter — 2 modèles", "lot 11 (A6) player: OpenRouter → « Liste des modèles lue chez OpenRouter — 2 modèles » (" + k + ")"); }
     await p.click("#provChips [data-p=anthropic]"); await p.fill("#setKey", A_NET); await p.press("#setKey", "Tab"); await waitKs("set", /indisponible/);
     check((await ks("set")).trim() === "Liste des modèles indisponible : le nom du modèle reste modifiable.", "player: a network failure → the calm line");
