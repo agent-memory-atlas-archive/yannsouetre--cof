@@ -5354,7 +5354,7 @@ function easyBlockers(){const r=[];const ni=Object.keys(S.identities).length,np=
     else if(cat==="appearance"&&!["reference-set","face","body","character-sheet"].includes(vs[0].kind))r.push(lab+" : "+vs[0].kind)}
   return r}
 $("#btnGuide").onclick=guideOpen;
-$("#btnMode").onclick=()=>{if(MODE==="easy")trySetMode("advanced")};   /* the refusal window lives in trySetMode (welcome window too) */
+$("#btnMode").onclick=()=>{if(MODE==="easy"&&trySetMode("advanced")){try{localStorage.setItem(WHOW_KEY,"advanced")}catch(e){}}};   /* H7: the same for Simple → advanced (cof-mode already said so) */   /* the refusal window lives in trySetMode (welcome window too) */
 $("#langSel").innerHTML=Object.entries(LANG_NAMES).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");$("#langSel").value=LANG;$("#langSel").onchange=e=>{setLang(e.target.value);setMode(MODE);if(window.paintTheme)paintTheme()};
 /* the sticky header's height, so that scrollIntoView lands below it (scroll-margin-top on the cards) */
 const _hdr=()=>{const h=document.querySelector("header");if(h)document.documentElement.style.setProperty("--hdr",h.offsetHeight+"px")};_hdr();window.addEventListener("resize",_hdr);if(window.ResizeObserver){const h=document.querySelector("header");if(h)new ResizeObserver(_hdr).observe(h)}
@@ -7942,7 +7942,7 @@ async function gHome(){if(!welcomeDirty()){G.open=false;welcomeGo("start");retur
   const r=await askLoseWork(t("Revenir à l'accueil ?"),t("Toutes les modifications en cours seront perdues."),t("Revenir à l'accueil"));
   if(r==="build"){G.sec=GSECTIONS.length-1;G.reached.add(G.sec);G.draft=null;gAfter();return}if(r!=="go")return;
   try{const u=new URL(location.href);u.searchParams.delete("guide");u.searchParams.delete("nowelcome");u.searchParams.set("welcome","");window._cofLeaving=true;location.replace(u.href)}catch(e){window._cofLeaving=true;location.reload()}}
-function gOpenAdvanced(step){G.open=false;_wcStep=0;welcomeClose();if(MODE!=="advanced")setMode("advanced");try{runChecks()}catch(e){}   /* C6: the header's completeness is computed (it showed « — ») */renderIdentities();renderTabs();renderPanel();if(typeof renderPresets==="function")renderPresets();go(step||"identity")}
+function gOpenAdvanced(step){G.open=false;try{localStorage.setItem(WHOW_KEY,"advanced")}catch(e){}   /* H7 (lot 14): leaving the guided mode for the advanced mode makes it the last mode used */_wcStep=0;welcomeClose();if(MODE!=="advanced")setMode("advanced");try{runChecks()}catch(e){}   /* C6: the header's completeness is computed (it showed « — ») */renderIdentities();renderTabs();renderPanel();if(typeof renderPresets==="function")renderPresets();go(step||"identity")}
 async function gValidate(o,q){G.err="";let v;
   if(q.kind==="images"||q.kind==="audio"||q.kind==="mmedia"){if(q.get&&q.get())G.realAns[gSec().id]=true;gAns()[q.id]=true;G.editing=null;return gAfter()}
   const el=o.querySelector("[data-gin]");v=el?(el.type==="number"?gTxt(el.value):el.tagName==="SELECT"?el.value:gTxt(el.value)):"";

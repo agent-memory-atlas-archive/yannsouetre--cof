@@ -432,6 +432,15 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(w.on && w.step === "start" && await q.isChecked("#welcome [data-wnever]"), "G1: 🏠 from the guided mode → the welcome screen (the box still ticked, no loop) " + JSON.stringify(w));
     await q.uncheck("#welcome [data-wnever]"); await q.reload(); await q.waitForTimeout(400); w = await where();
     check(w.on && w.step === "start", "G1: the box unticked there → the normal start (the welcome screen) " + JSON.stringify(w));
+    /* lot 14 H7: leaving the guided mode for the advanced mode makes it the last mode used */
+    await st({ "cof-welcome": "off", "cof-welcome-how": "guided" }); await q.reload(); await q.waitForTimeout(400); await q.click("#welcome [data-gadv]"); await W(q);
+    check(await q.evaluate(() => localStorage.getItem("cof-welcome-how")) === "advanced", "H7: « Ouvrir dans le mode avancé » → the advanced mode is the last mode used");
+    await q.reload(); await q.waitForTimeout(400); w = await where();
+    check(!w.on && w.mode === "advanced", "H7: the next start with the box ticked opens the advanced form " + JSON.stringify(w));
+    await st({ "cof-welcome": null }); await q.reload(); await q.waitForTimeout(400); await q.click("#welcome [data-wtype=character]"); await W(q);
+    check(await q.evaluate(() => document.querySelector("#welcome [data-whow=advanced]").getAttribute("aria-pressed")) === "true", "H7: « Nouveau personnage » pre-selects « Avancé »");
+    await q.click("#welcome [data-whow=easy]"); await q.click("#welcome [data-wstart]"); await W(q); await q.click("#btnMode"); await W(q);
+    check(await q.evaluate(() => MODE === "advanced" && localStorage.getItem("cof-mode") === "advanced" && localStorage.getItem("cof-welcome-how") === "advanced"), "H7: Simple → « Passer au mode avancé » → the advanced mode is the last mode used too (cof-mode and the tile)");
     await st({ "cof-welcome": "off", "cof-welcome-how": "easy", "cof-mode": "easy" }); await q.reload(); await q.waitForTimeout(400); w = await where();
     check(!w.on && w.mode === "easy", "G1: box + last start Simple → the simple form " + JSON.stringify(w));
     await st({ "cof-welcome-how": "advanced", "cof-mode": "advanced" }); await q.reload(); await q.waitForTimeout(400); w = await where();
