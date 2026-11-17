@@ -225,6 +225,10 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
     const s1 = await k.textContent("#chkRunStatus");
     await k.evaluate(() => { S.identities[S.defaultIdentity].name = "Quelqu'un"; }); await k.click("#btnRunChecks"); await k.waitForTimeout(500); const s2 = await k.textContent("#chkRunStatus");
     check(busy[0] && busy[1] === "Contrôles en cours…" && /^Contrôles relancés à \d\d:\d\d:\d\d — rien n'a changé\.$/.test(s1) && /^Contrôles relancés à \d\d:\d\d:\d\d — \d+ changements?\.$/.test(s2) && await k.evaluate(() => document.getElementById("chkRunStatus").getAttribute("role")) === "status", "H12: a short busy state, then « " + s1 + " »; after a change « " + s2 + " » (role=status)");
+    /* H13: « Texte structuré » — every multi-line box as tall as « Buts », « Valeurs » one line */
+    for (const w of [1440, 1024]) { await k.setViewportSize({ width: w, height: 900 }); await k.evaluate(() => { const vid = addVariant("personality", { kind: "card", card: {} }); gotoVariant("personality", vid); }); await k.waitForTimeout(300);
+      const H = await k.evaluate(() => { const v = document.querySelector("#elPanel .variant:last-of-type") || document; return { ta: [...document.querySelectorAll("#elPanel textarea[data-card]")].map(x => Math.round(x.getBoundingClientRect().height)), goals: Math.round(document.querySelector('#elPanel textarea[data-card="goals"]').getBoundingClientRect().height), values: document.querySelector('#elPanel [data-card="values"]').tagName }; });
+      check(H.ta.length >= 10 && H.ta.every(x => x === H.goals) && H.values === "INPUT", `H13 at ${w} px: the ${H.ta.length} multi-line boxes all ${H.goals} px, as « Buts »; « Valeurs » one line`); }
     await k.ctx.close(); }
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();

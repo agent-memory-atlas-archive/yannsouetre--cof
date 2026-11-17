@@ -83,7 +83,7 @@ textarea{min-height:84px;resize:vertical}textarea.mono{font-family:var(--mono);f
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
 /* P4 (owner's capture): every text box of the personality card has the same height; « Buts » and « Craintes » stretch so that their bottom
    edge meets the bottom of the « Valeurs » + « Rôle narratif » column beside them */
-#elPanel textarea[data-card]{height:84px}.row.pcgf{align-items:stretch}.row.pcgf>div:not(:last-child){display:flex;flex-direction:column}.row.pcgf>div:not(:last-child)>textarea{flex:1 1 auto;height:auto;min-height:84px}
+#elPanel textarea[data-card]{height:84px}.row.pcgf{align-items:stretch}.row.pcgf>div:not(:last-child){display:flex;flex-direction:column}.row.pcgf>div:not(:last-child)>textarea{flex:1 1 auto;height:auto;min-height:84px}#elPanel textarea[data-card]{min-height:128px}.row.pcgf>div:not(:last-child)>textarea{flex:0 0 auto}   /* H13 (lot 14): every multi-line box of « Texte structuré » as tall as « Buts » and « Craintes » */
 #permGrid>div{display:flex;flex-direction:column;justify-content:flex-end}
 #permGrid>div>label:first-child{flex:1 0 auto}
 .btn{display:inline-block;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font:inherit}
