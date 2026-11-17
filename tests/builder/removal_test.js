@@ -72,6 +72,12 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
   check(await p.evaluate(() => S.assets.filter(a => a.role === "view").length) === 1, "H4: an image dropped on the zone is added");
   await p.click("#welcome .gcur [data-gok]").catch(() => { }); await W(p); await next(p);
   /* Voix: a recording, « retirer », the same file again, twice (the owner's steps) */
+  /* H5 (lot 14): the three answers of « Sa voix : … » the same width and height (1440, 1024; stacked on a phone) */
+  for (const w of [1440, 1024, 390]) { await p.setViewportSize({ width: w, height: 1000 }); await W(p);
+    const R = await p.evaluate(() => [...document.querySelectorAll("#welcome .gcur [data-gch]")].map(b => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(r.top)]; }));
+    const same = R.length === 3 && R.every(x => Math.abs(x[0] - R[0][0]) <= 1 && Math.abs(x[1] - R[0][1]) <= 1); const stacked = R.length === 3 && R[1][2] > R[0][2];
+    check(same && (w === 390 ? stacked : !stacked), `H5: at ${w} px the three answers are ${R.map(x => x[0] + "×" + x[1]).join(", ")}${w === 390 ? " (stacked)" : ""}`); }
+  await p.setViewportSize({ width: 1440, height: 1000 });
   await pick(p, "rec");
   await dropOn(p, "#welcome .gcur [data-gdrop]", null, "notes.txt", "text/plain"); await W(p);
   check(/Ce fichier n'est pas un enregistrement audio\./.test(await p.evaluate(() => document.querySelector("#welcome .gmain").innerText)) && await p.evaluate(() => !S.assets.some(a => a.role === "voice-sample")), "H4: Voix — a text file dropped on the zone is refused with today's sentence");
