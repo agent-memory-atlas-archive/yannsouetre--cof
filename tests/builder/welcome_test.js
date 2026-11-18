@@ -271,6 +271,11 @@ const UPMODE = { fr: "Passer au mode avancé", en: "Switch to advanced mode", de
     await p.context().close();
   }
   check(fs.readdirSync(SHOTS).filter(f => /^welcome-.*\.png$/.test(f)).length === 24, "24 screenshots (step 1, step 2, step 2 D'après un texte ou un fichier without API; 1440×900 and 390×844, light and dark, fr and en) in " + SHOTS);
+  { /* S10 (lot 15): the advanced header on one line in every language at 1440 and 1280 px, no overflow */
+    const bad = [];
+    for (const w of [1440, 1280]) for (const l of ["fr", "en", "de", "es", "zh", "ja"]) { const p = await open({ vp: { width: w, height: 900 }, lang: l, suffix: "?nowelcome" });
+      const r = await p.evaluate(() => { const h = document.querySelector("header"); return { h: h.getBoundingClientRect().height, over: h.scrollWidth > h.clientWidth + 1 }; }); if (r.h > 70 || r.over) bad.push(w + " " + l + " " + JSON.stringify(r)); await p.context().close(); }
+    check(!bad.length, "S10: the header on one line, no overflow (1440 / 1280 px, six languages) " + bad.join(" | ")); }
   check(errors.length === 0, "no page errors " + errors.join(" | "));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
