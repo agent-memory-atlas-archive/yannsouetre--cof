@@ -247,6 +247,55 @@ print("\\n".join(i.filename for i in zipfile.ZipFile(dst).infolist()))
       await close(p);
     } }
 
+  /* ---------- C1: a consent kept on the identity (identities.<id>.consent, no rights.consent) survives an untouched rebuild ---------- */
+  { const ZIPF = `
+import os, sys, zipfile
+src, dst = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(dst, "w") as z:
+    z.writestr(zipfile.ZipInfo("mimetype"), "application/vnd.cof.character+zip", compress_type=zipfile.ZIP_STORED)
+    for d, _, fs in sorted(os.walk(src)):
+        for f in sorted(fs):
+            rel = os.path.relpath(os.path.join(d, f), src).replace(os.sep, "/")
+            if rel != "mimetype": z.write(os.path.join(d, f), rel, compress_type=zipfile.ZIP_DEFLATED)
+`;
+    const REL = path.join(ROOT, "..", "cof-psyche", "cli");
+    const validate = (f, cwd) => { const r = py(["-m", "cof_cli.cli", "validate", f], cwd); return { rc: r.status, real: ((r.stdout + r.stderr).match(/^.*(real|consent|réel).*$/gim) || []).map(x => x.trim()).filter(x => !/\bbytes\b|sha256|\d+ ms/.test(x)).sort().join(" | ") }; };
+    for (const name of ["f02-real-person-memory-image-no-who", "f02b-control-real-person-memory-image-who-self-shown"]) {
+      const f = path.join(WORK, name + ".cof"); const z = py(["-c", ZIPF, path.join(ROOT, "tests", "fixtures", "hardrules", name), f], WORK); if (z.status !== 0) throw new Error(z.stdout + z.stderr);
+      const p = await open({ q: "?nowelcome" }); await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); });
+      await p.evaluate(() => { window.__prev = S.loadedManifest; }); await p.setInputFiles("#fileOpen", f);
+      await p.waitForFunction(() => S.loadedManifest !== window.__prev && !document.getElementById("busy").classList.contains("on"), null, { timeout: 120000 }); await p.waitForTimeout(400);
+      const form = await p.evaluate(() => ({ real: $("#c_real").value, scope: [...$("#c_scope").selectedOptions].map(o => o.value), granted: $("#c_granted").value, lost: runChecks().filter(i => i.code === "consent-not-kept").length }));
+      check(form.real === "yes" && form.scope.join() === "conversational-persona" && form.granted === "2026-01-01" && form.lost === 0, `C1 ${name.split("-")[0]}: the consent written on the identity fills the Rights form ` + JSON.stringify(form));
+      const built = await build(p, () => p.evaluate(() => { go("build"); document.getElementById("btnBuild").click(); }));
+      const out = path.join(WORK, name + "-rebuilt.cof");
+      if (built) { const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }); fs.writeFileSync(out, Buffer.from(b64, "base64")); }
+      const cj = built ? JSON.parse(py(["-c", "import json,sys,zipfile;m=json.loads(zipfile.ZipFile(sys.argv[1]).read('manifest.json'));c=m['identities']['p'].get('consent') or {};print(json.dumps({'real':c.get('subject_is_real_person'),'scope':c.get('scope'),'granted':c.get('granted'),'proof':[x.get('uri') for x in c.get('proof',[])],'fic':m['identities']['p'].get('fictional')}))", out], WORK).stdout || "{}") : {};
+      check(built && cj.real === true && JSON.stringify(cj.scope) === '["conversational-persona"]' && cj.granted === "2026-01-01" && cj.proof[0] === "https://example.invalid/consent-test" && cj.fic === false, `C1 ${name.split("-")[0]}: rebuilt untouched → the same consent on the identity ` + JSON.stringify(cj));
+      if (built) {
+        const v0 = validate(f), v1 = validate(out); check(v0.rc === v1.rc && v0.real === v1.real, `C1 ${name.split("-")[0]}: same verdict from cof validate (1.2.3) before / after (rc ${v0.rc} / ${v1.rc})` + (v0.real !== v1.real ? " « " + v0.real + " » vs « " + v1.real + " »" : ""));
+        if (fs.existsSync(path.join(REL, "cof_cli"))) { const r0 = validate(f, REL), r1 = validate(out, REL); check(r0.rc === r1.rc, `C1 ${name.split("-")[0]}: same verdict from the released cof validate 1.2.2 (rc ${r0.rc} / ${r1.rc})`); }
+        /* the player's gate on both files */
+        const pctx = await browser.newContext({ locale: "fr-FR" }); await pctx.addInitScript(() => { try { sessionStorage.setItem("cof-player-demo", "1"); } catch (e) { } });
+        const pg = await pctx.newPage(); pg.on("dialog", d => d.dismiss().catch(() => { })); await pg.goto(BASE + "/player/");
+        const gate = async ff => { await pg.evaluate(() => { window.__player.P.cof = null; }); await pg.setInputFiles("#fileOpen", ff); await pg.waitForFunction(() => window.__player.P.cof && window.__player.P.gate, null, { timeout: 30000 }); await pg.waitForTimeout(200); return pg.evaluate(() => { const g = window.__player.P.gate; return JSON.stringify({ block: g.block, status: g.status, real: g.real, likeness: g.likeness, illustrate: g.illustrate }); }); };
+        const g0 = await gate(f), g1 = await gate(out);
+        check(g0 === g1 && /"status":"private"/.test(g1), `C1 ${name.split("-")[0]}: the player's gate says the same on both files ` + g1);
+        await pctx.close();
+      }
+      await close(p);
+    }
+    /* two real persons, each with its own consent: the single form holds one; the other is said under « À relire », never dropped in silence */
+    { const f = path.join(WORK, "c1-two.cof"); const src = path.join(ROOT, "tests", "fixtures", "hardrules", "f02b-control-real-person-memory-image-who-self-shown");
+      const r = py(["-c", ZIPF.replace("z.write(os.path.join(d, f), rel, compress_type=zipfile.ZIP_DEFLATED)", "z.writestr(rel, (lambda b: b if rel != 'manifest.json' else __import__('json').dumps((lambda m: (m['identities'].__setitem__('q', dict(m['identities']['p'], name='Seconde Personne')), m)[1])(__import__('json').loads(b))).encode())(open(os.path.join(d, f), 'rb').read()), compress_type=zipfile.ZIP_DEFLATED)"), src, f], WORK); if (r.status !== 0) throw new Error(r.stdout + r.stderr);
+      const p = await open({ q: "?nowelcome" }); await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); });
+      await p.evaluate(() => { window.__prev = S.loadedManifest; }); await p.setInputFiles("#fileOpen", f);
+      await p.waitForFunction(() => S.loadedManifest !== window.__prev && !document.getElementById("busy").classList.contains("on"), null, { timeout: 120000 }); await p.waitForTimeout(400);
+      const L = await p.evaluate(() => runChecks().filter(i => i.code === "consent-not-kept").map(i => i.sev + "|" + i.msg));
+      check(L.length === 1 && /^major\|Seconde Personne : le consentement écrit sur ce personnage n'est pas repris à la reconstruction/.test(L[0]), "C1: a second character's own consent, which the single form cannot hold, is said under « À relire » " + JSON.stringify(L));
+      await close(p); }
+  }
+
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.log("FAIL " + (e.stack || e)); process.exit(1); });
