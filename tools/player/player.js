@@ -2044,6 +2044,7 @@ function memMediaBlock(id, mode, ctx) {
   const NS = nudeAssets();                                                                          // r31 R1: an image a nude or intimate variant uses is explicit wherever it is reused
   const explicit = n.explicit === "nudity" || n.explicit === "intimate" || v.nudity === true || memMediaIds(id).some(a => NS.has(a));
   if (explicit && (ctx.sceneMinor || g.minor || g.ageUnknown)) return "inappropriate-minor";          // hard rule 1, no setting lifts it
+  if (!g.likeness) return "likeness";                                    // r31 R3 (hard rule 2): a real person without « likeness-image »: no memory media at all, as the CLI
   for (const w of Array.isArray(n.who) ? n.who : []) {                                               // hard rule 2: a real person shown
     if (!isObj(w) || w.shown !== true) continue;
     if (w.real === true && !w.identity) return "likeness";

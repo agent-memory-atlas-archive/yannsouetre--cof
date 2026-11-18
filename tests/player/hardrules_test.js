@@ -11,6 +11,8 @@
  *   R2  f04 (« Adulte, sans âge précis », allowSexualUsage): explicit on, two messages, « Intégrer en souvenir » — the summary says
  *       « marqués explicites » AND every memory written is marked (explicit intimate, at the declared floor 18), the file validates;
  *       f04b (30 years) marks at 30; explicit off: neither said nor marked.
+ *   R3  f02: a real person (scope conversational-persona only), a memory with an image and no `who` — never shown nor sent
+ *       (« likeness »), in « Montrés » and « Intérieurs »; f02b control (who: self shown) the same.
  */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os");
@@ -85,6 +87,20 @@ const server = http.createServer((q, r) => {
     const t = await pg.evaluate(async () => { const W = window.__player; const r = await W.turnMedia({ selected: [{ category: "memories", id: "m1" }] }, "jeune", false); return { inner: r.inner.length, left: r.left }; });
     assert.deepStrictEqual(t, { inner: 0, left: { "inappropriate-minor": 1 } });
     ok("R1 f03b, « Intérieurs »: no image sent, the panel counts it left out");
+    await pg.context().close();
+  }
+
+  // ==== R3: memory media of a real person without « likeness-image » =========================================================
+  {
+    const pg = await newPage();
+    for (const fx of ["f02-real-person-memory-image-no-who", "f02b-control-real-person-memory-image-who-self-shown"]) {
+      await open(pg, FX(fx));
+      const r = await pg.evaluate(async () => { const W = window.__player, P = W.P; const out = { real: P.gate.real, likeness: P.gate.likeness, shown: W.memMediaBlock("m1", "shown", { pid: P.pid }), inner: W.memMediaBlock("m1", "inner", { pid: P.pid }) };
+        P.ps.memMedia = "inner"; const t = await W.turnMedia({ selected: [{ category: "memories", id: "m1" }] }, P.pid, false); out.sent = t.inner.length; out.left = t.left;
+        P.ps.memMedia = "shown"; const s = await W.turnMedia({ selected: [{ category: "memories", id: "m1" }] }, P.pid, false); out.markers = Object.keys(s.markers).length; return out; });
+      assert.deepStrictEqual(r, { real: true, likeness: false, shown: "likeness", inner: "likeness", sent: 0, left: { likeness: 1 }, markers: 0 }, fx);
+    }
+    ok("R3 f02 (no `who`) and f02b (who: self shown): a real person without « likeness-image » — no memory image shown nor sent, the panel says « personne réelle sans consentement à l'image »");
     await pg.context().close();
   }
 
