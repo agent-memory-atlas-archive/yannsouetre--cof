@@ -896,7 +896,9 @@ def validate_cof(cof: Path) -> Report:
     except ContainerError as e:
         rep.errors.append(str(e))
         return rep
-    rep.errors += verify_hashes(cof, manifest)
+    assets = manifest.get("assets") if isinstance(manifest, dict) else None   # r31-B F4: a malformed asset list is the schema's to report
+    rep.errors += verify_hashes(cof, {"assets": [a for a in assets if isinstance(a, dict) and isinstance(a.get("path"), (str, type(None)))]
+                                      if isinstance(assets, list) else []})
     with tempfile.TemporaryDirectory() as td:
         try:
             folder = unpack(cof, td)
@@ -904,7 +906,8 @@ def validate_cof(cof: Path) -> Report:
             rep.errors.append(str(e))
             return rep
         validate_dir(folder, rep, recompute=False)
-    limit = {"lite": 20_000_000, "standard": 100_000_000}.get(manifest.get("size_class"))
+    sc = manifest.get("size_class") if isinstance(manifest, dict) else None
+    limit = {"lite": 20_000_000, "standard": 100_000_000}.get(sc) if isinstance(sc, str) else None   # a list size_class: a schema error, no traceback (F4)
     if limit and st["compressed"] > limit:
         rep.warnings.append(f"size_class '{manifest.get('size_class')}' exceeded: {st['compressed']/1e6:.1f} MB")
     # an older minor (a 1.0 file read by the 1.1 tool) is fully valid and gets no warning (SPEC § 12: 1.x only adds optional

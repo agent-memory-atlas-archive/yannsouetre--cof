@@ -58,9 +58,11 @@ def _year(d) -> float | None:
 
 def node_point(kind: str | None, node: dict) -> tuple[float | None, float | None]:
     """(age, date-as-year) of a node: the point of a moment, the start of a period."""
-    w = node.get("when") or {}
+    w = node.get("when") if isinstance(node, dict) else None
+    w = w if isinstance(w, dict) else {}                  # `"when": [...]` or a string: the schema says so; no point here (r31-B F5)
     if kind == "period":
         p = w.get("from") or w.get("to") or {}
+        p = p if isinstance(p, dict) else {}             # `"when": {"from": "2019"}`: a bare date where an object is expected (F5)
         return _age(p.get("age")), _year(p.get("date"))
     return _age(w.get("age")), _year(w.get("date"))
 
