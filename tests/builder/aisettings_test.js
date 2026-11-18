@@ -165,6 +165,30 @@ const pOther = async p => { if (await p.isVisible("#setModelSel")) { await p.sel
     check(/^COF player · outils 1\.2\.3 · page r\d+/.test(L) && /HTTP 200/.test(L) && !L.includes(KEY) && !L.includes(KEY.slice(0, 16)), "player: « Copier le journal technique » — the page version first; the key appears nowhere");
     await ctx.close();
   }
+  /* S1 (r30): the coherence check's direct request (text + images) goes to the provider's address as COFAI resolves it — never to the
+     page's own site; « Autre service en ligne » without an address sends nothing and says so */
+  {
+    const ctx = await browser.newContext({ locale: "fr-FR" }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+    const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+    await p.goto(BASE + "builder/?nowelcome"); await p.waitForTimeout(300);
+    const r = await p.evaluate(async () => {
+      const sent = []; COFAI._fetch = async (url, init) => { sent.push({ url, auth: JSON.stringify(init.headers || {}) }); return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: "{}" } }], candidates: [{ content: { parts: [{ text: "{}" }] } }], content: [{ type: "text", text: "{}" }] }) }; };
+      const parts = [{ type: "text", text: "x" }, { type: "image_url", image_url: { url: "data:image/png;base64,iVBORw0KGgo=" } }]; const out = {};
+      for (const [prov, extra] of [["custom-empty", { baseUrl: "", model: "m-1" }], ["custom", { baseUrl: "https://api.example-llm.test/v1", model: "m-1" }], ["openrouter", {}], ["local", {}], ["openai", {}], ["anthropic", {}], ["gemini", {}]]) {
+        const id = prov.replace("-empty", ""); COFAI.settings.save(Object.assign({ provider: id, key: "sk-SECRET-" + id + "-0001" }, extra)); sent.length = 0;
+        let err = ""; try { await aiVision({ system: "s", parts }); } catch (e) { err = (e.code || "") + "|" + (e.reason || ""); }
+        out[prov] = { urls: sent.map(x => x.url), err };
+        if (prov === "custom-empty") { S.presets[S.defaultPreset] = S.presets[S.defaultPreset] || { label: "d", slots: {}, rules: {} }; fillPresetSelect(); document.querySelector("#btnAI").click(); await new Promise(r => setTimeout(r, 400)); out.status = document.querySelector("#aiStatus").textContent; out.statusUrls = sent.map(x => x.url); }
+      }
+      return { out, origin: location.origin };
+    });
+    const O = r.out, own = Object.values(O).flatMap(x => (x && x.urls) || []).filter(u => !/^https?:\/\//.test(u) || u.startsWith(r.origin));
+    check(O.custom.urls.length === 1 && O.custom.urls[0] === "https://api.example-llm.test/v1/chat/completions", "S1: « Autre service » → its own address only " + JSON.stringify(O.custom));
+    check(O.openrouter.urls[0] === "https://openrouter.ai/api/v1/chat/completions" && O.local.urls[0] === "http://localhost:11434/v1/chat/completions" && O.openai.urls[0] === "https://api.openai.com/v1/chat/completions" && O.anthropic.urls[0] === "https://api.anthropic.com/v1/messages" && /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/[^/]+:generateContent$/.test(O.gemini.urls[0]), "S1: openrouter, local, openai, anthropic, gemini unchanged " + JSON.stringify([O.openrouter, O.local, O.openai, O.anthropic, O.gemini].map(x => x.urls[0])));
+    check(!O["custom-empty"].urls.length && /^config\|/.test(O["custom-empty"].err) && !(O.statusUrls || []).length && /aucune adresse valable pour ce service|Réglez d'abord l'IA dans ⚙ Paramétrage\./.test(O.status || ""), "S1: « Autre service » without an address → no request, a clear message " + JSON.stringify([O["custom-empty"], O.status]));
+    check(!own.length, "S1: no request ever targets the page's own origin " + JSON.stringify(own));
+    await ctx.close();
+  }
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.join(" | ") : ""));
   await browser.close(); server.close();
   console.log(ok ? "aisettings: ALL OK" : "aisettings: FAILURES"); process.exit(ok ? 0 : 1);
