@@ -66,7 +66,7 @@ input[type=text],input[type=number],select.f{width:100%;background:var(--bg);bor
 .btn{border:1px solid var(--line);background:var(--chip);border-radius:12px;padding:10px 16px;cursor:pointer;font-weight:600}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#05201b}.btn:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(1)}
 #content label.off{opacity:.45;cursor:not-allowed}
-.need{outline:2px solid var(--coral);outline-offset:2px}.hint.need{outline:0;color:var(--coral)}
+.need{outline:2px solid var(--coral);outline-offset:2px}.fielderr{color:var(--coral);font-size:13px;margin:4px 0 0}.hint.need{outline:0;color:var(--coral)}
 .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .next{margin-top:14px}.next li{margin:4px 0}
 footer{color:var(--muted);font-size:13px;text-align:center;padding:20px}
@@ -654,6 +654,8 @@ const UI={
  "Télécharger mon .cof":["Download my .cof","Meine .cof herunterladen","Descargar mi .cof","下载我的 .cof","自分の .cof をダウンロード"],
  "conversations":["conversations","Gespräche","conversaciones","段对话","件の会話"],
  "« sans date » : l'export ne contient pas les vraies dates de ces conversations ; rien n'est inventé.":["« undated »: the export does not hold the real dates of these conversations; nothing is made up.","„ohne Datum“: Der Export enthält die echten Daten dieser Gespräche nicht; nichts wird erfunden.","« sin fecha »: la exportación no contiene las fechas reales de estas conversaciones; no se inventa nada.","“无日期”：导出文件不含这些对话的真实日期；不会编造任何日期。","「日付なし」：エクスポートにこれらの会話の本当の日付は含まれていません。日付を作ることはしません。"],
+ "carte .charx : importez-la dans le builder (« Importer »)":[".charx card: import it in the builder (« Import »)",".charx-Karte: im Builder importieren („Importieren“)","tarjeta .charx: impórtela en el builder («Importar»)",".charx 卡片：请在 builder 中导入（“导入”）",".charx カード：builder で取り込んでください（「取り込む」）"],
+ "Ce personnage n'a pas de nom : indiquez-le dans « Nom du personnage ».":["This character has no name: enter it in « Character's name ».","Diese Figur hat keinen Namen: tragen Sie ihn unter „Name der Figur“ ein.","Este personaje no tiene nombre: indíquelo en «Nombre del personaje».","这个角色没有名字：请在“角色名”中填写。","このキャラクターには名前がありません：「キャラクター名」に入力してください。"],
  "aucune conversation":["no conversation","kein Gespräch","ninguna conversación","没有对话","会話なし"],
  "Conversations avec un autre personnage, mises de côté (une page = un personnage ; déposez-les ensuite à part) :":["Conversations with another character, left out (one page = one character; drop them separately afterwards):","Gespräche mit einer anderen Figur, beiseitegelegt (eine Seite = eine Figur; legen Sie sie danach separat ab):","Conversaciones con otro personaje, apartadas (una página = un personaje; suéltelas aparte después):","与另一个角色的对话已搁置（一次一个角色；之后单独拖入）：","別のキャラクターとの会話は除外しました（1 回に 1 キャラクター。あとで別に取り込んでください）："],
  "Une seule carte par fichier : la première est gardée.":["One card per file: the first one is kept.","Eine Karte pro Datei: die erste wird behalten.","Una tarjeta por archivo: se conserva la primera.","每个文件一张角色卡：保留第一张。","1 ファイルにつきカード 1 枚：最初のものを使います。"],
@@ -678,11 +680,14 @@ const MAGIC={"image/png":u=>u[0]===0x89&&u[1]===0x50&&u[2]===0x4e&&u[3]===0x47&&
 function chatOrder(chats){chats.sort((a,b)=>a.group<b.group?-1:a.group>b.group?1:a.order-b.order);const d=chats.filter(c=>c.dated).sort((a,b)=>a.messages.find(m=>m.ts).ts-b.messages.find(m=>m.ts).ts);return d.concat(chats.filter(c=>!c.dated))}   /* = parseFiles' order */
 const PNG_IMAGE=new Set(["IHDR","PLTE","IDAT","IEND","tRNS","gAMA","cHRM","sRGB","iCCP","sBIT","pHYs"]);
 function stripPngText(u8){return pngBuild(pngChunks(u8).filter(c=>PNG_IMAGE.has(c.type)))}   /* the image only, as cof import (hunt SAF-5) */
+/* D7 (lot 15): the names at the root of a ZIP, read from its central directory only (nothing inflated) */
+function zipRootNames(u8){try{const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);let e=-1;for(let i=u8.length-22;i>=Math.max(0,u8.length-70000);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}if(e<0)return [];
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const out=[];for(let k=0;k<n&&p+46<=u8.length&&dv.getUint32(p,true)===0x02014b50;k++){const ln=dv.getUint16(p+28,true),le=dv.getUint16(p+30,true),lc=dv.getUint16(p+32,true);const nm=new TextDecoder().decode(u8.subarray(p+46,p+46+ln));if(!nm.includes("/"))out.push(nm);p+=46+ln+le+lc}return out}catch(e){return []}}
 async function take(files){const cards=[],chatFiles=[],list=[];
   for(const f of files){if(CAI.ACCOUNT.test(f.name)){list.push([f.name,"bad","fichier de compte ignoré (jamais lu)"]);continue}
     const u8=new Uint8Array(await f.arrayBuffer());
     if(u8[0]===0x89&&u8[1]===0x50){let c=null;try{c=readCardFromPng(u8)}catch(e){}if(isObj(c)&&isObj(c.data)){cards.push({f,u8,card:c,fmt:c.data.metadata?"caitools-card-png":"card-png"});list.push([f.name,"","carte de personnage"])}else list.push([f.name,"bad","non reconnu"]);continue}
-    if(u8[0]===0x50&&u8[1]===0x4b){chatFiles.push(f);list.push([f.name,"",""]);continue}
+    if(u8[0]===0x50&&u8[1]===0x4b){if(zipRootNames(u8).includes("card.json")){list.push([f.name,"bad","carte .charx : importez-la dans le builder (« Importer »)"]);continue}chatFiles.push(f);list.push([f.name,"",""]);continue}   /* D7 (lot 15): a .charx (card.json at the root) is said, never read here */
     const o=CAI.J(CAI.lenient(u8));const k=o!==undefined?CAI.sniffObj(o):null;
     if(k==="personatext"&&isObj(o.data)){cards.push({f,u8,card:o,fmt:"personatext"});chatFiles.push(f);list.push([f.name,"","PersonaText"])}
     else if(k==="card"&&isObj(o)&&(o.spec?isObj(o.data):true)){cards.push({f,u8,card:o.spec?o:{spec:"chara_card_v2",spec_version:"2.0",data:o},fmt:o.metadata&&o.metadata.tool?"caitools-card-json":"card-json"});list.push([f.name,"","carte de personnage"])}
@@ -738,10 +743,11 @@ function askBox(text){return new Promise(res=>{let d=document.getElementById("as
   d.querySelector('[data-ask="0"]').onclick=()=>done(false);d.querySelector('[data-ask="1"]').onclick=()=>done(true);document.addEventListener("keydown",key,true);setTimeout(()=>d.querySelector('[data-ask="0"]').focus(),0)})}
 function minorFace(){if($("#adult")&&$("#adult").checked)return false;const a=$("#age").value;return !!ST.avatar&&!$("#noav").checked&&a!==""&&isFinite(Number(a))&&Number(a)<18}
 /* ---- the .cof: the same structure as `cof import` (cli/cof_cli/platform_import.py) ---- */
-async function buildCof(withChats){if(!ST.ready)throw new Error(t("Aucun personnage ni conversation reconnu pour l'instant."));const CH=ST.mine||[];const name=(($("#name").value||"").replace(/\s+/g," ").trim()||(CH.find(c=>c.character)||{}).character||"Unnamed").slice(0,120).trim()||"Unnamed";
+async function buildCof(withChats){if(!ST.ready)throw new Error(t("Aucun personnage ni conversation reconnu pour l'instant."));const CH=ST.mine||[];const name=(($("#name").value||"").replace(/\s+/g," ").trim()||(CH.find(c=>c.character)||{}).character||"").slice(0,120).trim();
+  if(!name)throw Object.assign(new Error(t("Ce personnage n'a pas de nom : indiquez-le dans « Nom du personnage ».")),{field:"name"});   /* D7 (lot 15): refused, as the builder refuses a nameless card (never « Unnamed ») */
   const adult=$("#adult").checked;if(adult){const q=adultSignal();if(q&&!ST.adultConfirmed&&!(await askBox(t("La carte mentionne ce qui pourrait être un mineur : {s}.").replace("{s}",q)+"\n\n"+t("La détection est faite au mieux : un adulte qui raconte son enfance ou parle de son enfant la déclenche aussi.")+"\n\n"+t("Confirmer : adulte, sans âge précis — votre déclaration, sous votre responsabilité ?"))))throw new Error(t("Annulé : rien n'a été écrit."))}   /* « adulte, sans âge précis » (1.2.3 = cof import --adult) */
   const keepAv=ST.avatar&&!$("#noav").checked;const ageV=adult?18:$("#age").value===""?null:Number($("#age").value);const AGE=()=>adult?COFAGE.agelessAge():{value:ageV,unit:"years",basis:"declared"};
-  if(keepAv&&(ageV===null||!isFinite(ageV)||ageV<0||ageV>200))throw new Error(t("Indiquez l'âge de l'avatar, ou cochez « Importer sans l'avatar »."));
+  if(keepAv&&(ageV===null||!isFinite(ageV)||ageV<0||ageV>200))throw Object.assign(new Error(t("Indiquez l'âge de l'avatar, ou cochez « Importer sans l'avatar ».")),{field:"age"});
   if(keepAv&&ageV<18&&["sexual","nudity"].some(x=>ST.content.has(x)))throw new Error(t("Impossible avec un visage de moins de 18 ans (règle d'âge de COF)"));   /* = cof import */
   const lg=$("#clang").value||"en";const card=JSON.parse(JSON.stringify(ST.card||{spec:"chara_card_v2",spec_version:"2.0",data:{name,description:"",personality:"",scenario:"",first_mes:"",mes_example:"",creator:"",tags:[],extensions:{}}}));
   const d=card.data=isObj(card.data)?card.data:{};d.name=name;for(const k of ["description","personality","scenario","first_mes","mes_example"])if(typeof d[k]!=="string")d[k]="";if(!d.extensions||typeof d.extensions!=="object")d.extensions={};
@@ -787,9 +793,12 @@ async function buildCof(withChats){if(!ST.ready)throw new Error(t("Aucun personn
   entries.unshift({name:"COF.md",data:enc.encode(md),store:false});entries.unshift({name:"manifest.json",data:enc.encode(JSON.stringify(manifest,null,2)+"\n"),store:false});entries.unshift({name:"mimetype",data:enc.encode(MIME),store:true});
   const blob=await zipBuild(entries);const base=name.normalize("NFC").replace(/[^\p{L}\p{N}._-]+/gu,"-").replace(/^[-.]+|[-.]+$/g,"").slice(0,60)||"character";
   return {blob,file:withChats?`${base}.cof`:`${base}-without-conversations.cof`}}
-async function download(withChats){try{const {blob,file}=await buildCof(withChats);const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=file;document.body.appendChild(a);a.click();a.remove();
+async function download(withChats){try{const {blob,file}=await buildCof(withChats);const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=file;document.body.appendChild(a);a.click();a.remove();{const fe=$("#fieldErr");if(fe)fe.remove()}
     $("#dlNote").innerHTML=`<span class="ok">✓ ${esc(t("Fichier prêt :"))} <b>${esc(file)}</b></span> — ${esc(withChats?t("Gardez-le pour vous : il contient vos conversations."):t("Celui-ci peut se partager : aucune conversation dedans."))}`}
-  catch(e){$("#dlNote").innerHTML=`<span class="bad">${esc(e.message||e)}</span>`;if(ST.avatar&&!$("#noav").checked&&$("#age").value===""){const a=$("#age");a.classList.add("need");$("#ageWhy").classList.add("need");a.scrollIntoView({block:"center",behavior:"smooth"});a.focus()}}}
+  catch(e){$("#dlNote").innerHTML=`<span class="bad">${esc(e.message||e)}</span>`;const fe=$("#fieldErr");if(fe)fe.remove();
+    /* Q11 (lot 15): the refusal is also written next to the field the page scrolls to — the page left #dlNote out of sight */
+    const go=el=>{const p=document.createElement("p");p.id="fieldErr";p.className="bad fielderr";p.setAttribute("role","alert");p.textContent=e.message||String(e);el.closest("div").appendChild(p);el.classList.add("need");el.scrollIntoView({block:"center",behavior:"smooth"});el.focus()};
+    if(e.field==="name")go($("#name"));else if(e.field==="age"||(ST.avatar&&!$("#noav").checked&&$("#age").value==="")){$("#ageWhy").classList.add("need");go($("#age"))}}}
 /* ---- wiring ---- */
 const drop=$("#drop"),inp=$("#file");drop.onclick=()=>inp.click();drop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();inp.click()}};
 drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};drop.ondragleave=()=>drop.classList.remove("over");drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");take([...e.dataTransfer.files])};

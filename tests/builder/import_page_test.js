@@ -83,6 +83,9 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await page.click("#dlMine"); await page.waitForTimeout(300);
     check(/avatar's age/.test(await page.textContent("#dlNote")), "without an age the download is refused and says why");
     check(await page.evaluate(() => document.activeElement.id === "age" && document.querySelector("#age").classList.contains("need") && document.querySelector("#ageWhy").classList.contains("need")), "… and the age field is focused and marked in red, its hint too (visual test, 5 Nov)");
+    { // Q11 (lot 15): the sentence is also next to the field the page went to (not only in #dlNote, out of sight)
+      const fe = await page.evaluate(() => { const p = document.querySelector("#fieldErr"); return p ? { txt: p.textContent, role: p.getAttribute("role"), inBox: !!p.closest("#ageBox") } : null; });
+      check(fe && /avatar's age/.test(fe.txt) && fe.role === "alert" && fe.inBox, "Q11: the refusal written next to the age field " + JSON.stringify(fe)); }
     await page.fill("#age", "30");
     mine = await download(page, "#dlMine", "wren-mine.cof");
     check(mine.suggested === "Wren-Calloway.cof", "the private file is named after the character (" + mine.suggested + ")");
@@ -356,6 +359,18 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(/visit counter \(GoatCounter\) counts page views, never your files/.test(foot), "the footer says the counter is there, and what it counts");
     await ctx.close();
   }
+
+  { /* D7 (lot 15): a .charx is said, never read; a nameless card is refused with a sentence next to the name field (never « Unnamed ») */
+    const page = await newPage("fr");
+    const cx = path.join(WORK, "card.charx"); spawnSync(process.env.PYTHON || "python3", ["-c", "import zipfile,json,sys;z=zipfile.ZipFile(sys.argv[1],'w');z.writestr('card.json',json.dumps({'spec':'chara_card_v3','spec_version':'3.0','data':{'name':'Charx One','description':'d'}}));z.close()", cx]);
+    await drop(page, [cx]);
+    const row = await page.evaluate(() => [...document.querySelectorAll("#files li")].map(li => li.textContent.replace(/\s+/g, " ")).join(" | "));
+    check(/card\.charx/.test(row) && /carte \.charx : importez-la dans le builder \(« Importer »\)/.test(row) && !(await page.evaluate(() => window.cofImport.ST.ready)), "D7: a .charx is named as such and sent to the builder — " + row);
+    const nm = path.join(WORK, "noname.json"); fs.writeFileSync(nm, JSON.stringify({ spec: "chara_card_v2", spec_version: "2.0", data: { name: "", description: "Sans nom.", first_mes: "Salut." } }));
+    await drop(page, [nm]); await page.fill("#name", ""); await page.click("#dlMine"); await page.waitForTimeout(400);
+    const r = await page.evaluate(() => ({ note: document.querySelector("#dlNote").textContent, fe: (document.querySelector("#fieldErr") || {}).textContent || "", inName: !!document.querySelector("#fieldErr")?.parentElement?.querySelector("#name"), focus: document.activeElement.id }));
+    check(r.note === "Ce personnage n'a pas de nom : indiquez-le dans « Nom du personnage »." && r.fe === r.note && r.inName && r.focus === "name", "D7: a nameless card is refused with a sentence, next to the name field, which gets the focus " + JSON.stringify(r));
+    check(page.errors.length === 0, "D7: no page error " + page.errors.join(" | ")); await page.context().close(); }
 
   await browser.close(); server.close();
   console.log(ok ? "\nALL OK" : "\nFAILURES"); process.exit(ok ? 0 : 1);
