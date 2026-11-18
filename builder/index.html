@@ -4690,7 +4690,7 @@ function buildPsyche(v){const c=v.card||{};if(!v._psycheRaw&&v._card0&&["goals",
 function declaredSlot(pid,cat){const o=S.presets[pid]?._orig;return !!(o&&o.slots&&typeof o.slots==="object"&&Object.prototype.hasOwnProperty.call(o.slots,cat))}
 function inheritedSlot(manifest,pid,cat){let par=manifest.presets[pid]?.extends;const seen=new Set();while(par&&manifest.presets[par]&&!seen.has(par)){seen.add(par);const l=manifest.presets[par].slots?.[cat];if(l)return l;par=manifest.presets[par].extends}return null}
 function cofAtLeast(m,v){const n=x=>{const [a,b]=String(x||"1.0").split(".").map(Number);return a*1000+(b||0)};if(n(m.cof)<n(v))m.cof=v}
-async function assemble(opts){
+async function assemble(opts){mergeSamePathAssets();
   const files=[];const put=(path,obj)=>files.push({name:path,data:enc.encode(JSON.stringify(obj,null,2)+"\n"),store:false});const putText=(path,txt)=>{if(files.some(f=>f.name===path))return;files.push({name:path,data:enc.encode(txt),store:false})};   // a sample shared by two voice variants (a merge) writes its transcript once
   const DI=S.identities[S.defaultIdentity]||newIdentity()&&S.identities[S.defaultIdentity];const name=DI.name||"Unnamed";
   const elements={};
@@ -4724,7 +4724,6 @@ async function assemble(opts){
   const ptags=(S.tags||[]).map(tg=>({id:tg.id,label:tg.label||tg.id,...(tg.facet?{facet:tg.facet}:{}),presets:tg.presets.filter(pid=>presets[pid])}));
   const assets=[];for(const a of S.assets){const o={...a};for(const k of Object.keys(o))if(k.startsWith("_"))delete o[k];
     if(a.path&&S.files.has(a.path)){let blob=S.files.get(a.path);if((a.role==="view"||a.role==="sheet"||a.role==="reference"||a.role==="pose-image")&&opts&&!(a._loaded&&opts.loaded!=="apply")){   /* an image that came with the opened file is kept as is unless asked (D-H6) */const r=await processImage(blob,a,opts);blob=r.blob;o.path=r.path;o.mediaType=blob.type||o.mediaType;o.width=r.w;o.height=r.h}
-      if(files.some(f=>f.name===o.path)){let n=1,q=o.path;while(files.some(f=>f.name===q)){n++;q=o.path.replace(/(\.[^./]+)?$/,m=>"."+n+m)}o.path=q}   /* H1: two assets, one path (a state from before lot 14) → two members */
       const buf=await blob.arrayBuffer();o.bytes=buf.byteLength;o.sha256=await sha256(buf);files.push({name:o.path,data:new Uint8Array(buf),store:STORED_EXT.has(o.path.split(".").pop().toLowerCase())})}
     if(!o.sha256&&o.path)o.sha256="0".repeat(64);if(!o.license)o.license=$("#r_license").value||"CC-BY-4.0";for(const k of Object.keys(o))if(o[k]===undefined)delete o[k];assets.push(o)}
   // identities & consent
@@ -5234,8 +5233,17 @@ async function cannyPng(blob){const img=await createImageBitmap(blob);const w=im
   const mag=new Float32Array(w*h);let vals=[];for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const gx=-bl[(y-1)*w+x-1]+bl[(y-1)*w+x+1]-2*bl[y*w+x-1]+2*bl[y*w+x+1]-bl[(y+1)*w+x-1]+bl[(y+1)*w+x+1];const gy=-bl[(y-1)*w+x-1]-2*bl[(y-1)*w+x]-bl[(y-1)*w+x+1]+bl[(y+1)*w+x-1]+2*bl[(y+1)*w+x]+bl[(y+1)*w+x+1];mag[y*w+x]=Math.hypot(gx,gy)}
   for(let i=0;i<mag.length;i+=7)vals.push(mag[i]);vals.sort((a,b)=>a-b);const thr=vals[Math.floor(vals.length*0.92)]||40;const out=ctx.createImageData(w,h);for(let i=0;i<w*h;i++){const v=mag[i]>thr?0:255;out.data[i*4]=out.data[i*4+1]=out.data[i*4+2]=v;out.data[i*4+3]=255}ctx.putImageData(out,0,0);return (await new Promise(r=>cv.toBlob(r,"image/png"))).arrayBuffer()}
 
-async function openCofFile(f){if(typeof welcomeClose==="function")welcomeClose();try{const m=await withBusy(t("Ouverture du .cof…"),t("Lecture et vérification des fichiers."),async()=>{const {m,files}=await readCof(f);resetState();await loadManifest(m,files,{});S._zipDups=(files.dups||[]).slice();return m});if(MODE==="easy"){setMode("advanced");$("#buildLog").textContent=t("Fichier .cof ouvert : passage en mode avancé.")}await busyDone(t("Fichier chargé")+" : "+m.name);if((S._zipDups||[]).length)alert(zipDupText())}catch(err){alert(t("Ouverture impossible")+" : "+err.message)}}
+async function openCofFile(f){if(typeof welcomeClose==="function")welcomeClose();try{const m=await withBusy(t("Ouverture du .cof…"),t("Lecture et vérification des fichiers."),async()=>{const {m,files}=await readCof(f);resetState();await loadManifest(m,files,{});S._zipDups=(files.dups||[]).slice();S._mergedAssets=mergeSamePathAssets();return m});if(MODE==="easy"){setMode("advanced");$("#buildLog").textContent=t("Fichier .cof ouvert : passage en mode avancé.")}await busyDone(t("Fichier chargé")+" : "+m.name);if((S._zipDups||[]).length)alert(zipDupText())}catch(err){alert(t("Ouverture impossible")+" : "+err.message)}}
 /* B6 (lot 14b): « permissif, mais il prévient » — a member written several times in the opened file: said at open, and under « À relire » until the file is rebuilt */
+/* C1 (lot 15): several assets with one path are one member by definition — merged into one: the id an element references is kept
+   (else the first); every reference to a merged id follows. Run when a file is opened and when the file is built (same bytes: one path, one blob) */
+function mergeSamePathAssets(){const by=new Map();for(const a of S.assets||[])if(a&&a.path){if(!by.has(a.path))by.set(a.path,[]);by.get(a.path).push(a)}
+  const groups=[...by.values()].filter(L=>L.length>1);if(!groups.length)return [];const refd=new Set();for(const e of Object.values(S.elements))for(const v of Object.values(e.variants||{}))for(const x of assetIdsOf(v))refd.add(x);
+  const remap={},out=[];for(const L of groups){const keep=L.find(a=>refd.has(a.id))||L[0];for(const a of L)if(a!==keep)remap[a.id]=keep.id;out.push({path:keep.path,kept:keep.id,merged:L.filter(a=>a!==keep).map(a=>a.id)})}
+  S.assets=S.assets.filter(a=>!remap[a.id]);const mp=x=>remap[x]||x;
+  for(const e of Object.values(S.elements))for(const v of Object.values(e.variants||{})){for(const k of ["images","samples","clips","videos","files","derived"])if(Array.isArray(v[k]))v[k]=[...new Set(v[k].map(mp))];if(v._assetId)v._assetId=mp(v._assetId);for(const en of v.engines||[])if(Array.isArray(en.files))en.files=[...new Set(en.files.map(mp))]}
+  for(const p of Object.values(S.presets))if(p.primary_image)p.primary_image=mp(p.primary_image);if(S.thumbSrc)S.thumbSrc=mp(S.thumbSrc);for(const a of S.assets)for(const k of ["source","derived_from"])if(a[k])a[k]=mp(a[k]);
+  return out}
 function zipDupText(){return (S._zipDups||[]).map(([m,c])=>t("Ce fichier n'est pas conforme : le membre « {m} » y figure {n} fois. Seule la dernière copie est lue. Reconstruisez-le pour le réparer.").replace("{m}",m).replace("{n}",c)).join("\n")}
 $("#btnOpenEmpty").onclick=()=>$("#fileOpen").click();document.addEventListener("input",()=>setTimeout(openEmptySync,0),true);document.addEventListener("change",()=>setTimeout(openEmptySync,0),true);
 $("#fileOpen").onchange=async e=>{const f=e.target.files[0];if(!f)return;await openCofFile(f);e.target.value=""};

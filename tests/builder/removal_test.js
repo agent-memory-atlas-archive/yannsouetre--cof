@@ -4,7 +4,7 @@
    « retirer », another one added → the removed image's bytes are nowhere in the archive; a memory's image removed while editing
    it, and a whole memory with its image removed → their bytes are nowhere either. Advanced mode: the same sample, clip and video
    file added twice to one variant → distinct paths and ids, two members each. A forced bad state (two assets, one path; an asset
-   nothing refers to) → the build still gives a valid archive, every asset kept under its own name. Every built file is validated with this CLI and the released 1.2.2 CLI.
+   nothing refers to) → the build still gives a valid archive: the entries of one path merged, every other asset kept. Every built file is validated with this CLI and the released 1.2.2 CLI.
    Usage: node tests/builder/removal_test.js [repo-root]. Exit code 1 on any failure. */
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), crypto = require("crypto");
 const { spawnSync } = require("child_process");
@@ -138,7 +138,7 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
   const a2 = path.join(WORK, "force.cof"); await getCof(q, a2);
   { const mem = members(a2); const dup = mem.filter((x, i) => mem.indexOf(x) !== i); const { m } = unpackAll(a2);
     const gh = (m.assets || []).filter(a => /-ghost2?$/.test(a.id)); const paths = (m.assets || []).map(a => a.path);
-    check(!dup.length && gh.length === 2 && new Set(paths).size === paths.length && gh.every(a => mem.includes(a.path)), "forced bad state (two assets with one path, an unreferenced asset): no member twice, every asset kept under its own name (" + gh.map(a => a.path).join(", ") + ")");   /* coordinator: the build never drops an asset on a guess */
+    check(!dup.length && gh.length === 1 && /-ghost2$/.test(gh[0].id) && new Set(paths).size === paths.length && gh.every(a => mem.includes(a.path)), "forced bad state (two assets with one path, an unreferenced asset): no member twice, the two entries of one path merged into one (lot 15 C1), the unreferenced asset kept (" + gh.map(a => a.id + " " + a.path).join(", ") + ")");   /* the build never drops an asset on a guess; entries sharing a path are one member by definition */
     validate(a2, "forced bad state"); }
   await q.ctx.close();
   /* ---------- 4. addendum (owner, 22:20): every remove control of the advanced and simple modes — removed bytes, asset and duplicate members ---------- */
@@ -303,6 +303,39 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
       ["nicknames", "1.1", () => { const I = S.identities[S.defaultIdentity]; I.name = "Lou"; I.nickname = "Loulou; La Lou"; }]]) {
       const r = await buildWith(tag, setup); check(r.cof === want, `B8: ${tag} → cof "${r.cof}" (expected "${want}")`); validate(r.out, "B8 " + tag); }
     await q.ctx.close(); }
+
+  /* ---------- 10. lot 15 C1: the owner's shape — N assets sharing one path, the member N times, one sample entry in profile.json ---------- */
+  { const k = await open("?nowelcome"); await k.evaluate(async b => { const s0 = atob(b); const u = new Uint8Array(s0.length); for (let i = 0; i < s0.length; i++) u[i] = s0.charCodeAt(i); S.identities[S.defaultIdentity].name = "Roboplouf"; setMode("advanced");
+      const vv = addVariant("voice", { kind: "samples", samples: [] }); await onFiles("voice", vv, variants("voice")[vv], "sample", [new File([u], "roboplouf.mp3", { type: "audio/mpeg" })]); }, fs.readFileSync(MP3).toString("base64"));
+    await k.evaluate(() => { go("build"); window.__dl = []; $("#btnBuild").click(); }); for (let i = 0; i < 40; i++) { if (await k.evaluate(() => window.__dl.some(x => x.type === "application/vnd.cof.character+zip"))) break; const x = await k.$("#dlg.on .dbtns .primary"); if (x) await x.click().catch(() => { }); await k.waitForTimeout(250); }
+    const base = path.join(WORK, "robo-base.cof"); await getCof(k, base); await k.ctx.close();
+    const bad = path.join(WORK, "robo-bad.cof");
+    let r = spawnSync(process.env.PYTHON || "python3", ["-c", `
+import zipfile,json,sys,warnings
+warnings.simplefilter("ignore")
+a=zipfile.ZipFile(sys.argv[1]);m=json.loads(a.read("manifest.json"))
+s=[x for x in m["assets"] if x.get("role")=="voice-sample"][0]
+extra=[dict(s,id=s["id"]+"-x1"),dict(s,id=s["id"]+"-x2")]
+i=m["assets"].index(s);m["assets"][i:i]=extra
+b=zipfile.ZipFile(sys.argv[2],"w")
+for n in a.namelist():
+    d=json.dumps(m,indent=2).encode() if n=="manifest.json" else a.read(n)
+    b.writestr(a.getinfo(n),d)
+    if n==s["path"]:
+        b.writestr(a.getinfo(n),d);b.writestr(a.getinfo(n),d)
+b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
+    const [sid, spath] = r.stdout.trim().split(" "); const pm = JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", "import zipfile,json,sys;z=zipfile.ZipFile(sys.argv[1]);m=json.loads(z.read('manifest.json'));v=m['elements']['voice']['variants'];k=list(v)[0];print(json.dumps({'n':sum(1 for x in m['assets'] if x.get('path')==sys.argv[2]),'prof':json.loads(z.read(v[k]['profile']))['samples'][0] if v[k].get('profile') else None}))", bad, spath], { encoding: "utf8" }).stdout);
+    check(r.status === 0 && members(bad).filter(x => x === spath).length === 3 && pm.n === 3 && (pm.prof && (pm.prof.id === sid || pm.prof === sid)), "C1: the owner's shape built by the test — 3 assets with one path, the member 3 times, profile.json's sample cites " + sid + " " + JSON.stringify(pm));
+    let rel = py(["-I", "-m", "cof_cli.cli", "validate", bad], REL_CLI); check(rel.status !== 0, "C1: the released CLI refuses it (as for the owner's file)");
+    const b = await open("?nowelcome"); const dl = []; b.on("dialog", d => dl.push(d.message())); await b.setInputFiles("#fileOpen", bad); await b.waitForFunction(() => S.loadedManifest, null, { timeout: 30000 }); for (let i = 0; i < 30 && !dl.length; i++) await b.waitForTimeout(200);
+    const st = await b.evaluate(() => ({ n: S.assets.filter(a => a.role === "voice-sample").length, ids: S.assets.filter(a => a.role === "voice-sample").map(a => a.id), merged: S._mergedAssets }));
+    check(dl.some(x => /y figure 3 fois/.test(x)) && st.n === 1 && st.ids[0] === sid, "C1: opened with the warning; the three assets merged into the one the voice cites (" + sid + ") " + JSON.stringify(st.merged));
+    await b.evaluate(() => { go("build"); window.__dl = []; $("#btnBuild").click(); }); for (let i = 0; i < 40; i++) { if (await b.evaluate(() => window.__dl.some(x => x.type === "application/vnd.cof.character+zip"))) break; const x = await b.$("#dlg.on .dbtns .primary"); if (x) await x.click().catch(() => { }); await b.waitForTimeout(250); }
+    const fixed = path.join(WORK, "robo-fixed.cof"); await getCof(b, fixed); await b.ctx.close();
+    const mm = members(fixed); const { m } = unpackAll(fixed); const va = (m.assets || []).filter(a => a.role === "voice-sample");
+    check(mm.filter(x => /\.mp3$/.test(x)).length === 1 && va.length === 1 && va[0].id === sid && va[0].path === spath, "C1: rebuilt → one member, one asset (" + va.map(a => a.id + " " + a.path).join() + ")"); validate(fixed, "C1 rebuilt");
+    const c = await open("?nowelcome"); const dl2 = []; c.on("dialog", d => dl2.push(d.message())); await c.setInputFiles("#fileOpen", fixed); await c.waitForFunction(() => S.loadedManifest, null, { timeout: 30000 }); await c.waitForTimeout(1500);
+    check(!dl2.some(x => /n'est pas conforme/.test(x)) && await c.evaluate(() => !runChecks().some(i => /n'est pas conforme/.test(i.msg))), "C1: reopened → no warning"); await c.ctx.close(); }
 
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
