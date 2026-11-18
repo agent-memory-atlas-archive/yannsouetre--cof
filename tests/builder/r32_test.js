@@ -296,6 +296,57 @@ with zipfile.ZipFile(dst, "w") as z:
       await close(p); }
   }
 
+  /* ---------- Y3: after a build to the downloads, step 7 says only what is true now (the owner's roboplouf.cof: a member written 3 times,
+     a cited transcript absent); another file opened shows nothing of the previous one ---------- */
+  { const MK = `
+import json, os, sys, zipfile, warnings
+warnings.simplefilter("ignore")
+src, dst = sys.argv[1], sys.argv[2]
+m = json.load(open(os.path.join(src, "manifest.json"), encoding="utf-8"))
+mp3 = "elements/voice/v1/samples/clara-mercier.mp3"
+a = [x for x in m["assets"] if x.get("path") == mp3][0]
+a["transcript"] = "elements/voice/v1/samples/absent-roboplouf.txt"
+for k in (2, 3): m["assets"].append(dict(a, id=a["id"] + "-dup%d" % k))
+with zipfile.ZipFile(dst, "w") as z:
+    z.writestr(zipfile.ZipInfo("mimetype"), "application/vnd.cof.character+zip", compress_type=zipfile.ZIP_STORED)
+    for d, _, fs in sorted(os.walk(src)):
+        for f in sorted(fs):
+            rel = os.path.relpath(os.path.join(d, f), src).replace(os.sep, "/")
+            if rel in ("mimetype", "elements/voice/v1/samples/clara-mercier.txt"): continue
+            data = open(os.path.join(d, f), "rb").read()
+            if rel == "manifest.json": data = json.dumps(m, ensure_ascii=False, indent=2).encode("utf-8")
+            if rel.endswith("v1/profile.json"):
+                pj = json.loads(data); [s_.__setitem__("transcript", a["transcript"]) for s_ in pj.get("samples", []) if s_.get("path") == mp3]; data = json.dumps(pj).encode("utf-8")
+            for _ in range(3 if rel == mp3 else 1): z.writestr(rel, data, compress_type=zipfile.ZIP_STORED if rel.endswith(".mp3") else zipfile.ZIP_DEFLATED)
+`;
+    const A = path.join(WORK, "y3-roboplouf.cof"); let r = py(["-c", MK, path.join(ROOT, "spec", "examples", "10-clara-mercier"), A], WORK); if (r.status !== 0) throw new Error(r.stdout + r.stderr);
+    const srcB = path.join(WORK, "y3-clean-src"); fs.rmSync(srcB, { recursive: true, force: true }); fs.cpSync(path.join(ROOT, "spec", "examples", "01-clara-text-only"), srcB, { recursive: true });
+    const B = path.join(WORK, "y3-clean.cof"); r = py(["-m", "cof_cli.cli", "pack", srcB, "-o", B]); if (r.status !== 0) throw new Error(r.stdout + r.stderr);
+    const openF = async (p, f) => { await p.evaluate(() => { window.__prev = S.loadedManifest; }); await p.setInputFiles("#fileOpen", f); await p.waitForFunction(() => S.loadedManifest !== window.__prev && !document.getElementById("busy").classList.contains("on"), null, { timeout: 120000 }); await p.waitForTimeout(400); };
+    const lines = p => p.evaluate(() => { go("checks"); document.getElementById("btnRunChecks").click(); return [...document.querySelectorAll("#issueList li, #issueList .issue, #issueList div")].map(x => x.textContent).join("\n"); });
+    const has = (txt) => ({ dup: /y figure 3 fois/.test(txt), absent: /absent-roboplouf\.txt », absent de l'archive/.test(txt), merged: /désignaient le même fichier/.test(txt), notr: /échantillon sans transcription/.test(txt) });
+    const p = await open({ q: "?nowelcome" }); await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); });
+    await openF(p, A); await p.waitForTimeout(300);
+    let h0 = has(await lines(p)); await p.waitForTimeout(400);
+    check(h0.dup && h0.absent, "Y3: the opened archive's faults listed at step 7 (member 3 times, cited transcript absent) " + JSON.stringify(h0));
+    const st1 = await p.evaluate(() => document.querySelector("#checksStatus, [data-checksstatus]")?.textContent || "");
+    const built = await build(p, () => p.evaluate(() => { go("build"); document.getElementById("btnBuild").click(); }));
+    const h1 = has(await lines(p)); await p.waitForTimeout(400);
+    check(built && !h1.dup && !h1.absent && !h1.merged && h1.notr, "Y3: after the build, « Lancer les contrôles » says only what is true now (no member-3-times, no absent file, no merge; « sans transcription » stays) " + JSON.stringify(h1));
+    await lines(p); await p.waitForTimeout(400); await lines(p); await p.waitForTimeout(400);
+    const relance = await p.evaluate(() => { const t_ = document.getElementById("step-checks").innerText; return (t_.match(/Contrôles relancés à/g) || []).length; });
+    check(relance <= 1, "Y3: « Contrôles relancés à … » never accumulates (" + relance + ")");
+    const out = path.join(WORK, "y3-rebuilt.cof");
+    const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
+    fs.writeFileSync(out, Buffer.from(b64, "base64"));
+    const v1 = py(["-m", "cof_cli.cli", "validate", out]); const REL = path.join(ROOT, "..", "cof-psyche", "cli"); const v0 = fs.existsSync(path.join(REL, "cof_cli")) ? py(["-m", "cof_cli.cli", "validate", out], REL) : { status: 0 };
+    check(v1.status === 0 && v0.status === 0, `Y3: the built file is valid for both judges (1.2.3 rc ${v1.status}, released 1.2.2 rc ${v0.status})`);
+    await openF(p, out); const h2 = has(await lines(p)); await p.waitForTimeout(300);
+    check(!h2.dup && !h2.absent && !h2.merged, "Y3: the built file reopened: none of those lines " + JSON.stringify(h2));
+    await openF(p, A); await openF(p, B); const h3 = has(await lines(p)); const z3 = await p.evaluate(() => (S._zipDups || []).length);
+    check(!h3.dup && !h3.absent && !h3.merged && !h3.notr && z3 === 0, "Y3: file A (faulty) then file B (clean) → no line of A " + JSON.stringify(Object.assign(h3, { z3 })));
+    await close(p); }
+
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.log("FAIL " + (e.stack || e)); process.exit(1); });
