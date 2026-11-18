@@ -191,6 +191,16 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.click("#btnToPlayer"); await p.waitForSelector("#dlg.on"); await p.click('#dlg.on .dbtns button.primary[data-v="true"]'); await p.waitForTimeout(800);
     const fl = await p.evaluate(() => { buildBlob = window.__bb; return window.__wo.slice(); });
     check(fl.length === 2 && fl[0].u && fl[1] === "close", "N4: the build fails after the tab was opened → the tab is closed " + JSON.stringify(fl));
+    /* Y1 with N4: built to the downloads, then changed by a click, then « Ouvrir dans le player »: the player's copy is not kept, the
+       confirmation is still due */
+    await p.evaluate(() => { window.__wo = []; window.__woRet = "tab"; }); await p.reload(); await p.waitForTimeout(300);
+    await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); window.open = () => ({ closed: false, close() { }, postMessage() { } }); });
+    await p.fill("#identityList [data-i=name]", "Lou"); await W(p);
+    await build(p, () => p.evaluate(() => { go("build"); document.getElementById("btnBuild").click(); }));
+    await p.evaluate(() => { S.identities[S.defaultIdentity].summary = "Changée sans événement."; });
+    await p.click("#btnToPlayer"); await p.waitForSelector("#dlg.on"); await p.click('#dlg.on .dbtns button.primary[data-v="true"]'); await p.waitForTimeout(1200);
+    const hp = await home(p, "#btnWelcome");
+    check(!hp.went && hp.dlg === "Revenir à l'accueil ?", "Y1: built to the downloads, changed by a click, then handed to the player → 🏠 still asks (the player's copy is not a kept file)");
     await close(p); }
 
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
