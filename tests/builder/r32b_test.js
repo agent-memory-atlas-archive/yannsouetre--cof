@@ -3,6 +3,8 @@
    Y4  in the guided mode, a file dropped on the guided screen OUTSIDE the dashed zone never leaves the guided mode: on an image question the
        image joins the question; on a text question the error line says so and nothing is added; a .cof asks « Ouvrir ce .cof ? » first
        (cancel → the guided screen stays). Outside the guided mode nothing changes (the welcome screen still imports the dropped image).
+   DUP two images of one variant with the same bytes → a line under « À relire » at step 7 (the twin of cof validate's « same image — keep one »);
+       one removed → no line; two different images → no line; adding the same file twice stays allowed.
    Y4b cancelling « Photos en vrac ? » (an image without a card, imported in the advanced mode) leaves no empty « import » personality variant.
    Usage: node tests/builder/r32b_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
 "use strict";
@@ -144,6 +146,43 @@ const COF = fileOf(CLARA, "clara.cof", "application/vnd.cof.character+zip");
     const asked = p.dialogs.some(d => /^confirm:Cette image ne contient pas de fiche de personnage/.test(d));
     if (!accept) check(asked && b.pers === a.pers && b.slots === a.slots && b.app === a.app && b.checks === a.checks, "Y4b: « Photos en vrac ? » cancelled → no new personality variant, presets and checks (step « Contrôles ») unchanged " + JSON.stringify({ a, b, d: p.dialogs }));
     else check(asked && b.pers === a.pers && b.slots === a.slots && b.app === "reference-set:1", "Y4b: accepted → the image in « Photos en vrac », no import variant left (unchanged) " + JSON.stringify({ a, b }));
+    await close(p); }
+
+  /* ---------- DUP: two identical images in one variant → « À relire » at step 7 ---------- */
+  { const p = await open({ q: "?nowelcome" });
+    await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); }); await p.fill("#identityList [data-i=name]", "Lou"); await W(p);
+    /* the images go through onFiles, the advanced mode's own handler of a variant's files */
+    const add = (files, label) => p.evaluate(async ({ files, label }) => { const vid = addVariant("appearance", { kind: "face", label }); const v = variants("appearance")[vid];
+      await onFiles("appearance", vid, v, "image", files.map(f => new File([Uint8Array.from(atob(f.b64), c => c.charCodeAt(0))], f.name, { type: f.type }))); return vid; }, { files, label });
+    const checks = async () => { await p.evaluate(() => go("checks")); for (let i = 0; i < 40 && await p.evaluate(() => typeof _dupBusy !== "undefined" && _dupBusy); i++) await p.waitForTimeout(100); await p.waitForTimeout(200);
+      return p.evaluate(() => ({ warn: [...document.querySelectorAll("#issueList .iblk-warn li")].map(x => x.textContent), err: [...document.querySelectorAll("#issueList .iblk-err li")].map(x => x.textContent).filter(x => /même image/.test(x)), all: runChecks().filter(i => i.code === "dup-image").map(i => i.sev + ":" + i.msg) })); };
+    const vid = await add([RED, { ...RED, name: "rouge-copie.png" }], "Visage");
+    const names = await p.evaluate(v => variants("appearance")[v].images.map(id => archiveName(S.assets.find(a => a.id === id))), vid);
+    let c = await checks();
+    const want = `appearance.${vid} « Visage » : « ${names[0]} » et « ${names[1]} » sont la même image (octets identiques) — gardez-en une.`;
+    check(names.length === 2 && c.warn.some(x => x.includes(want)) && !c.err.length && c.all.length === 1 && /^minor:/.test(c.all[0]), "DUP: two identical images in one variant → under « À relire »: « " + want + " » (a warning, not an error) " + JSON.stringify(c));
+    /* the build is not refused by it */
+    check(await p.evaluate(() => !runChecks().some(i => i.code === "dup-image" && (i.sev === "error" || i.sev === "illegal"))), "DUP: never blocking");
+    /* English */
+    const en = await p.evaluate(() => I18N.en["« {a} » et « {b} » sont la même image (octets identiques) — gardez-en une."]);
+    const tr = await p.evaluate(() => ["en", "de", "es", "ja", "zh"].map(l => (I18N[l] || {})["« {a} » et « {b} » sont la même image (octets identiques) — gardez-en une."] || ""));
+    check(en === "« {a} » and « {b} » are the same image (identical bytes) — keep one." && tr.every(x => x.includes("{a}") && x.includes("{b}")), "DUP: six languages, both names kept " + JSON.stringify(tr));
+    /* one removed → no line */
+    await p.evaluate(v => removeFile("asset:" + variants("appearance")[v].images[1]), vid); await W(p);
+    c = await checks();
+    check(await p.evaluate(v => variants("appearance")[v].images.length, vid) === 1 && !c.all.length && !c.warn.some(x => /même image/.test(x)), "DUP: one of the two removed → no line " + JSON.stringify(c.all));
+    /* two different images in one variant → no line; the same image in two different variants → no line (one variant only, as asked) */
+    const vid2 = await add([RED, BLUE], "Deux");
+    c = await checks();
+    check(await p.evaluate(v => variants("appearance")[v].images.length, vid2) === 2 && !c.all.length, "DUP: two different images (same size, other bytes) → no line " + JSON.stringify(c.all));
+    await close(p); }
+  /* the same image added twice through the guided mode stays allowed (two files), and step 7 then says it */
+  { const p = await open({ q: "?guide" }); await toImages(p);
+    await dropOn(p, "#welcome .gcur [data-gdrop]", [RED]); await dropOn(p, "#welcome .gcur [data-gdrop]", [RED]);
+    const s = await gState(p);
+    await p.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); }); for (let i = 0; i < 40 && await p.evaluate(() => typeof _dupBusy !== "undefined" && _dupBusy); i++) await p.waitForTimeout(100); await p.waitForTimeout(300);
+    const txt = await p.evaluate(() => document.querySelector("#welcome .gmain").textContent);
+    check(s.imgs === "face:2" && /sont la même image \(octets identiques\)/.test(txt), "DUP: guided, the same image twice → two files kept, and the « Fichier » section's points to review say it " + JSON.stringify(s.imgs));
     await close(p); }
 
   check(!errors.length, "no page error " + JSON.stringify(errors.slice(0, 5)));
