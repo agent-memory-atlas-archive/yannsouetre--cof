@@ -30,6 +30,29 @@ function pack(out, patch) {
   const r = py(["-m", "cof_cli.cli", "pack", src, "-o", out, "--force"], CLI);
   if (r.status !== 0) throw new Error("pack failed: " + r.stdout + r.stderr);
 }
+/* the same copy written straight into a .cof (mimetype first and stored, then the members, as tests/builder/hardrules_test.js):
+   for a file `cof pack --force` refuses — a hard rule since r31-B F2 (an age that is not a number counts as a minor's) —
+   when the test is about how the BUILDER opens it (lot15 A1). No hash is recomputed: only the manifest is patched. */
+const ZIP = `
+import os, sys, zipfile
+src, dst = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(dst, "w") as z:
+    z.writestr(zipfile.ZipInfo("mimetype"), "application/vnd.cof.character+zip", compress_type=zipfile.ZIP_STORED)
+    for d, _, fs in sorted(os.walk(src)):
+        for f in sorted(fs):
+            rel = os.path.relpath(os.path.join(d, f), src).replace(os.sep, "/")
+            if rel != "mimetype":
+                z.write(os.path.join(d, f), rel, compress_type=zipfile.ZIP_DEFLATED)
+`;
+function zipRaw(out, patch) {
+  const src = path.join(WORK, "src-" + path.basename(out, ".cof"));
+  fs.rmSync(src, { recursive: true, force: true });
+  fs.cpSync(path.join(ROOT, "spec", "examples", "10-clara-mercier"), src, { recursive: true });
+  const mf = path.join(src, "manifest.json"); const m = JSON.parse(fs.readFileSync(mf, "utf8")); patch(src, m); fs.writeFileSync(mf, JSON.stringify(m, null, 2) + "\n");
+  fs.rmSync(out, { force: true });
+  const r = py(["-c", ZIP, src, out]);
+  if (r.status !== 0) throw new Error("zip failed: " + r.stdout + r.stderr);
+}
 const readMan = file => { const r = py(["-c", "import json,sys,zipfile;print(json.dumps(json.loads(zipfile.ZipFile(sys.argv[1]).read('manifest.json'))))", file]); if (r.status !== 0) throw new Error(r.stderr); return JSON.parse(r.stdout); };
 /* a preset's effective list: its own, else its nearest ancestor's (the builder writes a list equal to its parent's as inherited) */
 const lists = (m, slot) => Object.fromEntries(Object.keys(m.presets).map(p => { let q = p; const seen = new Set(); while (q && m.presets[q] && !seen.has(q)) { seen.add(q); const l = m.presets[q].slots?.[slot]; if (l) return [p, JSON.stringify(l)]; q = m.presets[q].extends; } return [p, "null"]; }));
@@ -260,7 +283,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await page.evaluate(() => setLang("fr"));
   { /* A1 (lot 15): an age that is not a number (null, "", an object without value) is a MISSING age — asked at step 7, never rebuilt as « 0, declared » */
     for (const [tag, age] of [["null", { value: null, unit: "years", basis: "declared" }], ["empty", { value: "", unit: "years", basis: "declared" }], ["novalue", { unit: "years", basis: "apparent" }]]) {
-      const f = path.join(WORK, "a1-" + tag + ".cof"); pack(f, (src, m) => { m.elements.appearance.variants.a1.age = age; m.presets.default.age_override = { value: age.value === undefined ? null : age.value, unit: "years", basis: "declared" }; }); await open(f);
+      const f = path.join(WORK, "a1-" + tag + ".cof"); zipRaw(f, (src, m) => { m.elements.appearance.variants.a1.age = age; m.presets.default.age_override = { value: age.value === undefined ? null : age.value, unit: "years", basis: "declared" }; }); await open(f);
       const st = await page.evaluate(() => ({ a: S.elements.appearance.variants.a1.age, po: S.presets.default.age_override, miss: runChecks().filter(i => i.code === "age-missing").map(i => i.msg) }));
       check(st.a === undefined && st.po === undefined && st.miss.some(x => /appearance\.a1 /.test(x)), "A1 (" + tag + "): read as a missing age — step 7 asks for it " + JSON.stringify(st).slice(0, 220)); }
     /* A2 (lot 15): an age below 0 is refused at step 7 (schema: number, minimum 0, no maximum); 17.9 is a valid age */
