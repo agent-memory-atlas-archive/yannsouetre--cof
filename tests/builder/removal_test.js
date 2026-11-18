@@ -457,6 +457,27 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
         check(r.err && r.err.startsWith("Construction annulée : le fichier produit serait incohérent (« " + r.p) && dl.some(x => x === r.err) && r.notes.some(x => x.startsWith(r.p + " — ") && re.test(x)) && r.dl === 0, "F2 (" + tag + "): refused, the path named, the log has it, nothing downloaded — " + JSON.stringify(r).slice(0, 260));
         await b.ctx.close(); }
       const b = await openF(t3c); const ok2 = await b.evaluate(async () => { try { await buildBlob({ maxside: "0", fmt: "keep", loaded: "keep" }); return true; } catch (x) { return x.message; } }); check(ok2 === true, "F2: a sound build passes the self-check (" + ok2 + ")"); await b.ctx.close(); }
+    // G1 (lot 15): names the format refuses (« a..b.txt », « ..txt », « v1..final.wav ») — cleaned when added; renamed and said when opened; the build net checks every member
+    { const b = await open("?nowelcome"); const added = await b.evaluate(async () => { setMode("advanced"); S.identities[S.defaultIdentity].name = "G1"; const vid = addVariant("files", { kind: "document", label: "docs" }); const v = variants("files")[vid];
+        for (const n of ["a..b.txt", "..txt", "v1..final.wav", ".hidden"]) await onFiles("files", vid, v, "file", [new File(["x" + n], n, { type: "text/plain" })]); return S.assets.filter(a => (v.files || []).includes(a.id)).map(a => a.path.split("/").pop()); });
+      check(JSON.stringify(added) === JSON.stringify(["a.b.txt", "txt", "v1.final.wav", "hidden"]) && added.every(x => /^(?!.*\.\.)[A-Za-z0-9._-]+$/.test(x)), "G1 (a): added names cleaned: dots collapsed, leading dots stripped " + JSON.stringify(added));
+      const out = path.join(WORK, "g1-added.cof"); await build(b, out); await b.ctx.close(); validate(out, "G1 added");
+      const hand = path.join(WORK, "g1-hand.cof"); const t1h = pk("01-clara-text-only", "g1-src");
+      py(["-c", "import zipfile,json,sys,hashlib\na=zipfile.ZipFile(sys.argv[1]);m=json.loads(a.read('manifest.json'));d=b'hello'\nm['elements']['files']={'variants':{'fi1':{'kind':'document','label':'v1','files':['a-x']}}}\nm['assets'].append({'id':'a-x','path':'elements/files/fi1/a..b.txt','role':'document','mediaType':'text/plain','bytes':len(d),'sha256':hashlib.sha256(d).hexdigest(),'license':'CC0-1.0'})\nb=zipfile.ZipFile(sys.argv[2],'w')\nfor i in a.infolist():\n    b.writestr(i,json.dumps(m) if i.filename=='manifest.json' else a.read(i.filename))\nb.writestr('elements/files/fi1/a..b.txt',d);b.close()", t1h, hand]);
+      // an opened file whose ASSET has such a path: refused at open (the builder's grammar check of asset paths, as in 1.2.2)
+      { const c = await open("?nowelcome"); const dl = []; c.on("dialog", d => dl.push(d.message())); await c.setInputFiles("#fileOpen", hand); await c.waitForTimeout(1500);
+        check(dl.some(x => /^Ouverture impossible : .*asset a-x\.path/.test(x)) && !(await c.evaluate(() => !!S.loadedManifest)), "G1: an opened file whose asset path holds « .. » is refused at open — " + (dl[0] || "")); await c.ctx.close(); }
+      // a member nothing cites (kept as read) with such a name: renamed at open, said, rebuilt valid
+      const hand2 = path.join(WORK, "g1-hand2.cof"); py(["-c", "import zipfile,sys\na=zipfile.ZipFile(sys.argv[1]);b=zipfile.ZipFile(sys.argv[2],'w')\nfor i in a.infolist():\n    b.writestr(i,a.read(i.filename))\nb.writestr('extensions/notes..v1.txt',b'kept');b.close()", t1h, hand2]);
+      const c = await openF(hand2); const is = await issues(c);
+      check(is.includes("minor|Chemin non conforme au format (« extensions/notes..v1.txt ») : le fichier est écrit « extensions/notes.v1.txt » à la reconstruction."), "G1: an opened file's kept member « notes..v1.txt » renamed at open and said " + JSON.stringify(is.filter(x => /conforme/.test(x))));
+      const out2 = path.join(WORK, "g1-hand-out.cof"); await build(c, out2); await c.ctx.close(); validate(out2, "G1 opened hand-made file, rebuilt"); check(members(out2).includes("extensions/notes.v1.txt"), "G1: the kept member written under its conforming name");
+      const n = await openF(t1h); const r = await n.evaluate(async () => { window.__selfCheckHook = (m, e) => { e.push({ name: "elements/files/x/a..b.txt", data: new Uint8Array([1]) }); }; try { await buildBlob({ maxside: "0", fmt: "keep", loaded: "keep" }); return "built"; } catch (x) { return x.message; } finally { window.__selfCheckHook = null; } });
+      check(/^Construction annulée : le fichier produit serait incohérent \(« elements\/files\/x\/a\.\.b\.txt/.test(r), "G1 (b): the self-check refuses a member name the CLI refuses — " + r); await n.ctx.close();
+      // parity: the builder's path rule is the released CLI's (cof_cli/container.py SAFE_PATH)
+      const src = fs.readFileSync(path.join(fs.existsSync(path.join(REL_CLI, "cof_cli")) ? REL_CLI : path.join(ROOT, "cli"), "cof_cli", "container.py"), "utf8"); const mm = src.match(/SAFE_PATH = re\.compile\(r"([^"]+)"\)/);
+      const q = await open("?nowelcome"); const js = await q.evaluate(() => COF_PATH.source); await q.ctx.close();
+      check(mm && mm[1].replace(/\\Z$/, "$") === js.replace(/\\\//g, "/"), "G1: the builder's path rule equals the CLI's SAFE_PATH (" + (mm && mm[1]) + " / " + js + ")"); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
