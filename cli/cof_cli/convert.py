@@ -1201,12 +1201,15 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
     name = data.get("name") or "the character"
     entries, x_memories = [], []
     sexual_ok = effective_permissions(manifest, pid).get("allowSexualUsage") is True
+    intimate_ok = _intimate_consent(manifest, pid)
     for vid, rv, node in kept:
         if node.get("explicit") or rv.get("nudity") is True:
             if info.get("minor") or not keep_intimate:
                 explicit_dropped += 1; continue
             if not sexual_ok:                       # --keep-intimate AND the author's allowSexualUsage, as `cof select` (CB-16)
                 explicit_dropped += 1; explicit_rights += 1; continue
+            if not intimate_ok:                     # r31 R6 (hard rule 2): a real person's explicit memory needs the scope `intimate`
+                explicit_dropped += 1; continue
             explicit_kept += 1
         lang, text = gist_text(manifest, vid, node, pid)
         if not text.strip():
@@ -1310,7 +1313,8 @@ def first_language(manifest: dict, pid: str | None) -> str:
 def explicit_block(manifest: dict, pid: str | None, keep_intimate: bool) -> str:
     """Why explicit memories stay out of an agent / Hermes export, or "" when they may go: never for a minor or
     unknown-age preset ("minor"); otherwise only on request ("flag": --keep-intimate) and with the author's
-    allowSexualUsage ("rights") — the rule of card, PNG and CHARX (CB-16)."""
+    allowSexualUsage ("rights") — the rule of card, PNG and CHARX (CB-16); and, for a real person, their consent scope
+    `intimate` ("consent", r31 R6 — hard rule 2, as `cof select` and the player)."""
     from .model import effective_permissions
     if minor_reason(manifest, pid):
         return "minor"
@@ -1318,7 +1322,17 @@ def explicit_block(manifest: dict, pid: str | None, keep_intimate: bool) -> str:
         return "flag"
     if effective_permissions(manifest, pid).get("allowSexualUsage") is not True:
         return "rights"
+    if not _intimate_consent(manifest, pid):
+        return "consent"
     return ""
+
+
+def _intimate_consent(manifest: dict, pid: str | None) -> bool:
+    """r31 R6 (hard rule 2): the preset's character may carry intimate content — fictional, or a real person whose valid
+    consent holds the scope `intimate` (selection.person_use, the decision `cof select` and the player use)."""
+    from .model import preset_age, preset_owner
+    from .selection import ALLOWED, person_use
+    return person_use(manifest, preset_owner(manifest, pid), "intimate", age=preset_age(manifest, pid))[0] == ALLOWED
 
 
 def minor_reason(manifest: dict, pid: str | None) -> str:

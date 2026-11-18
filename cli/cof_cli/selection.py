@@ -692,6 +692,8 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
             if node.get("explicit") or rv.get("nudity") is True:
                 if not (adult and perms.get("allowSexualUsage") is True and allow_explicit):
                     excluded[key] = "explicit"; continue          # hard rule: never for a minor or unknown-age preset
+                if person_use(manifest, owner, "intimate", today, age=safety_age)[0] != ALLOWED:
+                    excluded[key] = "explicit"; continue          # r31 R6 (hard rule 2): a real person's explicit memory needs the scope `intimate`
             lived = node.get("origin") == "lived"
             if lived and out_of_reach(vid):                       # lived in an adult present, listed by a young preset (1.2.3)
                 excluded[key] = "after-now"; continue

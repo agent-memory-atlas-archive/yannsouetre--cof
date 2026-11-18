@@ -2076,6 +2076,8 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
       if (cat === "memories") {
         if (T(get(node, "explicit")) || get(rv, "nudity") === true) {
           if (!(adult && get(perms, "allowSexualUsage") === true && o.allowExplicit)) { excluded.set(key, "explicit"); continue; }
+          // r31 R6 (hard rule 2): a real person's explicit memory also needs their consent scope `intimate` (as the player's intimateOk)
+          if (personUse(manifest, owner, "intimate", o.today, true, safetyAge)[0] !== "allowed") { excluded.set(key, "explicit"); continue; }
         }
         const lived = get(node, "origin") === "lived";
         if (lived && outOfReach(vid)) { excluded.set(key, "after-now"); continue; }  // lived in an adult present, listed by a young preset (1.2.3)

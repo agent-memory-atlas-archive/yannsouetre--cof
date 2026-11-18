@@ -112,6 +112,9 @@ F.ficAbsentReal = realVariant("fic-absent-real", m => { delete m.identities.id1.
 F.ficAbsentRealExpired = realVariant("fic-absent-real-exp", m => { delete m.identities.id1.fictional; m.identities.id1.consent = Object.assign({}, GOOD, { expires: "2020-01-01" }); });
 F.ficNamed = realVariant("fic-named", m => { m.identities.odd = { name: "O", fictional: "no" }; });
 editNode(F.ficNamed, "memories", "ev3", { who: [{ identity: "odd" }] });
+// r31 R6: an explicit memory of a real person needs the scope `intimate` (fixture of the review, read as is; a copy with the scope)
+F.r6 = path.join(ROOT, "tests", "fixtures", "hardrules", "f06-real-person-explicit-memory-no-intimate-scope");
+F.r6Intimate = (() => { const d = path.join(WORK, "r6-intimate"); fs.cpSync(F.r6, d, { recursive: true }); editManifest(d, m => m.identities.r.consent.scope.push("intimate")); return d; })();
 // a cast member's memory: its gist language is the member's (PA-16), seen in a token budget
 F.cast = (() => {
   const d = path.join(WORK, "cast"); fs.mkdirSync(path.join(d, "elements/memories/ev1"), { recursive: true }); fs.mkdirSync(path.join(d, "elements/memories/ev2"), { recursive: true });
@@ -250,6 +253,7 @@ for (const o of [{}, { personal: true }, { keep_secrets: true }, { host_acts: fa
 }
 for (const f of ["realNoConsent", "realExpired", "realConsent", "realGranted", "realExpSpace", "realUnder18", "realGhost", "ghostRootFictional", "ghostUnresolved"]) add(f, { preset: "default", context: CONTEXT, budget: 10 });
 for (const f of ["ficString", "ficNull", "ficZero", "ficAbsent", "ficAbsentReal", "ficAbsentRealExpired", "ficNamed"]) add(f, { preset: "default", context: CONTEXT, budget: 40 });
+for (const f of ["r6", "r6Intimate"]) for (const allow_explicit of [false, true]) add(f, { preset: "default", context: "", budget: 40, allow_explicit });
 for (const personal of [false, true]) add("namedRealNoGranted", { preset: "default", context: CONTEXT, budget: 40, personal });
 for (const f of ["realPublic", "realPublicConsent", "realPublicFlagNotTrue", "realPublicUnder18Consent"]) for (const preset of ["default", "en-12"]) add(f, { preset, context: CONTEXT, budget: 10 });
 for (const budget of [40, 3]) add("namedPublic", { preset: "default", context: CONTEXT, budget, personal: true });
@@ -352,6 +356,15 @@ console.log(`ok   ${n} cases identical in Python and JavaScript (${sel} selected
   const nm = COFSELECT.select(loadCof(F.ficNamed), { preset: "default", context: CONTEXT, budget: 40, today: TODAY });
   assert.strictEqual(nm.excluded["memories/ev3"], "consent", "R8: a named person whose fictional is malformed: the memory left out");
   console.log("ok   R8: a non-boolean `fictional` is unresolved (refused) on both sides; subject_is_real_person with `fictional` absent is real");
+}
+
+// r31 R6, the expected verdicts
+{
+  const r = f => COFSELECT.select(loadCof(F[f]), { preset: "default", context: "", budget: 40, allowExplicit: true, today: TODAY });
+  const a = r("r6"), b = r("r6Intimate");
+  assert.ok(!a.memories.includes("x1") && a.excluded["memories/x1"] === "explicit" && a.memories.includes("m2"), JSON.stringify(a.memories));
+  assert.ok(b.memories.includes("x1"), JSON.stringify(b.memories));
+  console.log("ok   R6: a real person's explicit memory needs the scope `intimate` (left out without it, selected with it), both sides");
 }
 
 // the worked example of § 7 quater, in JavaScript alone
