@@ -1321,7 +1321,11 @@ main>div,.row>div,.easy-main>div,.easy-icons>div{min-width:0}fieldset{min-width:
     throw new CofAIError(CODES.UNSUPPORTED, "no image support for " + s.p.label, { provider: s.provider });
   }
 
-  const COFAI = { version: "1.2.3", pageBuild: "r25", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES, listModels, imageModelCheck, modelCheck, textModels, modelsAuto, modelsState, autoModels, modelProblem, replacementModel, log,
+  /* A6 (lot 15): the provider's own sentence of an error, for the pages to show after their translated one — "" when the message is
+     this module's own English (no key, network, settings, timeout, cancel, JSON, unsupported), so a page never doubles its sentence */
+  const PROVIDER_CODES = new Set([CODES.BAD_KEY, CODES.QUOTA, CODES.SAFETY, CODES.SERVER, CODES.BAD_REQUEST]);
+  function providerText(e) { if (!e || !PROVIDER_CODES.has(e.code) || !e.message) return ""; const m = String(e.message), i = m.indexOf(": "); return (i > 0 && /^[a-z(][^:]*$/.test(m.slice(0, i)) ? m.slice(i + 2) : m).trim(); }
+  const COFAI = { version: "1.2.3", pageBuild: "r25", providerText, providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES, listModels, imageModelCheck, modelCheck, textModels, modelsAuto, modelsState, autoModels, modelProblem, replacementModel, log,
     parseJsonLoose, customUrlProblem, isLoopback, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise, _scrub: scrub };
   /* H17 (lot 14): the delivered pages' build, one place for the builder and the player (the owner bumps « r » at each delivery; at the release it goes) */
   COFAI.buildTag = "outils " + COFAI.version + (COFAI.pageBuild ? " · page " + COFAI.pageBuild : "");
@@ -7055,7 +7059,7 @@ function asErrText(e){const c=e&&e.code,E=COFAI.errors;const base={[E.NO_KEY]:"P
   if(c===E.CONFIG)return aiCfgText(e.reason);
   if(c===E.BAD_REQUEST&&AI_SETTING_RE.test(String(e.message||"")))return t("Requête refusée par le fournisseur : un réglage envoyé n'est pas accepté par ce modèle.")+" ("+String(e.message).slice(0,240)+")";   /* lot 11 (A6): a setting, not the model name */
   if(c===E.NETWORK&&e.hintCode==="custom")return t("Le service n'a pas pu être joint depuis cette page. Beaucoup de services refusent les appels venant directement d'une page web : essayez OpenRouter, qui relaie la plupart des modèles. Vérifiez aussi l'adresse, votre connexion, un bloqueur de publicité ou un proxy d'entreprise.");
-  return (base?t(base):t("Erreur")+" : ")+(c&&c!==E.ABORTED&&e.message?" ("+String(e.message).slice(0,240)+")":base?"":String(e&&e.message||e).slice(0,240))}
+  const pt=COFAI.providerText(e);return (base?t(base):t("Erreur")+" : ")+(pt?" ("+pt.slice(0,240)+")":base?"":String(e&&e.message||e).slice(0,240))}   /* A6 (lot 15): only the provider's own sentence after the translated one — never this module's English */
 /* L0 (15 Nov.): the test result (✓ / ✗ / « non testé »), the model-name check, the provider's model list, the technical log */
 const AI_MODELS={},AI_TESTRES={},AI_IMG_FAIL={};   /* AI_IMG_FAIL: the last refusal of an image call, per provider (M6: the settings say the image field is the one to fix) */   /* per provider, for the page's life: the model list fetched after a test that worked; the last result shown */
 function aiModelProblemText(v,p,live){const pr=COFAI.modelProblem(v);if(pr==="spaces"||(!live&&pr==="empty"&&p.id!=="mock"))return t("Un nom de modèle n'a pas d'espaces, par exemple")+" "+(p.defaultModel||"gemini-3.8-flash")+(pr==="empty"?" ("+t("le champ est vide")+")":"");return ""}

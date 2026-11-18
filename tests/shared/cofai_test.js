@@ -166,6 +166,11 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     await assert.rejects(COFAI.complete(conv), e => e.code === "safety");
     stub(() => ({ status: 400, body: { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } } }));
     await assert.rejects(COFAI.complete(conv), e => e.code === "bad-key" && !e.message.includes(KEY));
+    // A6 (lot 15): providerText — the provider's own sentence only, "" for this module's own English
+    { const E = COFAI.errors.CofAIError; const pt = (c, m) => COFAI.providerText(new E(c, m));
+      assert.strictEqual(pt("bad-key", "the key was refused: API key not valid. Please pass a valid API key."), "API key not valid. Please pass a valid API key.");
+      assert.strictEqual(pt("bad-request", "request refused: models/x is not found"), "models/x is not found");
+      for (const c of ["config", "network", "no-key", "timeout", "aborted", "bad-json", "unsupported"]) assert.strictEqual(pt(c, "the address must start with https:// (a server on this computer: use « Local model »)"), "", c); }
     // A5 (lot 15): the same refusal without its « reason » detail (as a proxy or an older API version answers) — still the key's refusal
     stub(() => ({ status: 400, body: { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" } } }));
     await assert.rejects(COFAI.complete(conv), e => e.code === "bad-key");

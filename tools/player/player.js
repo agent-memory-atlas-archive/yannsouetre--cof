@@ -1572,7 +1572,7 @@ function errParts(e) {                               // the translated message; 
   if (e && e.code && I18N.en["err_" + e.code]) {
     const hint = e.hintCode ? " " + t("hint_" + e.hintCode, { url: e.baseUrl || "—" }) : "";
     const todo = e.images ? " " + t("imgUnsupported") : e.code === "config" && e.reason && I18N.en["cfg_" + e.reason] ? " " + t("cfg_" + e.reason) : I18N.en["do_" + e.code] ? " " + t("do_" + e.code) : "";       // what to do, said at once (owner's review of 13 Nov.)
-    return { content: t("err_" + e.code, { n: Math.round((e.timeoutMs || P.ps.timeout * 1000) / 1000) }) + hint + todo, detail: !["no-key", "timeout", "config"].includes(e.code) && e.message ? String(e.message).slice(0, 400) : "", code: e.code };
+    return { content: t("err_" + e.code, { n: Math.round((e.timeoutMs || P.ps.timeout * 1000) / 1000) }) + hint + todo, detail: COFAI.providerText(e).slice(0, 400), code: e.code };   /* A6 (lot 15): the provider's sentence only, never the module's English */
   }
   return { content: t("err_server"), detail: String(e && e.message || e).slice(0, 400), code: "server" };
 }
@@ -2640,7 +2640,7 @@ async function runTest(el, btn) {
   }
   catch (e) {
     AI_LAST[s.provider] = false;
-    const said = errParts(e).content, pm = e && e.message && e.code !== COFAI.errors.ABORTED ? String(e.message).slice(0, 300) : "";   // the provider's own sentence stays visible
+    const said = errParts(e).content, pm = COFAI.providerText(e).slice(0, 300);   /* A6 (lot 15) */   // the provider's own sentence stays visible
     paintTestState(el, { ok: false, why: t("setupFail", { msg: said }) + (pm && !said.includes(pm) ? " (" + pm + ")" : ""), suggest: e && e.suggestModel && !COFAI.modelProblem(e.suggestModel) ? e.suggestModel : "", hint: t(e && e.code === "bad-request" && SETTING_RE.test(String(e.message || "")) ? "testLogHint" : "testFailHint") }); return false;   /* lot 11c (C10) */
   }
   finally { btn.disabled = false; renderInputHint(); }

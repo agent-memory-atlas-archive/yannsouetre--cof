@@ -492,6 +492,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     assert.strictEqual(await pg.textContent("#baseLbl"), "Adresse du service (obligatoire)");
     await pg.fill("#setBase", "http://gw.example.com/v1"); await pg.press("#setBase", "Tab");
     assert.ok(/https:\/\/.*Modèle local/.test(await pg.textContent("#baseNote [data-urlprob=http-url]")), "custom: http:// to another computer refused, « Modèle local » named");
+    assert.ok(!/must start with|Local model/.test(await pg.textContent("#baseNote")), "A6 (lot 15): the address refusal in French only");
     await pg.fill("#setBase", "https://a.example.com/v1/"); await pg.press("#setBase", "Tab");
     await pg.fill("#setModel", "team-model"); await pg.fill("#setKey", "ck-for-A-0123456789");
     await pg.evaluate(() => { window.__sent = []; COFAI._fetch = async (url, init) => { window.__sent.push({ url, auth: init.headers.authorization || "" }); throw new TypeError("Failed to fetch"); }; });
@@ -500,6 +501,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     { const chat = sent.filter(x => !/\/models$/.test(x.url));   /* lot 10: the automatic model list (GET …/models, same address, same key) may come first */
       assert.ok(chat.length === 1 && chat[0].url === "https://a.example.com/v1/chat/completions" && chat[0].auth === "Bearer ck-for-A-0123456789" && sent.every(x => x.url.startsWith("https://a.example.com/v1/") && x.auth === "Bearer ck-for-A-0123456789"), JSON.stringify(sent)); }
     assert.ok(/OpenRouter, qui relaie/.test(await pg.textContent("#setTestState")), "custom: a network / CORS refusal gets its own hint (try OpenRouter)");
+    { const st = await pg.textContent("#setTestState"); assert.ok(!/network error|CORS refusal\)|\(network/.test(st), "A6 (lot 15): the network refusal in French only — " + st); }
     await pg.fill("#setBase", "https://b.example.net/v1"); await pg.press("#setBase", "Tab");
     assert.ok((await pg.inputValue("#setKey")) === "" && await pg.isVisible("#baseNote [data-keydropped]"), "custom: another address drops the key, and the dialog says so");
     await pg.click("#btnSetTest"); await pg.waitForTimeout(150);

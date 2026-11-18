@@ -870,7 +870,11 @@
     throw new CofAIError(CODES.UNSUPPORTED, "no image support for " + s.p.label, { provider: s.provider });
   }
 
-  const COFAI = { version: "1.2.3", pageBuild: "r25", providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES, listModels, imageModelCheck, modelCheck, textModels, modelsAuto, modelsState, autoModels, modelProblem, replacementModel, log,
+  /* A6 (lot 15): the provider's own sentence of an error, for the pages to show after their translated one — "" when the message is
+     this module's own English (no key, network, settings, timeout, cancel, JSON, unsupported), so a page never doubles its sentence */
+  const PROVIDER_CODES = new Set([CODES.BAD_KEY, CODES.QUOTA, CODES.SAFETY, CODES.SERVER, CODES.BAD_REQUEST]);
+  function providerText(e) { if (!e || !PROVIDER_CODES.has(e.code) || !e.message) return ""; const m = String(e.message), i = m.indexOf(": "); return (i > 0 && /^[a-z(][^:]*$/.test(m.slice(0, i)) ? m.slice(i + 2) : m).trim(); }
+  const COFAI = { version: "1.2.3", pageBuild: "r25", providerText, providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, test, image, errors, MAX_IMAGES, listModels, imageModelCheck, modelCheck, textModels, modelsAuto, modelsState, autoModels, modelProblem, replacementModel, log,
     parseJsonLoose, customUrlProblem, isLoopback, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise, _scrub: scrub };
   /* H17 (lot 14): the delivered pages' build, one place for the builder and the player (the owner bumps « r » at each delivery; at the release it goes) */
   COFAI.buildTag = "outils " + COFAI.version + (COFAI.pageBuild ? " · page " + COFAI.pageBuild : "");
