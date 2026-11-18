@@ -235,6 +235,10 @@ const server = http.createServer((q, r) => {
     const lic = await v.evaluate(() => (document.querySelector("[data-licensed]") || {}).textContent || "");
     assert.strictEqual(lic, "licensed character: Star Trek", "explorer: the licence named next to the rights"); await vctx.close();
     await open(page, CLARA); assert.ok(!/licensed/.test(await page.textContent("#charSub")), "an original character: no such words"); }
+  { // lot 15 (S11): ?lang=xx as in the builder — this visit only, the stored choice untouched
+    const lctx = await browser.newContext({ locale: "en-US" }); const lp = await lctx.newPage(); await lp.goto(URL_ + "?lang=fr"); await lp.waitForTimeout(400);
+    const r = await lp.evaluate(() => ({ lang: document.documentElement.lang, stored: localStorage.getItem("cof-lang"), btn: (document.querySelector("#btnSettings") || {}).textContent || "" }));
+    assert.ok(r.lang === "fr" && r.stored === null && /Paramétrage/.test(r.btn), "S11: " + JSON.stringify(r)); await lctx.close(); }
   ok("A4: a licensed character — « licensed character: Star Trek » in the player's header line and the explorer's rights line; nothing for an original one");
 
   // ---- PA-05: a real person's images need likeness-image consent -------------------------------------------------------

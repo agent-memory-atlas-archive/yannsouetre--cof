@@ -3454,6 +3454,7 @@ Object.assign(I18N.ja, {"amOkList": "{p} からモデル一覧を読み込みま
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
+try { const ql = new URLSearchParams(location.search).get("lang"); if (ql && ["en", "fr", "de", "es", "zh", "ja"].includes(String(ql).slice(0, 2).toLowerCase())) LANG = langOf(ql); } catch (e) { }   /* S11 (lot 15): ?lang=xx as in the builder — this visit only, the stored choice untouched */
 /* lot 9 (N3): real plurals instead of « (s) » — the same rule as COFDRAFT.plural (tools/shared/cofdraft.js): a marker glued to a word
    follows the count placeholder written before it (fr 0 and 1 singular; en, de, es 1 singular); a placeholder that is not a number never decides. */
 const PL_SETS = { fr: "s|x|nt|ent", en: "s|es|ies", de: "e|n|en|er|nen|s", es: "s|es" }, PL_NOT = /^(max|min|a|age|s|f|path|ex|l|year|y|id|ml|t)$/, PL_ACC = { á: "a", é: "e", í: "i", ó: "o", ú: "u" };
