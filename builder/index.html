@@ -6959,7 +6959,10 @@ function welcomeClose(asEmpty){const o=document.getElementById("welcome");if(!o|
   o.classList.remove("on");document.documentElement.classList.remove("wc-on");setTimeout(openEmptySync,0);for(const s of WC_INERT)document.querySelectorAll(s).forEach(el=>el.inert=false);const boot=_wcBoot,back=_wcBack;_wcBoot=false;_wcBack=null;
   if(boot||!back||back===document.body||!back.isConnected||back.closest("#welcome")){if(asEmpty){const el=MODE==="easy"?$("#e_name"):document.querySelector("#identityList input[type=text]");if(el)el.focus({preventScroll:true})}return}
   back.focus({preventScroll:true})}
-function welcomeDirty(){return !!S.loadedManifest||Object.values(S.identities).some(I=>(I.name||"").trim())||Object.values(S.elements).some(e=>Object.keys(e.variants||{}).length)||Object.keys(S.memories||{}).length>0||Object.keys(S.psyche||{}).length>0}
+/* B3 (lot 14b): every identity field a user can fill counts — the text fields, and a choice moved from its default */
+const ID_TEXT=["name","given_name","family_name","nickname","species","summary","tags","franchise","gender_label"];
+function identityTouched(I){if(!I)return false;if(ID_TEXT.some(k=>String(I[k]||"").trim()))return true;return I.fictional===false||!!I.public||(I.morph||"human")!=="human"||!!I.gender||(I.ip||"original")!=="original"||(Array.isArray(I.content)&&I.content.join()!=="none"&&I.content.length>0)||(I.relations||[]).length>0||!!I.consent}
+function welcomeDirty(){return !!S.loadedManifest||Object.values(S.identities).some(identityTouched)||Object.values(S.elements).some(e=>Object.keys(e.variants||{}).length)||Object.keys(S.memories||{}).length>0||Object.keys(S.psyche||{}).length>0}
 function welcomeEmpty(){WC.how=MODE==="easy"?"easy":"advanced";WC.mode=MODE;return welcomeStartManual()}   /* kept for callers of 1.2.3 phase 1: « Vide » = Manuel in the current mode */
 function welcomeKey(e){const o=document.getElementById("welcome");if(!o||!o.classList.contains("on")||document.querySelector("#dlg.on,#busy.on,#guide.on"))return;   /* a dialog opened above it keeps its own keys */
   if(e.key==="Escape"){e.preventDefault();e.stopPropagation();const id=WSTEPS[_wcStep]?.id;

@@ -119,9 +119,13 @@ const UPMODE = { fr: "Passer au mode avancé", en: "Switch to advanced mode", de
   await p.waitForTimeout(50); check(await p.evaluate(() => getComputedStyle(document.getElementById("btnOpenEmpty")).display === "none"), "lot 13 F6: a name typed → « Ouvrir un .cof » gone (🏠 is the way from there)");
   /* lot 14 H9: emptied again (the name field, then the first name that makes the name) → the button comes back, live, both ways */
   { const vis = () => p.evaluate(() => getComputedStyle(document.getElementById("btnOpenEmpty")).display !== "none");
-    await p.fill("#identityList [data-i=name]", ""); await p.waitForTimeout(80); const a1 = await vis();
+    await p.fill("#identityList [data-i=given_name]", ""); await p.fill("#identityList [data-i=name]", ""); await p.waitForTimeout(80); const a1 = await vis();   /* lot 14b B3: the « Lou » typed earlier went into the first name, which now counts too */
     await p.fill("#identityList [data-i=given_name]", "Lou"); await p.waitForTimeout(80); const a2 = await vis(); await p.fill("#identityList [data-i=given_name]", ""); await p.waitForTimeout(80); const a3 = await vis();
     check(a1 && !a2 && a3 && await p.evaluate(() => !welcomeDirty() && !S.identities[S.defaultIdentity].name), "H9: everything empty again → « Ouvrir un .cof » is back (name field " + a1 + "; first name typed " + !a2 + "; erased " + a3 + ")");
+    /* lot 14b B3: the summary (and every other field) counts too */
+    await p.fill("#identityList [data-i=summary]", "Une restauratrice."); await p.waitForTimeout(80); const b1 = await vis(); await p.fill("#identityList [data-i=summary]", ""); await p.waitForTimeout(80); const b2 = await vis();
+    await p.fill("#identityList [data-i=species]", "elfe"); await p.waitForTimeout(80); const b3 = await vis(); await p.fill("#identityList [data-i=species]", ""); await p.waitForTimeout(80);
+    check(!b1 && b2 && !b3, "B3: typing the summary (or the species) hides « Ouvrir un .cof »; emptied, it comes back (" + [!b1, b2, !b3] + ")");
     await p.fill("#identityList [data-i=name]", "Lou"); await p.dispatchEvent("#identityList [data-i=name]", "input"); await p.waitForTimeout(80); }
   await p.click("#btnWelcome"); await p.waitForSelector("#dlg.on");
   const hd = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, b: document.querySelector("#dlg .dbody").textContent, btns: [...document.querySelectorAll("#dlg .dbtns button")].map(x => x.textContent) }));
