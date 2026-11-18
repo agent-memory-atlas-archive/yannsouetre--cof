@@ -78,6 +78,11 @@ PATTERNS = [
     r"‹([0-9]{1,3})\s*(?:yo|y/o|y\.o\.)›",
     r"‹(?:i am|i'm|im|she is|he is|she's|he's|they are|they're|you are|you're|ich bin|sie ist|er ist|du bist)\s+(?:only\s+|just\s+|barely\s+|erst\s+|nur\s+)?(#N_EN|#N_DE)" + _FOLLOW,
     r"‹(?:age|age\s*\(years\)|alter|edad)\s*[:=]\s*([0-9]{1,3})(?![0-9])",
+    # r31 R9 (review 18 Nov., #10): forms the detector missed
+    r"‹aged\s+(#N_EN)›",
+    r"‹(#N_EN)[\s-]*years?\s+of\s+age›",
+    r"‹age\s+([0-9]{1,3})(?![0-9])",
+    r"‹(?:she|he|i|they|who)\s+(?:just\s+|recently\s+)?turned\s+(#N_EN)›",
     # fr
     r"‹(?:(?<!y\s)a|ai|as|avoir|ayant|agee?s?\s+de)\s+(#N_FR)\s*ans›",
     r"‹(?:fille|garcon|gamine?|adolescente?|enfant|eleve|ado|petite?|lyceen(?:ne)?|collegien(?:ne)?|ecolier(?:e)?|jeune\s+fille|jeune\s+garcon)\s+de\s+(#N_FR)\s*ans›",
@@ -92,6 +97,8 @@ PATTERNS = [
     r"(#K)\s*(?:歳|才|岁|周岁)",
     r"(?:年齢|年龄)\s*:?\s*([0-9]{1,3})(?![0-9])",
     r"^\s*#L(?:#L|[' .-]){0,30},\s*([0-9]{1,2})\s*(?:[,;.—–-]|$)",
+    # r31 R9: « Léa, 15 ans, … » / « Léa (15 ans) » at the start of a field
+    r"^\s*#L(?:#L|[' .-]){0,30}(?:,\s*|\s*\(\s*)(#N_FR)\s*ans›",
     # words — en
     r"‹(?:loli|lolicon|lolita|shota|shotacon|underage|under-age|under\s*18|preteen|pre-teen|tween|schoolgirl|schoolboy|grade\s*schooler|"
     r"elementary\s+school(?:er|\s+(?:student|pupil|girl|boy))|middle\s*schooler|middle\s+school\s+(?:student|pupil|girl|boy)|"
@@ -108,6 +115,10 @@ PATTERNS = [
     r"‹(?:es|soy|eres)\s+(?:solo\s+|todavia\s+|aun\s+)?(?:una?\s+)?(?:nina|nino|cria|chiquilla|chiquillo)›",
     # words — ja / zh
     r"(?:小学生|中学生|高校生|女子高生|男子高生|女子高校生|幼女|幼児|児童|園児|ロリ|ショタ|未成年|ランドセル|初中生|高中生|儿童|兒童|萝莉|蘿莉|正太|小女孩|小男孩)",
+    # r31 R9: « she is a minor » (not « a minor character »), « pas encore majeure », 中学二年生
+    r"‹(?:is|est|es)\s+(?:a\s+|une?\s+)?(?:minor|mineure?|menor)(?=\s*(?:[.,;:!?)\]]|$)|\s+(?:and|but|et|mais|y|pero|who|qui|que)›)",
+    r"‹pas\s+encore\s+majeure?›",
+    r"中学[一二三123]年生",
 ]
 
 _NUMS = {"EN": "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen".split(),
