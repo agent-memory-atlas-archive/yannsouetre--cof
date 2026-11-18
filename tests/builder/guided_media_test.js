@@ -85,12 +85,13 @@ const wav = (() => { const n = 1600, b = Buffer.alloc(44 + n * 2); b.write("RIFF
   check(!/Importance/.test(await main(p)) && !/Clarté/.test(await main(p)) && /Aller plus loin/.test(await main(p)), "« Moins de questions » hides the optional part again");
   await p.click("#welcome [data-gsave]"); await W(p);
   const L1 = await main(p);
-  check(/Les années à Lyon · période — Le premier atelier/.test(L1) && /Le premier atelier · 2 fichiers/.test(L1), "B4: the period shows the memory attached to it; the memory says its two files");
+  /* S3 (lot 15, changed on purpose): a period's row now shows its dates after « période » — « (24 ans →) », the end left empty */
+  check(/Les années à Lyon · période \(24 ans →\) — Le premier atelier/.test(L1) && /Le premier atelier · 2 fichiers/.test(L1), "B4: the period shows the memory attached to it; the memory says its two files");
   /* a second memory: the period chosen from the list */
   await p.click("#welcome [data-gloopadd]"); await W(p); await pick(p, "moment"); await ans(p, "mtitle", "Le vernis"); await skip(p); await ans(p, "mwhat", "On lui apprend à reconnaître un vernis ancien."); await skip(p);
   const per = await p.evaluate(() => Object.entries(S.memories).find(([, m]) => m.kind === "period")[0]);
   await sel(p, "mperiod", per); await p.click("#welcome .gcur [data-gok]"); await W(p); await p.click("#welcome [data-gsave]"); await W(p);
-  check(/Les années à Lyon · période — Le premier atelier, Le vernis/.test(await main(p)), "B4: a second memory attached to the existing period");
+  check(/Les années à Lyon · période \(24 ans →\) — Le premier atelier, Le vernis/.test(await main(p)), "B4: a second memory attached to the existing period");
   await next(p);
   /* B5 */
   await p.click("#welcome [data-gloopadd]"); await W(p); await sel(p, "pkind", "wound"); await ans(p, "ptext", "Elle a peur de décevoir son maître.");
