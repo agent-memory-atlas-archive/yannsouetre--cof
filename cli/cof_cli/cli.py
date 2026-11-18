@@ -337,10 +337,14 @@ def cmd_import(a):
             for d2 in dests:
                 _remove_written(d2, d2 in there)
             print(f"STOP   {d.name}: {why}" if len(dests) > 1 else f"STOP   {why}", file=sys.stderr); return 2
+    from .agesignals import card_texts
+    age_warn = {pl.dest: _age_signal_warning(a, pl.age, card_texts(pl.card)) for pl in plans}
     for d in dests:
         _declare_public(a, d)
         r = Report()
         manifest = validate_dir(d, r, recompute=True)
+        if age_warn.get(d):
+            r.warnings.insert(0, age_warn[d])
         if manifest:
             (d / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", "utf-8")
             from .selfdesc import write_self_description
@@ -453,6 +457,20 @@ def _declare_ageless(a, d: Path, existed: bool = False) -> str | None:
     return None
 
 
+def _age_signal_warning(a, age, texts) -> str | None:
+    """r31-B R11 (review « règles dures » #13): `cof import --age N` (18 or more) on a card whose text suggests a minor wrote an adult
+    without a word. The best-effort detector runs whatever the age; on a signal, a warning — never a block (« permissive, but it
+    warns »: the declared age is the author's)."""
+    if getattr(a, "adult", False) or not getattr(a, "age", None) or not isinstance(age, (int, float)) or isinstance(age, bool) or age < 18:
+        return None
+    from .agesignals import signal_line, texts_signals
+    sig = texts_signals(texts)
+    if not sig:
+        return None
+    return (f"declared age {age:g} despite a minor signal ({signal_line(sig)}; best-effort detection: an adult who tells of their childhood "
+            "or speaks of their child triggers it too) — your declaration, your responsibility")
+
+
 def _declare_public(a, d: Path) -> None:
     if not getattr(a, "public_figure", False):
         return
@@ -499,6 +517,10 @@ def _import_charx(a, src: Path, ages: dict):
     _declare_public(a, dest)
     r = Report()
     manifest = validate_dir(dest, r, recompute=True)
+    if manifest:
+        from .agesignals import manifest_texts
+        if (aw := _age_signal_warning(a, age, manifest_texts(dest, manifest))):
+            r.warnings.insert(0, aw)
     if manifest:
         (dest / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", "utf-8")
         from .selfdesc import write_self_description
@@ -582,6 +604,10 @@ def _import_card(a, src: Path, ages: dict):
     _declare_public(a, dest)
     rep = Report()
     mf = validate_dir(dest, rep, recompute=True)
+    if isinstance(card, dict):
+        from .agesignals import card_texts
+        if (aw := _age_signal_warning(a, age, card_texts(card))):
+            rep.warnings.insert(0, aw)
     emb = _embodiment_check(mf)
     if emb:
         rep.warnings.append(emb)
