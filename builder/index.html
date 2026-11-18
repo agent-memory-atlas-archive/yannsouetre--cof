@@ -5340,7 +5340,9 @@ function resetState(){S._originFor=null;S._pathFixed=[];S._missing=[];S._uncited
 /* G1 (lot 15): the archive's path grammar, as the released CLI (cof_cli/container.py SAFE_PATH: ASCII, no « .. », no leading « / ») —
    a parity test reads the CLI's source. cofName cleans one name so that a path made of such names always passes it. */
 const COF_PATH=/^(?!\/)(?!.*\.\.)[A-Za-z0-9._\/-]+$/;
-function cofName(s){let x=String(s==null?"":s).replace(/[^A-Za-z0-9._-]+/g,"-").replace(/\.{2,}/g,".").replace(/^\.+/,"");return x&&x!=="-"&&x!=="."?x:"file"}
+/* G2 (lot 15): accented letters transliterated before the cleaning (« Éric.txt » → Eric.txt, « Été 2020.txt » → Ete-2020.txt; œ → oe, æ → ae, ß → ss) */
+function cofTranslit(s){return String(s==null?"":s).replace(/œ/g,"oe").replace(/Œ/g,"OE").replace(/æ/g,"ae").replace(/Æ/g,"AE").replace(/ß/g,"ss").normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
+function cofName(s){let x=cofTranslit(s).replace(/[^A-Za-z0-9._-]+/g,"-").replace(/\.{2,}/g,".").replace(/^\.+/,"");return x&&x!=="-"&&x!=="."?x:"file"}
 function cofConformPath(p){return String(p).split("/").filter(Boolean).map(cofName).join("/")}
 function cofSafePath(p){return typeof p==="string"&&p.length>0&&p.length<=1024&&!/[\u0000-\u001f\u007f\\]/.test(p)&&!p.startsWith("/")&&!/^[A-Za-z]:/.test(p)&&p.split("/").every(x=>x&&x!=="."&&x!=="..")}
 const PATH_TEXT_KEYS=new Set(["label","text","kind","style","description","notes","summary","name","nickname"]);
