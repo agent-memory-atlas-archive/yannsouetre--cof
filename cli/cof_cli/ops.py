@@ -168,11 +168,13 @@ def merge_dirs(sources: list[Path], dst: Path) -> dict:
                     a["identity"] = id_map[a["identity"]]
                 rename_axes(node)
                 (dst / rel).write_text(json.dumps(node, ensure_ascii=False, indent=2) + "\n", "utf-8")
-        pid_map = {}
+        pid_map, taken_pids = {}, set(out["presets"])
+        for pid in (m.get("presets") or {}):             # this file's whole old → new preset map first: a parent may come after its child
+            pid_map[pid] = pid if pid not in taken_pids else f"{prefix}-{pid}"
+            taken_pids.add(pid_map[pid])
         for pid, p in (m.get("presets") or {}).items():
             np_ = json.loads(json.dumps(p))
-            new_pid = pid if pid not in out["presets"] else f"{prefix}-{pid}"
-            pid_map[pid] = new_pid
+            new_pid = pid_map[pid]
             np_["slots"] = {cat: [vid_map.get((cat, x), x) for x in vids] for cat, vids in (p.get("slots") or {}).items()}
             if p.get("alternatives"):
                 np_["alternatives"] = {cat: [vid_map.get((cat, x), x) for x in vids] for cat, vids in p["alternatives"].items()}
@@ -185,8 +187,8 @@ def merge_dirs(sources: list[Path], dst: Path) -> dict:
             for iid0, ident0 in (m.get("identities") or {}).items():
                 if ident0.get("default_preset") == pid:
                     out["identities"][id_map[iid0]]["default_preset"] = new_pid
-            if np_.get("extends") and np_["extends"] in (m.get("presets") or {}) and np_["extends"] != pid:
-                np_["extends"] = np_["extends"] if np_["extends"] in out["presets"] else f"{prefix}-{np_['extends']}"
+            if np_.get("extends") and np_["extends"] in pid_map and np_["extends"] != pid:
+                np_["extends"] = pid_map[np_["extends"]]  # follows the rename of ITS OWN file's parent, never another character's preset of that id
             out["presets"][new_pid] = np_
             if n == 0 and pid == m.get("default_preset"):
                 out["default_preset"] = new_pid
