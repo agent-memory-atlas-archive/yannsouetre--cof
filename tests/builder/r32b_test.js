@@ -5,6 +5,8 @@
        (cancel → the guided screen stays). Outside the guided mode nothing changes (the welcome screen still imports the dropped image).
    DUP two images of one variant with the same bytes → a line under « À relire » at step 7 (the twin of cof validate's « same image — keep one »);
        one removed → no line; two different images → no line; adding the same file twice stays allowed.
+   BUSY a second activation of a build button while a build runs (the focus is back on the button, so an Enter) started a second build:
+       now every build button is disabled during a build, a second call does nothing, and they come back on every exit.
    Y4b cancelling « Photos en vrac ? » (an image without a card, imported in the advanced mode) leaves no empty « import » personality variant.
    Usage: node tests/builder/r32b_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
 "use strict";
@@ -184,6 +186,62 @@ const COF = fileOf(CLARA, "clara.cof", "application/vnd.cof.character+zip");
     const txt = await p.evaluate(() => document.querySelector("#welcome .gmain").textContent);
     check(s.imgs === "face:2" && /sont la même image \(octets identiques\)/.test(txt), "DUP: guided, the same image twice → two files kept, and the « Fichier » section's points to review say it " + JSON.stringify(s.imgs));
     await close(p); }
+
+  /* ---------- BUSY: one build at a time ---------- */
+  { const nC = p => p.evaluate(() => window.__dl.filter(b => b.type === "application/vnd.cof.character+zip").length);
+    const dis = p => p.evaluate(() => ["#btnBuild", "#e_build", "#btnToPlayer"].map(s => s + ":" + document.querySelector(s).disabled).join(" "));
+    const waitDlg = async p => { for (let i = 0; i < 50 && !(await p.$("#dlg.on")); i++) await p.waitForTimeout(100); return !!(await p.$("#dlg.on")); };
+    const waitIdle = async p => { for (let i = 0; i < 400 && await p.evaluate(() => (typeof _building !== "undefined" && _building) || !!document.querySelector("#busy.on")); i++) await p.waitForTimeout(150); await p.waitForTimeout(200); };
+    const adv = async () => { const p = await open({ q: "?nowelcome" }); await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); }); await p.fill("#identityList [data-i=name]", "Lou"); await p.evaluate(() => go("build")); return p; };
+    /* advanced: confirmed, then Enter on the focused page and the player button during the build → nothing more */
+    const slow = p => p.evaluate(() => { const o = buildBlob; window.buildBlob = async (...a) => { await new Promise(r => setTimeout(r, 1500)); return o(...a); }; });   /* a build that lasts: the second activation lands during it */
+    { const p = await adv(); await slow(p);
+      await p.click("#btnBuild"); await waitDlg(p);
+      const during0 = await dis(p);
+      await p.click("#dlg.on .dbtns .primary"); for (let i = 0; i < 50 && await p.$("#dlg.on"); i++) await p.waitForTimeout(100);
+      const during = await dis(p), busy = await p.evaluate(() => typeof _building !== "undefined" && _building);
+      await p.keyboard.press("Enter"); await p.evaluate(() => { document.getElementById("btnBuild").click(); document.getElementById("btnToPlayer").onclick(); });
+      await waitIdle(p); const dlgAfter = await p.evaluate(() => document.querySelector("#dlg.on") ? document.querySelector("#dlg.on h3").textContent : "");
+      const after = await dis(p), n = await nC(p), foc = await p.evaluate(() => document.activeElement && document.activeElement.id);
+      check(/#btnBuild:true/.test(during0) && busy && /#btnBuild:true #e_build:true #btnToPlayer:true/.test(during) && !dlgAfter && n === 1 && after === "#btnBuild:false #e_build:false #btnToPlayer:false" && foc === "btnBuild", "BUSY advanced: during the build the build buttons are disabled; Enter, a click, « Ouvrir dans le player » do nothing → one download; after, buttons back and the focus on « Construire » " + JSON.stringify({ during0, during, n, after, foc, dlgAfter }));
+      await close(p); }
+    /* advanced: two activations at once (before the window opens) → one window, one download */
+    { const p = await adv();
+      await p.evaluate(() => { const b = document.getElementById("btnBuild"); b.click(); b.click(); }); await waitDlg(p); await p.click("#dlg.on .dbtns .primary"); await waitIdle(p);
+      const more = !!(await p.$("#dlg.on")); const n = await nC(p);
+      check(!more && n === 1 && await dis(p) === "#btnBuild:false #e_build:false #btnToPlayer:false", "BUSY advanced: a double activation → one « Construire le .cof ? », one download " + n);
+      await close(p); }
+    /* advanced: the user's cancel in « Construire le .cof ? » → buttons back */
+    { const p = await adv();
+      await p.click("#btnBuild"); await waitDlg(p); await p.evaluate(() => document.querySelector('#dlg.on .dbtns button[data-v="false"]').click()); await waitIdle(p);
+      check(await nC(p) === 0 && await dis(p) === "#btnBuild:false #e_build:false #btnToPlayer:false" && !(await p.evaluate(() => typeof _building !== "undefined" && _building)), "BUSY advanced: cancelled → nothing built, the buttons are back");
+      await close(p); }
+    /* advanced: refused by the checks (no name) → buttons back */
+    { const p = await open({ q: "?nowelcome" }); await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); go("build"); });
+      await p.click("#btnBuild"); await waitIdle(p);
+      check(await nC(p) === 0 && p.dialogs.length === 1 && await dis(p) === "#btnBuild:false #e_build:false #btnToPlayer:false", "BUSY advanced: refused by the checks → the buttons are back " + JSON.stringify(p.dialogs));
+      await close(p); }
+    /* advanced: an error during the build → « échec », buttons back */
+    { const p = await adv(); await p.evaluate(() => { window.buildBlob = async () => { throw new Error("essai"); }; });
+      await p.click("#btnBuild"); await waitDlg(p); await p.click("#dlg.on .dbtns .primary"); await waitIdle(p);
+      const log = await p.textContent("#buildLog");
+      check(await nC(p) === 0 && /échec : essai/.test(log) && await dis(p) === "#btnBuild:false #e_build:false #btnToPlayer:false", "BUSY advanced: an error in the build → « " + log + " », the buttons are back");
+      await close(p); }
+    /* simple: click, then Enter during the build → one download */
+    { const p = await open({ q: "?nowelcome" }); await p.evaluate(() => { if (MODE !== "easy") setMode("easy"); }); await p.fill("#e_name", "Lou"); await slow(p);
+      await p.click("#e_build"); const during = await dis(p); await p.keyboard.press("Enter"); await p.evaluate(() => document.getElementById("e_build").click()); await waitIdle(p);
+      check(/#e_build:true/.test(during) && await nC(p) === 1 && await dis(p) === "#btnBuild:false #e_build:false #btnToPlayer:false", "BUSY simple: Enter / a click during the build → one download; the button is back " + during);
+      await close(p); }
+    /* guided: « Construire le fichier » disabled during the build, a second gBuild() does nothing */
+    { const p = await open({ q: "?guide" }); await toDesc(p);
+      await p.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); }); await W(p);
+      await p.click("#welcome [data-gbuild]"); await waitDlg(p); await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(30);
+      const d = await p.evaluate(() => ({ b: !!document.querySelector("#welcome [data-gbuild]")?.disabled, busy: typeof _building !== "undefined" && _building }));
+      await p.evaluate(() => { gBuild(); }); await waitIdle(p);
+      const more = !!(await p.$("#dlg.on")); const n = await nC(p);
+      check(d.b && d.busy && !more && n === 1 && !(await p.evaluate(() => typeof _building !== "undefined" && _building)), "BUSY guided: « Construire le fichier » disabled during the build, a second call does nothing → one download " + JSON.stringify({ d, n }));
+      await close(p); }
+  }
 
   check(!errors.length, "no page error " + JSON.stringify(errors.slice(0, 5)));
   await browser.close(); server.close();
