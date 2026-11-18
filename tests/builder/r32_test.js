@@ -203,6 +203,50 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(!hp.went && hp.dlg === "Revenir à l'accueil ?", "Y1: built to the downloads, changed by a click, then handed to the player → 🏠 still asks (the player's copy is not a kept file)");
     await close(p); }
 
+  /* ---------- PH: step 7 names real members only (a voice sample renamed at open; its transcript's derived name is not a member) ---------- */
+  { const MK = `
+import json, os, sys, zipfile
+src, dst, mode = sys.argv[1], sys.argv[2], sys.argv[3]
+m = json.load(open(os.path.join(src, "manifest.json"), encoding="utf-8"))
+ren = {"elements/voice/v1/samples/clara-mercier.mp3": "elements/voice/v1/samples/clara mercier.mp3"}
+if mode == "both": ren["elements/voice/v1/samples/clara-mercier.txt"] = "elements/voice/v1/samples/clara mercier.txt"
+def fix(o):
+    if isinstance(o, dict): return {k: fix(v) for k, v in o.items()}
+    if isinstance(o, list): return [fix(v) for v in o]
+    return ren.get(o, o) if isinstance(o, str) else o
+m = fix(m)
+with zipfile.ZipFile(dst, "w") as z:
+    z.writestr(zipfile.ZipInfo("mimetype"), "application/vnd.cof.character+zip", compress_type=zipfile.ZIP_STORED)
+    for d, _, fs in sorted(os.walk(src)):
+        for f in sorted(fs):
+            rel = os.path.relpath(os.path.join(d, f), src).replace(os.sep, "/")
+            if rel == "mimetype": continue
+            data = open(os.path.join(d, f), "rb").read()
+            if rel == "manifest.json": data = json.dumps(m, ensure_ascii=False, indent=2).encode("utf-8")
+            elif rel.endswith("profile.json"): data = json.dumps(fix(json.loads(data)), ensure_ascii=False, indent=2).encode("utf-8")
+            z.writestr(ren.get(rel, rel), data, compress_type=zipfile.ZIP_DEFLATED)
+print("\\n".join(i.filename for i in zipfile.ZipFile(dst).infolist()))
+`;
+    for (const mode of ["sample", "both"]) {
+      const f = path.join(WORK, "ph-" + mode + ".cof"); const r = py(["-c", MK, path.join(ROOT, "spec", "examples", "10-clara-mercier"), f, mode], WORK); if (r.status !== 0) throw new Error(r.stdout + r.stderr);
+      const members = new Set(r.stdout.trim().split("\n"));
+      const p = await open({ q: "?nowelcome" }); await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); });
+      await p.evaluate(() => { window.__prev = S.loadedManifest; }); await p.setInputFiles("#fileOpen", f);
+      await p.waitForFunction(() => S.loadedManifest !== window.__prev && !document.getElementById("busy").classList.contains("on"), null, { timeout: 120000 }); await p.waitForTimeout(400);
+      const L = await p.evaluate(() => runChecks().filter(i => /Chemin non conforme au format/.test(i.msg)).map(i => i.msg));
+      const olds = L.map(x => (x.match(/\(« ([^»]+) »\)/) || [])[1]);
+      const want = mode === "sample" ? ["elements/voice/v1/samples/clara mercier.mp3"] : ["elements/voice/v1/samples/clara mercier.mp3", "elements/voice/v1/samples/clara mercier.txt"];
+      check(olds.length === want.length && olds.every(o => members.has(o)) && want.every(w => olds.includes(w)), `PH (${mode === "sample" ? "the sample renamed, its transcript conformant" : "both non-conformant"}): step 7 names real members only — ${JSON.stringify(olds)}`);
+      const built = await build(p, () => p.evaluate(() => { go("build"); document.getElementById("btnBuild").click(); }));
+      const out = path.join(WORK, "ph-" + mode + "-out.cof");
+      const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
+      fs.writeFileSync(out, Buffer.from(b64, "base64"));
+      const chk = py(["-c", "import json,sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);m=json.loads(z.read('manifest.json'));a=[x for x in m['assets'] if '/voice/v1/' in x.get('path','')][0];n=set(z.namelist());print(json.dumps([a['path'],a.get('transcript'),a['path'] in n,a.get('transcript') in n,'_transcriptSrc' in json.dumps(m)]))", out], WORK);
+      const cj = JSON.parse(chk.stdout || "[]");
+      check(built && cj[0] === "elements/voice/v1/samples/clara-mercier.mp3" && cj[1] === "elements/voice/v1/samples/clara-mercier.txt" && cj[2] && cj[3] && !cj[4], `PH (${mode}): the rebuilt file holds the sample and its transcript under conforming names, no private field ` + chk.stdout.trim());
+      await close(p);
+    } }
+
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.log("FAIL " + (e.stack || e)); process.exit(1); });
