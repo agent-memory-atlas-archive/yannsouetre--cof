@@ -485,7 +485,7 @@ function charDefault(iid){const d=(ids()[iid]||{}).default_preset;if(d&&P()[d])r
 async function openBuffer(buf,name){
   const err=document.getElementById("loadErr");err.hidden=true;
   try{
-    const Z0=Z;Z=await zipRead(buf);await openZ(Z0,{tab:"memories",memView:"graph"});if(!(M&&M.elements&&M.elements.memories)){tab="look";await render()}window.scrollTo(0,0)if((Z.dups||[]).length)alert(Z.dups.map(([m,c])=>tr("dupMember").replace("{m}",m).replace("{n}",c)).join("\n"));
+    const Z0=Z;Z=await zipRead(buf);await openZ(Z0,{tab:"memories",memView:"graph"});if(!(M&&M.elements&&M.elements.memories)){tab="look";await render()}window.scrollTo(0,0);if((Z.dups||[]).length)alert(Z.dups.map(([m,c])=>tr("dupMember").replace("{m}",m).replace("{n}",c)).join("\n"));
     curFile={buf,name:String(name||"character.cof").replace(/[\\/]/g,"_").slice(0,120)};playerBtn();
   }catch(e){err.textContent=tr("badFile")+e.message;err.hidden=false;if(document.getElementById("drop").hidden)alert(err.textContent)}
 }
