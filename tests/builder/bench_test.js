@@ -96,12 +96,15 @@ const zipNames = b => { const out = []; for (let i = 0; i + 46 <= b.length; i++)
     await p.check("#bench [data-bdry]"); await p.evaluate(() => { document.querySelectorAll("#bench [data-bsc]").forEach(c => { c.checked = c.dataset.bsc === "portrait-image"; }); });
     await p.click("#bench [data-brun]"); await p.waitForFunction(() => !BENCH.busy && BENCH.runs.length === 1, null, { timeout: 120000, polling: 300 });
         const r = await p.evaluate(() => ({ img: BENCH.runs[0].image, ok: BENCH.runs[0].ok, rep: benchReport(), files: BENCH.files.map(f => f.name) }));
-    check(r.ok && r.img && r.img.calls.length === 1 && r.img.bytes > 0 && /^image\//.test(r.img.mime) && r.img.portrait && /image call: model mock-image-1 · HTTP demo/.test(r.rep) && /image: image\/svg\+xml · \d+ bytes · portrait in the \.cof: yes/.test(r.rep) && r.files.some(n => /portrait-image-portrait\.svg$/.test(n)),
+    check(r.ok && r.img && r.img.calls.length === 1 && r.img.bytes > 0 && /^image\//.test(r.img.mime) && r.img.portrait && /image call: model mock-image-1 · HTTP demo/.test(r.rep) && /image: 1 made \(first: image\/svg\+xml · \d+ bytes\) · portrait in the \.cof: yes/.test(r.rep) && r.files.some(n => /portrait-image-portrait\.svg$/.test(n)),
       "builder: one image made (the demo's), its model, status, duration, type and size in the report, the portrait in the built .cof, the image in the zip " + JSON.stringify(r.img || {}).slice(0, 160));
+    { // R6 (lot 15): the line counts the image calls that succeeded — the owner's report said « none made » after two images (no first image kept to describe)
+      const own = await p.evaluate(() => { const keep = BENCH.runs[0].image; BENCH.runs[0].image = Object.assign({}, keep, { made: 2, mime: "", bytes: 0, portrait: true }); const rep = benchReport(); BENCH.runs[0].image = keep; return rep; });
+      check(/image: 2 made · portrait in the \.cof: yes/.test(own) && !/none made/.test(own), "R6: two images made, none kept to describe → « image: 2 made · portrait in the .cof: yes »"); }
     await p.evaluate(() => { COFAI.image = async () => { throw new COFAI.errors.CofAIError("bad-request", "request refused: models/gemini-old-image is not found"); }; document.querySelectorAll("#bench [data-bsc]").forEach(c => { c.checked = ["portrait-image", "desc-sketch"].includes(c.dataset.bsc); }); });
     await p.click("#bench [data-brun]"); await p.waitForFunction(() => !BENCH.busy && BENCH.runs.length === 2, null, { timeout: 120000, polling: 300 });
     const r2 = await p.evaluate(() => ({ runs: BENCH.runs.map(x => ({ id: x.id, ok: x.ok, built: x.built })), rep: benchReport() }));
-    check(r2.runs.every(x => x.built) && /stage media: skip · images non générées \(Le modèle pour les images a été refusé/.test(r2.rep) && !/note: Images non générées/.test(r2.rep) && /portrait in the \.cof: no/.test(r2.rep), "builder: a refused image is reported with the provider's sentence and never stops the scenarios (both built) " + JSON.stringify(r2.runs));
+    check(r2.runs.every(x => x.built) && /stage media: skip · images non générées \(Le modèle pour les images a été refusé/.test(r2.rep) && !/note: Images non générées/.test(r2.rep) && /image: none made · portrait in the \.cof: no/.test(r2.rep), "builder: a refused image is reported with the provider's sentence and never stops the scenarios (both built) " + JSON.stringify(r2.runs));
     await ctx.close();
   }
 

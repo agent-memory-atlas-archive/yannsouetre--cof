@@ -8206,7 +8206,7 @@ async function benchOne(sc){
   }catch(e){rec.error=String(e&&e.message||e).slice(0,400);if(!rec.stages.length)rec.stages=Object.entries(AS.prog||{}).map(([k,v])=>({id:k,st:v.st||"",s:v.s,msg:v.msg||""}))}
   finally{stop=true;await answer.catch(()=>{});window.confirm=keepC;window.alert=keepA;download=keepD;if(AS.busy&&AS.ctrl)AS.ctrl.abort();
     if(sc.images){const ic=COFAI.log.entries().slice(log0).filter(e=>e.kind==="image"),li=(AS.lastImages||[])[0]||null;let portrait=false;try{portrait=(S.assets||[]).some(a=>/head\.front\./.test(a.path||"")&&/^image\//.test(a.mediaType||"")&&!(a.labels||[]).includes("placeholder"))}catch(e){}
-      rec.image={calls:ic.map(e=>({model:e.model,status:e.status,ms:e.ms,code:e.code||"",message:e.message||""})),mime:li?li.mime:"",bytes:li?li.bytes:0,portrait};
+      rec.image={calls:ic.map(e=>({model:e.model,status:e.status,ms:e.ms,code:e.code||"",message:e.message||""})),mime:li?li.mime:"",bytes:li?li.bytes:0,made:ic.filter(e=>!e.code&&(e.status==="demo"||(Number(e.status)>=200&&Number(e.status)<300))).length,portrait};
       if(li&&li.blob)BENCH.files.push({name:sc.id+"-portrait."+((li.mime.split("/")[1]||"png").replace("svg+xml","svg")),blob:li.blob})}
     AS.images=false;AS.benchOneImage=false;AS.creator=AS._benchCreator}
   rec.calls=COFAI.log.entries().slice(log0);rec.usage=COFAI.log.usage(rec.calls);
@@ -8240,7 +8240,7 @@ function benchReport(){const s=COFAI.settings.load(),p=COFAI.provider(s.provider
     if(r.checks)L.push("  checks: "+r.checks.errors+" error(s), "+r.checks.warnings+" warning(s)"+(r.checks.list.length?" — "+r.checks.list.join(" | "):""));
     for(const d of r.dialogs||[])L.push("  dialog: "+d);
     if(r.image){for(const c of r.image.calls)L.push("  image call: model "+(c.model||"-")+" · HTTP "+(c.status||"-")+" · "+(c.ms!=null?c.ms+" ms":"-")+(c.code?" · REFUSED "+c.code+": "+c.message:""));
-      L.push("  image: "+(r.image.bytes?r.image.mime+" · "+r.image.bytes+" bytes":"none made")+" · portrait in the .cof: "+(r.image.portrait?"yes":"no"))}
+      L.push("  image: "+(r.image.made?r.image.made+" made"+(r.image.bytes?" (first: "+r.image.mime+" · "+r.image.bytes+" bytes)":""):"none made")+" · portrait in the .cof: "+(r.image.portrait?"yes":"no"))}   /* R6 (lot 15): counted from the image calls that succeeded */
     if(r.usage)L.push("  consumption: "+r.usage.requests+" request(s) · tokens in "+r.usage.input+" / out "+r.usage.output+(r.usage.thinking?" (thinking "+r.usage.thinking+")":"")+" · "+r.usage.images+" image(s)");
     L.push("  built: "+(r.built?"yes, "+r.size+" bytes":"no"),"")}
   if(BENCH.totalMs!=null)L.push("TOTAL time: "+fmtDur(BENCH.totalMs)+" · requests "+fmtDur(BENCH.runs.reduce((a,r)=>a+(r.reqMs||0),0))+(BENCH.hiddenMs>=1000?" · onglet masqué pendant "+Math.round(BENCH.hiddenMs/1000)+" s":""));
