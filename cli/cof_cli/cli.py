@@ -782,6 +782,7 @@ def cmd_export(a):
                 print(f"ERROR  {e}", file=sys.stderr); return 1
             if done["payloads_removed"]:
                 print("WARN   not exported: a user's personal data in the card (data.extensions." + ", data.extensions.".join(done["payloads_removed"]) + ")")
+            done["explicit_why"] = img_why          # the flag was given but the rights or a real person's consent keep them out (r31-C)
             _print_card_info(done)
             for n_ in done.get("metadata_notes") or []:
                 print(f"WARN   {n_}")
@@ -865,7 +866,9 @@ def _print_card_info(info: dict) -> None:
     if ex_flag or info.get("images_withheld"):
         bits = ([_plural(info["images_withheld"], "intimate or nude image")] if info.get("images_withheld") else []) + \
                ([_plural(ex_flag, "explicit memory")] if ex_flag else [])
-        left.append(" and ".join(bits) + (" (a minor preset: never)" if info.get("minor") else " (--keep-intimate)"))
+        why = info.get("explicit_why")
+        left.append(" and ".join(bits) + (" (a minor preset: never)" if info.get("minor") else
+                                          f" ({_INTIMATE_WHY[why].replace('includes it', 'includes them')})" if why in ("rights", "consent") else " (--keep-intimate)"))
     if info.get("explicit_rights"):
         left.append(_plural(info["explicit_rights"], "explicit memory") + " (the author's rights: allowSexualUsage is not true — no flag includes them)")
     if lo.get("inappropriate"):
