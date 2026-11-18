@@ -29,6 +29,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
 function members(file) { const b = fs.readFileSync(file); let e = b.length - 22; while (e > 0 && b.readUInt32LE(e) !== 0x06054b50) e--; const n = b.readUInt16LE(e + 10); let o = b.readUInt32LE(e + 16); const out = [];
   for (let i = 0; i < n; i++) { const nl = b.readUInt16LE(o + 28), xl = b.readUInt16LE(o + 30), cl = b.readUInt16LE(o + 32); out.push(b.slice(o + 46, o + 46 + nl).toString("utf8")); o += 46 + nl + xl + cl; } return out; }
 const sha = buf => crypto.createHash("sha256").update(buf).digest("hex");
+/* the text of one member, or "" (D8) */
+function zread(file, name) { const r = py(["-c", "import zipfile,sys\nz=zipfile.ZipFile(sys.argv[1])\ntry: sys.stdout.write(z.read(sys.argv[2]).decode('utf-8'))\nexcept KeyError: pass", file, name]); return r.stdout; }
 function validate(file, tag) { let v = py(["-m", "cof_cli.cli", "validate", file]); const er = r => (r.stdout + r.stderr).split("\n").filter(l => /ERROR|Traceback|Error:/.test(l)).join(" | ").slice(0, 400);
   check(v.status === 0, tag + ": valid with this CLI " + (v.status ? er(v) : ""));
   if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { v = py(["-I", "-m", "cof_cli.cli", "validate", file], REL_CLI); check(v.status === 0, tag + ": valid with the released 1.2.2 CLI " + (v.status ? er(v) : "")); } }
@@ -338,6 +340,41 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
     check(mm.filter(x => /\.mp3$/.test(x)).length === 1 && va.length === 1 && va[0].id === sid && va[0].path === spath, "C1: rebuilt → one member, one asset (" + va.map(a => a.id + " " + a.path).join() + ")"); validate(fixed, "C1 rebuilt");
     const c = await open("?nowelcome"); const dl2 = []; c.on("dialog", d => dl2.push(d.message())); await c.setInputFiles("#fileOpen", fixed); await c.waitForFunction(() => S.loadedManifest, null, { timeout: 30000 }); await c.waitForTimeout(1500);
     check(!dl2.some(x => /n'est pas conforme/.test(x)) && await c.evaluate(() => !runChecks().some(i => /n'est pas conforme/.test(i.msg))), "C1: reopened → no warning"); await c.ctx.close(); }
+
+  { /* D8 (lot 15): members the manifest cites but the archive lacks — said under « À relire », never an empty card written in place of a missing one */
+    // the example is copied into the work folder first: « cof pack » rewrites the folder's manifest (completeness), never the repository's
+    const pk = (ex, name) => { const d = path.join(WORK, name + "-src"); fs.rmSync(d, { recursive: true, force: true }); fs.cpSync(path.join(EX, ex), d, { recursive: true }); const o = path.join(WORK, name + ".cof"); const r = py(["-m", "cof_cli.cli", "pack", d, "-o", o, "--force"]); check(r.status === 0, "D8: packed " + ex + " " + r.stderr.slice(0, 200)); return o; };
+    const without = (src, name, drop) => { const o = path.join(WORK, name + ".cof"); const r = py(["-c", "import zipfile,sys\na=zipfile.ZipFile(sys.argv[1]);b=zipfile.ZipFile(sys.argv[2],'w')\nfor i in a.infolist():\n    if i.filename!=sys.argv[3]:b.writestr(i,a.read(i.filename))\nb.close()", src, o, drop]); check(r.status === 0, "D8: " + name + " made without " + drop); return o; };
+    const build = async (b, out) => { await b.evaluate(() => { window.__dl = []; go("build"); $("#btnBuild").click(); }); for (let i = 0; i < 60; i++) { if (await b.evaluate(() => window.__dl.some(x => x.type === "application/vnd.cof.character+zip"))) break; const x = await b.$("#dlg.on .dbtns .primary"); if (x) await x.click().catch(() => { }); await b.waitForTimeout(250); } await getCof(b, out); };
+    const openF = async f => { const b = await open("?nowelcome"); const dl = []; b.on("dialog", d => dl.push(d.message())); await b.setInputFiles("#fileOpen", f); await b.waitForFunction(() => S.loadedManifest, null, { timeout: 30000 }); await b.waitForTimeout(400); b.dl = dl; return b; };
+    const issues = b => b.evaluate(() => runChecks().map(i => i.sev + "|" + i.msg));
+    const t1 = pk("01-clara-text-only", "d8-text"); const srcPsy = JSON.parse(zread(t1, "elements/personality/p1/psyche.json"));
+    // a missing card (the hunter's member-absent): psyche sheet kept, the build blocked while the card is empty, then the card written from what was typed
+    { const f = without(t1, "d8-nocard", "elements/personality/p1/card.json"); const b = await openF(f);
+      let is = await issues(b); const ln = is.find(x => /p1\/card\.json/.test(x)) || "";
+      check(ln === "error|Le fichier cite « elements/personality/p1/card.json », absent de l'archive : la fiche de personnalité (p1) est vide. Remplissez-la (Personnalité) ou retirez cette déclinaison — le builder n'écrit pas de fiche vide." && await b.evaluate(() => !!S.elements.personality.variants.p1._psycheRaw), "D8: missing card → a blocking line that says what to do; the psyche sheet read anyway — " + ln);
+      b.dl.length = 0; await b.evaluate(() => { go("build"); $("#btnBuild").click(); }); await b.waitForTimeout(500);
+      check(b.dl.some(x => /^Corrigez d'abord/.test(x) && /p1\/card\.json/.test(x)) && await b.evaluate(() => !window.__dl.some(x => x.type === "application/vnd.cof.character+zip")), "D8: nothing is written while the card is empty");
+      await b.evaluate(() => { S.elements.personality.variants.p1.card.description = "Typed again by the user."; }); is = await issues(b);
+      check(is.some(x => x === "minor|Le fichier cite « elements/personality/p1/card.json », absent de l'archive : la carte est réécrite à partir de ce que vous avez saisi."), "D8: once typed, « À relire » says the card is written from what was typed");
+      const out = path.join(WORK, "d8-nocard-out.cof"); await build(b, out); await b.ctx.close();
+      const card = JSON.parse(zread(out, "elements/personality/p1/card.json")), psy = JSON.parse(zread(out, "elements/personality/p1/psyche.json") || "null");
+      check(card.data.description === "Typed again by the user." && psy && JSON.stringify(psy.traits.big5) === JSON.stringify(srcPsy.traits.big5), "D8: rebuilt — the card from the typed text, the psyche sheet kept (big5 " + JSON.stringify(psy && psy.traits.big5) + ")");
+      validate(out, "D8 missing card, rebuilt"); }
+    // a missing psyche sheet
+    { const f = without(t1, "d8-nopsy", "elements/personality/p1/psyche.json"); const b = await openF(f); const is = await issues(b);
+      check(is.includes("minor|Le fichier cite « elements/personality/p1/psyche.json », absent de l'archive : la référence est retirée à la reconstruction."), "D8: missing psyche sheet → « À relire » " + JSON.stringify(is.filter(x => /psyche/.test(x))));
+      const out = path.join(WORK, "d8-nopsy-out.cof"); await build(b, out); await b.ctx.close(); const m = JSON.parse(zread(out, "manifest.json"));
+      check(!m.elements.personality.variants.p1.psyche && !members(out).includes("elements/personality/p1/psyche.json"), "D8: rebuilt — no psyche reference, no psyche member (as said)"); validate(out, "D8 missing psyche, rebuilt"); }
+    // a missing image member (an asset)
+    { const t3 = pk("03-clara-photos", "d8-photos"); const m0 = JSON.parse(zread(t3, "manifest.json")); const a = m0.assets.find(x => /\.jpg$/.test(x.path) && !/head\.front/.test(x.path) && !m0.assets.some(y => y.source === x.id || y.derived_from === x.id));   // an image nothing is derived from (a derived file whose source is gone is already a blocking error)
+      const f = without(t3, "d8-noimg", a.path); const b = await openF(f); const is = await issues(b);
+      check(is.includes("minor|Le fichier cite « " + a.path + " », absent de l'archive : la référence est retirée (elle ne sera pas réécrite).") && await b.evaluate(id => !S.assets.some(x => x.id === id), a.id), "D8: missing image member → said, and its asset gone at open (" + a.path + ")");
+      check(!is.some(x => x.startsWith("error|")), "D8: no blocking error after dropping the image " + JSON.stringify(is.filter(x => x.startsWith("error|"))));
+      const out = path.join(WORK, "d8-noimg-out.cof"); await build(b, out); await b.ctx.close(); const txt = zread(out, "manifest.json");
+      check(!txt.includes('"' + a.id + '"') && !members(out).includes(a.path), "D8: rebuilt — neither the asset nor any reference to it"); validate(out, "D8 missing image, rebuilt"); }
+    // a sound file: no line
+    { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
