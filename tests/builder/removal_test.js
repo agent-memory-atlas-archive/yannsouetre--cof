@@ -568,6 +568,14 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
         check(e.every(x => !/\.\./.test(x) && members(out).includes(x)), "L4 (" + tag + "): every entry names a written member " + JSON.stringify(e)); }
       const n = await openF(t8); const r = await n.evaluate(async () => { window.__selfCheckHook = (m) => { const v = Object.values(m.elements.files.variants)[0]; v.entry = "elements/files/zz/a..b.txt"; }; try { await buildBlob({ maxside: "0", fmt: "keep", loaded: "keep" }); return "built"; } catch (x) { return x.message; } finally { window.__selfCheckHook = null; } }); await n.ctx.close();
       check(/^Construction annulée : le fichier produit serait incohérent \(« elements\/files\/zz\/a\.\.b\.txt/.test(r), "L4: the self-check refuses a path-valued field the format refuses (an entry) — " + r); }
+    // L8 (lot 15): removing the image chosen as the thumbnail says the choice goes back to « Automatique »; L7: after a character is deleted the selectors list one
+    { const c = await openF(pk("03-clara-photos", "l8-src")); const r = await c.evaluate(async () => { const a = S.assets.find(x => x.role === "view"); S.thumbSrc = a.id; const pr = confirmRemove(a.id); await new Promise(r => setTimeout(r, 200)); const html = document.querySelector("#dlg.on .dbody").textContent; [...document.querySelectorAll("#dlg.on .dbtns button")].find(x => /Annuler/.test(x.textContent)).click(); await pr; return html; }); await c.ctx.close();
+      check(/Image de la vignette : elle reviendra à « Automatique »\./.test(r), "L8: the removal confirmation names the thumbnail's choice — " + r.slice(0, 160));
+      const d = await openF(pk("11-duo-clara-martien", "l7-src")); await d.evaluate(() => { go("identity"); }); await d.waitForTimeout(300);
+      const n0 = await d.evaluate(() => S.identities && Object.keys(S.identities).length);
+      await d.evaluate(() => { const b = [...document.querySelectorAll("[data-idel]")].pop(); b.click(); }); await d.waitForSelector("#dlg.on"); await d.evaluate(() => [...document.querySelectorAll("#dlg.on .dbtns button")].find(x => x.textContent.trim() === "Supprimer").click()); await d.waitForTimeout(400);
+      const sel = await d.evaluate(() => { go("elements"); return { ids: Object.keys(S.identities).length, charSel: [...(document.querySelector("#charSel") || { options: [] }).options].length, bar: getComputedStyle(document.querySelector("#charBar")).display, perms: [...(document.querySelector("#c_identity") || { options: [] }).options].length }; }); await d.ctx.close();
+      check(n0 === 2 && sel.ids === 1 && sel.bar === "none" && sel.perms <= 1, "L7: after deleting a character, one identity, the selector bar gone (one character), the rights selector one name " + JSON.stringify(sel)); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
