@@ -31,6 +31,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
 function members(file) { const b = fs.readFileSync(file); let e = b.length - 22; while (e > 0 && b.readUInt32LE(e) !== 0x06054b50) e--; const n = b.readUInt16LE(e + 10); let o = b.readUInt32LE(e + 16); const out = [];
   for (let i = 0; i < n; i++) { const nl = b.readUInt16LE(o + 28), xl = b.readUInt16LE(o + 30), cl = b.readUInt16LE(o + 32); out.push(b.slice(o + 46, o + 46 + nl).toString("utf8")); o += 46 + nl + xl + cl; } return out; }
 const sha = buf => crypto.createHash("sha256").update(buf).digest("hex");
+const COF_OK = p => /^(?!\/)(?!.*\.\.)[A-Za-z0-9._\/-]+$/.test(p);   /* the CLI's SAFE_PATH (M6) */
 /* the text of one member, or "" (D8) */
 function zread(file, name) { const r = py(["-c", "import zipfile,sys\nz=zipfile.ZipFile(sys.argv[1])\ntry: sys.stdout.write(z.read(sys.argv[2]).decode('utf-8'))\nexcept KeyError: pass", file, name]); return r.stdout; }
 function validate(file, tag) { let v = py(["-m", "cof_cli.cli", "validate", file]); const er = r => (r.stdout + r.stderr).split("\n").filter(l => /ERROR|Traceback|Error:/.test(l)).join(" | ").slice(0, 400);
@@ -632,6 +633,23 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
         const pr = deleteVariantFlow(cat, vid); let line = ""; for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 150)); const d = document.querySelector("#dlg.on"); if (!d) break; const th = d.querySelector("[data-rmthumb]"); if (th) { line = th.textContent; [...d.querySelectorAll(".dbtns button")].find(x => x.textContent.trim() === "Supprimer").click(); break; } (d.querySelector(".dbtns .primary") || {}).click?.(); }
         const ok = await pr; return { line, ok, gone: !Object.values(S.elements[cat]?.variants || {}).some(v => (v.images || []).includes(a.id)), thumb: S.thumbSrc === a.id && S.assets.some(x => x.id === a.id) }; });
       check(/Image de la vignette : elle reviendra à « Automatique »\./.test(r.line) && r.ok === true && r.gone && !r.thumb, "M5: the variant-deletion recap names the thumbnail's choice " + JSON.stringify(r)); await c.ctx.close(); }
+    // M6 (lot 15): an opened file whose member path holds a space or an accent opens, is renamed and said (as K5); « dangereux » stays for « .. » segments, a leading « / » and backslashes
+    { const RN = "import zipfile,json,sys\na=zipfile.ZipFile(sys.argv[1]);m=json.loads(a.read('manifest.json'));aid=sys.argv[3];new=sys.argv[4]\nA=[x for x in m['assets'] if x['id']==aid][0];old=A['path'];A['path']=new\nb=zipfile.ZipFile(sys.argv[2],'w')\nfor i in a.infolist():\n    d=json.dumps(m) if i.filename=='manifest.json' else a.read(i.filename)\n    b.writestr(new if i.filename==old else i.filename,d)\nb.close()";
+      const idOf = (f, re) => JSON.parse(zread(f, "manifest.json")).assets.find(a => re.test(a.path || "")).id;
+      const t3 = pk("03-clara-photos", "m6a-src"), t11 = pk("11-duo-clara-martien", "m6b-src");
+      for (const [tag, src, re, np] of [["appearance image with a space and an accent", t3, /appearance\/.*\.jpg$/, "elements/appearance/b1/body front é.jpg"], ["memory media with a space", t11, /^elements\/memories\/ev1\/.*\.(webp|png|jpe?g)$/, "elements/memories/ev1/la rencontre.webp"]]) {
+        const f = path.join(WORK, "m6-" + tag.split(" ")[0] + ".cof"); const aid = idOf(src, re); const r_ = py(["-c", RN, src, f, aid, np]); check(r_.status === 0, "M6: forged " + tag + " " + r_.stderr.slice(0, 200));
+        const c = await openF(f); const st = await c.evaluate(id => ({ loaded: !!S.loadedManifest, path: (S.assets.find(a => a.id === id) || [...Object.values(S.memories || {}), ...Object.values(S.psyche || {})].flatMap(o => o.media || []).find(a => a.id === id) || {}).path || "" }), aid); const is = await issues(c);
+        check(st.loaded && !c.dl.some(x => /dangereux/.test(x)) && COF_OK(st.path), "M6 (" + tag + "): opened, no « dangereux », renamed to a conformant path " + JSON.stringify([st, c.dl]));
+        check(is.some(x => x.startsWith("minor|Chemin non conforme au format (« " + np + " »)")) && !is.some(x => /^error/.test(x)), "M6 (" + tag + "): the rename said, nothing blocking " + JSON.stringify(is.filter(x => /conforme|^error/.test(x))));
+        const out = path.join(WORK, "m6-out-" + tag.split(" ")[0] + ".cof"); await build(c, out); await c.ctx.close(); validate(out, "M6 " + tag); check(members(out).every(COF_OK), "M6 (" + tag + "): every member conformant"); }
+      for (const [tag, np] of [["leading slash", "/elements/x.jpg"], ["backslash", "elements\\appearance\\x.jpg"]]) {
+        const f = path.join(WORK, "m6-bad-" + tag.split(" ")[0] + ".cof"); py(["-c", RN, t3, f, idOf(t3, /appearance\/.*\.jpg$/), np]);
+        const c = await open("?nowelcome"); const dl = []; c.on("dialog", d => dl.push(d.message())); await c.setInputFiles("#fileOpen", f); await c.waitForTimeout(1500);
+        check(dl.some(x => x.startsWith("Ouverture impossible : chemin dangereux dans l'archive : ")), "M6 (" + tag + "): still refused as « dangereux » — " + (dl[0] || "")); await c.ctx.close(); }
+      { const f = path.join(WORK, "m6-html.cof"); py(["-c", RN, t3, f, idOf(t3, /appearance\/.*\.jpg$/), "elements/appearance/b1/a\"b<i>.jpg"]);
+        const c = await open("?nowelcome"); const dl = []; c.on("dialog", d => dl.push(d.message())); await c.setInputFiles("#fileOpen", f); await c.waitForTimeout(1500);
+        check(dl.some(x => x === "Ouverture impossible : chemin non conforme au format dans l'archive : elements/appearance/b1/a\"b<i>.jpg"), "M6 (HTML characters): refused as « non conforme au format », not « dangereux » — " + (dl[0] || "")); await c.ctx.close(); } }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
