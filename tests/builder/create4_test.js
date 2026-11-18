@@ -197,6 +197,14 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const dropCard = (name, type, b64) => p.evaluate(([name, type, b]) => { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); const dt = new DataTransfer(); dt.items.add(new File([u], name, { type })); document.querySelector("[data-acardpick]").dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); }, [name, type, b64]);
   await dropCard("notes.json", "application/json", Buffer.from("not a card").toString("base64")); await p.waitForTimeout(300);
   check(await p.evaluate(() => !AS.card && !!document.querySelector("#welcome .acardsrc .aerr")), "H6: a file that is not a card, dropped, is refused with today's message (" + await p.evaluate(() => (document.querySelector("#welcome .acardsrc .aerr") || {}).textContent || "") + ")");
+  { // D6 (lot 15): what this path does not carry over is said on the card's summary (lorebook never read; greetings and tags only material for the model)
+    const card = { spec: "chara_card_v2", spec_version: "2.0", data: { name: "Lore Keeper", description: "A librarian.", first_mes: "Hello.", alternate_greetings: ["Hi."], tags: ["library"], character_book: { entries: [{ keys: ["a"], content: "A" }, { keys: ["b"], content: "B" }] } } };
+    await dropCard("lore.json", "application/json", Buffer.from(JSON.stringify(card)).toString("base64")); await p.waitForTimeout(300);
+    const nt = await p.evaluate(() => (document.querySelector("#welcome [data-acardnot]") || {}).textContent || "");
+    check(nt === "ⓘ Le lorebook de la carte (2 entrées) n'est pas repris ici. Les salutations alternatives et les tags servent seulement de matière à l'IA ; ils ne sont pas recopiés. Pour garder la carte telle quelle, utilisez « Importer ».", "D6: the card's summary says what this path does not carry over: " + nt);
+    card.data.character_book = null; card.data.alternate_greetings = []; card.data.tags = [];
+    await dropCard("plain.json", "application/json", Buffer.from(JSON.stringify(card)).toString("base64")); await p.waitForTimeout(300);
+    check(await p.evaluate(() => !document.querySelector("#welcome [data-acardnot]")), "D6: nothing to say for a card without lorebook, greetings or tags"); }
   await dropCard("caitools-card.png", "image/png", fs.readFileSync(path.join(ROOT, "tests/fixtures/platform-import/caitools-card.png")).toString("base64")); await p.waitForTimeout(300);
   check(await p.evaluate(() => /Wren Calloway/.test(document.querySelector("[data-acardname]").textContent) && !!document.querySelector("[data-acardorigbox]") && /ceiling|plafond/.test(document.querySelector("[data-alevelhint]").textContent)), "card read with the builder's reader (PNG): its name, « C'est ma création originale » (unticked), the level said to be a ceiling");
   await p.click("#welcome [data-astart]"); await finish(p);
