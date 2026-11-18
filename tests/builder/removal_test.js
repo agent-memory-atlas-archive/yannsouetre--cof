@@ -579,6 +579,25 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
       await d.evaluate(() => { const b = [...document.querySelectorAll("[data-idel]")].pop(); b.click(); }); await d.waitForSelector("#dlg.on"); await d.evaluate(() => [...document.querySelectorAll("#dlg.on .dbtns button")].find(x => x.textContent.trim() === "Supprimer").click()); await d.waitForTimeout(400);
       const sel = await d.evaluate(() => { go("elements"); return { ids: Object.keys(S.identities).length, charSel: [...(document.querySelector("#charSel") || { options: [] }).options].length, bar: getComputedStyle(document.querySelector("#charBar")).display, perms: [...(document.querySelector("#c_identity") || { options: [] }).options].length }; }); await d.ctx.close();
       check(n0 === 2 && sel.ids === 1 && sel.bar === "none" && sel.perms <= 1, "L7: after deleting a character, one identity, the selector bar gone (one character), the rights selector one name " + JSON.stringify(sel)); }
+    // M1 (lot 15): a solo file, a second empty character added, then the DEFAULT character deleted — the remaining one gets an empty « Défaut » preset (as a new character), said beforehand; the file built is valid
+    { const c = await openF(pk("03-clara-photos", "m1-src")); await c.evaluate(() => { go("identity"); newIdentity({ name: "Second" }); renderIdentities(); }); await c.waitForTimeout(200);
+      const txt = await c.evaluate(async () => { const b = [...document.querySelectorAll("#identityList [data-idel]")].find(x => x.closest("h4").querySelector("input[name=defid]").checked); b.click(); await new Promise(r => setTimeout(r, 200)); return (document.querySelector("#dlg.on [data-freshp]") || {}).textContent || ""; });
+      check(txt === "« Second » n'a pas de preset : il recevra un preset « Défaut » vide, comme un nouveau personnage.", "M1: the confirmation says the remaining character gets a fresh preset — " + txt);
+      await c.evaluate(() => [...document.querySelectorAll("#dlg.on .dbtns button")].find(x => x.textContent.trim() === "Supprimer").click()); await c.waitForTimeout(400);
+      const st = await c.evaluate(() => ({ ids: Object.keys(S.identities), presets: Object.keys(S.presets), dp: S.defaultPreset, ok: !!S.presets[S.defaultPreset] }));
+      check(st.ids.length === 1 && st.presets.length === 1 && st.ok, "M1: one character left, with its default preset " + JSON.stringify(st));
+      const is = await issues(c); check(!is.some(x => /preset/i.test(x) && /^error/.test(x)), "M1: no preset error at step 7 " + JSON.stringify(is.filter(x => /^error/.test(x))));
+      const out = path.join(WORK, "m1.cof"); await build(c, out); validate(out, "M1 default character deleted"); const { m } = unpackAll(out);
+      check(Object.keys(m.presets || {}).length === 1 && m.presets[m.default_preset], "M1: the built file has a preset and its default_preset " + JSON.stringify({ p: Object.keys(m.presets || {}), d: m.default_preset }));
+      /* step 7 refuses a state without preset / with a default preset that does not exist */
+      const s7 = await c.evaluate(() => { const keep = S.presets, kd = S.defaultPreset; S.presets = {}; const a = runChecks().filter(i => i.code === "no-preset").map(i => i.sev + "|" + i.msg); S.presets = keep; S.defaultPreset = "nope"; const b = runChecks().filter(i => i.code === "no-default-preset").map(i => i.sev + "|" + i.msg); S.defaultPreset = kd; return { a, b }; });
+      check(s7.a.length === 1 && s7.a[0] === "error|Aucun preset : le fichier n'aurait aucune façon de présenter le personnage — ajoutez un preset à l'étape Presets.", "M1: step 7 refuses a file without preset " + JSON.stringify(s7.a));
+      check(s7.b.length === 1 && s7.b[0] === "error|Le preset par défaut n'existe pas — choisissez-en un à l'étape Presets.", "M1: step 7 refuses a missing default preset " + JSON.stringify(s7.b));
+      /* the self-check refuses both, whatever step 7 said (K2 skipped an absent default_preset) */
+      for (const [tag, fn] of [["presets {} and no default_preset", "m.presets = {}; delete m.default_preset;"], ["no default_preset", "delete m.default_preset;"]]) {
+        const r = await c.evaluate(async (fn) => { window.__selfCheckHook = new Function("m", fn); try { await buildBlob({ maxside: "0", fmt: "keep", loaded: "keep" }); return "built"; } catch (e) { return e.message; } finally { window.__selfCheckHook = null; } }, fn);
+        check(/^Construction annulée : le fichier produit serait incohérent \(« (presets|default_preset)/.test(r), "M1: the self-check refuses (" + tag + ") — " + r.slice(0, 200)); }
+      await c.ctx.close(); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
