@@ -70,8 +70,14 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
   /* H4 (lot 14): the image goes in through the drop zone (same handler as the file field) */
   { const z = await p.evaluate(() => { const d = document.querySelector("#welcome .gcur [data-gdrop]"); return d ? [d.textContent.trim(), d.getAttribute("tabindex"), d.getAttribute("role"), d.classList.contains("drop")] : null; });
     check(z && z[0] === "⬇ Déposez un fichier ici, ou cliquez pour choisir" && z[1] === "0" && z[2] === "button" && z[3], "H4: Apparence — a drop zone « Déposez un fichier ici, ou cliquez pour choisir », the simple mode's look (.drop), keyboard reachable " + JSON.stringify(z));
-    await p.focus("#welcome .gcur [data-gdrop]"); const [fc] = await Promise.all([p.waitForEvent("filechooser", { timeout: 5000 }).catch(() => null), p.keyboard.press("Enter")]);
-    check(!!fc, "H4: Enter on the drop zone opens the file chooser"); }
+    /* F3 (lot 15, changed on purpose): Playwright's « filechooser » event was missing in 10–40 % of the tries on r24 and r25 alike, while the
+       page's keydown handler and input.click() ran every time (hand test E, g2diag.js): the check asserts what the page does — Enter on the
+       focused zone calls click() on its file input — not the harness's chooser event */
+    await p.focus("#welcome .gcur [data-gdrop]");
+    await p.evaluate(() => { const z = document.querySelector("#welcome .gcur [data-gdrop]"), i = z.nextElementSibling; window.__h4 = { clicks: 0, focused: document.activeElement === z }; i.click = () => { window.__h4.clicks++; }; });
+    await p.keyboard.press("Enter"); await p.waitForTimeout(100);
+    const h4 = await p.evaluate(() => window.__h4);
+    check(h4.focused && h4.clicks === 1, "H4: Enter on the focused drop zone calls click() on its file input (the chooser) " + JSON.stringify(h4)); }
   await dropOn(p, "#welcome .gcur [data-gdrop]", IMG_KEPT, "body.front.jpg", "image/jpeg"); await p.waitForTimeout(700);
   check(await p.evaluate(() => S.assets.filter(a => a.role === "view").length) === 1, "H4: an image dropped on the zone is added");
   await p.click("#welcome .gcur [data-gok]").catch(() => { }); await W(p); await next(p);
