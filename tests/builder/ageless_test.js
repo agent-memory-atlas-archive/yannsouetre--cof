@@ -154,11 +154,17 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     return { banner: !!b && b.getAttribute("role") === "alert", head: b ? b.querySelector("b").textContent : "", log: b ? b.textContent.replace(b.querySelector("b").textContent, "") : document.getElementById("e_log").textContent, focus: f && f.id, inView: !!r && r.top >= 0 && r.bottom <= innerHeight }; });
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.click("#e_build"); await page.waitForTimeout(300);
   let eb = await ebState();
+  { const fe = await page.evaluate(() => { const p = document.querySelector("[data-efielderr]"); return p ? { t: p.textContent, inBox: !!p.closest("#e_ageBox") } : null; });
+    check(fe && fe.inBox && /Indiquez l'âge apparent sur les photos/.test(fe.t), "E1: the age sentence under the age field " + JSON.stringify(fe)); }
   check(eb.banner && eb.head === "✖ 1 point à corriger avant de construire." && eb.log === "Indiquez l'âge apparent sur les photos, ou cochez « Adulte, sans âge précis »." && eb.focus === "e_age" && eb.inView, "Mode simple, a photo without an age: « Construire » says it plainly (no variant id) in a banner, and the age field is scrolled into view and focused " + JSON.stringify(eb));
   { const nm = await page.inputValue("#e_name"); await page.fill("#e_name", ""); await page.dispatchEvent("#e_name", "input"); await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.click("#e_build"); await page.waitForTimeout(300);
     const en = await ebState();
     check(en.banner && en.head === "✖ 2 points à corriger avant de construire." && /nom manquant/.test(en.log) && en.focus === "e_name" && en.inView, "R4: no name → the banner counts both points; the name field first, scrolled into view and focused " + JSON.stringify(en));
-    await page.fill("#e_name", nm); await page.dispatchEvent("#e_name", "input"); }
+    // E1 (lot 15): the sentence also under the focused field (the banner sits by the build button, below the fold)
+    const fe = await page.evaluate(() => { const p = document.querySelector("[data-efielderr]"); if (!p) return null; const r = p.getBoundingClientRect(); return { t: p.textContent, near: !!p.parentElement.querySelector("#e_name"), inView: r.top >= 0 && r.bottom <= innerHeight }; });
+    check(fe && fe.t === "✖ Identité id1 : nom manquant." && fe.near && fe.inView, "E1: « ✖ … nom manquant. » under the name field, in view " + JSON.stringify(fe));
+    await page.fill("#e_name", nm); await page.dispatchEvent("#e_name", "input");
+    check(await page.evaluate(() => !document.querySelector("[data-efielderr]")), "E1: typing in the field removes it"); }
   const adv = await page.evaluate(() => runChecks().filter(i => i.code === "age-missing").map(i => i.msg));
   check(adv.length && adv.every(m => /doit déclarer un âge représenté/.test(m)), "Mode avancé keeps the precise message: " + adv[0]);
   { // R3 (lot 15): the build refused in Mode avancé names the first structure error, and how many more
