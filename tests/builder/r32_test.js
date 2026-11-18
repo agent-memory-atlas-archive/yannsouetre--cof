@@ -1,0 +1,133 @@
+#!/usr/bin/env node
+/* Builder (COF 1.2.3, r32 — the owner's hand test of r30/r31). One file for the small corrections of r32:
+   Y1  🏠 right after a build: no « Toutes les modifications en cours seront perdues » when nothing was edited since (advanced, simple,
+       guided); after an edit — typed, chosen, or a click that changes the character without an input event — the confirmation is back.
+   Usage: node tests/builder/r32_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
+"use strict";
+const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-r32-")));
+const OWN_WORK = !process.argv[3];
+process.on("exit", () => { if (OWN_WORK && !process.env.KEEP) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
+let ok = true;
+const check = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); ok = ok && !!c; };
+const py = (a, cwd) => spawnSync(process.env.PYTHON || "python3", a, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0].split("#")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); const b = fs.readFileSync(f); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(b); } catch (e) { s.writeHead(404); s.end(); } });
+
+(async () => {
+  await new Promise(res => server.listen(0, res)); const BASE = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch(); const errors = [];
+  async function open(o) {
+    o = o || {};
+    const ctx = await browser.newContext({ viewport: o.vp || { width: 1440, height: 900 } });
+    await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+    await ctx.addInitScript(x => { try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.clear(); localStorage.setItem("cof-lang", x.lang || "fr"); } } catch (e) { }
+      window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () { }; }, { lang: o.lang });
+    const p = await ctx.newPage(); p.dialogs = [];
+    p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => { p.dialogs.push(d.type() + ":" + d.message()); d.accept().catch(() => { }); });
+    await p.goto(BASE + "/builder/" + (o.q || "")); await p.waitForTimeout(300); p.ctx = ctx; return p;
+  }
+  const close = async p => { await p.close(); await p.ctx.close(); };
+  const W = p => p.waitForTimeout(80);
+  const nCof = p => p.evaluate(() => window.__dl.filter(b => b.type === "application/vnd.cof.character+zip").length);
+  /* a build from any button: every confirmation of the builder answered with its primary button, until a new .cof is handed over */
+  const build = async (p, click) => { const n0 = await nCof(p); await click(); await p.waitForTimeout(300);
+    for (let i = 0; i < 120; i++) { if (await nCof(p) > n0 && !(await p.evaluate(() => document.querySelector("#busy.on")))) break; const b = await p.$("#dlg.on .dbtns .primary"); if (b) await b.click(); await p.waitForTimeout(250); }
+    await p.waitForTimeout(300); return (await nCof(p)) > n0; };
+  const dlgTitle = p => p.evaluate(() => (document.querySelector("#dlg.on h3") || {}).textContent || "");
+  /* 🏠 → either the welcome screen at once (a reload with ?welcome) or the confirmation */
+  const home = async (p, sel) => { const u0 = p.url(); const nav = p.waitForNavigation({ timeout: 2500 }).then(() => true, () => false); await p.click(sel); const went = await nav; await p.waitForTimeout(300);
+    return { went, dlg: went ? "" : await dlgTitle(p), welcome: await p.evaluate(() => welcomeIsOn()), name: await p.evaluate(() => (S.identities[S.defaultIdentity] || {}).name || ""), u0 }; };
+  const cancelDlg = p => p.evaluate(() => { const b = document.querySelector('#dlg.on .dbtns button[data-v=""]'); if (b) b.click(); });
+
+  /* ---------- Y1: advanced mode ---------- */
+  { let p = await open({ q: "?nowelcome" });
+    await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); });
+    await p.fill("#identityList [data-i=name]", "Lou"); await W(p);
+    const built = await build(p, () => p.evaluate(() => { go("build"); document.getElementById("btnBuild").click(); }));
+    const h = await home(p, "#btnWelcome");
+    check(built && h.went && !h.dlg && h.welcome && !h.name, "Y1 advanced: built, nothing edited → 🏠 goes home without « modifications perdues », the work reset as « Revenir à l'accueil » does " + JSON.stringify(h));
+    await close(p);
+    p = await open({ q: "?nowelcome" }); await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); });
+    await p.fill("#identityList [data-i=name]", "Lou"); await W(p);
+    await build(p, () => p.evaluate(() => { go("build"); document.getElementById("btnBuild").click(); }));
+    await p.evaluate(() => { go("identity"); }); await p.fill("#identityList [data-i=summary]", "Une restauratrice."); await W(p);
+    let h2 = await home(p, "#btnWelcome");
+    check(!h2.went && h2.dlg === "Revenir à l'accueil ?", "Y1 advanced: built, then a field typed → the confirmation is back (" + h2.dlg + ")");
+    await cancelDlg(p); await W(p);
+    /* a click-only edit (no input event): the fingerprint sees it */
+    await build(p, () => p.evaluate(() => { go("build"); document.getElementById("btnBuild").click(); }));
+    const silent = await p.evaluate(() => { const a = builtUnchanged(); S.identities[S.defaultIdentity].summary = "Changée sans événement."; return { a, b: builtUnchanged() }; });
+    h2 = await home(p, "#btnWelcome");
+    check(silent.a && !silent.b && !h2.went && h2.dlg === "Revenir à l'accueil ?", "Y1 advanced: built, then the character changed without any input event (a click) → the confirmation is back " + JSON.stringify(silent));
+    await cancelDlg(p); await W(p);
+    await build(p, () => p.evaluate(() => { go("build"); document.getElementById("btnBuild").click(); }));
+    const addP = await p.evaluate(() => { go("presets"); const n = Object.keys(S.presets).length; document.getElementById("btnAddPreset").click(); return Object.keys(S.presets).length - n; });
+    h2 = await home(p, "#btnWelcome");
+    check(addP === 1 && !h2.went && h2.dlg === "Revenir à l'accueil ?", "Y1 advanced: built, then « + Ajouter un preset » (a click, no input event) → the confirmation is back");
+    await close(p); }
+
+  /* ---------- Y1: simple mode ---------- */
+  { const p = await open({ q: "?nowelcome" });
+    await p.evaluate(() => { if (MODE !== "easy") setMode("easy"); });
+    await p.fill("#e_name", "Lou"); await W(p);
+    const built = await build(p, () => p.click("#e_build"));
+    const h = await home(p, "#btnWelcome");
+    check(built && h.went && !h.dlg && h.welcome && !h.name, "Y1 simple: built, nothing edited → 🏠 goes home without the confirmation " + JSON.stringify(h));
+    await close(p);
+    const q = await open({ q: "?nowelcome" }); await q.evaluate(() => { if (MODE !== "easy") setMode("easy"); });
+    await q.fill("#e_name", "Lou"); await W(q); await build(q, () => q.click("#e_build"));
+    await q.fill("#e_name", "Lou Bis"); await W(q);
+    const h2 = await home(q, "#btnWelcome");
+    check(!h2.went && h2.dlg === "Revenir à l'accueil ?", "Y1 simple: built, then the name changed → the confirmation is back");
+    await close(q); }
+
+  /* ---------- Y1: guided mode ---------- */
+  const guidedToEnd = async p => { await p.fill("#gq_name", "Batboule"); await p.press("#gq_name", "Enter"); await W(p);
+    await p.click('#welcome .gcur [data-gch="adult"]'); await W(p); await p.click("#welcome .gcur [data-gskip]"); await W(p); await p.click('#welcome .gcur [data-gch="fiction"]'); await W(p);
+    await p.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); }); await W(p); };
+  { const p = await open({ q: "?guide" }); await guidedToEnd(p);
+    const built = await build(p, () => p.click("#welcome [data-gbuild]"));
+    const end = await p.evaluate(() => !!document.querySelector("#welcome [data-gend]"));
+    const h = await home(p, "#welcome [data-ghome]");
+    check(built && end && h.went && !h.dlg && h.welcome && !h.name, "Y1 guided: « ✓ Votre personnage est construit », 🏠 Accueil → home without « modifications perdues » " + JSON.stringify(h));
+    await close(p); }
+  { const p = await open({ q: "?guide" }); await guidedToEnd(p);
+    await build(p, () => p.click("#welcome [data-gbuild]"));
+    /* an answer changed after the build: reopen a section's question through the state, as « modifier » does */
+    await p.evaluate(() => { G.sec = 0; gRender(); }); await W(p);
+    await p.evaluate(() => { const s = document.querySelector('#welcome .gsum[data-gedit="name"]'); if (s) s.click(); }); await W(p);
+    await p.fill("#gq_name", "Batboule II"); await p.press("#gq_name", "Enter"); await W(p);
+    const h = await home(p, "#welcome [data-ghome]");
+    check(!h.went && h.dlg === "Revenir à l'accueil ?", "Y1 guided: built, then an answer changed → the confirmation is back (" + h.dlg + ")");
+    await close(p); }
+  { const p = await open({ q: "?guide" }); await guidedToEnd(p);
+    await build(p, () => p.click("#welcome [data-gbuild]"));
+    await p.evaluate(() => { const v = Object.values(S.elements.personality?.variants || {})[0]; S.memories = Object.assign(S.memories || {}, { m_r32: { text: "x" } }); });
+    const h = await home(p, "#welcome [data-ghome]");
+    check(!h.went && h.dlg === "Revenir à l'accueil ?", "Y1 guided: built, then the character changed by a click (no input event) → the confirmation is back");
+    await close(p); }
+
+  { /* guided: a file removed after the build (✕ — purgeVariant, no input event, no gAfter) */
+    const IMG = path.join(ROOT, "spec", "examples", "10-clara-mercier", "elements", "appearance", "a1", "body.front.jpg");
+    const p = await open({ q: "?guide" }); await p.fill("#gq_name", "Batboule"); await p.press("#gq_name", "Enter"); await W(p);
+    await p.click('#welcome .gcur [data-gch="adult"]'); await W(p); await p.click("#welcome .gcur [data-gskip]"); await W(p); await p.click('#welcome .gcur [data-gch="fiction"]'); await W(p);
+    const imgSec = await p.evaluate(() => GSECTIONS.findIndex(s_ => s_.qs && s_.qs.some(q => q.kind === "images")));
+    await p.evaluate(i => { G.sec = i; G.reached.add(i); gRender(); }, imgSec); await W(p);
+    const fi = await p.$("#welcome [data-gimgfile]"); if (fi) { await fi.setInputFiles(IMG); await p.waitForTimeout(800); }
+    const nImg = () => p.evaluate(() => Object.values((S.elements.appearance || {}).variants || {}).filter(v => (v.images || []).length).length);
+    const n1 = await nImg();
+    await p.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); }); await W(p);
+    const built = await build(p, () => p.click("#welcome [data-gbuild]"));
+    await p.evaluate(i => { G.sec = i; gRender(); }, imgSec); await W(p);
+    const del = await p.evaluate(() => { const b = document.querySelector("#welcome [data-gimgdel]"); if (b) b.click(); return !!b; }); await W(p);
+    const n2 = await nImg();
+    const h = await home(p, "#welcome [data-ghome]");
+    check(imgSec >= 0 && n1 === 1 && built && del && n2 === 0 && !h.went && h.dlg === "Revenir à l'accueil ?", "Y1 guided: an image added, built, then removed with ✕ → the confirmation is back " + JSON.stringify({ imgSec, n1, built, del, n2, dlg: h.dlg }));
+    await close(p); }
+
+  check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
+  await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
+})().catch(e => { console.log("FAIL " + (e.stack || e)); process.exit(1); });
