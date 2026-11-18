@@ -203,7 +203,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const card = { spec: "chara_card_v2", spec_version: "2.0", data: { name: "Lore Keeper", description: "A librarian.", first_mes: "Hello.", alternate_greetings: ["Hi."], tags: ["library"], character_book: { entries: [{ keys: ["a"], content: "A" }, { keys: ["b"], content: "B" }] } } };
     await dropCard("lore.json", "application/json", Buffer.from(JSON.stringify(card)).toString("base64")); await p.waitForTimeout(300);
     const nt = await p.evaluate(() => (document.querySelector("#welcome [data-acardnot]") || {}).textContent || "");
-    check(nt === "ⓘ Le lorebook de la carte (2 entrées) n'est pas repris ici. Les salutations alternatives et les tags servent seulement de matière à l'IA ; ils ne sont pas recopiés. Pour garder la carte telle quelle, utilisez « Importer ».", "D6: the card's summary says what this path does not carry over: " + nt);
+    check(nt === "ⓘ Le lorebook de la carte (2 entrées) n'est pas repris ici. Ses salutations alternatives (5 au plus) et ses tags (20 au plus, en minuscules sans accents) sont repris. Pour garder la carte telle quelle, utilisez « Importer ».", "D6 / G5: the card's summary says what this path carries over: " + nt);
     card.data.character_book = null; card.data.alternate_greetings = []; card.data.tags = [];
     await dropCard("plain.json", "application/json", Buffer.from(JSON.stringify(card)).toString("base64")); await p.waitForTimeout(300);
     check(await p.evaluate(() => !document.querySelector("#welcome [data-acardnot]")), "D6: nothing to say for a card without lorebook, greetings or tags"); }
@@ -224,6 +224,18 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const card = JSON.parse(fs.readFileSync(path.join(d, Object.values(m.elements.personality.variants)[0].card), "utf8"));
     check(v.status === 0 && card.data.description === fixture.char_persona && m.tags.ip.original === false, "card: the file builds, passes cof validate, its card text is the original, tags.ip.original false" + (v.status ? " — " + v.stdout.slice(-300) : "")); }
   await close(p);
+
+  /* ---------- G5 (lot 15): the sentence on the card's summary is true — compared with the built card.json (lorebook absent; 5 greetings, 20 tags, slugged) ---------- */
+  { const q = await open({}); await aiOn(q); await toScreen(q, "source"); await q.click("[data-asrc=card]");
+    const card = { spec: "chara_card_v2", spec_version: "2.0", data: { name: "Lore Keeper", description: "A librarian who keeps old maps.", personality: "calm", first_mes: "Hello.", alternate_greetings: ["G1", "G2", "G3", "G4", "G5", "G6", "G7"], tags: Array.from({ length: 25 }, (_, i) => i === 0 ? "Fantasy Épique" : "tag" + i), character_book: { entries: [{ keys: ["a"], content: "A" }, { keys: ["b"], content: "B" }] } } };
+    const cf = path.join(WORK, "g5-card.json"); fs.writeFileSync(cf, JSON.stringify(card)); await q.setInputFiles("[data-acardfile]", cf); await q.waitForTimeout(300);
+    const said = await q.evaluate(() => (document.querySelector("#welcome [data-acardnot]") || {}).textContent || "");
+    await q.click("#welcome [data-ach=audience][data-v=adult]"); await q.click("#welcome [data-astart]"); await finish(q); await q.click("#welcome [data-afinish]"); await q.waitForTimeout(500);
+    const out = path.join(WORK, "g5.cof"); await build(q, out); await close(q);
+    const d = unpack(out); const m = JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8")); const cj = JSON.parse(fs.readFileSync(path.join(d, Object.values(m.elements.personality.variants)[0].card), "utf8")).data;
+    const lore = !!(cj.character_book && (cj.character_book.entries || []).length);
+    check(/Le lorebook de la carte \(2 entrées\) n'est pas repris ici/.test(said) && !lore && /salutations alternatives \(5 au plus\)/.test(said) && JSON.stringify(cj.alternate_greetings) === JSON.stringify(["G1", "G2", "G3", "G4", "G5"])
+      && /tags \(20 au plus, en minuscules sans accents\)/.test(said) && cj.tags.length === 20 && cj.tags[0] === "fantasy-epique", "G5: what the summary says is what the built card holds — " + JSON.stringify({ lore, ag: cj.alternate_greetings, tags: cj.tags.slice(0, 3), n: cj.tags.length })); }
 
   /* ---------- 7 bis. K2 + R2: the age of a card comes from the card or the author (one control for both sources), never from the model ---------- */
   const cardAge = async (aud, age, file) => { const q = await open({}); await aiOn(q); await extra(q, (st) => st === "identity" ? { language: "en", identity: { name: "X", fictional: true, morphology: { class: "human" }, age: { value: 55, basis: "canonical" }, apparent_age: 55 } } : undefined);
