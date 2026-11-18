@@ -131,12 +131,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const ctx = await ctxOf(); const p = await open(ctx, FX("f12-age-override-value-string-16"));
     const lines = () => p.evaluate(() => runChecks().filter(i => i.code === "age-unreadable").map(i => i.sev + "|" + i.msg));
     let L = await lines();
-    check(L.length === 1 && L[0] === 'major|Preset default : âge illisible ignoré (« {"value":"16"} ») : indiquez-le.', "R7 f12: the unreadable age said under « À relire » (" + JSON.stringify(L) + ")");
+    check(L.length === 1 && L[0] === 'major|Preset default : âge illisible ignoré (« 16 ») : indiquez-le.'   /* r32 T2: the value, not the JSON object */, "R7 f12: the unreadable age said under « À relire » (" + JSON.stringify(L) + ")");
     check(await p.evaluate(() => S.presets.default.age_override === undefined), "R7 f12: not loaded (unknown age), never 0");
     await p.evaluate(() => go("presets")); await p.waitForTimeout(300);
     const tick = async key => { p.__dialogs.length = 0; await p.evaluate(k => { const cb = document.querySelector(`[data-ageless="${k}"]`); cb.checked = true; cb.dispatchEvent(new Event("change", { bubbles: true })); }, key); await p.waitForTimeout(400); return p.__dialogs.slice(); };
     let dg = await tick("p:default");
-    check(dg.length === 1 && /« Adulte, sans âge précis » refusé : l'âge écrit dans le fichier est illisible \(« \{"value":"16"\} »\)/.test(dg[0]) && await p.evaluate(() => !S.presets.default._ageless && S.presets.default.age_override === undefined), "R7 f12: « Adulte, sans âge précis » refused with the reason (" + dg.join() + ")");
+    check(dg.length === 1 && /« Adulte, sans âge précis » refusé : l'âge écrit dans le fichier est illisible \(« 16 »\)/   /* r32 T2 */.test(dg[0]) && await p.evaluate(() => !S.presets.default._ageless && S.presets.default.age_override === undefined), "R7 f12: « Adulte, sans âge précis » refused with the reason (" + dg.join() + ")");
     await p.evaluate(() => { S.presets.default.age_override = 25; renderPresets(); }); await p.waitForTimeout(200);
     L = await lines();
     check(!L.length, "R7 f12: an age typed — the line goes");
@@ -152,7 +152,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const unit = path.join(WORK, "f01-unit.cof"); { const r = spawnSync("python3", ["-c", ZIP, dir, unit], { encoding: "utf8" }); if (r.status !== 0) throw new Error(r.stderr); }
     const ctx2 = await ctxOf(); const q = await open(ctx2, unit);
     const v = await q.evaluate(() => ({ age: variants("appearance").f1.age, L: runChecks().filter(i => i.code === "age-unreadable").map(i => i.msg) }));
-    check(v.age === undefined && v.L.length === 1 && v.L[0] === 'appearance.f1 : âge illisible ignoré (« {"value":16,"unit":"ans"} ») : indiquez-le.', "R7 unknown unit: not loaded as 0, said (" + JSON.stringify(v) + ")");
+    check(v.age === undefined && v.L.length === 1 && v.L[0] === 'appearance.f1 : âge illisible ignoré (« 16 ans ») : indiquez-le.'   /* r32 T2: the value and its unit */, "R7 unknown unit: not loaded as 0, said (" + JSON.stringify(v) + ")");
     await q.evaluate(() => go("elements")); await q.waitForTimeout(300);
     const dg2 = await q.evaluate(async () => { const cb = document.querySelector('[data-ageless="v:appearance:f1"]'); if (!cb) return "no box"; return "box"; });
     if (dg2 === "box") {

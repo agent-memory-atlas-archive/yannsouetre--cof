@@ -107,8 +107,8 @@ const server = http.createServer((q, r) => {
     ok("R4 f01: « Zorbland Chronicles » with original: true and avatarPermission onlyAuthor — refused with the « sous droits de tiers » sentence; the header names the licence");
     await open(pg, FX("f01b-control-original-false"));
     r = await st();
-    assert.ok(/personnage sous droits de tiers \(\?\)/.test(r.block), JSON.stringify(r));
-    ok("R4 control f01b (original: false, no franchise): refused as before");
+    assert.ok(/personnage sous droits de tiers, et les droits du fichier/.test(r.block) && !/\(\?\)/.test(r.block), JSON.stringify(r));   /* r32 T3: no « (?) » when no work is named */
+    ok("R4 control f01b (original: false, no franchise): refused as before, without « (?) » (r32 T3)");
     // the same file whose rights let anyone embody it: played, the licence still named
     const ev = path.join(WORK, "f01-everyone.cof");
     const MK = `
@@ -131,9 +131,9 @@ with zipfile.ZipFile(sys.argv[2], "w") as b:
     for (const fx of ["f07-fictional-string-false-with-consent", "f07b-fictional-string-false-expired-consent"]) {
       await open(pg, FX(fx));
       const r = await pg.evaluate(() => ({ block: window.__player.P.gate.block || "", status: window.__player.P.gate.status, sub: document.querySelector("#charSub").textContent }));
-      assert.ok(r.status === "unresolved" && /^Le personnage de ce preset est introuvable/.test(r.block) && !/personnage fictif/.test(r.sub), fx + " " + JSON.stringify(r));
+      assert.ok(r.status === "unresolved" && /^Le fichier ne dit pas de façon lisible si .+ est un personnage fictif .*personne réelle sans consentement/.test(r.block) && !/introuvable/.test(r.block) && !/personnage fictif/.test(r.sub), fx + " " + JSON.stringify(r));   /* r32 T1: its own sentence, not « introuvable » */
     }
-    ok("R8 f07 / f07b: `\"fictional\": \"false\"` — never fictional: refused with the « introuvable » sentence");
+    ok("R8 f07 / f07b: `\"fictional\": \"false\"` — never fictional: refused with its own sentence (the file does not say readably whether it is fictional; r32 T1)");
     await open(pg, FX("f07c-control-fictional-false-bool-expired-consent"));
     const c = await pg.evaluate(() => window.__player.P.gate.block || "");
     assert.ok(/expiré/.test(c), c);

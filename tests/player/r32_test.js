@@ -52,6 +52,42 @@ const server = http.createServer((q, r) => {
     r = await probe("dragend"); check(r.had && !r.left, "Y2 player: a drag that ends removes the landing's highlight " + JSON.stringify(r));
     await page.close(); await page.ctx.close(); }
 
+  /* ---------- T1, T3: the player's wordings, six languages ---------- */
+  { const ZIP = `
+import json, os, sys, zipfile
+src, dst, code = sys.argv[1], sys.argv[2], sys.argv[3]
+m = json.load(open(os.path.join(src, "manifest.json"), encoding="utf-8"))
+exec(code)
+with zipfile.ZipFile(dst, "w") as z:
+    z.writestr(zipfile.ZipInfo("mimetype"), "application/vnd.cof.character+zip", compress_type=zipfile.ZIP_STORED)
+    for d, _, fs in sorted(os.walk(src)):
+        for f in sorted(fs):
+            rel = os.path.relpath(os.path.join(d, f), src).replace(os.sep, "/")
+            if rel == "mimetype": continue
+            if rel == "manifest.json": z.writestr(rel, json.dumps(m, ensure_ascii=False, indent=2), compress_type=zipfile.ZIP_DEFLATED)
+            else: z.write(os.path.join(d, f), rel, compress_type=zipfile.ZIP_DEFLATED)
+`;
+    const FX = (name, out, code) => { const f = path.join(WORK, out + ".cof"); const r = py(["-c", ZIP, path.join(ROOT, "tests", "fixtures", "hardrules", name), f, code || ""], WORK); if (r.status !== 0) throw new Error(r.stdout + r.stderr); return f; };
+    const F07 = FX("f07-fictional-string-false-with-consent", "t1-f07");
+    const F07N = FX("f07-fictional-string-false-with-consent", "t1-f07-null", `m["identities"]["id1"]["fictional"] = None`);
+    const GHOST = FX("f07-fictional-string-false-with-consent", "t1-ghost", `m["presets"]["default"]["identity"] = "ghost"; m.pop("default_identity", None)`);
+    const F01B = FX("f01b-control-original-false", "t3-f01b");
+    const F01 = FX("f01-franchise-original-true", "t3-f01");
+    for (const lang of ["fr", "en", "de", "es", "ja", "zh"]) {
+      const page = await newPage(lang); await page.goto(URL_ + "?lang=" + lang); await page.waitForTimeout(300);
+      const gate = async f => { await page.evaluate(() => { window.__player.P.cof = null; }); await page.setInputFiles("#fileOpen", f); await page.waitForFunction(() => window.__player.P.cof && window.__player.P.gate, null, { timeout: 30000 }); await page.waitForTimeout(200);
+        return page.evaluate(() => ({ block: window.__player.P.gate.block || "", I: window.__player.I18N[LANG] || {}, name: (Object.values(window.__player.P.cof.manifest.identities || {})[0] || {}).name || window.__player.P.cof.manifest.name })); };
+      let g = await gate(F07);
+      const want1 = (g.I.realFictionUnreadable || "@").split("{name}").join(g.name);
+      const en1 = await page.evaluate(() => window.__player.I18N.en.realFictionUnreadable);
+      check(!!g.I.realFictionUnreadable && g.block === want1 && (lang === "en" || g.I.realFictionUnreadable !== en1), `T1 ${lang}: \`"fictional": "false"\` → its own sentence « ${g.block} » (not « introuvable »)`);
+      g = await gate(F07N); check(g.block === want1, `T1 ${lang}: \`"fictional": null\` → the same sentence`);
+      g = await gate(GHOST); check(g.block === g.I.realUnresolved, `T1 ${lang}: an identity the file does not hold keeps « ${g.I.realUnresolved.slice(0, 50)}… »`);
+      g = await gate(F01B); check(!!g.I.licensedNoWork && !/[(（]\?[)）]/.test(g.block) && g.block === g.I.licensedNoWork.split("{name}").join(g.name).split("{perm}").join("onlyAuthor"), `T3 ${lang}: no work named → no « (?) »: « ${g.block} »`);
+      g = await gate(F01); check(/Zorbland Chronicles/.test(g.block), `T3 ${lang}: a named work is still named: « ${g.block.slice(0, 90)}… »`);
+      await page.close(); await page.ctx.close();
+    } }
+
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close();
   console.log(good ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(good ? 0 : 1);

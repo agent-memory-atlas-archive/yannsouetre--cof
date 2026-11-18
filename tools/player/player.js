@@ -52,6 +52,7 @@ const I18N = { en: {
   realNoConsent: "{name} is a real person, and the file carries no consent that allows a conversational persona (scope “conversational-persona”).",
   realExpired: "{name} is a real person whose consent expired on {date}.",
   licensed: "{name} is a character under third-party rights ({who}), and the rights in the file do not let anyone embody it (avatarPermission: {perm}).",
+  licensedNoWork: "{name} is a character under third-party rights, and the rights in the file do not let anyone embody it (avatarPermission: {perm}).",
   minorNote: "{name} is a minor in this preset ({age}): no romantic or intimate content, ever; intimate media are never loaded.",
   ageUnknown: "The age of this preset is not known: intimate content is treated as for a minor. Declare it in the builder (an age, or « Adult, no specific age »).", realOk: "Real person, with consent for a conversational persona: the character is a synthetic persona, never the person.",
   versionLine: "Version: tools {v} · page {r}", onlyAuthor: "The author reserves the embodiment of this character: a private conversation is possible, but do not publish it as if it came from the character.", minUserAge: "The author sets a minimum user age of {n}.",
@@ -81,6 +82,7 @@ const I18N = { en: {
   "illuIntimateConfirm": "This scene may be intimate. The author allows sexual use of this adult character and you turned explicit content on: illustrate it anyway? The provider's own rules still apply.",
   "illuConfirmYes": "Illustrate",
   "realUnresolved": "The character of this preset cannot be resolved (its identity is not in the file, and the file does not say it is fictional): it is treated as a real person without consent.",
+  "realFictionUnreadable": "The file does not say readably whether {name} is a fictional character (its “fictional” field is neither true nor false): it is treated as a real person without consent.",
   "realNoGranted": "{name} is a real person, and the consent in the file has no valid date of grant (“granted”).",
   "realExpBad": "{name} is a real person whose consent end date (“expires”) cannot be read: it counts as expired.",
   "realUnder18": "{name} is a real person whose consent was given under 18: it is not admissible.",
@@ -150,6 +152,7 @@ const I18N = { en: {
   realNoConsent: "{name} est une personne réelle, et le fichier ne porte aucun consentement qui autorise un persona conversationnel (portée « conversational-persona »).",
   realExpired: "{name} est une personne réelle dont le consentement a expiré le {date}.",
   licensed: "{name} est un personnage sous droits de tiers ({who}), et les droits du fichier ne permettent à personne de l'incarner (avatarPermission : {perm}).",
+  licensedNoWork: "{name} est un personnage sous droits de tiers, et les droits du fichier ne permettent à personne de l'incarner (avatarPermission : {perm}).",
   minorNote: "{name} est mineur·e dans ce preset ({age}) : aucun contenu romantique ou intime, jamais ; les médias intimes ne sont jamais chargés.",
   ageUnknown: "L'âge de ce preset n'est pas connu : le contenu intime est traité comme pour un mineur. Déclarez-le dans le builder (un âge, ou « Adulte, sans âge précis »).", realOk: "Personne réelle, avec consentement pour un persona conversationnel : le personnage est un persona synthétique, jamais la personne.",
   versionLine: "Version : outils {v} · page {r}", onlyAuthor: "L'auteur se réserve l'incarnation de ce personnage : une conversation privée est possible, mais ne la publiez pas comme si elle venait du personnage.", minUserAge: "L'auteur fixe un âge minimum d'utilisateur de {n} ans.",
@@ -179,6 +182,7 @@ const I18N = { en: {
   "illuIntimateConfirm": "Cette scène est peut-être intime. L'auteur autorise l'usage sexuel de ce personnage adulte et vous avez activé le contenu explicite : l'illustrer quand même ? Les règles du fournisseur s'appliquent toujours.",
   "illuConfirmYes": "Illustrer",
   "realUnresolved": "Le personnage de ce preset est introuvable (son identité n'est pas dans le fichier, et le fichier ne dit pas qu'il est fictif) : il est traité comme une personne réelle sans consentement.",
+  "realFictionUnreadable": "Le fichier ne dit pas de façon lisible si {name} est un personnage fictif (son champ « fictional » ne vaut ni true ni false) : il est traité comme une personne réelle sans consentement.",
   "realNoGranted": "{name} est une personne réelle, et le consentement du fichier n'a pas de date d'octroi valide (« granted »).",
   "realExpBad": "{name} est une personne réelle dont la date de fin de consentement (« expires ») est illisible : il compte comme expiré.",
   "realUnder18": "{name} est une personne réelle dont le consentement a été donné avant 18 ans : il n'est pas recevable.",
@@ -245,6 +249,7 @@ const I18N = { en: {
   refusedTitle: "Der Player spielt diese Figur nicht", refusedNote: "Das ist eine der drei harten Regeln von COF (Minderjährige, Einwilligung realer Personen, Rechte lizenzierter Figuren): keine Einstellung hebt sie auf.",
   realNoConsent: "{name} ist eine reale Person, und die Datei enthält keine Einwilligung für eine Gesprächspersona (Umfang „conversational-persona“).", realExpired: "{name} ist eine reale Person, deren Einwilligung am {date} abgelaufen ist.",
   licensed: "{name} ist eine Figur mit Rechten Dritter ({who}), und die Rechte der Datei erlauben niemandem, sie zu verkörpern (avatarPermission: {perm}).",
+  licensedNoWork: "{name} ist eine Figur mit Rechten Dritter, und die Rechte der Datei erlauben niemandem, sie zu verkörpern (avatarPermission: {perm}).",
   minorNote: "{name} ist in diesem Preset minderjährig ({age}): nie romantische oder intime Inhalte; intime Medien werden nie geladen.", ageUnknown: "Das Alter dieses Presets ist unbekannt: intime Inhalte werden wie bei Minderjährigen behandelt. Geben Sie es im Builder an (ein Alter oder « Erwachsen, ohne genaues Alter »).",
   realOk: "Reale Person, mit Einwilligung für eine Gesprächspersona: die Figur ist eine synthetische Persona, nie die Person.", versionLine: "Version: Werkzeuge {v} · Seite {r}", onlyAuthor: "Der Autor behält sich die Verkörperung dieser Figur vor: Ein privates Gespräch ist möglich, aber veröffentlichen Sie es nicht so, als käme es von der Figur.", minUserAge: "Der Autor setzt ein Mindestalter von {n} Jahren.",
   livedTitle: "Erlebtes speichern", livedSub: "Vorschläge aus diesem Gespräch. Abwählen, korrigieren: nur Angehaktes kommt in die Datei.", livedBusy: "Gespräch wird gelesen…", livedNone: "Noch nichts vorzuschlagen: sprechen Sie erst ein wenig.",
@@ -268,6 +273,7 @@ const I18N = { en: {
   "illuIntimateConfirm": "Diese Szene ist vielleicht intim. Der Autor erlaubt sexuelle Nutzung dieser erwachsenen Figur und Sie haben explizite Inhalte eingeschaltet: trotzdem illustrieren? Die Regeln des Anbieters gelten weiterhin.",
   "illuConfirmYes": "Illustrieren",
   "realUnresolved": "Die Figur dieses Presets lässt sich nicht auflösen (ihre Identität fehlt in der Datei, und die Datei sagt nicht, dass sie fiktiv ist): Sie wird wie eine reale Person ohne Einwilligung behandelt.",
+  "realFictionUnreadable": "Die Datei sagt nicht lesbar, ob {name} eine fiktive Figur ist (ihr Feld „fictional“ ist weder true noch false): Sie wird wie eine reale Person ohne Einwilligung behandelt.",
   "realNoGranted": "{name} ist eine reale Person, und die Einwilligung in der Datei hat kein gültiges Erteilungsdatum („granted“).",
   "realExpBad": "{name} ist eine reale Person, deren Ablaufdatum der Einwilligung („expires“) unlesbar ist: Sie gilt als abgelaufen.",
   "realUnder18": "{name} ist eine reale Person, deren Einwilligung unter 18 Jahren gegeben wurde: Sie ist nicht zulässig.",
@@ -334,6 +340,7 @@ const I18N = { en: {
   refusedTitle: "El player no interpretará a este personaje", refusedNote: "Es una de las tres reglas duras de COF (menores, consentimiento de personas reales, derechos de personajes con licencia): ningún ajuste la anula.",
   realNoConsent: "{name} es una persona real, y el archivo no incluye un consentimiento que permita un persona conversacional (ámbito «conversational-persona»).", realExpired: "{name} es una persona real cuyo consentimiento expiró el {date}.",
   licensed: "{name} es un personaje con derechos de terceros ({who}), y los derechos del archivo no permiten que nadie lo encarne (avatarPermission: {perm}).",
+  licensedNoWork: "{name} es un personaje con derechos de terceros, y los derechos del archivo no permiten que nadie lo encarne (avatarPermission: {perm}).",
   minorNote: "{name} es menor en este preset ({age}): nunca contenido romántico o íntimo; los medios íntimos nunca se cargan.", ageUnknown: "La edad de este preset no se conoce: el contenido íntimo se trata como para un menor. Indíquela en el builder (una edad, o « Adulto, sin edad precisa »).",
   realOk: "Persona real, con consentimiento para un persona conversacional: el personaje es un persona sintético, nunca la persona.", versionLine: "Versión: herramientas {v} · página {r}", onlyAuthor: "El autor se reserva la encarnación de este personaje: una conversación privada es posible, pero no la publique como si viniera del personaje.", minUserAge: "El autor fija una edad mínima de usuario de {n} años.",
   livedTitle: "Guardar lo vivido", livedSub: "Propuestas sacadas de esta conversación. Desmarca, corrige: solo lo marcado entra en el archivo.", livedBusy: "Leyendo la conversación…", livedNone: "Aún no hay nada que proponer: habla un poco primero.",
@@ -357,6 +364,7 @@ const I18N = { en: {
   "illuIntimateConfirm": "Esta escena puede ser íntima. El autor permite el uso sexual de este personaje adulto y activaste el contenido explícito: ¿ilustrarla de todos modos? Las reglas del proveedor siguen aplicándose.",
   "illuConfirmYes": "Ilustrar",
   "realUnresolved": "El personaje de este preset no se puede resolver (su identidad no está en el archivo y el archivo no dice que sea ficticio): se trata como una persona real sin consentimiento.",
+  "realFictionUnreadable": "El archivo no dice de forma legible si {name} es un personaje ficticio (su campo «fictional» no es ni true ni false): se trata como una persona real sin consentimiento.",
   "realNoGranted": "{name} es una persona real, y el consentimiento del archivo no tiene una fecha de concesión válida («granted»).",
   "realExpBad": "{name} es una persona real cuya fecha de fin del consentimiento («expires») no se puede leer: cuenta como expirado.",
   "realUnder18": "{name} es una persona real cuyo consentimiento se dio antes de los 18 años: no es admisible.",
@@ -423,6 +431,7 @@ const I18N = { en: {
   refusedTitle: "Player 不会扮演这个角色", refusedNote: "这是 COF 的三条硬性规则之一（未成年人、真实人物的同意、授权角色的权利）：任何设置都无法取消。",
   realNoConsent: "{name} 是真实人物，文件中没有允许对话人格的同意（范围“conversational-persona”）。", realExpired: "{name} 是真实人物，其同意已于 {date} 过期。",
   licensed: "{name} 是第三方权利下的角色（{who}），文件中的权利不允许任何人扮演（avatarPermission：{perm}）。",
+  licensedNoWork: "{name} 是第三方权利下的角色，文件中的权利不允许任何人扮演（avatarPermission：{perm}）。",
   minorNote: "{name} 在此预设中是未成年人（{age}）：绝无浪漫或亲密内容；亲密媒体从不加载。", ageUnknown: "此预设年龄未知：亲密内容按未成年人处理。请在 Builder 中填写（年龄，或「成年，无具体年龄」）。",
   realOk: "真实人物，已同意对话人格：角色是合成人格，绝不是本人。", versionLine: "版本：工具 {v} · 页面 {r}", onlyAuthor: "作者保留扮演此角色的权利：可以进行私人对话，但不要把它当作出自该角色之口来发布。", minUserAge: "作者规定用户最低年龄为 {n} 岁。",
   livedTitle: "保存经历", livedSub: "从本次对话中提取的建议。取消勾选、修改：只有勾选的内容会写入文件。", livedBusy: "正在阅读对话…", livedNone: "暂无可建议的内容：先聊一会儿吧。",
@@ -446,6 +455,7 @@ const I18N = { en: {
   "illuIntimateConfirm": "这个场景可能是亲密的。作者允许此成人角色用于性相关用途，且你已开启露骨内容：仍要生成插图吗？服务商自己的规则仍然适用。",
   "illuConfirmYes": "生成插图",
   "realUnresolved": "无法确定此预设的角色（文件中没有其身份，文件也未说明它是虚构的）：按没有同意的真实人物处理。",
+  "realFictionUnreadable": "文件没有以可读的方式说明 {name} 是否为虚构角色（其“fictional”字段既不是 true 也不是 false）：按没有同意的真实人物处理。",
   "realNoGranted": "{name} 是真实人物，文件中的同意没有有效的授予日期（“granted”）。",
   "realExpBad": "{name} 是真实人物，其同意的截止日期（“expires”）无法读取：视为已过期。",
   "realUnder18": "{name} 是真实人物，其同意是在 18 岁以下给出的：不予接受。",
@@ -512,6 +522,7 @@ const I18N = { en: {
   refusedTitle: "Player はこのキャラクターを演じません", refusedNote: "これは COF の三つの厳格なルール（未成年、実在の人物の同意、ライセンスされたキャラクターの権利）の一つで、どの設定でも解除できません。",
   realNoConsent: "{name} は実在の人物で、会話ペルソナを許可する同意（範囲「conversational-persona」）がファイルにありません。", realExpired: "{name} は実在の人物で、その同意は {date} に失効しています。",
   licensed: "{name} は第三者の権利下にあるキャラクター（{who}）で、ファイルの権利は誰にも演じることを許していません（avatarPermission：{perm}）。",
+  licensedNoWork: "{name} は第三者の権利下にあるキャラクターで、ファイルの権利は誰にも演じることを許していません（avatarPermission：{perm}）。",
   minorNote: "{name} はこのプリセットでは未成年（{age}）です。恋愛的・親密な内容は一切なく、親密なメディアは読み込みません。", ageUnknown: "このプリセットの年齢は不明です。親密な内容は未成年と同様に扱います。Builder で入力してください（年齢、または「成人・年齢指定なし」）。",
   realOk: "実在の人物で、会話ペルソナへの同意があります。キャラクターは合成ペルソナであり、本人ではありません。", versionLine: "バージョン：ツール {v}・ページ {r}", onlyAuthor: "作者はこのキャラクターを演じる権利を留保しています。私的な会話はできますが、キャラクター本人の発言であるかのように公開しないでください。", minUserAge: "作者は利用者の最低年齢を {n} 歳に設定しています。",
   livedTitle: "体験を保存", livedSub: "この会話からの提案です。チェックを外したり修正したりできます。チェックしたものだけがファイルに入ります。", livedBusy: "会話を読んでいます…", livedNone: "まだ提案はありません。まず少し話してください。",
@@ -535,6 +546,7 @@ const I18N = { en: {
   "illuIntimateConfirm": "この場面は親密かもしれません。作者はこの成人キャラクターの性的な利用を許し、あなたは露骨な内容を有効にしています：それでも挿絵を作りますか？プロバイダー自身のルールは引き続き適用されます。",
   "illuConfirmYes": "挿絵を作る",
   "realUnresolved": "このプリセットのキャラクターを特定できません（その身元がファイルになく、架空であるとも書かれていません）：同意のない実在の人物として扱います。",
+  "realFictionUnreadable": "{name} が架空のキャラクターかどうか、ファイルからは読み取れません（「fictional」が true でも false でもありません）：同意のない実在の人物として扱います。",
   "realNoGranted": "{name} は実在の人物で、ファイルの同意に有効な付与日（「granted」）がありません。",
   "realExpBad": "{name} は実在の人物で、同意の終了日（「expires」）が読めません：失効として扱います。",
   "realUnder18": "{name} は実在の人物で、その同意は 18 歳未満で与えられました：認められません。",
@@ -1358,7 +1370,12 @@ function gateFor(pid) {
   const use = u => SI.personUse(m, owner, u, today, true, age0);
   const [pv, pwhy, st] = use("persona");
   g.status = st; g.real = !!st && st !== "fictional";
-  if (pv === "refused") g.block = consentText(pwhy, name, isObj(rec) && isObj(rec.consent) ? rec.consent : {});
+  /* T1 (r32): the record that should say it — the owner's identity (the root when the file has no identities) — is there but its
+     `fictional` is not a boolean: its own sentence, not « introuvable » */
+  const ids0 = isObj(m.identities) && Object.keys(m.identities).length ? m.identities : null;
+  const holder = ids0 ? (typeof owner === "string" && isObj(ids0[owner]) ? ids0[owner] : null) : m;
+  const fictUnreadable = isObj(holder) && typeof holder.fictional !== "boolean";
+  if (pv === "refused") g.block = consentText(pwhy, name, isObj(rec) && isObj(rec.consent) ? rec.consent : {}, fictUnreadable);
   else if (pv === "warn") { g.publicWarn = true; g.notes.push({ pub: true, text: t("realPublicNote", { name }) }); }
   else if (st === "public") g.notes.push({ ok: true, text: t("realPublicOk", { name }) });
   else if (g.real) g.notes.push({ ok: true, text: t("realOk") });
@@ -1369,7 +1386,7 @@ function gateFor(pid) {
   const ip = ((m.tags || {}).ip) || {};
   const ipWork = [ip.franchise, ip.based_on].find(x => typeof x === "string" && x.trim());   // r31 R4: a named work is a licence, whatever `original` says (= cof-cli's ip_named)
   if (!g.block && (ip.original === false || ipWork)) {
-    if (perms.avatarPermission !== "everyone") g.block = t("licensed", { name, who: String(ipWork ? ipWork.trim() : "?").slice(0, 80), perm: perms.avatarPermission || "onlyAuthor" });
+    if (perms.avatarPermission !== "everyone") g.block = ipWork ? t("licensed", { name, who: String(ipWork.trim()).slice(0, 80), perm: perms.avatarPermission || "onlyAuthor" }) : t("licensedNoWork", { name, perm: perms.avatarPermission || "onlyAuthor" });   /* T3 (r32): no work named, no « (?) » */
   } else if (!g.block && perms.avatarPermission && perms.avatarPermission !== "everyone") g.notes.push({ text: t("onlyAuthor") });   // UX-18: no raw token in the bar
   if (Number.isInteger(perms.minUserAge) && perms.minUserAge > 0) g.notes.push({ text: t("minUserAge", { n: perms.minUserAge }) });
   g.age = SI.presetAge(m, pid);
@@ -1382,8 +1399,8 @@ function gateFor(pid) {
   return g;
 }
 
-function consentText(problem, name, c) {           // the reason of COFSELECT.personUse / consentProblem, in the interface language
-  if (/cannot be resolved/.test(problem)) return t("realUnresolved");
+function consentText(problem, name, c, fictUnreadable) {   // the reason of COFSELECT.personUse / consentProblem, in the interface language
+  if (/cannot be resolved/.test(problem)) return fictUnreadable ? t("realFictionUnreadable", { name }) : t("realUnresolved");
   if (/^a real person under 18/.test(problem)) return t("realMinor", { name });
   if (/is not a date/.test(problem)) return t("realExpBad", { name });
   if (/expired/.test(problem)) return t("realExpired", { name, date: String(c.expires || "").slice(0, 10) });
