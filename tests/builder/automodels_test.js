@@ -35,6 +35,7 @@ async function ctxOf(browser, init) {
     if (/openrouter\.ai\/api\/v1\/models$/.test(u) && h.authorization === "Bearer sk-or-nodefault") return json(200, { data: [{ id: "openai/gpt-6-luna", created: 1780000000 }, { id: "anthropic/claude-sonnet-5-5", created: 1790000000 }] });
     if (/gw\.example\.com\/v1\/models$/.test(u)) return json(200, { data: [{ id: "team-a" }, { id: "team-b" }, { id: "team-c" }] });
     if (/api\.openai\.com\/v1\/models$/.test(u)) return h.authorization === "Bearer " + O_OK ? json(200, { data: [{ id: "gpt-6-luna" }, { id: "gpt-image-2.6-flare" }] }) : json(401, { error: { message: "Incorrect API key provided: sk-***", type: "invalid_request_error", code: "invalid_api_key" } });
+    if (/api\.anthropic\.com\/v1\/models/.test(u) && h["x-api-key"] === "sk-ant-fifteen-models") return json(200, { data: Array.from({ length: 15 }, (_, i) => ({ id: i ? "claude-test-" + i : "claude-sonnet-5-5", type: "model" })) });   /* lot 14b B4 */
     if (/api\.anthropic\.com\/v1\/models/.test(u)) { if (h["x-api-key"] === A_NET) return rt.abort("failed"); return h["x-api-key"] === A_OK ? json(200, { data: [{ id: "claude-sonnet-5-5", type: "model" }, { id: "claude-haiku-5" }] }) : json(401, { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }); }
     if (/openrouter\.ai\/api\/v1\/models$/.test(u)) return json(200, { data: [{ id: "openai/gpt-4.1-mini", created: 1700000000 }, { id: "mistralai/mistral-large", created: 1710000000 }] });   /* OpenRouter answers without checking the key */
     return json(404, { error: { message: "not stubbed" } });
@@ -121,6 +122,10 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
     // Anthropic-shaped answer; then a network failure: calm, « modifier » reaches the field, the test button usable
     await p.selectOption("#dlg [data-ai=provider]", "anthropic"); await p.fill("#dlg [data-ai=key]", A_OK); await p.press("#dlg [data-ai=key]", "Tab"); await waitKs(/Clé reconnue/);
     check(/Anthropic Claude — 2 modèles/.test(await ks()), "builder: an Anthropic-shaped list → ✓");
+    { await p.fill("#dlg [data-ai=key]", "sk-ant-fifteen-models"); await p.press("#dlg [data-ai=key]", "Tab"); await waitKs(/15 modèles/);
+      const vis = () => p.evaluate(() => { const c = document.querySelector("#dlg [data-aimodelcount]"); return !!c && !c.hidden && getComputedStyle(c).display !== "none"; });
+      const c1 = await vis(); await p.evaluate(() => document.querySelector("#dlg [data-aimodeledit]")?.click()); await p.waitForTimeout(100); const sel = await p.isVisible("#dlg [data-aimodelsel]"); const c2 = await vis();
+      check(!c1 && !c2, "B4 (lot 14b): 15 models (Anthropic-shaped) — no « Suggestions … (15) » line, folded or with the drop-down (drop-down shown: " + sel + ")"); }
     await p.fill("#dlg [data-ai=key]", A_NET); await p.press("#dlg [data-ai=key]", "Tab"); await waitKs(/indisponible/);
     check((await ks()).trim() === "Liste des modèles indisponible : le nom du modèle reste modifiable." && !/✗/.test(await ks()), "builder: a network failure → the calm line, no ✗");
     await p.click("#dlg [data-aimodeledit]"); await p.waitForTimeout(80);
@@ -136,7 +141,7 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
       check(!tx.includes(G_OK) && !/\((s|e|n|en|er|es)\)/.test(tx) && /3/.test(tx) && !/Clé reconnue/.test(l === "fr" ? "" : tx), `builder ${l}: « ${tx} » — no raw key, no « (s) »`);
     }
     await p.evaluate(() => setLang("fr"));
-    check(models(ctx) <= 12, "builder: one request per provider + key (" + models(ctx) + " requests for 12 provider + key pairs) " + ctx.calls.filter(x => /models/.test(x)).join(" "));
+    check(models(ctx) <= 13, "builder: one request per provider + key (" + models(ctx) + " requests for 13 provider + key pairs — lot 14b B4 adds one) " + ctx.calls.filter(x => /models/.test(x)).join(" "));
     await ctx.close();
   }
   /* builder: a stored key → asked once at opening; the setting off → nothing at opening */
