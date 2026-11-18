@@ -132,6 +132,8 @@ const server = http.createServer((q, r) => {
   const URL_ = `http://localhost:${server.address().port}/player/`;
   const browser = await chromium.launch();
   const errors = [], dialogs = [];
+  /* lot 15 (R1 addendum): no request may leave for the network — every non-localhost request is recorded and aborted, and the list must stay empty */
+  const escaped = []; { const nc = browser.newContext.bind(browser); browser.newContext = async o => { const c = await nc(o); await c.route(/^https?:\/\/(?!localhost[:/])/, r => { escaped.push("after check " + n + ": " + r.request().method() + " " + r.request().url() + " ← " + (r.request().frame()?.url() || "").replace(/^http:\/\/localhost:\d+/, "")); r.abort(); }); return c; }; }
   const newPage = async (vp, scheme) => {
     const ctx = await browser.newContext({ viewport: vp || { width: 1440, height: 900 }, acceptDownloads: true, colorScheme: scheme || "light", locale: "en-US" });
     // the demonstration chosen in this tab (the setup dialog of a first opening without a model is tested on its own)
@@ -462,6 +464,8 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
     const pg = await ctx.newPage(); pg.on("pageerror", e => errors.push(e.message)); pg.on("dialog", d => { dialogs.push(d.message()); d.dismiss(); });
     await pg.goto(URL_); await pg.waitForSelector("#dlgSetup.on", { timeout: 3000 });
+    // lot 15 (R1): typing a key starts the designed automatic model-list read (GET …/models); answered here, never by the network
+    await pg.evaluate(() => { window.__lists = []; COFAI._fetch = async (url, init) => { window.__lists.push((init.method || "GET") + " " + url); return new Response(JSON.stringify({ data: [{ id: "gpt-test-model" }] }), { status: 200 }); }; });
     await pg.click("#btnSuMore"); await pg.waitForSelector("#dlgSettings.on");
     assert.strictEqual((await pg.textContent("#btnSettings")).trim(), "⚙ Paramétrage", "the header button says « Paramétrage », like the builder");
     assert.strictEqual((await pg.textContent("#setT")).trim(), "Paramétrage");
@@ -472,6 +476,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     assert.ok(await pg.isVisible("#provHint") && /Mistral, DeepSeek, Qwen, Llama/.test(await pg.textContent("#provHint")), "OpenRouter: the hint under the list");
     await pg.click("#provChips [data-p=openai]"); await pg.fill("#setKey", "sk-openai-only-0123456789");
     await pg.click("#provChips [data-p=custom]");
+    await pg.waitForFunction(() => window.__lists.some(x => /^GET https:\/\/api\.openai\.com\/v1\/models$/.test(x)), null, { timeout: 5000 });   // the key's « change » (leaving the field) starts the read, through the page's own transport
     assert.ok(/proxy LiteLLM/.test(await pg.textContent("#provHint")) && !/Mistral|DeepSeek/.test(await pg.textContent("#provHint")), "custom: what it is for, no Mistral / DeepSeek named");
     assert.ok(await pg.isVisible("#setBase") && await pg.isVisible("#setKey") && (await pg.inputValue("#setKey")) === "", "custom: an address and a key field; the OpenAI key does not follow");
     assert.strictEqual(await pg.textContent("#baseLbl"), "Adresse du service (obligatoire)");
@@ -591,6 +596,9 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     assert.strictEqual(await pg.$$eval(".m.cl .mm", x => x.length), 0, "off: no media in the replies");
     // shown: the evoked memory's media in the reply, captioned; the marker never displayed
     await pg.evaluate(() => { window.__player.P.ps.memMedia = "shown"; });
+    // lot 15 (R1): at the default variety (3) each turn draws its own seed, so the demo's « first marked memory with media » varied
+    // between runs; variety 0 keeps the best-scored memories, so the evoked one is always the grandmother's house
+    await pg.evaluate(() => { window.__player.P.ps.selTemp = 0; });
     await say(pg, "Tell me about your grandmother's house again");
     const shown = await pg.evaluate(() => { const m = [...document.querySelectorAll(".m.cl")].pop(); return { imgs: [...m.querySelectorAll(".mm img")].map(i => i.src.slice(0, 5)), cap: (m.querySelector(".mm figcaption") || {}).textContent || "", tx: m.querySelector(".tx").childNodes[0].textContent, markers: window.__player.P.lastMedia.markers }; });
     assert.ok(shown.imgs.length >= 1 && shown.imgs.every(s => s === "blob:"), JSON.stringify(shown));
@@ -768,6 +776,9 @@ print(json.dumps(out, sort_keys=True))`, OUT], { encoding: "utf-8" });
 
   assert.deepStrictEqual(errors, [], "page errors: " + errors.join("\n"));
   ok("no page error");
+  console.log("ESCAPED " + JSON.stringify(escaped));
+  assert.deepStrictEqual(escaped, [], "requests that would have reached the network: " + escaped.join(" | "));
+  ok("no request left for the network (every non-local request recorded and aborted; none was made)");
   await browser.close(); server.close();
   for (const f of fs.readdirSync(WORK)) if (f.endsWith(".cof")) fs.rmSync(path.join(WORK, f), { force: true });   // disk space is shared: the screenshots stay
   console.log(`\n${n} hunt checks passed (screenshots ${OWN_WORK ? "removed with the temp folder: pass a work dir to keep them" : "in " + WORK})`);
