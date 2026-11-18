@@ -7,6 +7,9 @@
        one removed → no line; two different images → no line; adding the same file twice stays allowed.
    BUSY a second activation of a build button while a build runs (the focus is back on the button, so an Enter) started a second build:
        now every build button is disabled during a build, a second call does nothing, and they come back on every exit.
+   W1  a leftover of an abandoned empty session (an extra preset, a tag, a Rights-step answer) makes the page « dirty »: 🏠 asks, and after
+       « Revenir à l'accueil » (a reload) the next character starts blank — the guided file has ONE preset. A pristine page (after a change of
+       language, theme, mode, the ⚙ settings, a creator name, a visit of every step) asks nothing; 🏠 right after a build still goes home at once.
    Y4b cancelling « Photos en vrac ? » (an image without a card, imported in the advanced mode) leaves no empty « import » personality variant.
    Usage: node tests/builder/r32b_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
 "use strict";
@@ -240,6 +243,82 @@ const COF = fileOf(CLARA, "clara.cof", "application/vnd.cof.character+zip");
       await p.evaluate(() => { gBuild(); }); await waitIdle(p);
       const more = !!(await p.$("#dlg.on")); const n = await nC(p);
       check(d.b && d.busy && !more && n === 1 && !(await p.evaluate(() => typeof _building !== "undefined" && _building)), "BUSY guided: « Construire le fichier » disabled during the build, a second call does nothing → one download " + JSON.stringify({ d, n }));
+      await close(p); }
+  }
+
+  /* ---------- W1: a leftover of an empty session is « work »: 🏠 asks; a pristine page does not ---------- */
+  { const homeAsk = async p => { const nav = p.waitForNavigation({ timeout: 2500 }).then(() => true, () => false); await p.click("#btnWelcome"); const went = await nav; await p.waitForTimeout(300);
+      return { went, dlg: went ? "" : await p.evaluate(() => (document.querySelector("#dlg.on h3") || {}).textContent || ""), welcome: await p.evaluate(() => welcomeIsOn()) }; };
+    const advStart = async () => { const p = await open({ q: "?welcome" }); await p.evaluate(() => { WC.mode = "advanced"; welcomeStartManual(); }); await W(p); return p; };
+    /* the report's scenario: Avancé, one click on « + Ajouter un preset », 🏠 → the question; accepted → a blank page; Guidé → ONE preset in the file */
+    { const p = await advStart();
+      await p.evaluate(() => go("presets")); await p.click("#btnAddPreset"); await W(p);
+      const n0 = await p.evaluate(() => Object.keys(S.presets).length);
+      const h = await homeAsk(p);
+      check(n0 === 2 && !h.went && h.dlg === "Revenir à l'accueil ?" && !h.welcome, "W1: Avancé, « + Ajouter un preset » on an empty character, 🏠 → « Revenir à l'accueil ? » " + JSON.stringify({ n0, h }));
+      const nav = p.waitForNavigation({ timeout: 8000 }).then(() => true, () => false);
+      await p.evaluate(() => { const b = document.querySelector('#dlg.on .dbtns button[data-v="go"]'); if (b) b.click(); }); const went = await nav; await p.waitForTimeout(600);
+      const after = await p.evaluate(() => ({ presets: Object.keys(S.presets), welcome: welcomeIsOn(), dirty: welcomeDirty() }));
+      check(went && after.presets.join() === "default" && after.welcome && !after.dirty, "W1: « Revenir à l'accueil » → the welcome screen on a blank page (one preset) " + JSON.stringify(after));
+      await p.evaluate(() => openGuided()); await W(p); await toDesc(p);
+      await p.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); }); await W(p);
+      await p.click("#welcome [data-gbuild]"); for (let i = 0; i < 50 && !(await p.$("#dlg.on")); i++) await p.waitForTimeout(100); await p.click("#dlg.on .dbtns .primary");
+      for (let i = 0; i < 100 && !(await p.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))); i++) await p.waitForTimeout(150);
+      const m = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); if (!b) return null; const { m } = await readCof(new File([b], "x.cof")); return Object.keys(m.presets || {}); });
+      check(m && m.length === 1, "W1: then Guidé → the built file has ONE preset " + JSON.stringify(m));
+      await close(p); }
+    /* a tag created on an empty character → 🏠 asks */
+    { const p = await advStart();
+      await p.evaluate(() => go("presets")); await p.click("#btnAddTag"); await p.waitForTimeout(300);
+      await p.fill("#te_label", "soir"); await p.click("#tagEditor [data-tsave]"); await W(p);
+      const tags = await p.evaluate(() => S.tags.length);
+      const h = await homeAsk(p);
+      check(tags >= 1 && !h.went && h.dlg === "Revenir à l'accueil ?", "W1: a tag created on an empty character → 🏠 asks " + JSON.stringify({ tags, h }));
+      await close(p); }
+    /* a Rights-step leftover: « personne réelle » = oui → 🏠 asks (hard rule 2: never carried unseen) */
+    { const p = await advStart();
+      await p.evaluate(() => go("rights")); await p.selectOption("#c_real", "yes"); await W(p);
+      const h = await homeAsk(p);
+      check(!h.went && h.dlg === "Revenir à l'accueil ?", "W1: Rights step « personne réelle » = oui on an empty character → 🏠 asks " + JSON.stringify(h));
+      await close(p); }
+    /* a permission changed → 🏠 asks */
+    { const p = await advStart();
+      await p.evaluate(() => go("rights")); const changed = await p.evaluate(() => { const s = document.querySelector("#permGrid select"); if (!s) return false; s.selectedIndex = (s.selectedIndex + 1) % s.options.length; s.dispatchEvent(new Event("change", { bubbles: true })); return true; }); await W(p);
+      const h = await homeAsk(p);
+      check(changed && !h.went && h.dlg === "Revenir à l'accueil ?", "W1: a permission changed on an empty character → 🏠 asks " + JSON.stringify(h));
+      await close(p); }
+    /* an AI coherence result kept on an empty character (it is written into the presets of the file) → 🏠 asks */
+    { const p = await advStart();
+      await p.evaluate(() => { S.coherence.default = { score: 80, method: "ai-api", issues: [] }; });
+      const h = await homeAsk(p);
+      check(!h.went && h.dlg === "Revenir à l'accueil ?", "W1: an AI coherence result left on an empty character → 🏠 asks " + JSON.stringify(h));
+      await close(p); }
+    /* pristine: language, theme, mode, ⚙, creator name, every step visited, the checks run → still blank; 🏠 asks nothing */
+    { const p = await advStart();
+      let m0; const d0 = await p.evaluate(() => welcomeDirty());
+      await p.evaluate(() => { const s = $("#langSel"); s.value = "en"; s.onchange({ target: s }); }); await W(p);
+      await p.evaluate(() => { const s = $("#langSel"); s.value = "fr"; s.onchange({ target: s }); }); await W(p);
+      await p.click("#btnTheme"); await W(p); await p.click("#btnTheme"); await W(p);
+      m0 = await p.evaluate(() => MODE); await p.evaluate(() => setMode(MODE === "easy" ? "advanced" : "easy")); await W(p); await p.evaluate(() => setMode("advanced")); await W(p);
+      for (const st of ["identity", "elements", "memories", "psyche", "presets", "rights", "checks", "build"]) { await p.evaluate(s => go(s), st); await W(p); }
+      await p.click("#btnRunChecks").catch(() => { }); await W(p);
+      await p.evaluate(() => go("rights")); await p.fill("#r_creator", "Yann"); await W(p);
+      await p.click("#btnAiSet"); await W(p); const aiOpen = await p.evaluate(() => !!document.querySelector("#dlg.on, dialog[open], .aiset.on, [role=dialog]:not([hidden])")); await p.keyboard.press("Escape"); await W(p);
+      const d1 = await p.evaluate(() => welcomeDirty());
+      const h = await homeAsk(p);
+      check(!d0 && !d1 && !h.went && !h.dlg && h.welcome, "W1: pristine page — after language, theme, mode, visiting every step, the checks, a creator name, ⚙ — 🏠 goes home without a question " + JSON.stringify({ m0, aiOpen, d0, d1, h }));
+      await close(p); }
+    { const p = await open({ q: "?welcome" }); const d = await p.evaluate(() => welcomeDirty()); const p2 = await open({ q: "?guide" }); const d2 = await p2.evaluate(() => welcomeDirty());
+      const p3 = await open({ q: "?simple" }); const d3 = await p3.evaluate(() => welcomeDirty());
+      check(!d && !d2 && !d3, "W1: a fresh page is blank (welcome, ?guide, ?simple) " + JSON.stringify([d, d2, d3]));
+      await close(p); await close(p2); await close(p3); }
+    /* Y1 unchanged: built, nothing edited since → 🏠 goes home at once */
+    { const p = await open({ q: "?nowelcome" }); await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); }); await p.fill("#identityList [data-i=name]", "Lou"); await W(p);
+      await p.evaluate(() => { go("presets"); document.getElementById("btnAddPreset").click(); }); await W(p);
+      await p.evaluate(() => { go("build"); document.getElementById("btnBuild").click(); }); for (let i = 0; i < 50 && !(await p.$("#dlg.on")); i++) await p.waitForTimeout(100); await p.click("#dlg.on .dbtns .primary");
+      for (let i = 0; i < 100 && await p.evaluate(() => (typeof _building !== "undefined" && _building) || !!document.querySelector("#busy.on")); i++) await p.waitForTimeout(150);
+      const h = await homeAsk(p);
+      check(h.went && !h.dlg, "W1: Y1 unchanged — built (two presets), nothing edited since → 🏠 goes home without the question " + JSON.stringify(h));
       await close(p); }
   }
 

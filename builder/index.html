@@ -7214,7 +7214,16 @@ function welcomeClose(asEmpty){const o=document.getElementById("welcome");if(!o|
 /* B3 (lot 14b): every identity field a user can fill counts — the text fields, and a choice moved from its default */
 const ID_TEXT=["name","given_name","family_name","nickname","species","summary","tags","franchise","gender_label"];
 function identityTouched(I){if(!I)return false;if(ID_TEXT.some(k=>String(I[k]||"").trim()))return true;return I.fictional===false||!!I.public||(I.morph||"human")!=="human"||!!I.gender||(I.ip||"original")!=="original"||(Array.isArray(I.content)&&I.content.join()!=="none"&&I.content.length>0)||(I.relations||[]).length>0||!!I.consent}
-function welcomeDirty(){return !!S.loadedManifest||Object.values(S.identities).some(identityTouched)||Object.values(S.memLang||{}).some(x=>String(x||"").trim())||   /* C3 (lot 15): « Langue maîtresse » counts too */Object.values(S.elements).some(e=>Object.keys(e.variants||{}).length)||Object.keys(S.memories||{}).length>0||Object.keys(S.psyche||{}).length>0}
+/* W1 (r32B, owner's file of 17 Nov.): what welcomeDirty() did not see — an extra or renamed preset, preset rules, a tag, the Rights step
+   (permissions, real person / consent, licence, source), the priorities, the build options, the thumbnail choice, an AI coherence result (written into the presets) — survived 🏠 on an otherwise
+   empty character and went unseen into the next new character and its file. A fingerprint of those pieces is taken once the page is set up
+   (_blankFp, end of this script); any difference makes the page « dirty », so the existing question and reload apply. Not in it: the creator
+   name (remembered by the browser), language, theme, mode, ⚙ settings, the checks' own display. */
+const BLANK_IDS=["c_real","c_granted","c_expires","c_juris","r_license","r_source","prio_visual","prio_voice","b_class","b_exec","b_derived","b_maxside","b_imgfmt","b_imgloaded","b_vidsize","b_vidq"];
+let _blankFp=null;
+function blankFp(){const v=id=>{const e=document.getElementById(id);return e?String(e.value):""};const sc=document.getElementById("c_scope");
+  return JSON.stringify([S.presets,S.defaultPreset,S.tags,S.perms,S.permsExtra||{},!!S.consentProof,S.thumbSrc||"",S.coherence||{},sc?[...sc.options].filter(o=>o.selected).map(o=>o.value):[],BLANK_IDS.map(v)])}
+function welcomeDirty(){return (_blankFp!==null&&blankFp()!==_blankFp)||!!S.loadedManifest||Object.values(S.identities).some(identityTouched)||Object.values(S.memLang||{}).some(x=>String(x||"").trim())||   /* C3 (lot 15): « Langue maîtresse » counts too */Object.values(S.elements).some(e=>Object.keys(e.variants||{}).length)||Object.keys(S.memories||{}).length>0||Object.keys(S.psyche||{}).length>0}
 function welcomeEmpty(){WC.how=MODE==="easy"?"easy":"advanced";WC.mode=MODE;return welcomeStartManual()}   /* kept for callers of 1.2.3 phase 1: « Vide » = Manuel in the current mode */
 function welcomeKey(e){const o=document.getElementById("welcome");if(!o||!o.classList.contains("on")||document.querySelector("#dlg.on,#busy.on,#guide.on"))return;   /* a dialog opened above it keeps its own keys */
   if(e.key==="Escape"){e.preventDefault();e.stopPropagation();const id=WSTEPS[_wcStep]?.id;
@@ -8546,6 +8555,7 @@ function cofNeeds(m,entries){const A=COF_ADDITIONS,E=m.elements||{},has=v=>v!==u
 /* L2 (15 Nov.): builder/?simple (alias ?mode=simple) opens straight on a NEW character in Manuel + Mode simple — no welcome screen,
    whatever « Ne plus afficher » says. Nothing is wiped: the builder keeps no work between visits (no restore exists), so a fresh
    page is already a new character; ?welcome still wins. */
+_blankFp=blankFp();   /* W1 (r32B): the blank page, as set up */
 const GUIDE_ENTRY=/(^|[?&])guide(=|&|$)/.test(location.search);   /* builder/?guide: straight into « Guidé » on a new character */
 const SIMPLE_ENTRY=/(^|[?&])simple(=|&|$)/.test(location.search)||/(^|[?&])mode=simple(&|$)/.test(location.search);
 {let skip=false,force=false;try{force=/(^|[?&])welcome(=|&|$)/.test(location.search);skip=!force&&(SIMPLE_ENTRY||GUIDE_ENTRY||/(^|[?&#])nowelcome(\b|=|&|$)/.test(location.search+location.hash)||localStorage.getItem("cof-welcome")==="off")}catch(e){}
