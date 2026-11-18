@@ -13,6 +13,9 @@
  *       f04b (30 years) marks at 30; explicit off: neither said nor marked.
  *   R3  f02: a real person (scope conversational-persona only), a memory with an image and no `who` — never shown nor sent
  *       (« likeness »), in « Montrés » and « Intérieurs »; f02b control (who: self shown) the same.
+ *   R4  f01: a named franchise with `original: true` (avatarPermission onlyAuthor) — refused, the header names the licence;
+ *       f01b control (`original: false`, no franchise) refused as before; the same franchise with avatarPermission everyone —
+ *       played, the header still names the licence. (The builder half of the pair: tests/builder/hardrules_test.js.)
  */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os");
@@ -87,6 +90,36 @@ const server = http.createServer((q, r) => {
     const t = await pg.evaluate(async () => { const W = window.__player; const r = await W.turnMedia({ selected: [{ category: "memories", id: "m1" }] }, "jeune", false); return { inner: r.inner.length, left: r.left }; });
     assert.deepStrictEqual(t, { inner: 0, left: { "inappropriate-minor": 1 } });
     ok("R1 f03b, « Intérieurs »: no image sent, the panel counts it left out");
+    await pg.context().close();
+  }
+
+  // ==== R4: a named franchise is a licence, whatever `original` says ==========================================================
+  {
+    const pg = await newPage();
+    const st = () => pg.evaluate(() => ({ block: window.__player.P.gate.block || "", sub: document.querySelector("#charSub").textContent }));
+    await open(pg, FX("f01-franchise-original-true"));
+    let r = await st();
+    assert.ok(/personnage sous droits de tiers \(Zorbland Chronicles\)/.test(r.block) && /avatarPermission : onlyAuthor/.test(r.block), "R4: refused: " + JSON.stringify(r));
+    assert.ok(/personnage sous licence : Zorbland Chronicles/.test(r.sub), r.sub);
+    assert.ok(await pg.evaluate(() => document.querySelector("#inp").disabled || !!window.__player.P.gate.block));
+    ok("R4 f01: « Zorbland Chronicles » with original: true and avatarPermission onlyAuthor — refused with the « sous droits de tiers » sentence; the header names the licence");
+    await open(pg, FX("f01b-control-original-false"));
+    r = await st();
+    assert.ok(/personnage sous droits de tiers \(\?\)/.test(r.block), JSON.stringify(r));
+    ok("R4 control f01b (original: false, no franchise): refused as before");
+    // the same file whose rights let anyone embody it: played, the licence still named
+    const ev = path.join(WORK, "f01-everyone.cof");
+    const MK = `
+import json, sys, zipfile
+a = zipfile.ZipFile(sys.argv[1]); m = json.loads(a.read("manifest.json")); m["rights"]["permissions"]["avatarPermission"] = "everyone"
+with zipfile.ZipFile(sys.argv[2], "w") as b:
+    for i in a.infolist(): b.writestr(i, json.dumps(m) if i.filename == "manifest.json" else a.read(i.filename))
+`;
+    const mk = spawnSync("python3", ["-c", MK, FX("f01-franchise-original-true"), ev], { encoding: "utf-8" }); assert.strictEqual(mk.status, 0, mk.stderr);
+    await open(pg, ev);
+    r = await st();
+    assert.ok(!r.block && /personnage sous licence : Zorbland Chronicles/.test(r.sub), JSON.stringify(r));
+    ok("R4: the same franchise with avatarPermission everyone — played, the header names the licence");
     await pg.context().close();
   }
 

@@ -3838,8 +3838,9 @@ function gateFor(pid) {
   const intimateOk = !g.real || (use("persona")[0] === "allowed" && use("intimate")[0] === "allowed");
   const perms = SI.effectivePermissions(m, pid);
   const ip = ((m.tags || {}).ip) || {};
-  if (!g.block && ip.original === false) {
-    if (perms.avatarPermission !== "everyone") g.block = t("licensed", { name, who: String(ip.franchise || ip.based_on || "?").slice(0, 80), perm: perms.avatarPermission || "onlyAuthor" });
+  const ipWork = [ip.franchise, ip.based_on].find(x => typeof x === "string" && x.trim());   // r31 R4: a named work is a licence, whatever `original` says (= cof-cli's ip_named)
+  if (!g.block && (ip.original === false || ipWork)) {
+    if (perms.avatarPermission !== "everyone") g.block = t("licensed", { name, who: String(ipWork ? ipWork.trim() : "?").slice(0, 80), perm: perms.avatarPermission || "onlyAuthor" });
   } else if (!g.block && perms.avatarPermission && perms.avatarPermission !== "everyone") g.notes.push({ text: t("onlyAuthor") });   // UX-18: no raw token in the bar
   if (Number.isInteger(perms.minUserAge) && perms.minUserAge > 0) g.notes.push({ text: t("minUserAge", { n: perms.minUserAge }) });
   g.age = SI.presetAge(m, pid);
@@ -3945,7 +3946,7 @@ async function renderHeader() {
   $("#charName").textContent = P.group ? t("grpActive", { names: P.group.members.map(speakerName).join(", ") }) : name;
   const age = P.gate.age !== null ? Math.floor(P.gate.age) : null;
   const ageless = age === 18 && SI.presetAgeless(m, P.pid);       // « adult, no specific age » (1.2.3): never « 18 »
-  const bits = [iv.summary ? String(iv.summary).split(" / ")[0].slice(0, 90) : "", ageless ? t("agelessAdult") : age !== null ? t("ageYears", { n: age }) : "", iv.fictional === false || P.gate.real ? "" : t("fictional"), (() => { const ip = (P.cof && P.cof.manifest && P.cof.manifest.tags && P.cof.manifest.tags.ip) || {}; const w = [ip.franchise, ip.based_on].filter(x => typeof x === "string" && x.trim()).map(x => x.trim()).join(" — "); return w && ip.original !== true ? t("licensedBy", { w }) : ""; })()].filter(Boolean);   /* A4 (lot 15): the licence named in the header line (display only) */
+  const bits = [iv.summary ? String(iv.summary).split(" / ")[0].slice(0, 90) : "", ageless ? t("agelessAdult") : age !== null ? t("ageYears", { n: age }) : "", iv.fictional === false || P.gate.real ? "" : t("fictional"), (() => { const ip = (P.cof && P.cof.manifest && P.cof.manifest.tags && P.cof.manifest.tags.ip) || {}; const w = [ip.franchise, ip.based_on].filter(x => typeof x === "string" && x.trim()).map(x => x.trim()).join(" — "); return w ? t("licensedBy", { w }) : ""; })()].filter(Boolean);   /* A4 (lot 15): the licence named in the header line (display only) */
   $("#charSub").textContent = P.group ? P.group.members.map(p => (m.presets[p] || {}).label || p).join(" · ") : bits.join(" · ");
   $("#charSub").removeAttribute("data-t");
   const ph = $("#portrait"), pi = primaryImage(P.pid), tag = $("#portraitTag");
