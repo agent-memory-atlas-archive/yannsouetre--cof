@@ -647,7 +647,7 @@ def cmd_export(a):
         # one gate before EVERY format (review 13 Nov., CB-01): the three hard rules — minors, real persons' consent,
         # licensed characters' rights — stop any export, whatever the flags; other validator errors are warnings unless --strict
         from .container import inside_file
-        from .convert import charx_image_plan, export_hard_rules, export_warnings, hard_rule_errors, intimate_asset_ids, is_intimate_image
+        from .convert import charx_image_plan, explicit_block, export_hard_rules, export_warnings, hard_rule_errors, intimate_asset_ids, is_intimate_image
         from .model import preset_owner
         hot = intimate_asset_ids(manifest, d)
         head_id = next((i for i in (first(r, "appearance", "face") or {}).get("images", []) if i in A and A[i].get("subject") == "head" and A[i].get("angle") == "front"), None)
@@ -665,8 +665,12 @@ def cmd_export(a):
                 print(f"ERROR  {e}", file=sys.stderr)
             print(f"not exported (--strict): the file is NOT CONFORMANT ({len(rep.errors)} error(s)) — `cof validate` says why", file=sys.stderr)
             return 1
+        # r31 R12 (PNG half): --keep-intimate keeps an intimate image only as explicit memories and the CHARX images
+        # (convert.charx_image_plan): with the author's allowSexualUsage and, for a real person, the consent scope `intimate`
+        img_why = explicit_block(manifest, pid, True) if ki else ""
+        ki_img = ki and not img_why
         if fmt == "png":
-            images = bool(head_file) and (ki or not head_intimate)
+            images = bool(head_file) and (ki_img or not head_intimate)
         elif fmt == "charx":
             images = bool(charx_image_plan(d, manifest, pid, ki)["files"])      # likeness-image only when an image is written (CB-26)
         else:
@@ -708,6 +712,9 @@ def cmd_export(a):
                 head = None
             if head and head_intimate and not ki:
                 print("WARN   left out: the front head image (an intimate or nude image) — the PNG card carries a grey placeholder; --keep-intimate uses it")
+                head = None
+            elif head and head_intimate and not ki_img:
+                print(f"WARN   left out: the front head image (an intimate or nude image) — the PNG card carries a grey placeholder; {_INTIMATE_WHY.get(img_why, img_why)}")
                 head = None
             elif head and head_intimate:
                 print("WARN   included on request: the front head image is an intimate or nude image (--keep-intimate) — share this card knowingly")
@@ -787,6 +794,11 @@ def cmd_export(a):
             return 1
     print(f"exported: {out}")
     return 0
+
+
+_INTIMATE_WHY = {"minor": "a minor preset or one of unknown age: never (hard rule 1)",
+                 "rights": "the author's rights: allowSexualUsage is not true — no flag includes it",
+                 "consent": "the real person's consent does not cover the scope `intimate` — no flag includes it (hard rule 2)"}
 
 
 def _print_agent_withheld(done: dict) -> None:
