@@ -291,7 +291,31 @@ def _person_warnings(rep, who: str, rec: dict, consent) -> None:
                             "without a valid consent covering 'conversational-persona' it can be neither played nor exported (hard rule 2) — "
                             "a public figure is declared with `cof rights person --public`")
 
-def validate_dir(src: Path, rep: Report, *, recompute: bool = True) -> dict:
+HARD_UNCHECKED = ("hard rules (minors, real persons' consent) could not be checked: the manifest is too malformed for them ({}) — "
+                  "fix the errors above; until then nothing that needs those rules (pack --force, merge) goes ahead")
+
+
+def _hard_rules_despite_schema(src: Path, rep: Report, newer: bool) -> None:
+    """r31-B F2: a plain schema error (a missing asset licence, a bad size_class…) used to end the validation before the age and
+    consent rules, so `pack --force` and `merge` wrote a forbidden file and `cof validate` hid the violation. The rest of the
+    validation runs on a fresh read of the manifest, into a scratch report: only the hard-rule errors are kept (the other findings
+    of a non-conformant file stay unchecked, as before). If it cannot run, an error says so — it reads as a hard-rule error, so
+    nothing that the hard rules gate goes ahead. Never reached for a file without schema errors: their verdict is unchanged."""
+    from .convert import hard_rule_errors
+    scratch = Report()
+    content = dict(_CONTENT)
+    try:
+        validate_dir(src, scratch, recompute=False, _schema=False)
+        found = hard_rule_errors(scratch.errors)
+    except Exception as e:                                         # malformed beyond what the rules can read
+        found = [HARD_UNCHECKED.format(f"{type(e).__name__}: {str(e)[:80]}")]
+    finally:
+        _SRC_ROOT[:] = [src]; _NEWER[0] = newer
+        _CONTENT.clear(); _CONTENT.update(content)
+    rep.errors += [e for e in found if e not in rep.errors]
+
+
+def validate_dir(src: Path, rep: Report, *, recompute: bool = True, _schema: bool = True) -> dict:
     _SRC_ROOT[:] = [src]
     mpath = src / "manifest.json"
     if not mpath.is_file():
@@ -314,8 +338,11 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True) -> dict:
     _NEWER[0] = newer
     if newer:
         rep.warnings.append(f"manifest v{ver} is newer than this validator ({SPEC_VERSION}): unknown optional fields are preserved, not checked")
-    validate_manifest(manifest, rep, newer)
+    if _schema:
+        validate_manifest(manifest, rep, newer)
     if rep.errors:
+        if _schema:
+            _hard_rules_despite_schema(src, rep, newer)
         return manifest
 
     if str(manifest.get("cof")) == "1.0":
