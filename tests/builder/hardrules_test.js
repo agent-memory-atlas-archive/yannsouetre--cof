@@ -7,7 +7,10 @@
       être ni joué ni exporté »; the player refuses the built file (the sentence is true); « Ouvrir dans le player » refuses.
    R5 f05 (posture photo marked nude, no face, no age) and the same with a `hair` variant marked nude: step 7 has the error
       « élément nu … sans âge connu », « Construire » and the « part » exports refused (cof validate says the same of the file);
-      the preset given an adult age: no such error, the built file validates. */
+      the preset given an adult age: no such error, the built file validates.
+   R7 f12 (`age_override: {"value": "16"}`) and a face whose age has an unknown unit (`{"value": 16, "unit": "ans"}`): each said
+      under « À relire » (« âge illisible ignoré (« … ») : indiquez-le. »), never loaded as 0; « Adulte, sans âge précis » refused
+      on that preset / variant until an age is typed; then allowed; nothing private written to the file. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -48,7 +51,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     return ctx;
   };
   const open = async (ctx, file) => {
-    const page = await ctx.newPage(); page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => d.accept().catch(() => {}));
+    const page = await ctx.newPage(); page.on("pageerror", e => errors.push(e.message)); page.__dialogs = []; page.on("dialog", d => { page.__dialogs.push(d.message()); d.accept().catch(() => {}); });
     await page.goto(BASE + "/builder/?nowelcome"); await page.waitForTimeout(500);
     await page.setInputFiles("#fileOpen", file); await page.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await page.waitForTimeout(800);
     await page.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); }); return page;
@@ -112,6 +115,51 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
       }
       await ctx.close();
     }
+  }
+
+  /* ==== R7: an unreadable age at load ==== */
+  {
+    const ctx = await ctxOf(); const p = await open(ctx, FX("f12-age-override-value-string-16"));
+    const lines = () => p.evaluate(() => runChecks().filter(i => i.code === "age-unreadable").map(i => i.sev + "|" + i.msg));
+    let L = await lines();
+    check(L.length === 1 && L[0] === 'major|Preset default : âge illisible ignoré (« {"value":"16"} ») : indiquez-le.', "R7 f12: the unreadable age said under « À relire » (" + JSON.stringify(L) + ")");
+    check(await p.evaluate(() => S.presets.default.age_override === undefined), "R7 f12: not loaded (unknown age), never 0");
+    await p.evaluate(() => go("presets")); await p.waitForTimeout(300);
+    const tick = async key => { p.__dialogs.length = 0; await p.evaluate(k => { const cb = document.querySelector(`[data-ageless="${k}"]`); cb.checked = true; cb.dispatchEvent(new Event("change", { bubbles: true })); }, key); await p.waitForTimeout(400); return p.__dialogs.slice(); };
+    let dg = await tick("p:default");
+    check(dg.length === 1 && /« Adulte, sans âge précis » refusé : l'âge écrit dans le fichier est illisible \(« \{"value":"16"\} »\)/.test(dg[0]) && await p.evaluate(() => !S.presets.default._ageless && S.presets.default.age_override === undefined), "R7 f12: « Adulte, sans âge précis » refused with the reason (" + dg.join() + ")");
+    await p.evaluate(() => { S.presets.default.age_override = 25; renderPresets(); }); await p.waitForTimeout(200);
+    L = await lines();
+    check(!L.length, "R7 f12: an age typed — the line goes");
+    await p.evaluate(() => { delete S.presets.default.age_override; renderPresets(); }); await p.waitForTimeout(200);
+    await p.evaluate(() => { S.presets.default.age_override = 30; renderPresets(); }); await p.waitForTimeout(200);
+    dg = await tick("p:default");
+    check(!dg.some(x => /refusé/.test(x)) && await p.evaluate(() => S.presets.default._ageless === true && S.presets.default.age_override === 18), "R7 f12: with an age given, the declaration is possible again (" + dg.join() + ")");
+    await ctx.close();
+    // a variant whose unit is unknown: never rewritten as 0 years
+    const dir = path.join(WORK, "f01-unit"); fs.rmSync(dir, { recursive: true, force: true });
+    fs.cpSync(path.join(ROOT, "tests", "fixtures", "hardrules", "f01-franchise-original-true"), dir, { recursive: true });
+    { const mp = path.join(dir, "manifest.json"), m = JSON.parse(fs.readFileSync(mp, "utf8")); m.elements.appearance.variants.f1.age = { value: 16, unit: "ans" }; m.tags.ip = { original: true, franchise: null, based_on: null }; fs.writeFileSync(mp, JSON.stringify(m, null, 1)); }
+    const unit = path.join(WORK, "f01-unit.cof"); { const r = spawnSync("python3", ["-c", ZIP, dir, unit], { encoding: "utf8" }); if (r.status !== 0) throw new Error(r.stderr); }
+    const ctx2 = await ctxOf(); const q = await open(ctx2, unit);
+    const v = await q.evaluate(() => ({ age: variants("appearance").f1.age, L: runChecks().filter(i => i.code === "age-unreadable").map(i => i.msg) }));
+    check(v.age === undefined && v.L.length === 1 && v.L[0] === 'appearance.f1 : âge illisible ignoré (« {"value":16,"unit":"ans"} ») : indiquez-le.', "R7 unknown unit: not loaded as 0, said (" + JSON.stringify(v) + ")");
+    await q.evaluate(() => go("elements")); await q.waitForTimeout(300);
+    const dg2 = await q.evaluate(async () => { const cb = document.querySelector('[data-ageless="v:appearance:f1"]'); if (!cb) return "no box"; return "box"; });
+    if (dg2 === "box") {
+      q.__dialogs.length = 0; await q.evaluate(() => { const cb = document.querySelector('[data-ageless="v:appearance:f1"]'); cb.checked = true; cb.dispatchEvent(new Event("change", { bubbles: true })); }); await q.waitForTimeout(400);
+      check(q.__dialogs.length === 1 && /illisible/.test(q.__dialogs[0]) && await q.evaluate(() => !variants("appearance").f1._ageless), "R7 unknown unit: « Adulte, sans âge précis » refused on the variant (" + q.__dialogs.join() + ")");
+    } else {
+      const r = await q.evaluate(() => { const cb = document.createElement("input"); cb.type = "checkbox"; cb.dataset.ageless = "v:appearance:f1"; document.body.appendChild(cb); cb.checked = true; cb.dispatchEvent(new Event("change", { bubbles: true })); cb.remove(); return !variants("appearance").f1._ageless; });
+      check(r && q.__dialogs.some(x => /illisible/.test(x)), "R7 unknown unit: « Adulte, sans âge précis » refused on the variant (" + q.__dialogs.join() + ")");
+    }
+    // the rebuilt file: the face without age (never 0), nothing private
+    await q.evaluate(() => { S.presets.default.age_override = 30; });
+    const man = await q.evaluate(() => JSON.stringify(assemble ? assemble() : null));
+    const LL = await q.evaluate(() => ["âge illisible ignoré (« {v} ») : indiquez-le.", "l'âge écrit dans le fichier est illisible (« {v} »)"].map(k => ["en", "de", "es", "zh", "ja"].map(l => I18N[l][k] || "")));
+    check(LL.every(r => r.length === 5 && r.every(x => x.includes("{v}")) && new Set(r).size === 5), "R7: the two new texts in six languages: " + LL.map(r => r.join(" | ")).join(" ;; "));
+    check(man !== "null" && !/_ageUnreadable/.test(man) && !/"value":0\b/.test(man), "R7: the manifest written has no private field and no age 0");
+    await ctx2.close();
   }
 
   check(!errors.length, "no page errors " + JSON.stringify(errors));
