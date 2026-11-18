@@ -347,6 +347,54 @@ with zipfile.ZipFile(dst, "w") as z:
     check(!h3.dup && !h3.absent && !h3.merged && !h3.notr && z3 === 0, "Y3: file A (faulty) then file B (clean) → no line of A " + JSON.stringify(Object.assign(h3, { z3 })));
     await close(p); }
 
+  /* ---------- D3: a real person's voice without the consent scope voice-synthesis — a warning at step 7, the twin of cof validate's ---------- */
+  { const MK = `
+import json, os, sys, zipfile
+src, dst, mode = sys.argv[1], sys.argv[2], sys.argv[3]
+m = json.load(open(os.path.join(src, "manifest.json"), encoding="utf-8"))
+if mode != "fictional":
+    m["fictional"] = False
+    sc = ["conversational-persona", "likeness-image"] + (["voice-synthesis"] if mode == "scope" else [])
+    c = {"subject_is_real_person": True, "scope": sc, "granted": "2026-01-01", "proof": [{"type": "other", "uri": "https://example.invalid/consent-test"}]}
+    m.setdefault("rights", {})["consent"] = c
+    for i in (m.get("identities") or {}).values(): i["fictional"] = False; i["consent"] = c
+with zipfile.ZipFile(dst, "w") as z:
+    z.writestr(zipfile.ZipInfo("mimetype"), "application/vnd.cof.character+zip", compress_type=zipfile.ZIP_STORED)
+    for d, _, fs in sorted(os.walk(src)):
+        for f in sorted(fs):
+            rel = os.path.relpath(os.path.join(d, f), src).replace(os.sep, "/")
+            if rel == "mimetype": continue
+            data = json.dumps(m, ensure_ascii=False, indent=2).encode("utf-8") if rel == "manifest.json" else open(os.path.join(d, f), "rb").read()
+            z.writestr(rel, data, compress_type=zipfile.ZIP_DEFLATED)
+`;
+    const WANT = `
+import json, sys, zipfile
+from cof_cli.model import resolve_variant
+m = json.loads(zipfile.ZipFile(sys.argv[1]).read("manifest.json"))
+print(json.dumps(sorted("voice." + v for v in ((m.get("elements") or {}).get("voice") or {}).get("variants", {}) if (resolve_variant(m, "voice", v) or {}).get("kind") in ("samples", "embedding"))))
+`;
+    for (const mode of ["noscope", "scope", "fictional"]) {
+      const f = path.join(WORK, "d3-" + mode + ".cof"); const r = py(["-c", MK, path.join(ROOT, "spec", "examples", "10-clara-mercier"), f, mode], WORK); if (r.status !== 0) throw new Error(r.stdout + r.stderr);
+      const p = await open({ q: "?nowelcome" }); await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); });
+      await p.evaluate(() => { window.__prev = S.loadedManifest; }); await p.setInputFiles("#fileOpen", f);
+      await p.waitForFunction(() => S.loadedManifest !== window.__prev && !document.getElementById("busy").classList.contains("on"), null, { timeout: 120000 }); await p.waitForTimeout(400);
+      const L = await p.evaluate(() => runChecks().filter(i => i.code === "voice-consent-scope").map(i => i.sev + "|" + i.msg));
+      const cli = py(["-m", "cof_cli.cli", "validate", f]); const cliWarn = /need\(s\) consent scope 'voice-synthesis'/.test(cli.stdout + cli.stderr);
+      if (mode === "noscope") {
+        const want = JSON.parse(py(["-c", WANT, f]).stdout || "[]");
+        const cliList = ((cli.stdout + cli.stderr).match(/real \S+ person — (.+?) need\(s\) consent scope 'voice-synthesis'/) || [])[1] || "";
+        const got = L.length === 1 ? L[0].split("|")[1].split(" : ")[0] : "";
+        check(want.length > 3 && L.length === 1 && got === cliList && got.split(", ").length === 3 && got.endsWith("…") && L.every(x => x.startsWith("major|") && /voix d'une personne réelle sans la portée de consentement « synthèse vocale »/.test(x)) && cliWarn, `D3: real person, consent without voice-synthesis → one warning (« À relire ») naming the voices of kind samples / embedding as cof validate does (« ${got} » / CLI « ${cliList} »)`);
+        /* the scope ticked in the form → the lines go */
+        await p.evaluate(() => { for (const o of $("#c_scope").options) if (o.value === "voice-synthesis") o.selected = true; });
+        const L2 = await p.evaluate(() => runChecks().filter(i => i.code === "voice-consent-scope").length);
+        check(L2 === 0, "D3: « voice-synthesis » ticked at the Rights step → no line");
+        const ok_ = await p.evaluate(() => !runChecks().some(i => i.sev === "error" && /voix|voice/i.test(i.msg)));
+        check(ok_, "D3: a warning only, never a blocking error");
+      } else check(L.length === 0 && !cliWarn, `D3: ${mode === "scope" ? "consent with voice-synthesis" : "a fictional character"} → no line (and no CLI warning)`);
+      await close(p);
+    } }
+
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.log("FAIL " + (e.stack || e)); process.exit(1); });
