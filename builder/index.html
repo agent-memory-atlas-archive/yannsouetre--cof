@@ -5202,13 +5202,13 @@ const PLAN_MOD=["allowModification","allowModificationRedistribution"];
 async function planHardRules(withImage){const out=[];let m;try{m=(await assemble(null)).manifest}catch(e){return out}
   const did=m.default_identity,I=(m.identities||{})[did]||{};const real=I.fictional===false||(!m.identities&&m.fictional===false);
   out.warns=[];
-  if(real){const c=I.consent||(m.rights||{}).consent||null;const sc=new Set((c&&c.scope)||[]);const today=new Date().toISOString().slice(0,10);
-    const exp=c&&c.expires?(/^\d{4}-\d{2}-\d{2}/.test(c.expires)?c.expires.slice(0,10):"0000"):"";
-    const whyFor=need=>!c?t("aucun consentement enregistré (étape Droits)"):need.filter(x=>!sc.has(x)).length?t("portée manquante : {s}").replace("{s}",need.filter(x=>!sc.has(x)).join(", ")):!c.granted?t("date d'accord manquante"):exp&&exp<today?t("consentement expiré"):(typeof c.age_of_subject_at_consent==="number"&&c.age_of_subject_at_consent<18)?t("consentement donné avant 18 ans"):"";
-    const st=realStatus({fictional:false,public:I.public_figure===true||(!m.identities&&m.public_figure===true),consent:c},S.defaultPreset);   /* the table of 13 Nov. */
+  /* r31 R10 (review 18 Nov., #8): one decision on a real person, COFSELECT.personUse — as the player and cof-cli (scope, a `granted`
+     date that parses, an `expires` that parses and is not past — a partial date is valid —, age_of_subject_at_consent a number ≥ 18) */
+  if(real){const pid0=m.default_preset||S.defaultPreset,age0=COFSELECT._internal.presetAge(m,pid0),st=COFSELECT.personStatus(m,did,true,age0);
     const label=st==="public"?t("Personne réelle publique (déclarée par l'auteur)"):st==="minor"?t("Personne réelle de moins de 18 ans"):t("Personne réelle non publique");
-    for(const need of [["conversational-persona"]].concat(withImage?[["likeness-image"]]:[])){const why=whyFor(need);if(!why)continue;
-      if(st==="public")out.warns.push(label+" — "+why+" : "+t(need[0]==="likeness-image"?"son portrait sera exporté avec un avertissement ; c'est votre déclaration, et vous en êtes responsable.":"exportée avec un avertissement, comme une incarnation (caricature, satire), jamais comme ses propos ; c'est votre déclaration, et vous en êtes responsable."));
+    const whyOf=(p,need)=>{p=String(p||"");if(/without a consent record/.test(p))return t("aucun consentement enregistré (étape Droits)");if(/scope lacks/.test(p))return t("portée manquante : {s}").replace("{s}",need);if(/granted/.test(p))return t("date d'accord manquante");if(/expire/.test(p))return t("consentement expiré");if(/under 18/.test(p))return t("consentement donné avant 18 ans");return t("aucun consentement enregistré (étape Droits)")};
+    for(const [use,need] of [["persona","conversational-persona"]].concat(withImage?[["images","likeness-image"]]:[])){const [verdict,p]=COFSELECT.personUse(m,did,use,undefined,true,age0);if(verdict==="allowed")continue;const why=whyOf(p,need);
+      if(verdict==="warn")out.warns.push(label+" — "+why+" : "+t(need==="likeness-image"?"son portrait sera exporté avec un avertissement ; c'est votre déclaration, et vous en êtes responsable.":"exportée avec un avertissement, comme une incarnation (caricature, satire), jamais comme ses propos ; c'est votre déclaration, et vous en êtes responsable."));
       else out.push({rule:2,msg:label+" "+t("sans consentement valable pour cet usage")+" — "+why})}}
   const ip=(m.tags||{}).ip||{};const work=[ip.franchise,ip.based_on].find(x=>typeof x==="string"&&x.trim());
   if(work){const mod=(((m.identities||{})[did]||{}).rights||{}).permissions?.modification||((m.rights||{}).permissions||{}).modification;

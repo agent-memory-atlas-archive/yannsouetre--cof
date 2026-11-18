@@ -16,7 +16,10 @@
    M4b (found by hand on r30) a text file without extension added as an appearance image: refused at once with « Ce fichier n'est
       pas une image. » and its name, nothing added; a real PNG without extension: still accepted (typed by its bytes); a .heic
       whose bytes are not an image: accepted (its extension says image), then « Construire » says in French, naming the file,
-      that it cannot be read — never the browser's raw English. */
+      that it cannot be read — never the browser's raw English.
+   R10 the builder's export gate (planHardRules: PNG, SOUL, open in the player) decides a real person's consent with COFSELECT's
+      personUse, as the player and cof-cli: `granted: "bientôt"`, `expires: "2026-02-30"`, `age_of_subject_at_consent: "16"` refuse;
+      `expires: "2027-06"` (a partial date, valid) does not; a valid consent does not. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -215,6 +218,30 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(/L'image « pic\.heic » ne peut pas être lue/.test(all) && !/could not be decoded/.test(all), "M4b: the build that cannot decode the .heic says so in French, naming the file (" + all.slice(0, 300) + ")");
     const LL = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => I18N[l]["L'image « {f} » ne peut pas être lue (fichier abîmé ou format que ce navigateur ne décode pas) : remplacez-la, retirez-la, ou choisissez « conserver » pour la taille et le format des images."] || ""));
     check(LL.every(x => x.includes("{f}")) && new Set(LL).size === 5, "M4b: the build sentence in six languages");
+    await ctx.close();
+  }
+
+  /* ==== R10: one consent decision for the builder's exports ====
+     The gate is fed the assembled manifest: the consent is put in it directly (the form's date fields normalise what a person
+     types, so the divergent values can only come from a file — which the form does not carry yet, see the report). */
+  {
+    const ctx = await ctxOf(); const p = await open(ctx, FX("f02-real-person-memory-image-no-who"));
+    const got = await p.evaluate(async () => {
+      const base = (await assemble(null)).manifest, keep = assemble, out = {};
+      const C = { subject_is_real_person: true, scope: ["conversational-persona"], granted: "2026-01-01", proof: [{ type: "other" }] };
+      const cases = { asis: {}, bientot: { granted: "bientôt" }, feb30: { expires: "2026-02-30" }, age16: { age_of_subject_at_consent: "16" }, partial: { expires: "2027-06" } };
+      try {
+        for (const [k, e] of Object.entries(cases)) {
+          const m = JSON.parse(JSON.stringify(base)); m.identities[m.default_identity].consent = Object.assign({}, C, e);
+          assemble = async () => ({ manifest: m });
+          out[k] = (await planHardRules(false)).filter(x => x.rule === 2).map(x => x.msg).join(" | ");
+        }
+      } finally { assemble = keep; }
+      return out; });
+    check(got.asis === "" && got.partial === "", "R10: a valid consent, and a partial `expires` (2027-06) — no refusal (" + JSON.stringify([got.asis, got.partial]) + ")");
+    check(/date d'accord manquante/.test(got.bientot), "R10: `granted: \"bientôt\"` — refused, « date d'accord manquante » (" + got.bientot + ")");
+    check(/consentement expiré/.test(got.feb30), "R10: `expires: \"2026-02-30\"` (not a date) — refused as expired (" + got.feb30 + ")");
+    check(/consentement donné avant 18 ans/.test(got.age16), "R10: `age_of_subject_at_consent: \"16\"` — refused (" + got.age16 + ")");
     await ctx.close();
   }
 
