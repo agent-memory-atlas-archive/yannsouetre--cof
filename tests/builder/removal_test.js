@@ -373,6 +373,19 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
       check(!is.some(x => x.startsWith("error|")), "D8: no blocking error after dropping the image " + JSON.stringify(is.filter(x => x.startsWith("error|"))));
       const out = path.join(WORK, "d8-noimg-out.cof"); await build(b, out); await b.ctx.close(); const txt = zread(out, "manifest.json");
       check(!txt.includes('"' + a.id + '"') && !members(out).includes(a.path), "D8: rebuilt — neither the asset nor any reference to it"); validate(out, "D8 missing image, rebuilt"); }
+    // Q8: an empty / non-JSON manifest — one translated sentence, the raw detail after it (builder and explorer)
+    { const bad = path.join(WORK, "d8-badman.cof"); py(["-c", "import zipfile,sys\na=zipfile.ZipFile(sys.argv[1]);b=zipfile.ZipFile(sys.argv[2],'w')\nfor i in a.infolist():\n    b.writestr(i,b'' if i.filename=='manifest.json' else a.read(i.filename))\nb.close()", t1, bad]);
+      const b = await open("?nowelcome"); const dl = []; b.on("dialog", d => dl.push(d.message())); await b.setInputFiles("#fileOpen", bad); await b.waitForTimeout(1200);
+      check(dl.some(x => /^Ouverture impossible : le manifest\.json de ce fichier est absent ou n'est pas du JSON valide\. \(manifest\.json: .+\)$/.test(x)), "Q8 builder: « " + (dl[0] || "") + " »"); await b.ctx.close();
+      const v = await open(""); const vl = []; v.on("dialog", d => vl.push(d.message())); await v.addInitScript(() => { try { localStorage.setItem("cof-viewer-lang", "fr"); } catch (e) { } }); await v.goto(v.url().replace(/builder\/.*$/, "viewer/index.html")); await v.waitForTimeout(500);
+      await v.setInputFiles("#file", bad); await v.waitForTimeout(1200); const et = await v.evaluate(() => { const e = document.querySelector("#err") || document.querySelector(".err:not([hidden])"); return e ? e.textContent : ""; });
+      const said = et || vl[0] || ""; check(/^This file is not a readable \.cof: its manifest\.json is missing or is not valid JSON\. \(manifest\.json[ :]/.test(said) && !/missing or not valid JSON/.test(said), "Q8 explorer: « " + said + " »"); await v.ctx.close(); }
+    // Q10: archive members cited nowhere — the ones the rebuild will not write back are said (count and first names); nothing else changes
+    { const f = path.join(WORK, "d8-extra.cof"); py(["-c", "import zipfile,sys\na=zipfile.ZipFile(sys.argv[1]);b=zipfile.ZipFile(sys.argv[2],'w')\nfor i in a.infolist():\n    b.writestr(i,a.read(i.filename))\nb.writestr('elements/undeclared/stray.txt','x');b.writestr('elements/personality/zz/orphan.txt','y');b.writestr('elements/personality/p1/notes.md','kept');b.close()", t1, f]);
+      const b = await openF(f); const is = await issues(b);
+      check(is.includes("minor|Fichiers de l'archive cités nulle part, non réécrits à la reconstruction (2) : « elements/undeclared/stray.txt », « elements/personality/zz/orphan.txt ».") || is.includes("minor|Fichiers de l'archive cités nulle part, non réécrits à la reconstruction (2) : « elements/personality/zz/orphan.txt », « elements/undeclared/stray.txt »."), "Q10: the two members the rebuild drops are said; the one kept with its variant is not " + JSON.stringify(is.filter(x => /nulle part/.test(x))));
+      const out = path.join(WORK, "d8-extra-out.cof"); await build(b, out); await b.ctx.close(); const mm = members(out);
+      check(mm.includes("elements/personality/p1/notes.md") && !mm.includes("elements/undeclared/stray.txt") && !mm.includes("elements/personality/zz/orphan.txt"), "Q10: what is kept or dropped is unchanged (notes.md kept with p1; the two others dropped, as said)"); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
