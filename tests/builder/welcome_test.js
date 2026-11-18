@@ -126,6 +126,8 @@ const UPMODE = { fr: "Passer au mode avancé", en: "Switch to advanced mode", de
     await p.fill("#identityList [data-i=summary]", "Une restauratrice."); await p.waitForTimeout(80); const b1 = await vis(); await p.fill("#identityList [data-i=summary]", ""); await p.waitForTimeout(80); const b2 = await vis();
     await p.fill("#identityList [data-i=species]", "elfe"); await p.waitForTimeout(80); const b3 = await vis(); await p.fill("#identityList [data-i=species]", ""); await p.waitForTimeout(80);
     check(!b1 && b2 && !b3, "B3: typing the summary (or the species) hides « Ouvrir un .cof »; emptied, it comes back (" + [!b1, b2, !b3] + ")");
+    await p.fill("#identityList [data-memlang]", "zz"); await p.waitForTimeout(80); const c1 = await vis(); await p.fill("#identityList [data-memlang]", ""); await p.waitForTimeout(80); const c2 = await vis();
+    check(!c1 && c2, "lot 15 C3: « Langue maîtresse » typed hides « Ouvrir un .cof »; emptied, it comes back (" + [!c1, c2] + ")");
     await p.fill("#identityList [data-i=name]", "Lou"); await p.dispatchEvent("#identityList [data-i=name]", "input"); await p.waitForTimeout(80); }
   await p.click("#btnWelcome"); await p.waitForSelector("#dlg.on");
   const hd = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, b: document.querySelector("#dlg .dbody").textContent, btns: [...document.querySelectorAll("#dlg .dbtns button")].map(x => x.textContent) }));
