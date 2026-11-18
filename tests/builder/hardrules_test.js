@@ -4,7 +4,10 @@
    Fixtures: the folders of tests/fixtures/hardrules/ (zipped as they are into the work dir — never `cof pack`, which writes into
    the folder it is given), from the runtime reproduction of the review on the r29 pages (rev29-R).
    R4 (pair) f01, a named franchise with `original: true`: « Construire » shows the ⚠ licence line saying the character « ne pourra
-      être ni joué ni exporté »; the player refuses the built file (the sentence is true); « Ouvrir dans le player » refuses. */
+      être ni joué ni exporté »; the player refuses the built file (the sentence is true); « Ouvrir dans le player » refuses.
+   R5 f05 (posture photo marked nude, no face, no age) and the same with a `hair` variant marked nude: step 7 has the error
+      « élément nu … sans âge connu », « Construire » and the « part » exports refused (cof validate says the same of the file);
+      the preset given an adult age: no such error, the built file validates. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -74,6 +77,41 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const d2 = await dlg(p);
     check(d2 && /Personnage sous licence \(« Zorbland Chronicles »\)/.test(d2.body) && d2.btns.join() === "Fermer", "R4 builder « Ouvrir dans le player » (served page): refused, only « Fermer »");
     await ctx.close();
+  }
+
+  /* ==== R5: a nude element in a preset of unknown age ==== */
+  {
+    const hairDir = path.join(WORK, "f05-hair"); fs.rmSync(hairDir, { recursive: true, force: true });
+    fs.cpSync(path.join(ROOT, "tests", "fixtures", "hardrules", "f05-posture-photo-nudity-unknown-age"), hairDir, { recursive: true });
+    { const mp = path.join(hairDir, "manifest.json"), m = JSON.parse(fs.readFileSync(mp, "utf8")); const v = m.elements.posture.variants.ph; delete m.elements.posture;
+      m.elements.appearance = { variants: { h1: { kind: "hair", label: "Cheveux", nudity: true, images: v.images, identity: v.identity } } };
+      m.presets.default.slots = { personality: m.presets.default.slots.personality, appearance: ["h1"] }; fs.writeFileSync(mp, JSON.stringify(m, null, 1)); }
+    const hair = path.join(WORK, "f05-hair.cof");
+    { const r = spawnSync("python3", ["-c", ZIP, hairDir, hair], { encoding: "utf8" }); if (r.status !== 0) throw new Error(r.stderr); }
+    for (const [file, what] of [[FX("f05-posture-photo-nudity-unknown-age"), "posture/photo"], [hair, "hair"]]) {
+      const v = py(["validate", file]);
+      check(v.status !== 0 && /no known age/.test(v.stdout + v.stderr), `R5 ${what}: cof validate refuses the file (« no known age »)`);
+      const ctx = await ctxOf(); const p = await open(ctx, file);
+      const c = await p.evaluate(() => { const is = runChecks(); return { err: is.filter(i => i.sev === "error").map(i => i.msg), part: partChecksOk() }; });
+      check(c.err.some(m => /élément nu ou intime \((posture\.ph|appearance\.h1)\) sans âge connu/.test(m)) && c.part === false, `R5 ${what}: step 7 error « élément nu ou intime … sans âge connu », the « part » export refused (${JSON.stringify(c.err)})`);
+      let got = false; p.on("download", () => { got = true; });
+      await p.evaluate(() => go("build")); await p.click("#btnBuild"); await p.waitForTimeout(1500);
+      check(!got && await p.evaluate(() => !document.querySelector("#dlg.on [data-wcontains]")), `R5 ${what}: « Construire » refused, nothing written`);
+      // a declared adult age: no such error, the file is built and validates
+      await p.evaluate(() => { S.presets.default.age_override = 25; S.presets.default._ageBasis = "declared"; });
+      const c2 = await p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
+      check(!c2.length, `R5 ${what}: with a declared age of 25, no error (${JSON.stringify(c2)})`);
+      await p.evaluate(() => go("build")); await p.click("#btnBuild"); await p.waitForSelector("#dlg.on .dbtns", { timeout: 20000 });
+      const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 30000 }), p.click("#dlg.on .dbtns .primary")]);
+      const out = path.join(WORK, "f05-built-" + what.replace("/", "-") + ".cof"); await dl.saveAs(out);
+      const v2 = py(["validate", out]);
+      check(v2.status === 0, `R5 ${what}: the built file (age 25) validates with cof validate` + (v2.status ? " — " + v2.stdout.slice(-600) : ""));
+      if (what === "hair") {
+        const L = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => I18N[l]["applique ou propose un élément nu ou intime ({e}) sans âge connu : indiquez l'âge d'une représentation du corps ou l'âge du preset (18 ans ou plus)."] || ""));
+        check(L.length === 5 && L.every(x => x && x.includes("{e}")) && new Set(L).size === 5, "R5: the step-7 line in six languages: " + L.join(" | "));
+      }
+      await ctx.close();
+    }
   }
 
   check(!errors.length, "no page errors " + JSON.stringify(errors));

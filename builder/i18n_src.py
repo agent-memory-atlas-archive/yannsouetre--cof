@@ -1678,6 +1678,8 @@ W2 = {
 "Utiliser {id}": ("Use {id}","{id} verwenden","Usar {id}","使用 {id}","{id} を使う"),
 "Vérifier les modèles auprès du fournisseur dès que la clé est saisie": ("Check the models with the provider as soon as the key is entered","Modelle beim Anbieter prüfen, sobald der Schlüssel eingegeben ist","Comprobar los modelos con el proveedor en cuanto se introduce la clave","输入密钥后立即向服务商核对模型","キーを入力したらすぐにプロバイダーでモデルを確認する"),
 "Ouverte depuis un dossier, la page ne peut pas transmettre le personnage à une autre page.": ("Opened from a folder, the page cannot pass the character to another page.","Aus einem Ordner geöffnet, kann die Seite die Figur nicht an eine andere Seite übergeben.","Abierta desde una carpeta, la página no puede pasar el personaje a otra página.","从文件夹打开时，此页面无法把角色传给另一个页面。","フォルダーから開いたページは、キャラクターを別のページに渡せません。"),
+# r31 R5 (hard rule 1, = cof validate): a nude or intimate element in a preset of unknown age
+"applique ou propose un élément nu ou intime ({e}) sans âge connu : indiquez l'âge d'une représentation du corps ou l'âge du preset (18 ans ou plus).": ("applies or offers a nude or intimate element ({e}) with no known age: give the age of a body representation or the preset's age (18 or over).","wendet ein nacktes oder intimes Element an oder bietet es an ({e}), ohne bekanntes Alter: Geben Sie das Alter einer Körperdarstellung oder das Alter des Presets an (18 oder älter).","aplica u ofrece un elemento desnudo o íntimo ({e}) sin edad conocida: indique la edad de una representación del cuerpo o la edad del preset (18 o más).","应用或提供了裸露或亲密元素（{e}），但没有已知年龄：请填写身体呈现的年龄或预设的年龄（18 岁及以上）。","ヌードまたは親密な要素（{e}）を適用または提示していますが、年齢が不明です。体の表現の年齢かプリセットの年齢（18 歳以上）を入力してください。"),
 }
 
 
