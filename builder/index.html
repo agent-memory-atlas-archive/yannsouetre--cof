@@ -5104,6 +5104,19 @@ async function buildSelfCheck(manifest,entries){if(typeof window.__selfCheckHook
     if(typeof a.bytes==="number"&&a.bytes!==e.data.byteLength)bad.push([a.path,"asset "+a.id+": bytes "+a.bytes+" declared, "+e.data.byteLength+" written"]);
     if(a.sha256&&!/^0{64}$/.test(a.sha256)){const h=e._sha||(e._sha=await sha256(e.data.buffer.slice(e.data.byteOffset,e.data.byteOffset+e.data.byteLength)));if(h!==a.sha256)bad.push([a.path,"asset "+a.id+": sha256 differs"])}}
   for(const [cat,el] of Object.entries(manifest.elements||{}))for(const [vid,v] of Object.entries(el?.variants||{}))for(const k of CITED_FIELDS){const p_=v&&v[k];if(typeof p_==="string"&&/^elements\//.test(p_)&&!by.has(p_))bad.push([p_,cat+"."+vid+"."+k+": cited, not in the archive"])}
+  /* K2 (lot 15): references, not only paths — every asset id cited (variants' images / derived / samples / clips / videos / files / media,
+     presets' primary_image, thumbnail_source, assets' source, weights.json « file », voice profile engines' files / artifact) exists in the
+     manifest's assets, as the CLI checks (validate.py « unknown asset ») */
+  {const A=new Set((manifest.assets||[]).map(a=>a&&a.id));const J=n=>{const e=entries.find(x=>x.name===n);if(!e)return null;try{return JSON.parse(new TextDecoder().decode(e.data))}catch(x){return null}};const ref=(id,where)=>{if(typeof id==="string"&&id&&!A.has(id))bad.push([where,"unknown asset "+id])};
+    for(const [cat,el] of Object.entries(manifest.elements||{}))for(const [vid,v] of Object.entries(el?.variants||{})){if(!v)continue;for(const k of ["images","derived","samples","clips","videos","files","media"])for(const id of Array.isArray(v[k])?v[k]:[])ref(id,cat+"."+vid+"."+k);
+      if(typeof v.spec==="string"&&cat==="identity_weights"){const w=J(v.spec);if(w){ref(w.file,cat+"."+vid+" weights.json file");for(const id of (w.encoding||{}).sources||[])ref(id,cat+"."+vid+" encoding.sources")}}
+      if(typeof v.profile==="string"&&cat==="voice"){const pr=J(v.profile);for(const en of (pr&&pr.engines)||[])for(const id of [...(en.files||[]),...(en.artifact?[en.artifact]:[])])ref(id,cat+"."+vid+" profile engines")}}
+    for(const [pid,p_] of Object.entries(manifest.presets||{}))ref(p_&&p_.primary_image,"presets."+pid+".primary_image");
+    /* K2: two cheap structural checks the CLI makes — the default preset exists; a preset's slots / alternatives / defaults name existing variants */
+    if(manifest.default_preset&&!(manifest.presets||{})[manifest.default_preset])bad.push(["default_preset","unknown preset "+manifest.default_preset]);
+    for(const [pid,p_] of Object.entries(manifest.presets||{}))for(const k of ["slots","alternatives"])for(const [cat,ids] of Object.entries((p_&&p_[k])||{}))for(const vid of Array.isArray(ids)?ids:[])if(!((manifest.elements||{})[cat]?.variants||{})[vid])bad.push(["presets."+pid+"."+k+"."+cat,"unknown variant "+vid]);
+    ref(manifest.thumbnail_source,"thumbnail_source");for(const a of manifest.assets||[])if(a){ref(a.source,"asset "+a.id+".source");ref(a.derived_from,"asset "+a.id+".derived_from")}
+    if(typeof manifest.thumbnail==="string"&&!/^https?:/.test(manifest.thumbnail)&&!by.has(manifest.thumbnail))bad.push([manifest.thumbnail,"thumbnail: not in the archive"])}
   if(!bad.length)return;for(const [p_,why] of bad)COFAI.log.note("build self-check","incoherent",p_+" — "+why);
   const msg=t("Construction annulée : le fichier produit serait incohérent (« {p} »). Rien n'a été téléchargé. Le détail est dans le journal technique : copiez-le et signalez-le.").replace("{p}",bad[0][0]+(bad.length>1?" "+tp("(+ {n} autre(s))",{n:bad.length-1}):""));
   alert(msg);throw Object.assign(new Error(msg),{selfCheck:bad})}

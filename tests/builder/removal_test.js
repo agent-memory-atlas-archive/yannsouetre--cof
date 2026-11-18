@@ -451,7 +451,14 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
         "bytes": ["const a=m.assets.find(z=>/\\.jpg$/.test(z.path));a.bytes=a.bytes+1;window.__p=a.path", /bytes \d+ declared/],
         "sha256": ["const a=m.assets.find(z=>/\\.jpg$/.test(z.path));a.sha256='1'.repeat(64);window.__p=a.path", /sha256 differs/],
         "asset without member": ["const a=m.assets.find(z=>/\\.jpg$/.test(z.path));e.splice(e.findIndex(z=>z.name===a.path),1);window.__p=a.path", /0 member/],
-        "cited file missing": ["const v=Object.values(m.elements.appearance.variants)[0];v.params='elements/appearance/zz/none.json';window.__p=v.params", /cited, not in the archive/] };
+        "cited file missing": ["const v=Object.values(m.elements.appearance.variants)[0];v.params='elements/appearance/zz/none.json';window.__p=v.params", /cited, not in the archive/],
+        /* K2 (lot 15): references — an asset id cited anywhere that the manifest does not hold */
+        "variant image unknown": ["const [vid,v]=Object.entries(m.elements.appearance.variants)[0];v.images=[...(v.images||[]),'a-nope'];window.__p='appearance.'+vid+'.images'", /unknown asset a-nope/],
+        "memory media unknown": ["m.elements.memories={variants:{ev9:{kind:'moment',label:'x',memory:'elements/memories/ev9/memory.json',media:['a-nope']}}};e.push({name:'elements/memories/ev9/memory.json',data:new TextEncoder().encode('{}')});window.__p='memories.ev9.media'", /unknown asset a-nope/],
+        "primary_image unknown": ["const pid=Object.keys(m.presets)[0];m.presets[pid].primary_image='a-nope';window.__p='presets.'+pid+'.primary_image'", /unknown asset a-nope/],
+        "thumbnail_source unknown": ["m.thumbnail_source='a-nope';window.__p='thumbnail_source'", /unknown asset a-nope/],
+        "preset slot unknown": ["const pid=Object.keys(m.presets)[0];(m.presets[pid].slots.appearance=m.presets[pid].slots.appearance||[]).push('zz9');window.__p='presets.'+pid+'.slots.appearance'", /unknown variant zz9/],
+        "asset source unknown": ["const a=m.assets.find(z=>z.role==='derived')||m.assets[0];a.source='a-nope';window.__p='asset '+a.id+'.source'", /unknown asset a-nope/] };
       for (const [tag, [code, re]] of Object.entries(cases)) {
         const b = await openF(t3c); const dl = []; b.on("dialog", d => dl.push(d.message()));
         const r = await b.evaluate(async code => { window.__selfCheckHook = new Function("m", "e", code); const m0 = COFAI.log.entries().length; window.__dl = []; let err = null;
