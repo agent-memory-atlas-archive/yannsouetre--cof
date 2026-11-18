@@ -5723,7 +5723,7 @@ $("#selIdentity").onchange = async e => {
   P.iid = e.target.value; const ps = presetsOf(P.iid); fillSelectors(); await selectPreset(ps[0]); if (!wasGroup) await reaskFlags(); else { renderPanel(); refreshExplicitToggle(); } };
 $("#btnGrpStart").onclick = async () => { const pids = groupPicked(); openDlg(); if (await startGroup(pids)) await reaskFlags(P.group.members.map(speakerName).join(", ")); };
 $("#btnSend").onclick = send;
-$("#inp").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+$("#inp").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); } });   // N1 (r30): Safari ends an IME conversion with an Enter whose isComposing is false — keyCode 229 marks it
 $("#btnIllustrate").onclick = illustrate;
 $("#btnExport").onclick = () => { if (P.cof && convMessages().length) { paintUsage(); openDlg("dlgExport"); } };
 /* M5 (lot 5): what this conversation consumed (since the file was opened or the conversation restarted) — in the export dialog; no price */

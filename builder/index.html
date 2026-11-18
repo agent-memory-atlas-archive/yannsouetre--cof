@@ -8141,9 +8141,9 @@ function gRender(){if(!welcomeIsOn()||WSTEPS[_wcStep]?.id!=="guide")return;const
 function gBind(o){const on=(s_,f)=>o.querySelectorAll(s_).forEach(b=>b.onclick=f);const sec=gSec();const cur=gCurrent(sec);
   on("[data-gok]",()=>gValidate(o,cur));on("[data-gskip]",()=>{gAns()[cur.id]=true;G.editing=null;if(cur.after)cur.after();gAfter()});on("[data-gnoimg]",()=>{G.err="";G.hasImg="no";G.realAns[gSec().id]=true;gAns()[cur.id]=true;G.editing=null;gAfter()});
   o.querySelectorAll("[data-gch]").forEach(b=>b.onclick=async()=>{G.err="";const bad=cur.valid?cur.valid(b.dataset.gch):"";if(bad){G.err=bad;return gRender()}cur.set(b.dataset.gch);if(cur.id==="aud"&&G.answered.age)await gApplyAge();if(cur.after&&!(await cur.after()))return gRender();G.realAns[gSec().id]=true;gAns()[cur.id]=true;G.editing=null;gAfter()});
-  const inp=o.querySelector(".gcur input[data-gin]");if(inp)inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();gValidate(o,cur)}};
+  const inp=o.querySelector(".gcur input[data-gin]");if(inp)inp.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&e.keyCode!==229){e.preventDefault();gValidate(o,cur)}};   /* N8 (r30): not the Enter that ends an IME conversion (Safari: keyCode 229) */
   /* lot 8 (C3): one rule — a choice folds as soon as it is made (a drop-down too); a text area keeps Enter for new lines, « Valider » or Ctrl+Enter */
-  const ta=o.querySelector(".gcur textarea[data-gin]");if(ta)ta.onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();gValidate(o,cur)}};
+  const ta=o.querySelector(".gcur textarea[data-gin]");if(ta)ta.onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&!e.isComposing&&e.keyCode!==229){e.preventDefault();gValidate(o,cur)}};
   const sl=o.querySelector(".gcur select[data-gin]");if(sl)sl.onchange=()=>gValidate(o,cur);
   on("[data-gedit]",e=>{G.editing=e.currentTarget.dataset.gedit;G.err="";gRender();setTimeout(()=>o.querySelector(".gcur [data-gin],.gcur .gch")?.focus(),0)});
   on("[data-gmore]",()=>{G.more[sec.id]=!G.more[sec.id];gRender()});

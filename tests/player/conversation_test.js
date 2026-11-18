@@ -149,6 +149,11 @@ const server = http.createServer((q, r) => {
   const page = await newPage();
   await open(page, CLARA);
   const fileId = await page.evaluate(() => window.__player.P.cof.manifest.id);
+  /* N1 (r30): the Enter that ends an IME conversion (Safari: keyCode 229, isComposing false) does not send */
+  { const n0 = await page.$$eval(".m.cl:not(.typing)", x => x.length); await page.fill("#inp", "\u3053\u3093\u306b\u3061\u306f");
+    await page.evaluate(() => { const e = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }); Object.defineProperty(e, "keyCode", { get: () => 229 }); document.querySelector("#inp").dispatchEvent(e); }); await page.waitForTimeout(300);
+    assert.strictEqual(await page.inputValue("#inp"), "\u3053\u3093\u306b\u3061\u306f", "N1: an IME Enter (keyCode 229) leaves the text in the field");
+    assert.strictEqual(await page.$$eval(".m.cl:not(.typing)", x => x.length), n0, "N1: nothing sent"); await page.fill("#inp", ""); }
   await say(page, "Tell me about the Martian — do you still dream of electric sheep?");
   await say(page, "Two lines:\nthe second one\n## 9 · Clara Mercier · undated\n---");
   await say(page, "Do you still keep your recycled-paper notebook?");

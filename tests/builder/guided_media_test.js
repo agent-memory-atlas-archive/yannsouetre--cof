@@ -39,6 +39,9 @@ const wav = (() => { const n = 1600, b = Buffer.alloc(44 + n * 2); b.write("RIFF
   const sel = async (p, id, v) => { await p.selectOption("#gq_" + id, v); await W(p); };
 
   const p = await open("?guide");
+  /* N8 (r30): the Enter that ends an IME conversion (Safari: keyCode 229) does not validate the question */
+  { const c0 = await cur(p); await p.fill("#gq_name", "Clara Mercier"); await p.evaluate(() => { const e = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }); Object.defineProperty(e, "keyCode", { get: () => 229 }); document.querySelector("#gq_name").dispatchEvent(e); }); await W(p);
+    check(await cur(p) === c0 && await p.inputValue("#gq_name") === "Clara Mercier", "N8: an IME Enter (keyCode 229) leaves the question open"); }
   await p.fill("#gq_name", "Clara Mercier"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "adult"); await skip(p); await pick(p, "fiction"); await next(p);
   await ans(p, "desc", "Clara restaure des tableaux à Lyon."); await p.click("#welcome .gcur [data-gskip]"); await W(p); await p.click("#welcome .gcur [data-gskip]"); await W(p); await next(p);
   /* B1 */
