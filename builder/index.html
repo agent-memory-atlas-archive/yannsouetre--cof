@@ -1577,8 +1577,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = COFAGE;
      es « recuerdo(s) » — follows the count placeholder written before it in the sentence (or the first count when none is before
      it; `n0` for a word whose count is written outside the string). fr: 0 and 1 singular; en, de, es: 1 singular. A placeholder
      that is not a count (max, a, age, s, f, path…) never decides. zh and ja have no such marker. */
-  const PL_SETS = { fr: "s|x|nt|ent", en: "s|es|ies", de: "e|n|en|er|nen|s", es: "s|es" }, PL_NOT = /^(max|min|a|age|s|f|path|ex|l|year|y|id|ml|t)$/;
+  const PL_SETS = { fr: "s|x|nt|ent", en: "s|es|ies", de: "e|n|en|er|nen|s|r", es: "s|es" }, PL_NOT = /^(max|min|a|age|s|f|path|ex|l|year|y|id|ml|t)$/;
   const PL_ACC = { á: "a", é: "e", í: "i", ó: "o", ú: "u" };
+  /* r32 C: es plurals that GAIN an accent (« imagen(es) » showed « 3 imagenes »); de « persönliche(r) »: the marker of a strong
+     adjective is the SINGULAR ending (« 1 persönlicher Knoten », « 3 persönliche Knoten ») — it was never resolved */
+  const PL_ES_ADD = { imagen: "imágenes", origen: "orígenes", examen: "exámenes", volumen: "volúmenes", resumen: "resúmenes" };
   function plural(s, vals, lang, n0) {
     const L = String(lang || "").slice(0, 2); if (!PL_SETS[L] || typeof s !== "string" || s.indexOf("(") < 0) return s;
     const cnt = k => vals && Object.prototype.hasOwnProperty.call(vals, k) && !PL_NOT.test(k) && /^-?\d+$/.test(String(vals[k]).trim()) ? Number(vals[k]) : null;
@@ -1588,7 +1591,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = COFAGE;
     return s.replace(re, (all, ph, w, suf) => {
       if (ph !== undefined) { const c = cnt(ph); if (c != null) n = c; return all; }
       if (n == null || !isFinite(n)) return all;
+      if (L === "de" && suf === "r") return Math.abs(n) === 1 ? w + "r" : w;
       if (L === "fr" ? Math.abs(n) < 2 : Math.abs(n) === 1) return w;
+      if (L === "es" && suf === "es" && PL_ES_ADD[w]) return PL_ES_ADD[w];
       if (L === "es" && suf === "es") w = w.replace(/([áéíóú])([nsl])$/, (x, v, c) => PL_ACC[v] + c);
       if (suf === "ies") return w.replace(/y$/, "") + "ies";   /* en « memory(ies) » */
       return w + suf;

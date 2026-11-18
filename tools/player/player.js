@@ -1021,7 +1021,9 @@ try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } c
 try { const ql = new URLSearchParams(location.search).get("lang"); if (ql && ["en", "fr", "de", "es", "zh", "ja"].includes(String(ql).slice(0, 2).toLowerCase())) LANG = langOf(ql); } catch (e) { }   /* S11 (lot 15): ?lang=xx as in the builder — this visit only, the stored choice untouched */
 /* lot 9 (N3): real plurals instead of « (s) » — the same rule as COFDRAFT.plural (tools/shared/cofdraft.js): a marker glued to a word
    follows the count placeholder written before it (fr 0 and 1 singular; en, de, es 1 singular); a placeholder that is not a number never decides. */
-const PL_SETS = { fr: "s|x|nt|ent", en: "s|es|ies", de: "e|n|en|er|nen|s", es: "s|es" }, PL_NOT = /^(max|min|a|age|s|f|path|ex|l|year|y|id|ml|t)$/, PL_ACC = { á: "a", é: "e", í: "i", ó: "o", ú: "u" };
+const PL_SETS = { fr: "s|x|nt|ent", en: "s|es|ies", de: "e|n|en|er|nen|s|r", es: "s|es" }, PL_NOT = /^(max|min|a|age|s|f|path|ex|l|year|y|id|ml|t)$/, PL_ACC = { á: "a", é: "e", í: "i", ó: "o", ú: "u" };
+/* r32 C (= COFDRAFT.plural): es plurals that GAIN an accent (« 3 imagenes » → « 3 imágenes »); de « (r) », the singular ending of a strong adjective */
+const PL_ES_ADD = { imagen: "imágenes", origen: "orígenes", examen: "exámenes", volumen: "volúmenes", resumen: "resúmenes" };
 function plural(s, vals, lang, n0) {
   const L = String(lang || "").slice(0, 2); if (!PL_SETS[L] || typeof s !== "string" || s.indexOf("(") < 0) return s;
   const cnt = k => vals && Object.prototype.hasOwnProperty.call(vals, k) && !PL_NOT.test(k) && /^-?\d+$/.test(String(vals[k]).trim()) ? Number(vals[k]) : null;
@@ -1031,7 +1033,9 @@ function plural(s, vals, lang, n0) {
   return s.replace(re, (all, ph, w, suf) => {
     if (ph !== undefined) { const c = cnt(ph); if (c != null) n = c; return all; }
     if (n == null || !isFinite(n)) return all;
+    if (L === "de" && suf === "r") return Math.abs(n) === 1 ? w + "r" : w;
     if (L === "fr" ? Math.abs(n) < 2 : Math.abs(n) === 1) return w;
+    if (L === "es" && suf === "es" && PL_ES_ADD[w]) return PL_ES_ADD[w];
     if (L === "es" && suf === "es") w = w.replace(/([áéíóú])([nsl])$/, (x, v, c) => PL_ACC[v] + c);
     if (suf === "ies") return w.replace(/y$/, "") + "ies";   /* en « memory(ies) » */
     return w + suf;

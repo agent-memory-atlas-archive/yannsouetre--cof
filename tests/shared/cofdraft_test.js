@@ -274,6 +274,14 @@ const py = args => spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cl
       [D.msg("secret", "fr", { n: 1 }), "1 élément secret : gardé (un hôte ne le révèle pas) ; à vous de voir."],
       [D.msg("secret", "fr", { n: 2 }), "2 éléments secrets : gardés (un hôte ne les révèle pas) ; à vous de voir."]];
     const bad = cases.filter(([a, b]) => a !== b); check(!bad.length, "N3: plurals — fr 0/1 singular, en/de/es 1 singular, a count written outside, labels without a count untouched, zh untouched" + (bad.length ? " — " + JSON.stringify(bad) : "")); }
+  /* r32 C (readers' review): « 3 imagenes » lost its accent; the German marker « (r) » (« 3 persönliche(r) … ») was never resolved */
+  { const P = D.plural, cases = [
+      [P("{n} imagen(es)", { n: 3 }, "es"), "{n} imágenes"], [P("{n} imagen(es)", { n: 1 }, "es"), "{n} imagen"],
+      [P("{n} revisión(es) y {k} conversación(es)", { n: 2, k: 2 }, "es"), "{n} revisiones y {k} conversaciones"],
+      [P("{m} persönliche(r) Psyche-Knoten", { m: 3 }, "de"), "{m} persönliche Psyche-Knoten"],
+      [P("{m} persönliche(r) Psyche-Knoten", { m: 1 }, "de"), "{m} persönlicher Psyche-Knoten"],
+      [P("Verbündete(r)", null, "de"), "Verbündete(r)"], [P("{n} Bild(er)", { n: 2 }, "de"), "{n} Bilder"]];
+    const bad = cases.filter(([a, b]) => a !== b); check(!bad.length, "r32 C: es « imágenes » keeps its accent; de « (r) » resolved (singular ending), a label without a count untouched" + (bad.length ? " — " + JSON.stringify(bad) : "")); }
 console.log(ok ? "\nALL OK" : "\nSOME CHECKS FAILED");
   cleanup();
   process.exit(ok ? 0 : 1);
