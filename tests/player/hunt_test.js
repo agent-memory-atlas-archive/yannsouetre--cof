@@ -64,6 +64,7 @@ const CLARA = packCopy(path.join(ROOT, "spec", "examples", "10-clara-mercier"), 
 const DUO = packCopy(path.join(ROOT, "spec", "examples", "11-duo-clara-martien"), "duo");
 const REAL = `m["fictional"] = False; m["identities"]["id1"]["fictional"] = False\n`;
 const F = {
+  licensed: derive(CLARA, "licensed", `m["tags"]["ip"] = {"original": False, "franchise": "Star Trek", "based_on": None}`),   // lot 15 (A4)
   minorStyle: derive(CLARA, "minor_style", `m["default_preset"] = "en-12"; m["presets"]["en-12"]["style"] = "other:boudoir-lingerie-nude"
 m["presets"]["en-12"].setdefault("prompts", {})["scene"] = {"en": "SCENE-FROM-FILE: she undresses slowly on the bed"}`),
   unknownAge: derive(CLARA, "unknown_age", `for v in m["elements"]["appearance"]["variants"].values(): v.pop("age", None)
@@ -226,6 +227,15 @@ const server = http.createServer((q, r) => {
   ip = await page.evaluate(() => window.__img.slice(-1)[0].prompt);
   assert.ok(/the user confirmed an intimate scene/.test(ip) && !/SCENE-FROM-FILE/.test(ip));
   ok("PA-01/08 adult: prompt from structured fields and the turns (no file style / scene, never « fictional »); intimate refused without the opt-in, then asked for confirmation");
+
+  // ---- lot 15 (A4): a licensed character — the licence named in the player's header line and in the explorer's rights line (display only)
+  { await open(page, F.licensed); const sub = await page.textContent("#charSub");
+    assert.ok(/licensed character: Star Trek/.test(sub) && /fictional/.test(sub), "player header: " + sub);
+    const vctx = await browser.newContext({ locale: "en-US" }); const v = await vctx.newPage(); await v.goto(URL_.replace(/player\/$/, "viewer/index.html")); await v.setInputFiles("#file", F.licensed); await v.waitForSelector("#app:not([hidden])", { timeout: 15000 });
+    const lic = await v.evaluate(() => (document.querySelector("[data-licensed]") || {}).textContent || "");
+    assert.strictEqual(lic, "licensed character: Star Trek", "explorer: the licence named next to the rights"); await vctx.close();
+    await open(page, CLARA); assert.ok(!/licensed/.test(await page.textContent("#charSub")), "an original character: no such words"); }
+  ok("A4: a licensed character — « licensed character: Star Trek » in the player's header line and the explorer's rights line; nothing for an original one");
 
   // ---- PA-05: a real person's images need likeness-image consent -------------------------------------------------------
   await open(page, F.realChat);
