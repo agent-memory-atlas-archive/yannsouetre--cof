@@ -607,6 +607,18 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     assert.ok(await emb.$eval("#btnPlayer", b => b.hidden), "never in the builder's frame");
     await ctx.close();
   }
+  // R13 (r31): no control of ⚙ Paramétrage is ever under the sticky « Fermer » row when it is brought into view (Tab, a click at the edge) — every size
+  for (const [w, h] of [[1920, 1080], [1440, 900], [1366, 768], [1280, 600], [390, 844]]) {
+    const ctx = await browser.newContext({ locale: "fr-FR", viewport: { width: w, height: h } }); const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message));
+    await p.goto(URL_); await p.waitForTimeout(400);
+    const bad = await p.evaluate(async () => { for (const d of document.querySelectorAll(".dlg.on")) d.classList.remove("on"); document.querySelector("#btnSettings").click(); await new Promise(r => setTimeout(r, 300));
+      const dl = document.querySelector("#dlgSettings"); dl.querySelectorAll("details").forEach(d => d.open = true); await new Promise(r => setTimeout(r, 50)); const out = [];
+      for (const e of dl.querySelectorAll("input,select,button,textarea,a[href],summary")) { if (!e.offsetParent || e.closest(".btns")) continue; e.scrollIntoView({ block: "nearest" }); await new Promise(r => setTimeout(r, 5)); const rc = e.getBoundingClientRect(); if (!rc.width || !rc.height) continue;
+        const at = document.elementFromPoint(rc.left + rc.width / 2, rc.top + rc.height / 2); if (!at || !(at === e || e.contains(at) || at.contains(e) || (e.labels && [...e.labels].some(l => l.contains(at))))) out.push((e.id || e.textContent.trim().slice(0, 20)) + " under " + (at ? at.id || at.className || at.tagName : "null")); }
+      return out; });
+    assert.deepStrictEqual(bad, [], "R13: at " + w + "×" + h + " no settings control under the « Fermer » row");
+    await ctx.close();
+  }
   // H1 (r30): the Character.AI explorer (viewer/character-ai/, one folder deeper) opens the player itself, not viewer/player/ (a 404)
   {
     const ctx = await browser.newContext({ locale: "fr-FR" });

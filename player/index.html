@@ -161,6 +161,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 .rules b{display:block;margin-bottom:4px}.rules ul{margin:0;padding-left:18px}.rules li{margin:3px 0}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;justify-content:flex-end}
 .dbox .btns{position:sticky;bottom:-20px;background:var(--panel);padding:10px 0 4px;border-top:1px solid var(--line)}
+.dbox:has(> .btns),.dbox:has(.btns){scroll-padding-bottom:84px}   /* R13 (r31): a control brought into view (Tab, a click at the edge, find in page) stops above the sticky « Fermer » row */
 .done{margin-top:10px;font-size:13.5px;color:var(--ok)}
 /* owner's review of 13 Nov.: model state, setup, errors with what to do */
 .mstate{background:transparent;border:1px solid #3a4a47;color:#bfeee2;border-radius:999px;padding:5px 11px;font:500 12.5px var(--body);cursor:pointer;max-width:min(320px,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
