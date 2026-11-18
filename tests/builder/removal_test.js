@@ -399,6 +399,10 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
       if (!(await c.$("[data-mrm]"))) await c.evaluate(() => { const b = [...document.querySelectorAll("#memList [data-mid]")].length ? null : document.querySelector("#memList .variant summary, #memList [data-vfold]"); if (b) b.click(); }); await c.waitForTimeout(300);
       if (await c.$("[data-mrm]")) { r = await dlgOf(c, "[data-mrm]"); check(/^Retirer « .+ » \?$/.test(r.h) && r.btn.includes("Retirer") && !r.btn.includes("retirer"), "S1: a memory's media — " + JSON.stringify(r)); } else check(false, "S1: no memory media button found in the Memories panel");
       await c.ctx.close(); }
+    // S2 (lot 15): the files table names a re-encoded image as the archive will hold it
+    { const b = await open("?nowelcome"); const r = await b.evaluate(() => { const a = { id: "s2", path: "elements/appearance/a1/head.front.3.png", mediaType: "image/png", role: "view", _name: "photo.png" }; const out = [archiveName(a)];
+        $("#b_imgfmt").value = "keep"; $("#b_maxside").value = "0"; out.push(archiveName(a)); $("#b_imgfmt").value = "webp"; out.push(archiveName(a)); out.push(archiveName(Object.assign({}, a, { _loaded: true }))); return out; });
+      check(JSON.stringify(r) === JSON.stringify(["head.front.3.jpg", "photo.png", "head.front.3.webp", "photo.png"]), "S2: JPEG → .jpg; kept → the name as given; WebP → .webp; an image of the opened file kept as is → unchanged " + JSON.stringify(r)); await b.ctx.close(); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
