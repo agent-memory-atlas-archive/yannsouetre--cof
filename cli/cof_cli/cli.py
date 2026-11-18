@@ -797,7 +797,8 @@ def _print_agent_withheld(done: dict) -> None:
     n = done.get("explicit_dropped")
     if n:
         why = {"minor": "a minor preset or one of unknown age: never (hard rule 1)",
-               "rights": "the author's rights: allowSexualUsage is not true — no flag includes them"}.get(done.get("explicit_why"), "--keep-intimate")
+               "rights": "the author's rights: allowSexualUsage is not true — no flag includes them",
+               "consent": "the real person's consent does not cover the scope `intimate` — no flag includes them (hard rule 2)"}.get(done.get("explicit_why"), "--keep-intimate")
         print(f"WARN   left out: {_plural(n, 'explicit memory')} ({why})")
     if done.get("explicit_kept"):
         print(f"WARN   included on request: {_plural(done['explicit_kept'], 'explicit memory')} (their media never) — this export carries them: share it knowingly")
