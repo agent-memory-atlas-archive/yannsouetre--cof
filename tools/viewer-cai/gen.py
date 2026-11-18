@@ -105,6 +105,7 @@ def patches(src: str) -> str:
     sub("<title>COF Explorer</title>\n" + BASE_OG, "<title>COF Explorer · Character.AI</title>" + OG + "\n")   # the base explorer's own share card (1.2.2) is replaced, not doubled
     sub(r'(<span id="ver">explorer [0-9.]+</span>)', r'\1 · <button id="caiHelp" type="button">Character.AI version</button>', regex=True)
     sub('fetch("samples/"+name)', 'fetch("../samples/"+name)')
+    sub('window.open("../player/#from-explorer","_blank")', 'window.open("../../player/#from-explorer","_blank")')   # H1 (r30): this page is one folder deeper — ../player/ was viewer/player/, a 404
     # an example of what an import gives: Wren, a character imported from a (made-up) Character.AI export, with four looks
     sub('<button id="btnClara" data-i="sample1">Example: Clara</button>', '<button id="btnWren">Example: Wren</button>\n  <button id="btnClara" data-i="sample1">Example: Clara</button>')
     # a file opens on its memories graph (on the look when it has none)

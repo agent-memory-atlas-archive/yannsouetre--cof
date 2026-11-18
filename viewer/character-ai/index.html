@@ -517,7 +517,7 @@ function playerBtn(){const b=document.getElementById("btnPlayer");if(b){b.hidden
 document.getElementById("btnPlayer").onclick=()=>{
   if(!curFile)return;
   if(location.protocol==="file:"||location.origin==="null"){alert(tr("toPlayerFile"));return}
-  const w=window.open("../player/#from-explorer","_blank");
+  const w=window.open("../../player/#from-explorer","_blank");
   if(!w){alert(tr("toPlayerBlocked"));return}
   const f=curFile;let done=false;
   const onMsg=e=>{if(e.origin!==location.origin||e.source!==w||!e.data||typeof e.data!=="object")return;

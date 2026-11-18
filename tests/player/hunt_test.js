@@ -601,6 +601,19 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     assert.ok(await emb.$eval("#btnPlayer", b => b.hidden), "never in the builder's frame");
     await ctx.close();
   }
+  // H1 (r30): the Character.AI explorer (viewer/character-ai/, one folder deeper) opens the player itself, not viewer/player/ (a 404)
+  {
+    const ctx = await browser.newContext({ locale: "fr-FR" });
+    const v = await ctx.newPage(); v.on("pageerror", e => errors.push(e.message));
+    await v.goto(URL_.replace(/player\/$/, "viewer/character-ai/"));
+    await v.evaluate(() => { const w = document.getElementById("caiW"); if (w) w.hidden = true; });
+    await v.click("#btnClara"); await v.waitForFunction(() => !document.getElementById("btnPlayer").hidden);
+    const [c] = await Promise.all([ctx.waitForEvent("page"), v.click("#btnPlayer")]); c.on("pageerror", e => errors.push(e.message));
+    await c.waitForFunction(() => window.__player && window.__player.P.cof, null, { timeout: 30000 });
+    assert.strictEqual(new URL(c.url()).pathname.replace(/index\.html$/, ""), new URL(URL_).pathname, "the player's own page");
+    assert.strictEqual(await c.textContent("#charName"), "Clara Mercier", "the file handed over as from the main explorer");
+    await ctx.close();
+  }
   ok("review (4): the explorer's « Ouvrir dans le player » (its icon: a silhouette with a speech bubble) hands the file over (same handshake as the builder) and the player inherits the AI settings");
 
   // ==== owner's review of 13 Nov. (3): memories with their media — « Souvenirs en images » ==============================
