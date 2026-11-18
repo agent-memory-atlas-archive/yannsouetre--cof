@@ -1,7 +1,7 @@
 # Implementing COF — Character Open File
 
-**Implementer's guide · format 1.0 · October 2026**
-Audience: developers of companion and chat apps, image/video generators, TTS and voice-cloning services, game engines and VTubing tools, real-time avatar platforms, and agent runtimes. The normative text is `spec/SPEC.md` (English; French version `spec/SPEC.fr.md`, kept aligned section by section); this guide is the practical, English entry point.
+**Implementer's guide · format 1.2 · reference tools cof-cli 1.2.3 · November 2026**
+Audience: developers of companion and chat apps, image/video generators, TTS and voice-cloning services, game engines and VTubing tools, real-time avatar platforms, and agent runtimes. The normative text is `spec/SPEC.md` (English; French version `spec/SPEC.fr.md`, kept aligned section by section); this guide is the practical, English entry point. `spec/SPEC.md` still carries its 1.0 title: what 1.1 and 1.2 add (memories, cast fields, the psyche graph, people / places / objects) is specified by RFCs 0002 to 0005 and the 1.2 JSON Schemas — all listed in § 13. Version 1.2.3 changes the tools only, not the format (§ 8.1).
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be read as in RFC 2119 / RFC 8174.
 
@@ -9,7 +9,7 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are to be read as in RF
 
 ## 1. What a `.cof` is, in one paragraph
 
-A `.cof` is a ZIP container holding **one or more characters**: identity, personality (Character Card V3 or free text), appearance (photos, character sheets, LoRA references), voice (samples, described voice), 3D (VRM/GLB), poses and motion clips, agent files (skills, memories), and a **rights** block (VRM-style permissions + consent for real people). Content is organised as **elements → variants → presets**: a preset is one ready-to-use combination ("Clara, casual, photo-realistic, voice A"). Nothing is encrypted; protection is done by validation rules and by obligations on readers (§ 6).
+A `.cof` is a ZIP container holding **one or more characters**: identity, personality (Character Card V3 or free text), appearance (photos, character sheets, LoRA references), voice (samples, described voice), 3D (VRM/GLB), poses and motion clips, agent files (skills, memory notes), the character's **memories** (1.1) and **psyche** (1.2) as graphs of small nodes, and a **rights** block (VRM-style permissions + consent for real people). Content is organised as **elements → variants → presets**: a preset is one ready-to-use combination ("Clara, casual, photo-realistic, voice A"). Nothing is encrypted; protection is done by validation rules and by obligations on readers (§ 6).
 
 You do not need to support everything. A chat app can ignore 3D; a TTS service can ignore images. The format is designed so that **partial readers are conformant**.
 
@@ -22,10 +22,24 @@ You do not need to support everything. A chat app can ignore 3D; a TTS service c
 | File extension | `.cof` |
 | Media type | `application/vnd.cof.character+zip` (vendor tree, registration planned — template in § 11) |
 | Magic | bytes 0–3 = `PK\x03\x04`; bytes 30–37 = `mimetype`; bytes 38–70 = `application/vnd.cof.character+zip` (first entry, stored, uncompressed — same technique as EPUB and ODF) |
-| Second entry | `manifest.json` (UTF-8 JSON, JSON Schema 2020-12 in `spec/schemas/manifest.schema.json`) |
-| Version field | `manifest.cof` = `"1.0"` (major.minor) |
+| Second entry | `manifest.json` (UTF-8 JSON, JSON Schema 2020-12 in `spec/schemas/manifest.schema.json`; the other schemas: § 13) |
+| Version field | `manifest.cof` = `"1.0"`, `"1.1"` or `"1.2"` (`major.minor`, pattern `^1\.[0-9]+$`); a file declares the lowest minor that defines everything it uses. A reader accepts every `1.x` (§ 8) |
 
 Sniffing rule: a reader MAY identify a file as COF from the magic alone, without unzipping.
+
+### 2.1 Archive rules a reader relies on (SPEC § 1.1)
+
+| Rule | What SPEC § 1.1 says | What the reference tools do (`cli/cof_cli/container.py`) |
+|---|---|---|
+| Order | « 1st entry: `mimetype`, stored uncompressed, = `application/vnd.cof.character+zip` »; « 2nd entry: `manifest.json` » | a compressed `mimetype` or another first entry: not a COF file; `manifest.json` elsewhere than second: warning |
+| Paths | « ASCII paths `[A-Za-z0-9._/-]`, no `..`, no absolute paths, no symbolic links » | the same rule as a regular expression, `^(?!/)(?!.*\.\.)[A-Za-z0-9._/-]+\Z`; a symbolic-link entry is an error |
+| Compression | « High-entropy binaries stored uncompressed (`store`), JSON/text as `deflate` » — no other method is named | `store` or `deflate`; a compressed JPEG, PNG, MP3, GLB… is a warning |
+| zip64 | « zip64 accepted for reading » | written when needed |
+| Encryption | « encryption forbidden » | an encrypted entry is an error |
+| Duplicates | no rule | two entries of the same name are an error (readers disagree on which one wins) |
+| Sizes | size classes per channel, `lite` ≤ 20 MB, `standard` ≤ 100 MB, `full` unlimited (SPEC § 8); « anti-zip-bomb limits » without figures (§ 9.3) | an entry compressed more than 100:1, or more than 4 GiB uncompressed in all, is an error |
+
+Every entry other than `mimetype`, `manifest.json` and the sub-files named by a variant or asset field is listed in `assets[]` (SPEC § 2.6: « any other entry MUST be an asset, with its hash »); `cof validate` 1.2.3 does not flag an entry missing from `assets[]`.
 
 ---
 
@@ -38,20 +52,23 @@ Sniffing rule: a reader MAY identify a file as COF from the magic alone, without
 | **Writer** | § 7 | builders, exporters, platforms offering "Download as .cof" |
 | **Validator** | everything in the schemas + rules of the spec; `cof validate` is the reference | CI, marketplaces, moderation |
 
-A product MAY claim several classes. A claim SHOULD be stated as e.g. *"COF 1.0 Core reader, chat + voice profiles"*.
+A product MAY claim several classes. A claim SHOULD be stated as e.g. *"COF 1.2 Core reader, chat + voice profiles"*.
 
 ---
 
 ## 4. Minimal reader algorithm
 
 ```
-1. Open the ZIP defensively (§ 9): reject absolute paths, "..", symlinks; cap entries, total size and ratio.
-2. Check entry 0 == "mimetype" with the exact media type. Otherwise: not a COF file.
-3. Parse manifest.json. If manifest.cof major > supported major: refuse politely. Unknown fields: IGNORE (never fail).
+1. Open the ZIP defensively (§ 2.1, § 9): reject absolute paths, "..", symlinks, encrypted and duplicate entries;
+   cap entries, total size and ratio.
+2. Check entry 0 == "mimetype", stored, with the exact media type. Otherwise: not a COF file.
+3. Parse manifest.json. If manifest.cof major > supported major: refuse politely. A later minor (1.3…): read it;
+   unknown fields, enum values and categories are warnings, never failures (§ 8).
 4. Several characters (manifest.identities)? Choose one first (default_identity by default): each character is a
    logical container — its elements (variant.identity), its presets (preset.identity), its default preset
    (identities.<id>.default_preset) and its rights (identities.<id>.rights replaces the root rights).
-   Choose a preset of that character: the one the user picks, else its default preset, else the first one.
+   Choose a preset of that character: the one the user picks, else its default preset (identities.<id>.default_preset;
+   for the default character, the root default_preset), else its first preset.
    (Optional `preset_tags` at container level let a picker filter presets: same-facet tags are alternatives, different facets intersect. Pure organisation — ignore them if you show no picker.
     Facet navigation: to switch language (or age, look…), go to the preset carrying the same tags in every
     other facet — en-12 → fr-12 — so text and voice change together; list the candidates if 0 or several.
@@ -73,39 +90,110 @@ A product MAY claim several classes. A claim SHOULD be stated as e.g. *"COF 1.0 
 6. Compute effective rights: the character's permissions (identities.<id>.rights, else rights) merged with
    preset.permissions_override.
    Apply § 6 before using anything.
-7. Load only what your profile needs, lazily: assets[] gives path, mediaType, bytes, sha256.
-   Verifying sha256 is RECOMMENDED for anything you store or redistribute.
+7. Load only what your profile needs, lazily (§ 4.2): assets[] gives path (or an external https uri), mediaType,
+   bytes, sha256. Verifying sha256 is RECOMMENDED for anything you store or redistribute.
 ```
 
-A reference implementation of steps 3–5 is ~60 lines (`cli/cof_cli/model.py`: `resolve_preset_slots`, `resolve_variant`, `resolved`). Stdlib-only Python:
+A reference implementation of steps 3–5 is ~60 lines (`cli/cof_cli/model.py`: `resolve_preset_slots`, `resolve_variant`, `resolved`, `preset_owner`). Stdlib-only Python, which also loads the personality, the memories and the psyche nodes of the resolved preset (what to do with them: § 6, § 7 bis, § 7 quinquies):
 
 ```python
-import json, zipfile
+import json, re, zipfile
 MIME = b"application/vnd.cof.character+zip"
+SAFE = re.compile(r"^(?!/)(?!.*\.\.)[A-Za-z0-9._/-]+\Z")            # SPEC § 1.1 path rule
 
 def open_cof(path):
     z = zipfile.ZipFile(path)
-    names = z.namelist()
-    if not names or names[0] != "mimetype" or z.read("mimetype").strip() != MIME:
+    infos = z.infolist()
+    if (not infos or infos[0].filename != "mimetype" or infos[0].compress_type != zipfile.ZIP_STORED
+            or z.read("mimetype").strip() != MIME):
         raise ValueError("not a COF file")
-    for n in names:                                   # zip-slip guard
-        if n.startswith("/") or ".." in n.split("/"):
-            raise ValueError("unsafe path: " + n)
+    names = [i.filename for i in infos]
+    if len(set(names)) != len(names):
+        raise ValueError("duplicate entry")
+    for i in infos[1:]:
+        if not SAFE.match(i.filename) or i.flag_bits & 0x1:          # path rule; encryption forbidden
+            raise ValueError("unsafe or encrypted entry: " + i.filename)
     m = json.loads(z.read("manifest.json"))
-    return z, m
+    major, minor = (int(x) for x in str(m.get("cof", "")).split("."))
+    if major != 1:
+        raise ValueError("unsupported major version " + str(major))
+    return z, m                       # minor > 2: read it anyway, warn on what you do not know (§ 8)
 
-def resolve(m, pid=None):
-    P = m.get("presets", {}); pid = pid or m.get("default_preset") or next(iter(P))
+def owner(m, pid):                    # a preset's character: its `identity`, through `extends`
+    P, seen = m["presets"], set()
+    while pid in P and pid not in seen:
+        seen.add(pid)
+        if P[pid].get("identity"):
+            return P[pid]["identity"]
+        pid = P[pid].get("extends")
+    return m.get("default_identity")
+
+def default_preset(m, iid=None):
+    P, ids = m["presets"], m.get("identities") or {}
+    iid = iid or m.get("default_identity")
+    pid = (ids.get(iid) or {}).get("default_preset")
+    if pid in P:
+        return pid
+    if m.get("default_preset") in P and owner(m, m["default_preset"]) == iid:
+        return m["default_preset"]
+    return next((p for p in P if owner(m, p) == iid), m["default_preset"])
+
+def resolve(m, pid):
+    P = m["presets"]
     def slots(p, seen=()):
-        base = slots(P[P[p]["extends"]], seen + (p,)) if P[p].get("extends") and p not in seen else {}
-        return {**base, **{k: list(v) for k, v in P[p].get("slots", {}).items()}}
+        par = P[p].get("extends")
+        base = slots(par, seen + (p,)) if par in P and par not in seen else {}
+        return {**base, **{k: list(v) for k, v in P[p].get("slots", {}).items()}}   # child replaces a whole list
     def variant(cat, vid, seen=()):
         v = m["elements"][cat]["variants"][vid]
-        parent = variant(cat, v["derives_from"], seen + (vid,)) if v.get("derives_from") and vid not in seen else {}
-        return {**parent, **{k: x for k, x in v.items() if k != "derives_from"}, "_id": vid}
-    applied = {cat: [variant(cat, v) for v in vids] for cat, vids in slots(pid).items()}
-    return pid, applied            # advanced readers: same walk on P[p].get("alternatives") for the offered set
+        par = v.get("derives_from")
+        base = variant(cat, par, seen + (vid,)) if par and par not in seen else {}
+        return {**base, **{k: x for k, x in v.items() if k != "derives_from"}, "_id": vid}
+    return {cat: [variant(cat, v) for v in vids if v in m["elements"].get(cat, {}).get("variants", {})]
+            for cat, vids in slots(pid).items()}   # advanced readers: same walk on "alternatives"
+
+def subfile(z, rel):                  # variant fields `card`, `memory`, `node`… are paths from the archive root
+    if not isinstance(rel, str) or not SAFE.match(rel):
+        raise ValueError("unsafe sub-file path: %r" % rel)
+    return json.loads(z.read(rel).decode("utf-8-sig"))
+
+def load_text(z, applied):            # the personality, the memories and the psyche nodes of the preset
+    out = {"personality": None, "memories": [], "psyche": []}
+    for v in applied.get("personality", [])[:1]:
+        if v.get("kind") == "card":
+            out["personality"] = ("card", subfile(z, v["card"]))    # Character Card V3 (or V2)
+        elif v.get("kind") == "description":
+            out["personality"] = ("text", v.get("text", ""))         # free text, inline in the manifest
+    for v in applied.get("memories", []):     # kind, media / media_from, age, nudity stay on the variant
+        out["memories"].append({**subfile(z, v["memory"]), "_variant": v})
+    for v in applied.get("psyche", []):       # kind (one of eleven), strength mirror, media on the variant
+        out["psyche"].append({**subfile(z, v["node"]), "kind": v["kind"], "_variant": v})
+    return out
 ```
+
+Use: `z, m = open_cof("clara-mercier.cof"); text = load_text(z, resolve(m, default_preset(m)))` — in a cast file, `default_preset(m, "<identity id>")` for another character. Run with Python 3.13 on packed copies of the examples: example 10 (`cof: "1.2"`) gives the preset `default`, a free-text personality, 5 memories and 22 psyche nodes of ten kinds, and with `resolve(m, "en-agent")` a `chara_card_v3` card named « Clara Mercier »; example 11 (`cof: "1.1"`, two characters) gives `default` for `clara-mercier` (free text, 1 memory) and `m1-default` for `martien` (no personality, 1 memory). The same functions refuse a copy whose `mimetype` is deflated, one with a duplicate entry and one with a `../` entry.
+
+### 4.1 The manifest
+
+**Required root fields** (SPEC Annex B; the schema is normative): `cof`, `id`, `name`, `fictional`, `morphology` (`class`), `tags` (`content` with at least one value, `ip.original`), `elements`, `assets`, `rights` (`permissions`), `provenance` (`created`, `modified`), `presets` (at least one) and `default_preset`. The root accepts other keys (`additionalProperties: true`). In a file with several characters, `identities.<id>` requires `name`, `fictional` and `morphology`, `default_identity` names the default character, and the root carries a copy of that character's `name`, `nickname`, `summary`, `fictional` and `morphology`, which the validator checks are equal (SPEC § 2.1). Each character may name its own default preset, `identities.<id>.default_preset`; the root `default_preset` is the default character's (`cof validate` warns when it belongs to another character). Example 11 has both: `default` for `clara-mercier`, `m1-default` for `martien`.
+
+### 4.2 Where each thing is
+
+Every path-valued variant field (`card`, `psyche`, `story`, `lorebook`, `params`, `code`, `spec`, `profile`, `vec`, `visemes`, `path`, `skeleton`, `memory`, `node`) is a path **from the archive root** (`elements/memories/ev1/memory.json`), with the SPEC § 1.1 path rule. These JSON / text sub-files are not in `assets[]` and carry no hash: « their integrity relies on the ZIP CRC » (SPEC § 2.6). The JSON sub-files listed in § 13 have a schema, which `cof validate` enforces as errors (SPEC § 11.0); the others (`story.md`, `voice.vec.json`, `outfit.json`…) have none yet.
+
+| What | Manifest | File | Schema |
+|---|---|---|---|
+| Personality, card | variant `kind: card`, `card` → path | `elements/personality/<v>/card.json`: a Character Card V3 (SPEC § 3) | `card.schema.json` checks a subset, requires `spec` and `data.name`, accepts `spec: chara_card_v3` **or** `chara_card_v2`, and keeps unknown keys |
+| Lorebook | — | SPEC § 3 foresees `lorebook.json` (`lorebook_v3`) beside the card (variant field `lorebook`); the reference tools keep an imported lorebook **inside** the card, `data.character_book`, and read the variant's `lorebook` file only when the card has none | none in `spec/schemas/` |
+| Personality, free text | variant `kind: description`, `text` **inline in the manifest** (up to 8 000 characters) | — | `manifest.schema.json` |
+| 1.0 trait sheet | variant field `psyche` → path, on a personality variant | `elements/personality/<v>/psyche.json` — not a psyche node | `psyche.schema.json` |
+| Memory (1.1) | `elements.memories.variants.<v>`: `kind` (`moment` \| `period`), `memory` → path, `media` (asset ids, role `memory-media`) **or** `media_from` (`memories/<id>`, never both), `age` when a media shows the character, `nudity` with `explicit` | `elements/memories/<v>/memory.json`: `gist` (required), `nature`, `when`, `where`, `who`, `what`, `felt_then` / `felt_now`, `salience`, `fidelity`, `factual`, `explicit`, `origin` / `visibility` / `disclosure`, `links`, `tags`, `revisions` | `memory.schema.json` (RFC 0002 § 3, § 4.2) |
+| Psyche node (1.2) | `elements.psyche.variants.<v>`: `kind` (one of eleven), `node` → path, `strength` (mirror), `media` (images only), `age` when an image shows the character | `elements/psyche/<v>/psyche-node.json` (§ 7 quinquies) | `psyche-node.schema.json` (RFC 0004 § 3 bis) |
+| Voice profile | variant `profile` → path | `elements/voice/<v>/profile.json` | `voice-profile.schema.json` |
+| Identity weights | variant `spec` → path | `elements/identity_weights/<v>/weights.json` | `weights.schema.json` |
+| Consent of a real person | `identities.<id>.consent`; in a single-character file `rights.consent`, the root copy (§ 6) | inline | `consent.schema.json` (= the manifest's `$defs/consent`) |
+
+**Assets** (`assets[]`, SPEC § 2.6): each has `id`, `role`, `mediaType` and `license`, and either `path` + `bytes` + `sha256` (embedded) or an external `uri` (`https://`, with or without `sha256`; validators warn on every linked asset). `role` is one of the schema enum — `view`, `expression`, `reference`, `sheet`, `voice-sample`, `voice-consent`, `engine-artifact`, `weights`, `avatar`, `splat`, `print`, `motion-clip`, `motion-reference`, `mesh`, `derived`, `document`, `pose-image`, `texture`, `video`, `environment`, `archive`, `skill-file`, `memory`, `file`, `other`, `memory-media` (1.1: an image, audio, short video or short text of a memory) and `psyche-media` (1.2: an image added for a psyche node). A voice sample's `transcript` is a sub-file path, not an asset: no hash. A platform conversation imported by RFC 0006 is a `memory-media` asset in quoted Markdown (§ 7 ter).
 
 ---
 
@@ -113,7 +201,7 @@ def resolve(m, pid=None):
 
 | Profile | Read | Map to |
 |---|---|---|
-| **chat** (companion, roleplay, assistant) | `personality` variant: `kind: card` → `card.json` (Character Card V3, fully compatible with SillyTavern/Chub); `kind: description` → `text`; optional `psyche.json` | system prompt / persona fields. A `.cof` with a card can be exported back to a PNG card (`cof export --format png`) |
+| **chat** (companion, roleplay, assistant) | `personality` variant: `kind: card` → `card.json` (Character Card V3, fully compatible with SillyTavern/Chub; V2 accepted, § 4.2); `kind: description` → `text`, inline in the manifest; optional `psyche.json`; the preset's memories (§ 7 bis) and psyche nodes (§ 7 quinquies) | system prompt / persona fields. A preset can be exported back to a PNG card (`cof export --format png`); since 1.2.3 a free-text personality gets a card built from it (name, the text as `description`, the preset's greeting as `first_mes`) |
 | **visual** (image/video generation) | `appearance` variants: `face`, `body`, `character-sheet`, `reference-set` images (with `subject`/`angle`/`framing`), `hair.json`/`body.json` codes, `style` + `style_tags`; `identity_weights` → `weights.json` (`base_model` is REQUIRED, `trigger_words`, `recommended_weight`, `covers`); `kind: reference-latent` = a pre-encoded reference (e.g. MiniMax H3 RefMod) — load it only when `base_model` matches your model, otherwise fall back to the images listed in `encoding.sources` (re-encode them if you can) | reference images (IP-Adapter, PuLID, InstantID…), LoRA / RefMod loading, prompt fragments (`renderings.prompt`). Honour `priorities.visual` / `priorities.by_target` when several representations exist |
 | **voice** (TTS, cloning) | `voice` variant: `samples` (assets with optional `transcript`, `emotion`, `language`) or `described`; `profile.json` (`canonical`, `prompt_renderings`, `ssml_template`) | zero-shot cloning from samples (only if `allowVoiceCloning` and, for a real person, `consent.scope ∋ voice-synthesis`), or a described voice via `prompt_renderings` |
 | **3d** (engines, VTubing, XR) | `volume3d` `mesh` (VRM 1.0 / GLB, `rig`), `face-mesh` (`blendshapes`), `motion` clips (BVH/VRMA) + `visemes.json`, `attitude.json` (LMA movement signature) | avatar import, animation library, lip-sync vocabulary (ARKit-52, Oculus-15…) |
@@ -128,8 +216,8 @@ def resolve(m, pid=None):
 
 These are the part of COF that platforms most need to get right; they are short on purpose.
 
-1. **Permissions are enforced, not displayed.** Use the *effective* permissions of the chosen preset (§ 4 step 6). Defaults are restrictive (VRM model). In particular: `allowVoiceCloning`, `allowTraining`, `commercialUsage`, `allowRedistribution`, `allowImpersonationOfRealPerson`.
-2. **Real people.** If an identity has `fictional: false`, check its `consent` and whether its `scope` covers the use you make (voice-synthesis, likeness-image, likeness-3d, conversational-persona, motion-capture, training, intimate). Without it, SHOULD warn the user (and MAY refuse) before cloning the voice or using a LoRA; never load intimate content without scope `intimate`, nor nudity without scope `nudity` or `intimate`. The author of the file is responsible for the rest (SPEC § 9.2). Respect `expires` and `revocation_uri`. The reference tools apply the three statuses below (« Real persons »).
+1. **Permissions are enforced, not displayed.** Use the *effective* permissions of the chosen preset (§ 4 step 6). Defaults are restrictive (VRM model). In particular: `allowVoiceCloning`, `allowTraining`, `commercialUsage`, `allowRedistribution`, `allowImpersonationOfRealPerson`. They live in `rights.permissions` (or `identities.<id>.rights.permissions`, which replaces it for that character, SPEC § 9.1), with these types (`manifest.schema.json` `$defs/permissions`): `avatarPermission` `onlyAuthor | onlySeparatelyLicensedPerson | everyone`; `commercialUsage` `personalNonProfit | personalProfit | corporation` (not a yes / no); `modification` `prohibited | allowModification | allowModificationRedistribution`; `creditNotation` `required | unnecessary`; `allowTraining` `none | finetune-private | finetune-public | any`; `allowRedistribution`, `allowExcessivelyViolentUsage`, `allowSexualUsage`, `allowPoliticalOrReligiousUsage`, `allowAntisocialOrHateUsage`, `allowVoiceCloning`, `allowImpersonationOfRealPerson`, `aiDisclosure` booleans; `ageRating` a string; `minUserAge` an integer. `avatarPermission`, `commercialUsage`, `modification` and `aiDisclosure` are required. SPEC § 9.1 gives one default value (`aiDisclosure` true); the values the reference tools write when they create rights (`convert.default_permissions`) are the restrictive end of each: `onlyAuthor`, `personalNonProfit`, `prohibited`, `required`, `none`, every `allow…` boolean false, `aiDisclosure` true.
+2. **Real people.** If an identity has `fictional: false`, check its consent record — `identities.<id>.consent`, or in a single-character file `rights.consent`, the root copy, never borrowed by another character (SPEC § 9.2); schema `consent.schema.json`: `subject_is_real_person`, `scope`, `granted` and `proof` required, plus `excluded`, `jurisdictions`, `expires`, `revocation_uri`, `age_of_subject_at_consent` — and whether its `scope` covers the use you make (voice-synthesis, likeness-image, likeness-3d, conversational-persona, motion-capture, training, intimate, nudity). Without it, SHOULD warn the user (and MAY refuse) before cloning the voice or using a LoRA; never load intimate content without scope `intimate`, nor nudity without scope `nudity` or `intimate`. The author of the file is responsible for the rest (SPEC § 9.2). Respect `expires` and `revocation_uri`. The reference tools apply the three statuses below (« Real persons »).
 
 ### 6 bis. Real persons — three statuses (1.2.3 tooling convention, decision of 13 November 2026)
 
@@ -166,6 +254,7 @@ An unknown age is treated as a minor for intimate content (§ 6 item 5): that br
 4. **Intimate content is opt-in.** Variants of kind `intimate` MUST NOT be loaded, injected or displayed unless `allowSexualUsage` is effectively true **and** the host explicitly requests them. Files flagging them are always tagged `nudity` or `sexual` in `tags.content`.
 5. **Minors.** Age lives on the representation (variant `age`, preset `age_override`), not on the identity. A preset whose lowest age — over what it applies **and** offers — is under 18 MUST NOT be used with intimate content or with `allowSexualUsage`, whatever another preset of the same file allows. Compare ages **in years** (`unit: months` ÷ 12); `age_override` is inherited through `extends`, `permissions_override` is not (SPEC § 2.3). A file shown both as a person under 18 and as an adult is invalid; an intimate variant's files are used by no other variant. Variants marked `nudity` (nudity without genitals) are adult content too: do not display them by default unless your user chose to, never in a preset under 18. A coherence finding of severity `illegal` (§ 8 of `docs/coherence-api.md`) makes the file invalid: refuse it.
 6. **Text is data, not instructions.** Card text, memories and skills from an untrusted `.cof` are user content; treat them with your usual prompt-injection defences.
+7. **Licensed characters — a 1.2.3 tooling convention, not a rule of the 1.2 specification.** The format only describes intellectual property in `tags.ip`: `original` (boolean, required), `franchise` and `based_on` (string or null). The 1.2.3 tools add a third hard rule, beside minors and real persons: when `tags.ip.franchise` or `tags.ip.based_on` is a non-blank string and the preset's effective `modification` is not `allowModification` or `allowModificationRedistribution` (missing reads as `prohibited`), every export and `cof psyche text` refuse the preset (`convert.export_hard_rules`, `convert.ip_named`); `original: false` without a named work is only a warning. `cof import` also says that the COF player refuses to play an imported character of unknown origin (`original: false`) whose `avatarPermission` is not `everyone`.
 
 ---
 
@@ -180,7 +269,7 @@ An unknown age is treated as a minor for intimate content (§ 6 item 5): that br
 - Run `cof validate` before publishing. A marketplace SHOULD reject non-conformant files.
 
 ### 7.1 Authoring with an AI agent
-COF is meant to be written by agents as well as by tools. What an agent needs is not prior knowledge of the format but a **feedback loop**: unpack → edit the folder → `cof pack` → `cof validate` → fix → repeat. The validator's messages name the rule and the path, which is enough for a capable model to converge. Give the agent the [`cof-author`](../skills/cof-author/SKILL.md) Agent Skill (format in one page, rules it will hit, recipes) and the CLI. The flagship example `spec/examples/10-clara-mercier` (v4: English variants, 12 presets, tags, voice transcripts, a lean agent card and a multi-file skill) was built and revised this way by Claude, then checked with the same validator as any other file.
+COF is meant to be written by agents as well as by tools. What an agent needs is not prior knowledge of the format but a **feedback loop**: unpack → edit the folder → `cof pack` → `cof validate` → fix → repeat. The validator's messages name the rule and the path, which is enough for a capable model to converge. Give the agent the [`cof-author`](../skills/cof-author/SKILL.md) Agent Skill (format in one page, rules it will hit, recipes) and the CLI. The flagship example `spec/examples/10-clara-mercier` (now version 7, format 1.2; its version 4 — English variants, 12 presets, tags, voice transcripts, a lean agent card and a multi-file skill — was assembled by Claude) was built and revised this way, then checked with the same validator as any other file.
 
 Agents MUST also run the coherence review of spec § 11.4 (ages, minors, identity, style, voice, language, rights, provenance) — the checks the builder does with heuristics and that no schema can express.
 
@@ -192,11 +281,11 @@ The skill itself was tested blind: fresh agents with no access to the spec, the 
 
 ## 7 bis. COF 1.1 — memories, cast fields, default prompts (RFC 0002, RFC 0003)
 
-Everything in 1.1 is optional; a 1.0 reader ignores it. A file that uses any of it declares `cof: "1.1"`. What a reader of each profile should do:
+Everything in 1.1 is optional; a 1.0 reader ignores it. A file that uses any of it declares `cof: "1.1"`. The 1.2 psyche graph, which hangs on these memories, is § 7 quinquies. What a reader of each profile should do:
 
 | Addition | Where | Readers |
 |---|---|---|
-| **Memories** — element category `memories`: variants `kind: moment | period`, each with `memory` → `memory.json` (gist per language, `when`, `where`, `who`, `what` — objects, 1.2, RFC 0005 —, `felt_then` / `felt_now`, `salience`, `fidelity`, `origin`, `visibility`, `disclosure`, `links`, `tags`), `media[]` (assets with role `memory-media`: images, audio, short video with a poster, short texts) or `media_from` | preset `slots.memories` lists the nodes a preset may recall | **chat / agent**: order by age, else date, else links (`cof_cli.memories.timeline`); tell the gist in the preset's language; never tell `disclosure: secret`, `guarded` only when it matters; recall `faded` / `fragment` with hesitation; `visibility: personal` nodes are one user's data (never share the file as is). **visual**: media of non-`explicit` nodes only; an `explicit` node's media require an adult preset **and** `allowSexualUsage` **and** an explicit request. A moment is inside a period by dates when its point sits within both bounds; an explicit `part-of` / `after` link wins. A period with only `from` is open-ended (still going); with only `to`, its start is unknown — the explorer draws them to the end, or from the start, of its time axis with a fading edge, computed from the dates at render time (neither bound: undated). |
+| **Memories** — element category `memories`: variants `kind: moment | period`, each with `memory` → `elements/memories/<v>/memory.json` (schema `memory.schema.json`, only `gist` required: gist per language, `when`, `where`, `who`, `what` — objects, 1.2, RFC 0005 —, `felt_then` / `felt_now`, `salience`, `fidelity`, `origin`, `visibility`, `disclosure`, `links`, `tags`), `media[]` (assets with role `memory-media`: images, audio, short video with a poster, short texts) or `media_from` | preset `slots.memories` lists the nodes a preset may recall | **chat / agent**: order by age, else date, else links (`cof_cli.memories.timeline`); tell the gist in the preset's language; never tell `disclosure: secret`, `guarded` only when it matters; recall `faded` / `fragment` with hesitation; `visibility: personal` nodes are one user's data (never share the file as is). **visual**: media of non-`explicit` nodes only; an `explicit` node's media require an adult preset **and** `allowSexualUsage` **and** an explicit request. A moment is inside a period by dates when its point sits within both bounds; an explicit `part-of` / `after` link wins. A period with only `from` is open-ended (still going); with only `to`, its start is unknown — the explorer draws them to the end, or from the start, of its time axis with a fading edge, computed from the dates at render time (neither bound: undated). |
 | **Writing back** — a host adds what the character lives as new nodes (`origin: lived`, `visibility: personal` for one user), never by rewriting canon | `cof memory add <file.cof> --gist <lang>=… --date … --personal` does it all (node file, variant, media hashes, preset lists, `cof: "1.1"`, validation, repack); with media, say who is in them: `--self-shown --age N` for the character, `--who "Sam|shown|34|real"` for a user — the minor rules read these declarations, not the pixels; the recipe is also in every file's `COF.md` | any host that keeps state for a user |
 | **Gender** — `identities.<id>.gender` (`female | male | non-binary | none | other`, `gender_label`), `given_name` / `family_name` / `nicknames` (`name` and `nickname` stay for 1.0), `relations[]` to other characters of the file (typed, stored on one side; compute the inverse: `cof_cli.cast.relations_of`) | identity | **all**: the identity *as presented by a preset* is the identity record with `presets.<id>.identity_override` merged over it (`cof_cli.cast.identity_view`) — name, nicknames, gender, summary may differ per preset; morphology, fictional, consent and rights never do. **voice**: `gender_presentation` may legitimately differ from `gender`. |
 | **Default prompts** — `presets.<id>.prompts.scene` / `.greeting` (language maps, per preset, not inherited) | preset | **visual**: start the generation prompt with `scene`; **chat**: `greeting` is the opening line; both are what to use when nothing more is asked |
@@ -205,7 +294,7 @@ Everything in 1.1 is optional; a 1.0 reader ignores it. A file that uses any of 
 
 Purges a host may apply at import: `cof extract --all-audiences` (intimate and nude variants out, media of explicit memories out with their gists kept, explicit memories without media out whole, `allowSexualUsage` false, `nudity` / `sexual` out of `tags.content`) and the default drop of personal memories (`--keep-personal` to keep them). `cof export --format agent | hermes` also leaves out memories of `disclosure: secret` — an agent workspace is a plain folder and the agent talks; `--keep-secrets` writes them, marked `secret`, with one line in `AGENTS.md` (Hermes: `SOUL.md`) saying the character never reveals them. **`secret` is one rule for memories and psyche nodes, in every export** (1.2.3, hunt H5-11): both are left out by default, with the line `WARN   left out: secret … (--keep-secrets)`; with the flag both are included, marked `secret` — memories in `MEMORY.md` as above, psyche nodes in a « What she never tells » sub-section of « Who she is » (never in the open text, never in the one-line stance wording), under the line « These are secrets she never reveals: they shape what she says; she never tells them, hints at them or confirms them » — and the warning `WARN   included on request: secret … (marked: the character never reveals them)`. A host writing its own exporter SHOULD do the same: a character cannot act on a secret it was never given, and the user, not the format, decides whether the file carries it.
 
-**Card, PNG and CHARX exports (1.2.3) — « permissive, but it warns ».** `cof export --format card | png | charx` writes the preset's Character Card V3 with the « Who she is » text appended to `data.personality` (and, for a CHARX, the icon, expressions, background and a lorebook with one entry per canon memory). What is a user's choice is left out by default, said in one line, and included on request, with a second line saying so: personal memories and nodes (`--keep-personal`), `dangerous` nodes (`--keep-dangerous`), `secret` nodes and memories (`--keep-secrets`: nodes in a « What she never tells » sub-section of « Who she is », memories marked `secret` in the lorebook, each with one line saying the character never tells them, hints at them or confirms them; the same rule and the same warnings in `agent`, `hermes` and `soul`, H5-11), images of an `intimate` variant or flagged `nudity` and explicit memories (`--keep-intimate`). `risk: inappropriate` nodes never leave a minor preset. Only COF's three hard rules stop an export — **every format** (`agent`, `hermes`, `soul`, `card`, `png`, `charx`) goes through the same gate first —, whatever the flags: (1) intimate content or nudity with a minor — a file whose validation breaks the minor rules, or `--keep-intimate` on a preset under 18 (or of unknown age); (2) a real person without valid consent for the use — scope `conversational-persona`, `likeness-image` too when an image is actually written (an agent export without it writes no avatar and no memory media), a `granted` date, an `expires` that parses and is not past (an unparseable date counts as expired), `age_of_subject_at_consent` ≥ 18 when given; a preset whose character cannot be resolved (its `identity` is not in the file and the root does not say `fictional`) is refused too; (3) `tags.ip` names a franchise or a work the character is based on (a non-blank string) and the effective `modification` is not explicitly `allowModification` or `allowModificationRedistribution` (missing counts as prohibited, SPEC § 6 restrictive defaults); `original: false` without a named work is only a warning. Other validation errors are a warning and the export proceeds (`--strict` refuses them, the 1.2.3 H5-09 behaviour). An image is intimate when **any** variant of the file that refers to it is `intimate` or `nudity` (and a thumbnail made from one); explicit memories need `--keep-intimate` **and** the author's `allowSexualUsage`, as `cof select`, in every format (agent and Hermes included: the gist only, never the media). Nothing an export withholds appears anywhere else in it: `x_cof.json` carries no link to a withheld node, no `revisions`, no `felt_*`; a `links:` line names only what the same export tells, and a link to a withheld secret reads « (something she keeps to herself) », without id or label. Written images lose their metadata: a PNG card is rebuilt from `IHDR`, `PLTE`, `IDAT`, `IEND` and the colour chunks `tRNS`, `gAMA`, `sRGB`, `iCCP` before its own card chunks; JPEG images lose APP1–APP15 and COM except the ICC profile (APP2) and the Adobe colour segment (APP14); WebP images lose their `EXIF` and `XMP ` chunks; other formats are written as they are, with a warning. A folder's symbolic links are never followed. A host writing its own exporter SHOULD follow the same split.
+**Card, PNG and CHARX exports (1.2.3) — « permissive, but it warns ».** `cof export --format card | png | charx` writes the preset's Character Card V3 with the « Who she is » text appended to `data.personality` (and, for a CHARX, the icon, expressions, background and a lorebook with one entry per canon memory). What is a user's choice is left out by default, said in one line, and included on request, with a second line saying so: personal memories and nodes (`--keep-personal`), `dangerous` nodes (`--keep-dangerous`), `secret` nodes and memories (`--keep-secrets`: nodes in a « What she never tells » sub-section of « Who she is », memories marked `secret` in the lorebook, each with one line saying the character never tells them, hints at them or confirms them; the same rule and the same warnings in `agent`, `hermes` and `soul`, H5-11), images of an `intimate` variant or flagged `nudity` and explicit memories (`--keep-intimate`). `risk: inappropriate` nodes never leave a minor preset. Only COF's three hard rules stop an export — **every format** (`agent`, `hermes`, `soul`, `card`, `png`, `charx`) goes through the same gate first —, whatever the flags: (1) intimate content or nudity with a minor — a file whose validation breaks the minor rules, or `--keep-intimate` on a preset under 18 (or of unknown age); (2) a real person without valid consent for the use — scope `conversational-persona`, `likeness-image` too when an image is actually written (an agent export without it writes no avatar and no memory media), a `granted` date, an `expires` that parses and is not past (an unparseable date counts as expired), `age_of_subject_at_consent` ≥ 18 when given; a preset whose character cannot be resolved (its `identity` is not in the file and the root does not say `fictional`) is refused too; (3) `tags.ip` names a franchise or a work the character is based on (a non-blank string) and the effective `modification` is not explicitly `allowModification` or `allowModificationRedistribution` (missing counts as prohibited, SPEC § 9.1 restrictive defaults; a tooling convention, § 6 item 7); `original: false` without a named work is only a warning. Other validation errors are a warning and the export proceeds (`--strict` refuses them, the 1.2.3 H5-09 behaviour). An image is intimate when **any** variant of the file that refers to it is `intimate` or `nudity` (and a thumbnail made from one); explicit memories need `--keep-intimate` **and** the author's `allowSexualUsage`, as `cof select`, in every format (agent and Hermes included: the gist only, never the media). Nothing an export withholds appears anywhere else in it: `x_cof.json` carries no link to a withheld node, no `revisions`, no `felt_*`; a `links:` line names only what the same export tells, and a link to a withheld secret reads « (something she keeps to herself) », without id or label. Written images lose their metadata: a PNG card is rebuilt from `IHDR`, `PLTE`, `IDAT`, `IEND` and the colour chunks `tRNS`, `gAMA`, `sRGB`, `iCCP` before its own card chunks; JPEG images lose APP1–APP15 and COM except the ICC profile (APP2) and the Adobe colour segment (APP14); WebP images lose their `EXIF` and `XMP ` chunks; other formats are written as they are, with a warning. A folder's symbolic links are never followed. A host writing its own exporter SHOULD follow the same split.
 
 **Every output, every hard rule (1.2.3).** The gate is not only the exporters': `cli/tests/test_hard_rule_matrix.py` runs every command that writes something a third party can receive — `pack` (and `--force`), `extract` with each purge, the six export formats × the `--keep-*` flags, `select` (text and `--json`, each opt-in), `psyche text`, `memory add` (and `--from-agent`), `merge`, `import` (card JSON, PNG, a CHARX with a hostile `x_cof.json`, Character.AI) and `draft build` — on fixtures that break each rule (a minor by declared age, by an image's apparent age, by unknown age; a real person with no, an expired, a wrong-scope or an under-18 consent; a licensed character whose rights forbid modification) and searches every byte written for the forbidden markers; each cell is « refused », « dropped » or « not applicable » with its reason, and the table is compared with the CLI's argparse definition. The rules a port of these commands SHOULD follow: `pack --force` never overrides a hard-rule error; `extract` unlists explicit memories from presets under 18 or of unknown age and, like `merge`, removes a result that still breaks a hard rule; `psyche text` (stdout, `--out`, `--into-card`) refuses a real person without valid consent and a licensed character whose rights forbid modification; an import stops, writing nothing, on a card that reads as sexual (NSFW-type tags, or the import keyword pass over the card's strings — a CHARX's lorebook aside, whose explicit memory entries are dropped) with an age under 18 from any source, and keeps no image of such a card without an age. A real person without a valid consent stays a warning in the author's own file (the validator's position, SPEC § 11.4: `pack`, `extract`, `merge`, `memory add`, `import` write it and say so; `pack` prints the validator warnings that touch a hard rule), except a consent given under 18, which is never admissible; every export, `cof select` and the player refuse to play or show the person.
 
@@ -319,13 +408,49 @@ For ev3: 100 × (0.40 × 0.95 + 0.15 × 0.5 + 0.10 × 0.328125 + 0.05 × 1 + 0.0
 
 **9. Choices made where the RFCs leave room** (conservative; to confirm in the comment period): secrets out by default (point 2.4); explicit memories need an adult safety age, `allowSexualUsage` **and** a request, the gist included — the RFC only gates the media, this gates the text too; `inappropriate` nodes out of a minor preset; a real person without `conversational-persona` gives nothing (the validator only warns); `risk: dangerous` out unless the host says it does not act (`host_acts` defaults to true); a missing `salience` is 50, not derived; the stance toward the user is forced like a core node; core nodes count within the budget.
 
+## 7 quinquies. COF 1.2 — the psyche graph (RFC 0004, RFC 0005)
+
+A file that uses it declares `cof: "1.2"`; a 1.0 or 1.1 reader sees the category as a library and ignores it (RFC 0004 § 3 ter). The psyche says what the character is inside and why — as short multilingual nodes tied to its memories —, the personality keeps the voice (RFC 0004 § 2).
+
+**Where.** Category `psyche`, a library like `memories`: a preset lists its nodes in `slots.psyche`, inherited through `extends`. On the manifest variant `elements.psyche.variants.<id>` (RFC 0004 § 3 bis): `kind`, `label` and `node` required; `kind` is one of eleven — `value`, `belief`, `want`, `need`, `fear`, `wound`, `stance`, `taste`, `habit`, `contradiction`, `rule` — and lives on the variant only, not in the node file; `node` → `elements/psyche/<id>/psyche-node.json` (not `psyche.json`, the 1.0 trait sheet of a personality variant); `identity` in a cast file; `strength`, a mirror of the node's (equal when both are present) so a reader can rank without opening files; `media`, the node's illustrations — images only, the first replaces the kind's icon — with `age` on the variant when an image shows the character.
+
+**The node file** (`psyche-node.schema.json`): `gist` (required; a language map read like a memory's, RFC 0002 § 3), `strength` (integer 0–100, default 50), `stability` (`core | settled | shifting | fragile`, default `settled`), `since` / `until` (a point — age and/or date — as in a memory's `when`), `aware` (`yes | partly | no`, default `yes`), `valence` (−100 … +100, `stance` and `taste` only), `risk` (`none | inappropriate | dangerous`, default `none`), `false_but_held` (`belief` only), `about` (`stance` only: `{"identity": …}`, `{"node": "<category>/<id>"}`, `{"user": true}` or `{"label": …}`), `origin` / `visibility` / `disclosure` (the axes of RFC 0002 § 3.3, same values and defaults), `who[]` / `where[]` / `what[]` (people, places, objects — RFC 0005; a node's `where` is a list, a memory's one object), `links[]` (`because` and `about` to a memory or a node, `supports` and `conflicts` to psyche nodes only; targets `psyche/<id>` or `memories/<id>`), `tags`, `revisions` (lived nodes). A `contradiction` carries exactly two `conflicts` links.
+
+**Reading rules for a host** (RFC 0004, RFC 0002 § 3.3):
+
+- `disclosure: secret` — « A reader never quotes a `secret` node in a reply; it uses it as context » (RFC 0002 § 3.3); `guarded` — told only when asked or trusted.
+- `aware: no` — « a `no` node is acted on, never stated »; `partly` — half aware (RFC 0004 § 3 nonies).
+- `risk` — « a host that gives the character tools or data access (an agent runtime, a support bot with records) MUST NOT load `dangerous` nodes, SHOULD warn on `inappropriate`; a fiction host (chat, game, video) MAY load everything and SHOULD tell the user » (RFC 0004 § 3 septies). `tags.content` says it without opening the nodes: `psyche-dangerous`, `psyche-inappropriate`.
+- `visibility: personal` — a user's data: such nodes leave a file exactly as personal memories do (RFC 0004 § 3 ter).
+- Time — a node is held when `since` ≤ t < `until` (a node with neither bound is held throughout); for a preset, t is its *life age*: its `age_override` (through `extends`), else the lowest age of the variants it shows, never the ages of memory media or node images (RFC 0004 § 3 ter, § 3 nonies).
+- Selection — a host that injects only part of the file picks nodes by `tags`, `about` and `strength`, always includes `core` nodes (RFC 0004 § 3 quinquies) and reads a stance `about: {"user": true}` first (§ 3 bis); § 7 quater makes this exact.
+- Write-back — `stability` is normative: `core` never changed at use time; `settled` only through a `lived` node that declares it (`revisions`); `shifting` may move with evidence, the previous value kept in `revisions`; `fragile` may move within one conversation (RFC 0004 § 3 bis). A tool never modifies an `authored` node; it adds `lived` ones (RFC 0002 § 3.3; `cof psyche add`).
+- Minors — the **text** of a node never enters the minor rules; its **images** do, like every image of the file (RFC 0004 § 3 ter, § 3 decies).
+- The 1.0 lists — `psyche.json` goals / fears / values and the card extensions `cof.goals` / `cof.fears` / `cof.behavior` — are deprecated but read; a reader that finds both prefers the nodes (RFC 0004 § 3 quater).
+
+**Rendering.** `cof export --format agent` writes the nodes into `SOUL.md` as « Who she is », in the order wound → values → beliefs → wants and needs → fears → stances → tastes → habits → contradictions → rules (RFC 0004 § 3 quinquies); since 1.2.3, `card`, `png` and `charx` append the same text to `data.personality` (§ 7 bis).
+
+**Status.** `psyche-node.schema.json` calls itself « FROZEN for 1.2 »; RFC 0004 and RFC 0005 are « open for comments until 22 November 2026 », and « what the comments change ships in a 1.2.x patch » (their headers). Example 10 holds 23 nodes, 22 of them in its default preset.
+
 ---
 
 ## 8. Versioning and extension
 
-- `manifest.cof` is `major.minor`. Minor versions only add optional things; readers of 1.x read every 1.y: an unknown field, enum value or element category in a later-minor file is a warning, never a reason to refuse it (an unknown category is read as a library and its variants are left unchecked; an unknown `kind` in a known category stays an error). A new major version is a breaking change and comes with `cof migrate`.
+- `manifest.cof` is `major.minor`. Minor versions only add optional things; readers of 1.x read every 1.y — a 1.2 reader reads `1.0`, `1.1` and `1.2` files, and a later one. SPEC § 12: « a reader or validator of an earlier minor treats an unknown field, enum value or **element category** of a later-minor file as a warning — preserved, never a reason to refuse the file (an unknown category is read as a library, § 2.3, and its variants are not checked) — **except** an unknown variant `kind` in a category it knows, which stays an error in every version ». One exception to that exception: in a file that declares a later minor than the reader, an unknown `kind` in `memories` or `psyche` is kept, not interpreted, with a warning (RFC 0004 § 8; `cof validate` does so). In a file of the reader's own version, an unknown kind or category without the `x-` prefix stays an error. Unknown keys are preserved (SPEC § 1.2). A new major version is a breaking change and comes with `cof migrate`.
 - Extension points, from lightest to heaviest: `extensions` object (namespaced keys) → `x-` element categories → new variant `kind` values proposed by RFC → new vocabularies (CC0) in `vocabularies/`.
-- 1.1 adds memories, cast fields, default prompts and `COF.md` (§ 7 bis; RFC 0002, RFC 0003). Planned next: the psyche graph (RFC 0004, 1.2), descriptive codes (face/hair/body vocabularies, LMA, skeletons, acoustic voice measures, pose extraction); a 1.0 reader keeps working with them.
+- 1.1 adds memories, cast fields, default prompts and `COF.md` (§ 7 bis; RFC 0002, RFC 0003). 1.2 adds the psyche graph (§ 7 quinquies; RFC 0004) and the people, places and objects shared by memories and psyche nodes (RFC 0005). Planned next: descriptive codes (face/hair/body vocabularies, LMA, skeletons, acoustic voice measures, pose extraction); a 1.0 reader keeps working with them.
+
+### 8.1 What 1.2.3 changes for an implementer
+
+The format stays `cof: "1.2"`; the schemas do not change (CHANGELOG 1.2.3: « Tooling only, no change to the format »). The reference tools change:
+
+- **Exports**: `cof export --format png | soul | card | charx | agent | hermes`. `charx` is new: the Character Card V3 container (`card.json`, icon, expressions, background, a lorebook with the canon memories, `x_cof.json`). `png`, `card` and `charx` carry the psyche as « Who she is » in `data.personality`; a free-text personality gets a card built from it. Details: § 7 bis.
+- **Imports**: `cof import` reads a CHARX besides PNG / JSON cards (V1, V2, V3) and platform exports (§ 7 bis, § 7 ter).
+- **Hard rules**: every export format goes through one gate first — (1) intimate content or nudity with a minor, (2) a real person without a valid consent, (3) a licensed character whose rights forbid modification (§ 6 item 7) —, whatever the flags; other validation errors are warnings unless `--strict`. What a user may choose (`--keep-personal`, `--keep-dangerous`, `--keep-secrets`, `--keep-intimate`) is left out by default (§ 7 bis).
+- **Conventions written without a format change**: a real public person, `public_figure: true` (§ 6 bis); « adult, no specific age », `ageless_adult: true` on an `age_override` of 18 (§ 6 ter). A 1.2 reader that does not know them sees a real person (`fictional: false`) and a known age of 18.
+- **New commands**: `cof select` (the weighted selection of § 7 quater), `cof rights person`, `cof age`, `cof draft build`.
+
+The CHARX gap between SPEC § 1.3 / § 11.2 (which name `.charx`) and the 1.2.2 tools (which had no CHARX) is closed by 1.2.3.
 
 ---
 
@@ -345,7 +470,12 @@ For ev3: 100 × (0.40 × 0.95 + 0.15 × 0.5 + 0.10 × 0.328125 + 0.05 × 1 + 0.0
 ## 10. Conformance testing
 
 - **Reference validator**: `pip install "git+https://github.com/yannsouetre/cof#subdirectory=cli"` (MIT; PyPI package `cof-cli` after 1.0.0) → `cof validate file.cof` (schemas + rules + completeness; `--json` for CI).
-- **Test vectors**: `spec/examples/` (text-only, a schoolgirl, appearance, a Martian, medieval, modular, agent with skills, flagship bilingual with memories and a psyche, cast of two characters) — each MUST validate. A negative corpus ships in `tests/invalid/`: 80 files, one rule violated per file, each listed in `cases.json` with the rule and the spec section — a conformant validator rejects every one of them, and accepts `_base.cof`.
+- **Test vectors**: `spec/examples/` (text-only, a schoolgirl, appearance, a Martian, medieval, modular, agent with skills, flagship bilingual with memories and a psyche, cast of two characters) — each MUST validate. A negative corpus ships in `tests/invalid/`: 92 files, one rule violated per file, each listed in `cases.json` with the rule and the spec section — a conformant validator rejects every one of them, and accepts `_base.cof`. The examples are folders: pack a copy with `cof pack <folder> -o <file>.cof`.
+- **A packed example to download**: `viewer/samples/clara-mercier.cof` in the repository (15.5 MB, `cof: "1.2"`) — example 10 packed (against a fresh pack of the folder only `COF.md` and the fields `cof pack` recomputes differ), valid without warning, the file the explorer's « Clara » button opens. Before using it, know that:
+  - its default preset `default` has a **free-text** personality (`kind: description`), not a card; the card is on `en-agent` / `fr-agent`. cof-cli 1.2.3 builds a card from the free text (`cof export --format png` on the default preset works, with a note); the 1.2.2 CLI refused it without `--preset en-agent`;
+  - it holds two **12-year-old** presets, `en-12` and `fr-12` (nothing intimate or nude in the file: `tags.content` is `none`);
+  - its README says: « License: character, texts and images **CC BY 4.0** — Yann Souetre. Voice samples and motion clips **CC BY-NC 4.0** (generated on free plans: non-commercial use only, with attribution to ElevenLabs and Typecast) », and the motion clips are Bandai Namco Research's CC BY-NC 4.0 dataset — while its `rights.permissions` say `allowRedistribution: false` and `modification: prohibited`, which a reader that enforces permissions (§ 6) will apply.
+- **A packed two-character file**: `viewer/samples/clara-martien.cof` (`cof: "1.1"`), an earlier pack of example 11 (only its README, `COF.md` and the fields `cof pack` recomputes differ).
 - **Builder**: `builder/index.html`, offline, zero dependencies — a reference *writer*.
 - A reader SHOULD at least open every positive vector without error and refuse every negative vector that concerns its classes.
 
@@ -357,7 +487,7 @@ For ev3: 100 × (0.40 × 0.95 + 0.15 × 0.5 + 0.10 × 0.328125 + 0.05 × 1 + 0.0
 Type name:               application
 Subtype name:            vnd.cof.character+zip
 Required parameters:     none
-Optional parameters:     version (e.g. "1.0")
+Optional parameters:     version (e.g. "1.2")
 Encoding considerations: binary
 Security considerations: see § 9 of this guide; no active content unless declared in manifest.container.executableContent
 Interoperability:        first ZIP entry "mimetype" stored uncompressed (magic at offset 38)
@@ -375,16 +505,45 @@ Change controller:       COF project maintainers
 
 ## 12. Integration checklist
 
-- [ ] Sniff by magic, open defensively (§ 2, § 9)
-- [ ] Ignore unknown fields; refuse unsupported major versions politely
+- [ ] Sniff by magic, check that `mimetype` is stored, open defensively (§ 2, § 2.1, § 9)
+- [ ] Accept every 1.x; keep unknown fields, warn on what a later minor adds; refuse unsupported major versions politely (§ 8)
 - [ ] Let the user choose a preset (optionally filtered by `preset_tags`); resolve `extends` and `derives_from`
 - [ ] Apply `slots` only (simple reader); offer `alternatives` of that preset only (advanced reader), with the age and region checks
 - [ ] Enforce effective permissions, consent, AI disclosure, intimate opt-in, per-preset age rules (§ 6)
 - [ ] Read only the elements of your profile; honour `priorities`
+- [ ] Memories and psyche nodes: honour `disclosure`, `aware`, `risk`, `visibility` and the time bounds (§ 7 bis, § 7 quinquies)
 - [ ] Verify `sha256` for anything stored or redistributed
 - [ ] On export: entry order, hashes, safetensors only, preserve unknown data, `cof validate`
 - [ ] Run the positive and negative test vectors in CI
-- [ ] State your claim: "COF 1.0 Core reader, *profiles…*"
+- [ ] State your claim: "COF 1.2 Core reader, *profiles…*"
+
+---
+
+## 13. Where to find things
+
+**JSON Schemas** (draft 2020-12), in `spec/schemas/`, each with the `$id` `https://yannsouetre.github.io/cof/schemas/1.2/<file>`; `spec/schemas/README.md` says which file each one validates and what 1.1 and 1.2 added. The 1.1 and 1.0 schemas stay published under `schemas/1.1/` and `schemas/1.0/`.
+
+| Schema | Validates |
+|---|---|
+| `manifest.schema.json` | `manifest.json` |
+| `card.schema.json` | `elements/personality/<v>/card.json` |
+| `psyche.schema.json` | `elements/personality/<v>/psyche.json` (1.0 trait sheet) |
+| `memory.schema.json` | `elements/memories/<v>/memory.json` |
+| `psyche-node.schema.json` | `elements/psyche/<v>/psyche-node.json` |
+| `consent.schema.json` | `identities.<id>.consent`, `rights.consent` |
+| `weights.schema.json`, `voice-profile.schema.json`, `attitude.schema.json`, `pose.schema.json`, `hair.schema.json`, `body.schema.json`, `visemes.schema.json`, `skeleton.schema.json` | the other sub-files (`skeleton`: entries of `vocabularies/skeletons-1.0.json`) |
+
+**RFCs** (`rfcs/`), with the status their headers give:
+
+| RFC | Subject | Status |
+|---|---|---|
+| `rfcs/0002-memories.md` | memories (1.1) | « open for comments until 14 November 2026 — published with COF 1.1.0 on 30 October 2026, which implements it; what the comments change ships in 1.1.1 » |
+| `rfcs/0003-identity-gender-archetype-relations.md` | gender, archetype, role, relations (1.1) | « open for comments until 14 November 2026 » |
+| `rfcs/0004-psyche-graph.md` | the psyche graph (1.2) | « open for comments until 22 November 2026 — published with COF 1.2.0 on 8 November 2026, which implements it; what the comments change ships in a 1.2.x patch » |
+| `rfcs/0005-people-places-objects.md` | people, places, objects (1.2) | « open for comments until 22 November 2026 », same terms as 0004 |
+| `rfcs/0006-platform-import.md` | importing a platform export (conventions only) | « published with COF 1.2.1 on 8 November 2026, open for comments until 22 November 2026 » |
+
+**Examples**: the folders `spec/examples/` (§ 10) and the packed `viewer/samples/clara-mercier.cof` (example 10, § 10). **Reference code**: `cli/cof_cli/` (`model.py` for presets, `container.py` for the archive, `validate.py`, `selection.py` for § 7 quater).
 
 ---
 
