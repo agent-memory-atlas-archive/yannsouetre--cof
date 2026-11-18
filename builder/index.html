@@ -6056,7 +6056,7 @@ function psyImgBind(d,vid,m,re){const box=d.querySelector("[data-psyimg]");if(!b
   const take=async fs=>{let refused=0;const rn=[];for(const f of fs){if(!/^image\//.test(cofType(f))){refused++;rn.push("« "+f.name+" »");continue}const name=cofName(f.name);let path=uniqName(`elements/psyche/${vid}/${name}`);
     const id="a-psy-"+slug(vid+"-"+name.replace(/\.[^.]+$/,""))+"-"+Math.random().toString(36).slice(2,6);S.memFiles.set(path,f);(m.media=m.media||[]).push({id,path,name,mediaType:cofType(f),license:$("#r_license").value||"CC-BY-4.0",_url:URL.createObjectURL(f)})}
     if(refused)alert(`${refused} ${tp("fichier(s) refusé(s) : une illustration est une image (un son, une vidéo ou un texte va dans un souvenir)",null,refused)} : ${rn.join(", ")}`);re()};   /* M3 (lot 15): each refused file named */
-  drop.onclick=()=>inp.click();inp.onchange=()=>take([...inp.files]);drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};drop.ondragleave=()=>drop.classList.remove("over");drop.ondrop=e=>{e.preventDefault();take([...e.dataTransfer.files])};
+  drop.onclick=()=>inp.click();inp.onchange=()=>take([...inp.files]);drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};drop.ondragleave=()=>drop.classList.remove("over");drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");take([...e.dataTransfer.files])};   /* Y2 (r32): the highlight goes with the drop */
   box.querySelectorAll("[data-pmrm]").forEach(b=>b.onclick=()=>{const id=b.closest("[data-pmid]").dataset.pmid;const i=(m.media||[]).findIndex(x=>x.id===id);if(i<0)return;const a=m.media[i];m.media.splice(i,1);
     if(!a._shared&&!Object.values(S.psyche).some(o=>(o.media||[]).some(x=>x.path===a.path)))S.memFiles.delete(a.path);
     if(!m.media.length){delete m.age;m.nudity=false;for(const w of n.who||[]){delete w.shown;delete w.age}}re()});
@@ -7188,6 +7188,11 @@ async function goHome(){if(welcomeIsOn())return;if(!welcomeDirty())return welcom
   const r=builtUnchanged()?"go":await askLoseWork(t("Revenir à l'accueil ?"),t("Toutes les modifications en cours seront perdues."),t("Revenir à l'accueil"));
   if(r==="build")return buildFirst();if(r!=="go")return;
   try{const u=new URL(location.href);u.searchParams.delete("nowelcome");if(/nowelcome/.test(u.hash))u.hash="";u.searchParams.set("welcome","");window._cofLeaving=true;location.replace(u.href)}catch(e){window._cofLeaving=true;location.reload()}}
+/* Y2 (r32): a drag highlight never outlives its drag — whatever handled the drop (a zone that stops its propagation included), a drag that
+   ends, or one that leaves the window: every drop zone loses « over » (capture phase, so no handler can stop it). The size badge's « over » is not a drag's. */
+function dragOversClear(){document.querySelectorAll("#welcome.over,.drop.over,[data-wdrop].over,[data-gdrop].over,#e_drop.over").forEach(x=>x.classList.remove("over"))}
+document.addEventListener("drop",dragOversClear,true);document.addEventListener("dragend",dragOversClear,true);
+document.addEventListener("dragleave",e=>{if(!e.relatedTarget&&(e.clientX<=0||e.clientY<=0||e.clientX>=window.innerWidth||e.clientY>=window.innerHeight))dragOversClear()},true);
 /* a .cof dropped anywhere on the builder (outside the drop zones, which handle their own files) opens it — after the same confirmation */
 document.addEventListener("dragover",e=>{if(e.dataTransfer&&[...(e.dataTransfer.types||[])].includes("Files"))e.preventDefault()});
 document.addEventListener("drop",async e=>{if(e.defaultPrevented||welcomeIsOn())return;const fs=[...(e.dataTransfer?.files||[])];if(!fs.length)return;e.preventDefault();
@@ -8099,7 +8104,7 @@ function gDropHtml(inputAttrs,zoneAttrs){return `<div class="drop gdrop" role="b
 function bindDrops(root){root.querySelectorAll("[data-gdrop]").forEach(z=>{const inp=z.nextElementSibling;if(!inp||inp.tagName!=="INPUT")return;
   z.onclick=()=>inp.click();z.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();inp.click()}};
   z.ondragover=e=>{e.preventDefault();z.classList.add("over")};z.ondragleave=()=>z.classList.remove("over");
-  z.ondrop=e=>{e.preventDefault();e.stopPropagation();z.classList.remove("over");const fs=e.dataTransfer&&e.dataTransfer.files;if(!fs||!fs.length)return;try{const dt=new DataTransfer();for(const f of [...fs].slice(0,inp.multiple?99:1))dt.items.add(f);inp.files=dt.files}catch(x){return}inp.dispatchEvent(new Event("change",{bubbles:true}))}})}
+  z.ondrop=e=>{e.preventDefault();e.stopPropagation();z.classList.remove("over");document.getElementById("welcome")?.classList.remove("over");   /* Y2 (r32): the stopped drop never reached #welcome, whose dashed outline stayed */const fs=e.dataTransfer&&e.dataTransfer.files;if(!fs||!fs.length)return;try{const dt=new DataTransfer();for(const f of [...fs].slice(0,inp.multiple?99:1))dt.items.add(f);inp.files=dt.files}catch(x){return}inp.dispatchEvent(new Event("change",{bubbles:true}))}})}
 function gAddMemMedia(o){const fi=o.querySelector("[data-gmmfile]");const fs=[...(fi&&fi.files||[])];G.err="";const errs=[];for(const f of fs){const mt=cofType(f);   /* M3 (lot 15): the type judged as the advanced mode judges it (cofType); every refused file said with its name, none overwritten by the next */
     if(!/^(image|audio|video)\//.test(mt)){errs.push(`« ${f.name} » : `+t("Ce fichier n'est ni une image, ni un son, ni une vidéo."));continue}
     if(memVideoBig(f)){errs.push(`« ${f.name} » : `+t("Cette vidéo pèse {n} Mo : le mode guidé accepte les vidéos jusqu'à 20 Mo (quelques secondes suffisent). Pour une vidéo plus lourde, passez par le mode avancé.").replace("{n}",(f.size/1e6).toLocaleString(LANG,{maximumFractionDigits:1})));continue}

@@ -128,6 +128,44 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(imgSec >= 0 && n1 === 1 && built && del && n2 === 0 && !h.went && h.dlg === "Revenir à l'accueil ?", "Y1 guided: an image added, built, then removed with ✕ → the confirmation is back " + JSON.stringify({ imgSec, n1, built, del, n2, dlg: h.dlg }));
     await close(p); }
 
+  /* ---------- Y2: no drag highlight outlives its drag (the guided zone's stopped drop; the psyche illustration's drop; a drag that ends
+     elsewhere or leaves the window, for every kind of zone) ---------- */
+  const probe = (p, sel, how) => p.evaluate(([sel, how]) => { const z = [...document.querySelectorAll(sel)].find(x => x.offsetParent !== null) || document.querySelector(sel); if (!z) return { absent: sel };
+    const dt = new DataTransfer(); const ev = (t, el, o) => el.dispatchEvent(new DragEvent(t, Object.assign({ bubbles: true, cancelable: true, composed: true, dataTransfer: dt, clientX: 300, clientY: 300 }, o || {})));
+    ev("dragenter", z); ev("dragover", z); const had = z.classList.contains("over");
+    if (how === "drop") ev("drop", z); else if (how === "elsewhere") ev("drop", document.body); else if (how === "dragend") ev("dragend", document.body); else if (how === "leave") ev("dragleave", document.documentElement, { clientX: 0, clientY: 0, relatedTarget: null });
+    const left = [...document.querySelectorAll(".over")].filter(x => !x.matches(".badge.size")).map(x => x.id || x.className); return { had, left }; }, [sel, how]);
+  const y2 = (r, m) => check(r && !r.absent && r.had && r.left.length === 0, "Y2 " + m + " " + JSON.stringify(r));
+  { const p = await open({ q: "" });   /* the welcome screen's « Déposez un fichier .cof ici » */
+    y2(await probe(p, "#welcome [data-wdrop]", "leave"), "welcome .cof zone, the drag leaves the window: no « over » left");
+    y2(await probe(p, "#welcome [data-wdrop]", "dragend"), "welcome .cof zone, the drag ends: no « over » left");
+    await close(p); }
+  { const p = await open({ q: "?guide" }); await p.fill("#gq_name", "Batboule"); await p.press("#gq_name", "Enter"); await W(p);
+    await p.click('#welcome .gcur [data-gch="adult"]'); await W(p); await p.click("#welcome .gcur [data-gskip]"); await W(p); await p.click('#welcome .gcur [data-gch="fiction"]'); await W(p);
+    await p.evaluate(() => { const i = GSECTIONS.findIndex(s_ => s_.qs && s_.qs.some(q => q.kind === "images")); G.sec = i; G.reached.add(i); gRender(); }); await W(p);
+    y2(await probe(p, "#welcome [data-gdrop]", "drop"), "guided image zone, a drop on it (it stops the propagation): neither the zone nor #welcome keeps « over » (the dashed outline)");
+    y2(await probe(p, "#welcome [data-gdrop]", "leave"), "guided image zone, the drag leaves the window: no « over » left");
+    await close(p); }
+  { const p = await open({ q: "?nowelcome" }); await p.evaluate(() => { if (MODE !== "easy") setMode("easy"); });
+    y2(await probe(p, "#e_drop", "elsewhere"), "simple mode zone, the drag ends in a drop elsewhere: no « over » left");
+    y2(await probe(p, "#e_drop", "dragend"), "simple mode zone, dragend: no « over » left");
+    await close(p); }
+  { const src = path.join(WORK, "clara-src"); fs.rmSync(src, { recursive: true, force: true }); fs.cpSync(path.join(ROOT, "spec", "examples", "10-clara-mercier"), src, { recursive: true });
+    const clara = path.join(WORK, "clara.cof"); const r = py(["-m", "cof_cli.cli", "pack", src, "-o", clara]); if (r.status !== 0) throw new Error(r.stdout + r.stderr);
+    const p = await open({ q: "?nowelcome" }); await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); });
+    await p.evaluate(() => { window.__prev = S.loadedManifest; }); await p.setInputFiles("#fileOpen", clara);
+    await p.waitForFunction(() => S.loadedManifest !== window.__prev && !document.getElementById("busy").classList.contains("on"), null, { timeout: 120000 }); await p.waitForTimeout(500);
+    for (let i = 0; i < 5 && await p.$("#dlg.on"); i++) { await p.evaluate(() => { const b = document.querySelector("#dlg.on .dbtns .primary") || document.querySelector("#dlg.on .dx"); if (b) b.click(); }); await W(p); }
+    await p.evaluate(() => { go("psyche"); gotoVariant("psyche", "contra1"); }); await p.waitForSelector('#psyList .variant[data-vid="contra1"] [data-psyimg] .drop');
+    y2(await probe(p, '#psyList .variant[data-vid="contra1"] [data-psyimg] .drop', "drop"), "psyche illustration zone, a drop on it: its « over » goes (it stayed: the drop never removed it)");
+    await p.evaluate(() => { go("elements"); }); await W(p);
+    const elDrop = await p.evaluate(() => { const v = Object.keys(S.elements.appearance.variants)[0]; gotoVariant("appearance", v); return !!document.querySelector("#elPanel .drop"); }); await W(p);
+    if (elDrop) y2(await probe(p, "#elPanel .drop", "dragend"), "element (appearance) zone, the drag ends: no « over » left"); else check(false, "Y2: no element drop zone found");
+    await p.evaluate(() => { go("memories"); }); await W(p);
+    const memDrop = await p.evaluate(() => { const v = Object.keys(S.memories || {})[0]; if (!v) return false; (S._fold = S._fold || {})["m:memories:" + v] = false; memReveal(v); renderMemories(); return !!document.querySelector("#step-memories .drop"); }); await W(p);
+    if (memDrop) y2(await probe(p, "#step-memories .drop", "leave"), "memory media zone (« Souvenirs »), the drag leaves the window: no « over » left"); else check(false, "Y2: no memory drop zone found");
+    await close(p); }
+
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.log("FAIL " + (e.stack || e)); process.exit(1); });
