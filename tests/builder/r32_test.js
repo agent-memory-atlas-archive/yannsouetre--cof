@@ -395,6 +395,29 @@ print(json.dumps(sorted("voice." + v for v in ((m.get("elements") or {}).get("vo
       await close(p);
     } }
 
+  /* ---------- D4: the random draw's pre-ticked « Adulte, sans âge précis » — said in « Construire le .cof ? » while it is the tool's default ---------- */
+  { const SENT = "Ce personnage est déclaré adulte, sans âge précis, par le tirage aléatoire : en construisant, vous confirmez cette déclaration.";
+    const draw = async more => { const q = await open({ q: "" }); await q.evaluate(() => { if (!welcomeIsOn()) welcomeOpen(0); welcomeGo("create"); }); await q.click("#welcome [data-whow=random]"); await q.click("#welcome [data-wstart]"); await q.waitForTimeout(150);
+      await q.fill("[data-arnd=seed]", "4242"); if (more) await more(q); await q.click("#welcome [data-astart]"); await q.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 40000 }); await q.click("#welcome [data-afinish]"); await q.waitForTimeout(500); return q; };
+    const confirmText = async q => { await q.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); go("build"); document.getElementById("btnBuild").click(); });
+      for (let i = 0; i < 20; i++) { const h = await q.evaluate(() => (document.querySelector("#dlg.on h3") || {}).textContent || ""); if (h === "Construire le .cof ?") break; const b = await q.$("#dlg.on .dbtns .primary"); if (b) await b.click(); await q.waitForTimeout(250); }
+      const r = await q.evaluate(() => ({ h: (document.querySelector("#dlg.on h3") || {}).textContent || "", b: (document.querySelector("#dlg.on .dbody") || {}).textContent || "" })); await q.evaluate(() => { const c = document.querySelector('#dlg.on .dbtns button[data-v="false"]'); if (c) c.click(); }); await q.waitForTimeout(150); return r; };
+    let q = await draw(); let r = await confirmText(q);
+    check(r.h === "Construire le .cof ?" && r.b.includes(SENT), "D4: drawn with « Adulte, sans âge précis » left ticked → the confirmation says the draw declared it adult (« " + (r.b.includes(SENT) ? SENT.slice(0, 60) + "… »" : r.b.slice(0, 120)) + ")");
+    /* the age then changed in the advanced mode → no sentence */
+    await q.evaluate(() => { setMode("advanced"); go("presets"); }); await q.waitForTimeout(200);
+    const edited = await q.evaluate(() => { const cb = document.querySelector('[data-ageless] input, .agelessbox input'); const ai = document.querySelector('[data-pk="age_override"]'); if (cb && cb.checked) { cb.click(); } if (ai) { ai.value = "35"; ai.dispatchEvent(new Event("input", { bubbles: true })); ai.dispatchEvent(new Event("change", { bubbles: true })); } return !!ai; });
+    r = await confirmText(q); check(edited && r.h === "Construire le .cof ?" && !r.b.includes(SENT), "D4: drawn, then the age set in the advanced mode → no sentence");
+    await close(q);
+    q = await draw(async x => { await x.uncheck("[data-arndadult]"); await x.check("[data-arndadult]"); }); r = await confirmText(q);
+    check(r.h === "Construire le .cof ?" && !r.b.includes(SENT), "D4: the box unticked then ticked in the draw (a gesture) → no sentence");
+    await close(q);
+    q = await draw(async x => { await x.fill("[data-arnd=age]", "40"); }); r = await confirmText(q);
+    check(r.h === "Construire le .cof ?" && !r.b.includes(SENT), "D4: an age typed in the draw → no sentence");
+    await close(q);
+    const six = await (async () => { const z = await open({ q: "?nowelcome" }); const v = await z.evaluate(s_ => ["en", "de", "es", "zh", "ja"].map(l => I18N[l][s_] || ""), SENT); await close(z); return v; })();
+    check(six.every(x => x && x !== SENT) && new Set(six).size === 5, "D4: the sentence in six languages"); }
+
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.log("FAIL " + (e.stack || e)); process.exit(1); });
