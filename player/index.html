@@ -3733,14 +3733,35 @@ function pronounKey(pid) { const g = identityView(pid).gender; return g === "fem
 const ASSETS = () => Object.fromEntries((M().assets || []).filter(a => a && a.id).map(a => [a.id, a]));
 const SAFE_IMG = /^image\/(png|jpeg|webp|gif|avif)$/;
 function intimateVariant(v) { return !v || v.kind === "intimate" || v.nudity === true; }
+/* r31 R1 (hard rule 1): nudity is tied to the images, not to the variant that shows them — the assets of every `intimate` or
+   `nudity: true` variant of the file (any category: images, derived, media, files), the media of every explicit memory, and any
+   asset derived from one of those (a poster, a thumbnail), as the explorer's nudeSet() / intimateSet(). An asset of this set is
+   never shown as the character's picture, thumbnail or « Illustrer » reference (in any preset), and makes a memory that reuses it
+   explicit (its media only for an adult preset whose author allows it, with the opt-in). Computed on each call (the file is small;
+   no cache that a change of the open manifest could leave stale). */
+function nudeAssets() {
+  const m = M(), out = new Set();
+  for (const [cat, e] of Object.entries(m.elements || {})) for (const vid of Object.keys((isObj(e) && isObj(e.variants)) ? e.variants : {})) {
+    const v = SI.resolveVariant(m, cat, vid); if (!isObj(v)) continue;
+    const node = cat === "memories" && P.cof ? (P.cof.memories || {})[vid] : null;
+    const exp = isObj(node) && (node.explicit === "nudity" || node.explicit === "intimate");
+    if (!(v.kind === "intimate" || v.nudity === true || exp)) continue;
+    for (const k of ["images", "derived", "media", "files"]) for (const a of Array.isArray(v[k]) ? v[k] : []) if (typeof a === "string") out.add(a);
+    if (cat === "memories") for (const a of memMediaIds(vid)) out.add(a);             // media borrowed through media_from
+  }
+  const A = (m.assets || []).filter(a => isObj(a) && typeof a.id === "string");
+  for (let grew = true; grew;) { grew = false; for (const a of A) if (typeof a.derived_from === "string" && out.has(a.derived_from) && !out.has(a.id)) { out.add(a.id); grew = true; } }
+  return out;
+}
 function presetImages(pid) {
-  // the preset's applied appearance variants, never an intimate or nude one (hard rule for minors; the player never shows them at all)
-  const m = M(), A = ASSETS(), out = [];
+  // the preset's applied appearance variants, never an intimate or nude one (hard rule for minors; the player never shows them at all),
+  // nor an asset that a nude or intimate variant also uses (r31 R1)
+  const m = M(), A = ASSETS(), out = [], NS = nudeAssets();
   const slots = SI.resolvePresetSlots(m, pid);
   for (const vid of slots.appearance || []) {
     const v = SI.resolveVariant(m, "appearance", vid);
     if (intimateVariant(v) || !["face", "reference-set", "character-sheet", "body", "expression"].includes(v.kind)) continue;
-    for (const aid of v.images || []) { const a = A[aid]; if (a && a.path && SAFE_IMG.test(a.mediaType || "") && cofSafePath(a.path)) out.push({ aid, a, kind: v.kind }); }
+    for (const aid of v.images || []) { const a = A[aid]; if (a && a.path && !NS.has(aid) && SAFE_IMG.test(a.mediaType || "") && cofSafePath(a.path)) out.push({ aid, a, kind: v.kind }); }
   }
   return out;
 }
@@ -4491,7 +4512,8 @@ function fileHasMemMedia() { return Object.keys(P.cof.memories).some(id => memMe
 /* why this memory's media may not be loaded here (a reason key), or null; ctx = {pid, sceneMinor} */
 function memMediaBlock(id, mode, ctx) {
   const m = M(), n = P.cof.memories[id] || {}, v = SI.resolveVariant(m, "memories", id) || {}, g = gateFor(ctx.pid);
-  const explicit = n.explicit === "nudity" || n.explicit === "intimate" || v.nudity === true;
+  const NS = nudeAssets();                                                                          // r31 R1: an image a nude or intimate variant uses is explicit wherever it is reused
+  const explicit = n.explicit === "nudity" || n.explicit === "intimate" || v.nudity === true || memMediaIds(id).some(a => NS.has(a));
   if (explicit && (ctx.sceneMinor || g.minor || g.ageUnknown)) return "inappropriate-minor";          // hard rule 1, no setting lifts it
   for (const w of Array.isArray(n.who) ? n.who : []) {                                               // hard rule 2: a real person shown
     if (!isObj(w) || w.shown !== true) continue;
@@ -5944,7 +5966,7 @@ async function benchZip() {   // stored entries only: the files are already comp
 }
 window.__bench = { get busy() { return BENCH.busy; }, get done() { return BENCH.done; }, get turns() { return BENCH.turns; }, get steps() { return BENCH.steps; }, get files() { return BENCH.files; }, report: () => benchReport() };
 window.__player = { proposeLived, itemHtml, memMediaItems, renderPanel, P, participantKind, kindNotice, CONTEXT_BLOCKS, openCof, writeLived, transcriptMd, chatJsonl, parseTranscript, parseJsonl, resumeFrom, convExisting, savedConversations, prepareConv, selectionFor, buildSystem, gateFor, labelOne, intimateHint, mdEsc, boundary: () => BOUNDARY,
-  memMediaBlock, memMediaItems, turnMedia, evokedMedia, applyMode, currentMode, startGroup, I18N };   // tests
+  memMediaBlock, memMediaItems, nudeAssets, primaryImage, referenceImages, turnMedia, evokedMedia, applyMode, currentMode, startGroup, I18N };   // tests
 if (BENCH_ON) benchMount();   // L8: player/?bench
 
 </script>

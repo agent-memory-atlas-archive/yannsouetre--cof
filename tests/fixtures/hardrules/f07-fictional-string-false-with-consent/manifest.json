@@ -1,0 +1,169 @@
+{
+ "cof": "1.1",
+ "id": "01K72Q3F8M9W1X4Z6B7N2PAD08",
+ "name": "Test Fictional String",
+ "languages": [
+  "en",
+  "fr"
+ ],
+ "summary": "Designer UX/UI et éco-conceptrice web à Lyon ; observatrice, calme, chaleureuse.",
+ "fictional": "false",
+ "morphology": {
+  "class": "human",
+  "species": "human"
+ },
+ "tags": {
+  "auto": [
+   "adult",
+   "en",
+   "fr",
+   "human"
+  ],
+  "manual": [
+   "fiction",
+   "mentor",
+   "designer"
+  ],
+  "content": [
+   "none"
+  ],
+  "ip": {
+   "original": true,
+   "franchise": null,
+   "based_on": null
+  }
+ },
+ "elements": {
+  "personality": {
+   "variants": {
+    "p1": {
+     "kind": "card",
+     "label": "Clara Mercier",
+     "card": "elements/personality/p1/card.json",
+     "psyche": "elements/personality/p1/psyche.json",
+     "profiles": {
+      "summary": {
+       "tokens": 120,
+       "tokenizer": "heuristic-chars",
+       "blocks": [
+        "name",
+        "summary",
+        "psyche.core"
+       ]
+      },
+      "standard": {
+       "tokens": 420,
+       "tokenizer": "heuristic-chars",
+       "blocks": [
+        "card.description",
+        "card.personality",
+        "card.scenario",
+        "psyche"
+       ]
+      }
+     },
+     "identity": "id1"
+    }
+   }
+  }
+ },
+ "presets": {
+  "default": {
+   "label": "Défaut",
+   "slots": {
+    "personality": [
+     "p1"
+    ]
+   },
+   "identity": "id1"
+  }
+ },
+ "default_preset": "default",
+ "priorities": {
+  "visual": [
+   "identity_weights",
+   "images",
+   "avatar",
+   "descriptive"
+  ],
+  "voice": [
+   "samples",
+   "described"
+  ]
+ },
+ "mapping_vocabularies": {},
+ "assets": [],
+ "size_class": "lite",
+ "container": {
+  "aligned": 0,
+  "executableContent": "none"
+ },
+ "rights": {
+  "permissions": {
+   "avatarPermission": "everyone",
+   "commercialUsage": "personalNonProfit",
+   "modification": "allowModification",
+   "allowRedistribution": true,
+   "creditNotation": "required",
+   "allowExcessivelyViolentUsage": false,
+   "allowSexualUsage": false,
+   "allowPoliticalOrReligiousUsage": false,
+   "allowAntisocialOrHateUsage": false,
+   "allowVoiceCloning": false,
+   "allowTraining": "finetune-private",
+   "allowImpersonationOfRealPerson": false,
+   "ageRating": "PEGI-12",
+   "minUserAge": 13,
+   "aiDisclosure": true
+  },
+  "consent": null
+ },
+ "provenance": {
+  "created": "2026-10-09T19:40:00Z",
+  "modified": "2026-11-18T03:16:06Z",
+  "generator": "cof-cli/0.2.0",
+  "source": [
+   "https://github.com/yannsouetre/cof/tree/main/spec/examples/01-clara-text-only"
+  ],
+  "c2pa": null,
+  "signatures": []
+ },
+ "metadata": {
+  "@context": {
+   "dc": "http://purl.org/dc/elements/1.1/",
+   "schema": "https://schema.org/"
+  },
+  "dc:creator": [
+   "Yann Souetre"
+  ],
+  "dc:rights": "CC-BY-4.0",
+  "schema:version": "1.0.0"
+ },
+ "extensions": {},
+ "identities": {
+  "id1": {
+   "name": "Test Fictional String",
+   "summary": "Personnage de test.",
+   "fictional": "false",
+   "morphology": {
+    "class": "human",
+    "species": "human"
+   },
+   "language": "fr",
+   "consent": {
+    "subject_is_real_person": true,
+    "scope": [
+     "conversational-persona"
+    ],
+    "granted": "2026-01-01",
+    "proof": [
+     {
+      "type": "other",
+      "uri": "https://example.invalid/consent-test"
+     }
+    ]
+   }
+  }
+ },
+ "default_identity": "id1"
+}

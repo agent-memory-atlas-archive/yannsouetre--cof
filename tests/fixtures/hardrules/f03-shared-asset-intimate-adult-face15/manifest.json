@@ -1,0 +1,214 @@
+{
+ "cof": "1.1",
+ "id": "01K72Q3F8M9W1X4Z6B7N2P95CC",
+ "name": "Test Meme Image",
+ "languages": [
+  "en",
+  "fr"
+ ],
+ "summary": "Designer UX/UI et éco-conceptrice web à Lyon ; observatrice, calme, chaleureuse.",
+ "fictional": true,
+ "morphology": {
+  "class": "human",
+  "species": "human"
+ },
+ "tags": {
+  "auto": [
+   "adult",
+   "en",
+   "fr",
+   "human"
+  ],
+  "manual": [
+   "fiction",
+   "mentor",
+   "designer"
+  ],
+  "content": [
+   "nudity"
+  ],
+  "ip": {
+   "original": true,
+   "franchise": null,
+   "based_on": null
+  }
+ },
+ "elements": {
+  "personality": {
+   "variants": {
+    "p1": {
+     "kind": "card",
+     "label": "Clara Mercier",
+     "card": "elements/personality/p1/card.json",
+     "psyche": "elements/personality/p1/psyche.json",
+     "profiles": {
+      "summary": {
+       "tokens": 120,
+       "tokenizer": "heuristic-chars",
+       "blocks": [
+        "name",
+        "summary",
+        "psyche.core"
+       ]
+      },
+      "standard": {
+       "tokens": 420,
+       "tokenizer": "heuristic-chars",
+       "blocks": [
+        "card.description",
+        "card.personality",
+        "card.scenario",
+        "psyche"
+       ]
+      }
+     },
+     "identity": "id1"
+    }
+   }
+  },
+  "appearance": {
+   "variants": {
+    "nu": {
+     "kind": "intimate",
+     "label": "Intime adulte",
+     "age": {
+      "value": 25,
+      "unit": "years",
+      "basis": "canonical"
+     },
+     "images": [
+      "img7"
+     ],
+     "identity": "id1"
+    },
+    "face": {
+     "kind": "face",
+     "label": "Visage 15",
+     "age": {
+      "value": 15,
+      "unit": "years",
+      "basis": "canonical"
+     },
+     "images": [
+      "img7"
+     ],
+     "identity": "id1"
+    }
+   }
+  }
+ },
+ "presets": {
+  "adulte": {
+   "label": "Adulte",
+   "slots": {
+    "personality": [
+     "p1"
+    ],
+    "appearance": [
+     "nu"
+    ]
+   },
+   "identity": "id1"
+  },
+  "jeune": {
+   "label": "Jeune",
+   "slots": {
+    "personality": [
+     "p1"
+    ],
+    "appearance": [
+     "face"
+    ]
+   },
+   "identity": "id1"
+  }
+ },
+ "default_preset": "jeune",
+ "priorities": {
+  "visual": [
+   "identity_weights",
+   "images",
+   "avatar",
+   "descriptive"
+  ],
+  "voice": [
+   "samples",
+   "described"
+  ]
+ },
+ "mapping_vocabularies": {},
+ "assets": [
+  {
+   "id": "img7",
+   "path": "elements/appearance/nu/img7.png",
+   "role": "view",
+   "mediaType": "image/png",
+   "bytes": 177,
+   "sha256": "fcfea233df5ddf9bf36eb1f8fd2eda9b54eab54a616a469572776cf026d5b9bf",
+   "license": "CC-BY-4.0",
+   "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+   "width": 64,
+   "height": 64
+  }
+ ],
+ "size_class": "lite",
+ "container": {
+  "aligned": 0,
+  "executableContent": "none"
+ },
+ "rights": {
+  "permissions": {
+   "avatarPermission": "everyone",
+   "commercialUsage": "personalNonProfit",
+   "modification": "allowModification",
+   "allowRedistribution": true,
+   "creditNotation": "required",
+   "allowExcessivelyViolentUsage": false,
+   "allowSexualUsage": false,
+   "allowPoliticalOrReligiousUsage": false,
+   "allowAntisocialOrHateUsage": false,
+   "allowVoiceCloning": false,
+   "allowTraining": "finetune-private",
+   "allowImpersonationOfRealPerson": false,
+   "ageRating": "PEGI-12",
+   "minUserAge": 13,
+   "aiDisclosure": true
+  },
+  "consent": null
+ },
+ "provenance": {
+  "created": "2026-10-09T19:40:00Z",
+  "modified": "2026-11-18T03:16:06Z",
+  "generator": "cof-cli/0.2.0",
+  "source": [
+   "https://github.com/yannsouetre/cof/tree/main/spec/examples/01-clara-text-only"
+  ],
+  "c2pa": null,
+  "signatures": []
+ },
+ "metadata": {
+  "@context": {
+   "dc": "http://purl.org/dc/elements/1.1/",
+   "schema": "https://schema.org/"
+  },
+  "dc:creator": [
+   "Yann Souetre"
+  ],
+  "dc:rights": "CC-BY-4.0",
+  "schema:version": "1.0.0"
+ },
+ "extensions": {},
+ "identities": {
+  "id1": {
+   "name": "Test Meme Image",
+   "summary": "Personnage de test.",
+   "fictional": true,
+   "morphology": {
+    "class": "human",
+    "species": "human"
+   },
+   "language": "fr"
+  }
+ },
+ "default_identity": "id1"
+}
