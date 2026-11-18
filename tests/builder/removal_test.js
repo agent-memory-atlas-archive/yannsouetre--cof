@@ -235,6 +235,26 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
       const H = await k.evaluate(() => { const v = document.querySelector("#elPanel .variant:last-of-type") || document; return { ta: [...document.querySelectorAll("#elPanel textarea[data-card]")].map(x => Math.round(x.getBoundingClientRect().height)), goals: Math.round(document.querySelector('#elPanel textarea[data-card="goals"]').getBoundingClientRect().height), values: document.querySelector('#elPanel [data-card="values"]').tagName }; });
       check(H.ta.length >= 10 && H.ta.every(x => x === H.goals) && H.values === "INPUT", `H13 at ${w} px: the ${H.ta.length} multi-line boxes all ${H.goals} px, as « Buts »; « Valeurs » one line`); }
     await k.ctx.close(); }
+  /* ---------- 7. lot 14b B1: an 80-character name — creation screen (demo, in one go), guided, simple → valid with the released CLI ---------- */
+  { const NAME = "Aurélienne-Marguerite de la Tour-d'Auvergne-Lauragais Castelnau-Montmorency-Roch"; check([...NAME].length === 80, "B1: the name is 80 characters");
+    const buildOut = async (q, file) => { await q.evaluate(() => { window.__dl = []; if (MODE === "easy") $("#e_build").click(); else { go("build"); $("#btnBuild").click(); } }); await q.waitForTimeout(400);
+      for (let i = 0; i < 60; i++) { if (await q.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; const b = await q.$("#dlg.on .dbtns .primary"); if (b) await b.click().catch(() => { }); await q.waitForTimeout(250); }
+      await getCof(q, file); };
+    const labels = file => { const { m } = unpackAll(file); const L = []; for (const e of Object.values(m.elements || {})) for (const v of Object.values(e.variants || {})) if (v.label) L.push(v.label); for (const pp of Object.values(m.presets || {})) if (pp.label) L.push(pp.label); return { L, name: m.name, max: Math.max(...L.map(x => [...x].length)) }; };
+    /* creation screen, demo provider, in one go */
+    let q = await open("?nowelcome"); await q.evaluate(() => { COFAI.settings.save(Object.assign(COFAI.settings.load(), { provider: "mock" })); welcomeOpen(0); welcomeGo("create"); }); await q.click("#welcome [data-whow=source]"); await q.click("#welcome [data-wstart]"); await q.waitForTimeout(200);
+    await q.fill("#aDesc", "Un chevalier qui chante."); await q.fill("#welcome [data-aname]", NAME); await q.click("#welcome [data-ach=audience][data-v=adult]"); await q.click("#welcome [data-astart]");
+    await q.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 60000 }); await q.click("#welcome [data-afinish]"); await q.waitForTimeout(500); if (await q.$("#dlg.on")) { await q.click("#dlg.on .dbtns button:not(.primary)").catch(() => { }); await W(q); }
+    let out = path.join(WORK, "long-creation.cof"); await buildOut(q, out); let lb = labels(out);
+    check(lb.name === NAME && lb.max <= 120 && lb.L.some(x => /…/.test(x)), "B1 creation screen: the name kept whole, every label ≤ 120 characters (longest " + lb.max + "; e.g. « " + (lb.L.find(x => /…/.test(x)) || "") + " »)"); validate(out, "B1 creation screen"); await q.ctx.close();
+    /* guided */
+    q = await open("?guide"); await q.fill("#gq_name", NAME); await q.press("#gq_name", "Enter"); await W(q); await pick(q, "adult"); await skip(q); await pick(q, "fiction"); await next(q);
+    await q.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); }); if (await q.$('#welcome [data-gwantexp="no"]')) { await q.click('#welcome [data-gwantexp="no"]'); await W(q); }
+    await q.click("#welcome [data-gbuild]"); await q.waitForTimeout(400); for (let i = 0; i < 60; i++) { if (await q.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; const b = await q.$("#dlg.on .dbtns .primary"); if (b) await b.click().catch(() => { }); await q.waitForTimeout(250); }
+    out = path.join(WORK, "long-guided.cof"); await getCof(q, out); lb = labels(out); check(lb.name === NAME && lb.max <= 120, "B1 guided: the name kept whole, labels ≤ 120 (" + lb.max + ")"); validate(out, "B1 guided"); await q.ctx.close();
+    /* simple */
+    q = await open("?simple"); await q.fill("#e_name", NAME); await q.dispatchEvent("#e_name", "input"); out = path.join(WORK, "long-simple.cof"); await buildOut(q, out); lb = labels(out);
+    check(lb.name === NAME && lb.max <= 120, "B1 simple: the name kept whole, labels ≤ 120 (" + lb.max + ")"); validate(out, "B1 simple"); await q.ctx.close(); }
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);

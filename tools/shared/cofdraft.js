@@ -402,7 +402,7 @@
     }
     /* preset, appearance, voice, rights */
     const P0 = isObj(s.preset) ? s.preset : {};
-    d.preset = { label: str(P0.label, 80) || (I.name || "Default"), style: pick(P0.style, STYLES, "cartoon"), language: LANG_RE.test(str(P0.language, 20)) ? str(P0.language, 20) : d.language,
+    d.preset = { label: str(P0.label, 80) || capLabel(I.name || "Default"), style: pick(P0.style, STYLES, "cartoon"), language: LANG_RE.test(str(P0.language, 20)) ? str(P0.language, 20) : d.language,
       content: [...new Set((Array.isArray(P0.content) ? P0.content : []).filter(c => CONTENT.includes(c) && c !== "none"))] };
     { const v = str(P0.scene, 600); if (v) d.preset.scene = v; const e = slug(str(P0.environment, 40)); if (e) d.preset.environment = e; }
     if (isObj(s.appearance)) { const a = {}; const v = str(s.appearance.description, 2000); if (v) a.description = v;
@@ -521,6 +521,13 @@
     zh: { of: "{n}的声音 — 仅描述（{g}，{a}）", kit: "素材包声音，仅描述", g: { feminine: "女性化", masculine: "男性化", androgynous: "中性", neutral: "中性", nonhuman: "非人类" }, a: { 20: "二十多岁", 30: "三十多岁", 40: "四十多岁", 50: "五十多岁", 60: "六十多岁", 72: "年长", x: "无年龄" } },
     ja: { of: "{n}の声 — 説明のみ（{g}、{a}）", kit: "キットの声、説明のみ", g: { feminine: "女性的", masculine: "男性的", androgynous: "中性的", neutral: "ニュートラル", nonhuman: "人間以外" }, a: { 20: "20代", 30: "30代", 40: "40代", 50: "50代", 60: "60代", 72: "年配", x: "年齢なし" } } };
   /* lot 7 (P3): the label of a generated voice comes from the generated profile and the character, never from a kit entry */
+  /* B1 (lot 14b): a label is at most LABEL_MAX characters (manifest schema, code points). A label composed from the name shortens the NAME part
+     with « … » (whole code points: never half of a surrogate pair); the name itself is kept whole elsewhere */
+  const LABEL_MAX = 120;
+  const cpLen = x => Array.from(String(x || "")).length;
+  function capLabel(x, max) { const m = max || LABEL_MAX, a = Array.from(String(x == null ? "" : x)); return a.length <= m ? a.join("") : a.slice(0, m - 1).join("").replace(/\s+$/, "") + "…"; }
+  function fitName(make, name, max) { const m = max || LABEL_MAX, nm = String(name || ""); let out = make(nm); const over = cpLen(out) - m; if (over <= 0) return out;
+    const a = Array.from(nm); const keep = Math.max(1, a.length - over - 1); out = make(a.slice(0, keep).join("").replace(/\s+$/, "") + "…"); return capLabel(out, m); }
   function voiceLabel(name, canonical, lang, kitLabel, generated) {
     const W = VOICE_W[lang] || VOICE_W[String(lang || "").slice(0, 2)] || VOICE_W.en; const c = canonical || {};
     if (!generated && kitLabel) return kitLabel + " — " + W.kit;
@@ -658,11 +665,11 @@
     const style = d.preset.style;
     /* personality: one structured card */
     files.set("elements/personality/p1/card.json", json(cardOf(d)));
-    elements.personality = { variants: { p1: { kind: "card", label: I.name, card: "elements/personality/p1/card.json", language: lang } } };
+    elements.personality = { variants: { p1: { kind: "card", label: capLabel(I.name), card: "elements/personality/p1/card.json", language: lang } } };
     slots.personality = ["p1"];
     /* appearance: description (text), then the images given (kit placeholders or generated) */
     const app = {};
-    if (d.appearance && d.appearance.description) app.d1 = { kind: "description", label: I.name + " — description", text: d.appearance.description };
+    if (d.appearance && d.appearance.description) app.d1 = { kind: "description", label: fitName(n => n + " — description", I.name), text: d.appearance.description };
     const media = opts.media || {};
     const addImg = async (vid, kind, m, file, extra) => {
       if (!m || !m.bytes) return null;
@@ -683,9 +690,9 @@
     let primary = null;
     const vstyle = m => (m && m.style) || style;
     { const id = await addImg("f1", "face", media.face, "head.front", { subject: "head", framing: "bust" });
-      if (id) { app.f1 = { kind: "face", label: I.name + (media.face.kit ? " — portrait (kit placeholder)" : " — portrait"), images: [id], style: vstyle(media.face) }; if (shown !== null) app.f1.age = { value: shown, unit: "years", basis: "apparent" }; primary = id; } }
+      if (id) { app.f1 = { kind: "face", label: fitName(n => n + (media.face.kit ? " — portrait (kit placeholder)" : " — portrait"), I.name), images: [id], style: vstyle(media.face) }; if (shown !== null) app.f1.age = { value: shown, unit: "years", basis: "apparent" }; primary = id; } }
     { const id = await addImg("b1", "body", media.body, "body.front", { subject: "body", framing: "full" });
-      if (id) { app.b1 = { kind: "body", label: I.name + (media.body.kit ? " — full body (kit placeholder)" : " — full body"), images: [id], style: vstyle(media.body) }; if (shown !== null) app.b1.age = { value: shown, unit: "years", basis: "apparent" }; primary = id; } }   /* the full body is the default look (a head alone leaves the outfit undefined) */
+      if (id) { app.b1 = { kind: "body", label: fitName(n => n + (media.body.kit ? " — full body (kit placeholder)" : " — full body"), I.name), images: [id], style: vstyle(media.body) }; if (shown !== null) app.b1.age = { value: shown, unit: "years", basis: "apparent" }; primary = id; } }   /* the full body is the default look (a head alone leaves the outfit undefined) */
     { const id = await addImg("e1", "environment", media.environment, "background", {});
       if (id) app.e1 = { kind: "environment", use: "background", label: (media.environment.label || "Background") + (media.environment.kit ? " (kit placeholder)" : ""), images: [id], style: vstyle(media.environment) }; }
     if (Object.keys(app).length) { elements.appearance = { variants: app }; slots.appearance = Object.keys(app); }
@@ -701,7 +708,7 @@
       if (V.description) prof.prompt_renderings = { generic: V.description };
       if (kv) prof.kit = Object.assign({}, kv.kit, { id: kv.id });
       files.set("elements/voice/v1/profile.json", json(prof));
-      const lbl = voiceLabel(I.name, canonical, lang, kv && kv.label ? (kv.label[lang] || kv.label.en) : "", !!d.voice);
+      const lbl = fitName(n => voiceLabel(n, canonical, lang, kv && kv.label ? (kv.label[lang] || kv.label.en) : "", !!d.voice), I.name);
       elements.voice = { variants: { v1: { kind: "described", label: lbl, language: d.preset.language || lang, profile: "elements/voice/v1/profile.json" } } };
       slots.voice = ["v1"];
     }
@@ -748,6 +755,8 @@
       metadata: { "@context": { dc: "http://purl.org/dc/elements/1.1/" }, "dc:creator": [d.rights.creator || ""] },
       extensions: {},
     };
+    for (const e of Object.values(manifest.elements || {})) for (const v of Object.values(e.variants || {})) if (v && typeof v.label === "string" && cpLen(v.label) > LABEL_MAX) v.label = capLabel(v.label);   /* B1: whatever composed it */
+    for (const p of Object.values(manifest.presets || {})) if (p && typeof p.label === "string" && cpLen(p.label) > LABEL_MAX) p.label = capLabel(p.label);
     return { manifest, files, notes };
   }
 
@@ -1131,7 +1140,7 @@ IDS AND LINKS (lot 7: links to undefined ids are removed by the tool): every id 
     return null;
   }
 
-  return { levelAfterClean, voiceLabel, bandAge, version: VERSION, ADULT, MORPH, PSY_KINDS, STYLES, CONTENT, PERMS, STEPS, CAP, HUMAN_FORM: [...HUMAN_FORM], validate, normalize, toCof, kitPick, kitCompact, prompt, merge, part,
+  return { capLabel, fitName, LABEL_MAX, levelAfterClean, voiceLabel, bandAge, version: VERSION, ADULT, MORPH, PSY_KINDS, STYLES, CONTENT, PERMS, STEPS, CAP, HUMAN_FORM: [...HUMAN_FORM], validate, normalize, toCof, kitPick, kitCompact, prompt, merge, part,
     isMinor, ruleAge, boolish, sexualHits, textsOf, msg, plural, slug, _sha256: sha256,
     LEVELS, LEVEL_NAME, levelName, ROLES, sheetFields, clampToAge, fitLevel, addPeriodMoments, salvageArray, ARCH, ARCH_NAME, ARCH_PROFILE, archName, randomDraw, randomDraft, randomCardFields, newSeed, seedOf, mockRespond };
 });
