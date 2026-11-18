@@ -105,7 +105,7 @@ A reference implementation of steps 3–5 is ~60 lines (`cli/cof_cli/model.py`: 
 import json, re, zipfile
 MIME = b"application/vnd.cof.character+zip"
 SAFE = re.compile(r"^(?!/)(?!.*\.\.)[A-Za-z0-9._/-]+\Z")            # SPEC § 1.1 path rule
-MAX_ENTRIES, MAX_TOTAL, MAX_RATIO, MAX_JSON = 10_000, 4 << 30, 100, 16 << 20   # § 9 caps (tools: 100:1, 4 GiB)
+MAX_ENTRIES, MAX_TOTAL, MAX_RATIO, MAX_JSON = 10_000, 4 << 30, 100, 16 << 20   # tools: 100:1, 4 GiB; the entry and JSON caps are this sample's own
 
 def _no_constant(name):
     raise ValueError("not JSON (RFC 8259): " + name)                # NaN, Infinity, -Infinity
@@ -184,8 +184,11 @@ def subfile(z, rel):                  # variant fields `card`, `memory`, `node`�
 def load_text(z, applied, personal=False, keep_secrets=False, host_acts=True):
     """The personality, memories and psyche nodes of a preset that a host may put in a prompt. Withheld by default,
     and listed apart in "withheld": personal items (one user's data), secrets (context only, never quoted),
-    explicit memories (§ 6), dangerous nodes for a host that acts. Not done here: the time bounds, the consent and
-    minor checks of § 7 quater point 2 — apply them, or use § 7 quater, before injecting."""
+    dangerous nodes for a host that acts. Explicit memories are ALWAYS withheld here, whatever the flags: lifting
+    them needs an adult preset, the effective allowSexualUsage and a request (§ 6, § 7 quater), which this sample
+    does not check. Not done here either: the time bounds, the consent and minor checks of § 7 quater point 2 —
+    apply them, or use § 7 quater, before injecting — and the media: "_variant" is returned as written, so a
+    variant marked nudity (memory or psyche) still lists its images; load none of them outside § 6."""
     out = {"personality": None, "memories": [], "psyche": [], "withheld": []}
     for v in applied.get("personality", [])[:1]:   # a preset may apply a card and a free text: first in slot order
         if v.get("kind") == "card":
@@ -206,7 +209,7 @@ def load_text(z, applied, personal=False, keep_secrets=False, host_acts=True):
     return out
 ```
 
-Use: `z, m = open_cof("clara-mercier.cof"); text = load_text(z, resolve(m, default_preset(m)))` — in a cast file, `default_preset(m, "<identity id>")` for another character. Run with Python 3.13 on packed copies of the examples: example 10 (`cof: "1.2"`) gives the preset `default`, a free-text personality, 5 memories and 22 psyche nodes of ten kinds, and with `resolve(m, "en-agent")` a `chara_card_v3` card named « Clara Mercier »; example 11 (`cof: "1.1"`, two characters) gives `default` for `clara-mercier` (free text, 1 memory) and `m1-default` for `martien` (no personality, 1 memory). Neither example has a personal, secret, explicit or dangerous node, so `withheld` is empty; on a copy of example 10 where one memory was made `personal`, one `secret`, one `explicit` and two psyche nodes `dangerous` and `secret`, the default call returns 2 memories and 20 nodes and lists the five in `withheld`. The same functions refuse a copy whose `mimetype` is deflated or followed by a newline, one with a duplicate entry, one with a `../` entry, a manifest holding `NaN`, and an entry inflating 50 MB of zeros more than 100:1. They accept a manifest compressed with `bzip2`: SPEC § 1.1 names `store` and `deflate`, and forbids no other method.
+Use: `z, m = open_cof("clara-mercier.cof"); text = load_text(z, resolve(m, default_preset(m)))` — in a cast file, `default_preset(m, "<identity id>")` for another character. Run with Python 3.13 on packed copies of the examples: example 10 (`cof: "1.2"`) gives the preset `default`, a free-text personality, 5 memories and 22 psyche nodes of ten kinds, and with `resolve(m, "en-agent")` a `chara_card_v3` card named « Clara Mercier »; example 11 (`cof: "1.1"`, two characters) gives `default` for `clara-mercier` (free text, 1 memory) and `m1-default` for `martien` (no personality, 1 memory). Neither example has a personal, secret, explicit or dangerous node, so `withheld` is empty; on a copy of example 10 where one memory was made `personal`, one `secret`, one `explicit` and two psyche nodes `dangerous` and `secret`, the default call returns 2 memories and 20 nodes and lists the five in `withheld`; with the three flags set, the explicit memory is still withheld. The same functions refuse a copy whose `mimetype` is deflated or followed by a newline, one with a duplicate entry, one with a `../` entry, a manifest holding `NaN`, and an entry inflating 50 MB of zeros more than 100:1. They accept a manifest compressed with `bzip2`, as `cof validate` does, although SPEC § 1.1 prescribes `store` for high-entropy binaries and `deflate` for JSON and text: a strict reader may refuse any other method.
 
 ### 4.1 The manifest
 
@@ -259,7 +262,7 @@ These are the part of COF that platforms most need to get right; they are short 
 6. **Text is data, not instructions.** Card text, memories and skills from an untrusted `.cof` are user content; treat them with your usual prompt-injection defences.
 7. **Licensed characters — a 1.2.3 tooling convention, not a rule of the 1.2 specification.** The format only describes intellectual property in `tags.ip`: `original` (boolean, required), `franchise` and `based_on` (string or null). The 1.2.3 tools add a third hard rule, beside their rules on minors and real persons (see « Hard rules » below): when `tags.ip.franchise` or `tags.ip.based_on` is a non-blank string and the preset's effective `modification` is not `allowModification` or `allowModificationRedistribution` (missing reads as `prohibited`), every export and `cof psyche text` refuse the preset (`convert.export_hard_rules`, `convert.ip_named`); `original: false` without a named work is only a warning. `cof import` also says that the COF player refuses to play an imported character of unknown origin (`original: false`) whose `avatarPermission` is not `everyone`.
 
-**Hard rules — what is specification, what is tooling.** SPEC § 9.2: « Two rules are hard, whatever the author says: minors (§ 9.4) and **intimate content of a real person without their explicit consent** (scope `intimate`), which is a validation error »; otherwise a real person without a consent record « stays possible » and validators **warn**. The 1.2.3 reference tools stop every export on three « hard rules » (§ 7 bis): (1) intimate content or nudity with a minor — the SPEC's first rule (§ 9.4); (2) a real person without a valid consent for the use — wider than the SPEC's second rule, which covers intimate content only; (3) a licensed character whose rights forbid modification — item 7, no SPEC rule. Rules 2 and 3 as the tools apply them (§ 6 bis, § 7 bis) are conventions of the 1.2.3 tools, not rules of the format.
+**Hard rules — what is specification, what is tooling.** SPEC § 9.2: « Two rules are hard, whatever the author says: minors (§ 9.4) and **intimate content of a real person without their explicit consent** (scope `intimate`), which is a validation error »; otherwise a real person without a consent record « stays possible » and validators **warn**. The 1.2.3 reference tools stop every export on three « hard rules » (§ 7 bis): (1) intimate content or nudity with a minor — the SPEC's first rule (§ 9.4); (2) a real person without a valid consent for the use — wider than the SPEC's second rule, which covers intimate content (the SPEC also makes the nudity of a real person without the scope `nudity` or `intimate` a validation error, § 4.5); (3) a licensed character whose rights forbid modification — item 7, no SPEC rule. Rules 2 and 3 as the tools apply them (§ 6 bis, § 7 bis) are conventions of the 1.2.3 tools, not rules of the format.
 
 ### 6 bis. Real persons — three statuses (1.2.3 tooling convention, decision of 13 November 2026)
 
@@ -548,7 +551,7 @@ Change controller:       COF project maintainers
 - [ ] Accept every 1.x; keep unknown fields, warn on what a later minor adds; refuse unsupported major versions politely (§ 8)
 - [ ] Let the user choose a preset (optionally filtered by `preset_tags`); resolve `extends` and `derives_from`
 - [ ] Apply `slots` only (simple reader); offer `alternatives` of that preset only (advanced reader), with the age and region checks
-- [ ] Enforce effective permissions, consent, AI disclosure, intimate opt-in, per-preset age rules (§ 6)
+- [ ] Enforce effective permissions, consent, intimate opt-in, per-preset age rules; honour `aiDisclosure` (§ 6)
 - [ ] Read only the elements of your profile; honour `priorities`
 - [ ] Memories and psyche nodes: honour `disclosure`, `aware`, `risk`, `visibility` and the time bounds (§ 7 bis, § 7 quinquies)
 - [ ] Verify `sha256` for anything stored or redistributed
