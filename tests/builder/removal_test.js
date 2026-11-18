@@ -650,6 +650,25 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
       { const f = path.join(WORK, "m6-html.cof"); py(["-c", RN, t3, f, idOf(t3, /appearance\/.*\.jpg$/), "elements/appearance/b1/a\"b<i>.jpg"]);
         const c = await open("?nowelcome"); const dl = []; c.on("dialog", d => dl.push(d.message())); await c.setInputFiles("#fileOpen", f); await c.waitForTimeout(1500);
         check(dl.some(x => x === "Ouverture impossible : chemin non conforme au format dans l'archive : elements/appearance/b1/a\"b<i>.jpg"), "M6 (HTML characters): refused as « non conforme au format », not « dangereux » — " + (dl[0] || "")); await c.ctx.close(); } }
+    // S3 (r30): a hostile .cof (an HTML / script payload in every free-text field) opened and walked through every step, list and
+    // tiles views, Presets included: no script runs, no element is injected; an accessory / accessory_use that is not a word is refused at open
+    for (const ex of ["10-clara-mercier", "11-duo-clara-martien", "08-agent-skills"]) {
+      const src = pk(ex, "s3-" + ex), hf = path.join(WORK, "s3-h-" + ex + ".cof"); const r0 = py([path.join(ROOT, "tests", "builder", "hostile_cof.py"), src, hf]); check(r0.status === 0, "S3: hostile copy of " + ex + " " + r0.stderr.slice(0, 200));
+      const c = await openF(hf); await c.evaluate(() => { window.COF_UNFOLD = true; setMode("advanced"); });
+      const res = await c.evaluate(async () => { const hits = []; let shown = 0; const sleep = ms => new Promise(r => setTimeout(r, ms));
+        const scan = where => { if (window.__pwned) hits.push(where + ": ran " + window.__pwned); const bad = [...document.querySelectorAll('img[src="x"],svg[onload],[onerror]')]; if (bad.length) hits.push(where + ": injected " + bad[0].outerHTML.slice(0, 80)); shown = Math.max(shown, [...document.querySelectorAll("input,textarea")].filter(x => /__pwned/.test(x.value)).length + (document.body.innerText.match(/__pwned/g) || []).length); };
+        S._fold = new Proxy({}, { get: () => false, set: () => true });
+        const walk = async tag => { for (const st of ["identity", "elements", "memories", "psyche", "presets", "rights", "checks", "build"]) { go(st); await sleep(120); document.querySelectorAll("details").forEach(d => d.open = true); scan(tag + st); if (st === "elements") for (const cat of Object.keys(S.elements)) { curCat = cat; renderTabs(); renderPanel(); await sleep(60); document.querySelectorAll("#elPanel details").forEach(d => d.open = true); scan(tag + "el:" + cat); } } };
+        await walk(""); runChecks(); scan("checks");
+        for (const id of ["elPanel", "presetList", "memList", "psyList", "identityList"]) { const r = document.getElementById(id); if (r) try { setView(r, "tiles"); } catch (e) { } } await walk("tiles ");
+        /* the reviewed sink itself: triChip with hostile accessory_use / area (as a file older than the intake check would bring them) */
+        const a = Object.entries(S.elements.appearance?.variants || {})[0]; if (a) { a[1].kind = "accessory"; a[1].accessory_use = '<img src=x onerror="window.__pwned=3">'; a[1].area = '<img src=x onerror="window.__pwned=4">'; go("presets"); renderPresets(); await sleep(150); scan("triChip"); }
+        return { hits, shown }; });
+      check(!res.hits.length && res.shown > 0, "S3 (" + ex + "): payloads shown as text, nothing ran, nothing injected " + JSON.stringify(res).slice(0, 400)); await c.ctx.close(); }
+    { const src = pk("03-clara-photos", "s3-acc"), f = path.join(WORK, "s3-acc-hostile.cof");
+      py(["-c", "import zipfile,json,sys\na=zipfile.ZipFile(sys.argv[1]);m=json.loads(a.read('manifest.json'));v=list(m['elements']['appearance']['variants'].values())[0];v['accessory']='<img src=x onerror=1>'\nb=zipfile.ZipFile(sys.argv[2],'w')\nfor i in a.infolist():\n    b.writestr(i,json.dumps(m) if i.filename=='manifest.json' else a.read(i.filename))\nb.close()", src, f]);
+      const c = await open("?nowelcome"); const dl = []; c.on("dialog", d => dl.push(d.message())); await c.setInputFiles("#fileOpen", f); await c.waitForTimeout(1500);
+      check(dl.some(x => /^Ouverture impossible : identifiants non conformes .*appearance\.[a-z0-9.-]+\.accessory/.test(x)) && !(await c.evaluate(() => window.__pwned)), "S3: an accessory that is not a word is refused at open, as kind / garment / area — " + (dl[0] || "")); await c.ctx.close(); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
