@@ -3,6 +3,7 @@
    Y4  in the guided mode, a file dropped on the guided screen OUTSIDE the dashed zone never leaves the guided mode: on an image question the
        image joins the question; on a text question the error line says so and nothing is added; a .cof asks « Ouvrir ce .cof ? » first
        (cancel → the guided screen stays). Outside the guided mode nothing changes (the welcome screen still imports the dropped image).
+   Y4b cancelling « Photos en vrac ? » (an image without a card, imported in the advanced mode) leaves no empty « import » personality variant.
    Usage: node tests/builder/r32b_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
@@ -128,6 +129,21 @@ const COF = fileOf(CLARA, "clara.cof", "application/vnd.cof.character+zip");
     await dropOn(p, "#welcome", [RED]); await p.waitForTimeout(500);
     const s = await p.evaluate(() => ({ welcome: welcomeIsOn(), app: Object.values(variants("appearance")).map(v => v.kind + ":" + (v.images || []).length).join(",") }));
     check(w0 === "start" && !s.welcome && s.app === "reference-set:1", "Y4: the welcome screen (not guided) still imports a dropped image as before (closed, the image in « Photos en vrac ») " + JSON.stringify({ w0, s, d: p.dialogs }));
+    await close(p); }
+
+  /* ---------- Y4b: advanced mode, an image without a card dropped on the welcome screen, « Photos en vrac ? » cancelled → no variant left ---------- */
+  for (const accept of [false, true]) {
+    const p = await open({ q: "?nowelcome" });
+    await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); }); await p.fill("#identityList [data-i=name]", "Lou"); await W(p);
+    const snap = () => p.evaluate(() => ({ pers: JSON.stringify(Object.entries(variants("personality")).map(([k, v]) => [k, v.kind])), app: Object.values(variants("appearance")).map(v => v.kind + ":" + (v.images || []).length).join(","),
+      slots: JSON.stringify(Object.values(S.presets).map(x => x.slots.personality || [])), checks: JSON.stringify(runChecks().map(i => i.sev + ":" + i.msg)) }));
+    const a = await snap();
+    await p.evaluate(() => welcomeGo("start")); await W(p);
+    p.dismiss = !accept; await dropOn(p, "#welcome", [RED]); await p.waitForTimeout(500);
+    const b = await snap();
+    const asked = p.dialogs.some(d => /^confirm:Cette image ne contient pas de fiche de personnage/.test(d));
+    if (!accept) check(asked && b.pers === a.pers && b.slots === a.slots && b.app === a.app && b.checks === a.checks, "Y4b: « Photos en vrac ? » cancelled → no new personality variant, presets and checks (step « Contrôles ») unchanged " + JSON.stringify({ a, b, d: p.dialogs }));
+    else check(asked && b.pers === a.pers && b.slots === a.slots && b.app === "reference-set:1", "Y4b: accepted → the image in « Photos en vrac », no import variant left (unchanged) " + JSON.stringify({ a, b }));
     await close(p); }
 
   check(!errors.length, "no page error " + JSON.stringify(errors.slice(0, 5)));

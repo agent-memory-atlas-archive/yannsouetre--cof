@@ -4548,7 +4548,7 @@ async function importInto(vid,f){if(!f)return;if(/\.charx$/i.test(f.name))return
   if(!card&&isImg){const td=await readTextFromImage(u8);if(td){Object.assign(v,{kind:"description",label:v.label||base,text:td.text,_srcName:f.name,_srcSource:td.source});
       let rid=Object.entries(variants("appearance")).find(([,x])=>x.kind==="reference-set")?.[0];if(!rid)rid=addVariant("appearance",{kind:"reference-set",label:"Photos en vrac"});await onFiles("appearance",rid,variants("appearance")[rid],"image",[f]);curCat="personality";renderTabs();renderPanel();return}}
   if(!card){if(!isImg){alert("Aucune fiche de personnage reconnue.");return}
-    const ok=confirm(t("Cette image ne contient pas de fiche de personnage (chara / ccv3).")+"\n\n"+t("La charger plutôt dans Apparence → « Photos en vrac » (l'image est conservée) ?"));if(!ok)return;
+    const ok=confirm(t("Cette image ne contient pas de fiche de personnage (chara / ccv3).")+"\n\n"+t("La charger plutôt dans Apparence → « Photos en vrac » (l'image est conservée) ?"));if(!ok)return "cancel";
     let rid=Object.entries(variants("appearance")).find(([,x])=>x.kind==="reference-set")?.[0];if(!rid)rid=addVariant("appearance",{kind:"reference-set",label:"Photos en vrac"});const rv=variants("appearance")[rid];await onFiles("appearance",rid,rv,"image",[f]);
     delete V[vid];for(const p of Object.values(S.presets))if(p.slots.personality)p.slots.personality=p.slots.personality.filter(x=>x!==vid);   // la déclinaison d'import vide disparaît
     curCat="appearance";renderTabs();renderPanel();return}
@@ -7100,7 +7100,9 @@ function trySetMode(m){if(m===MODE)return true;if(m==="advanced"){setMode("advan
   if(b.length){alert(t("Ce personnage dépasse ce que le mode simple sait gérer :")+"\n• "+b.join("\n• ")+"\n\n"+t("En mode simple, des fichiers pourraient être supprimés ou des âges écrasés sans que vous voyiez à quoi ils servent. Restez en mode avancé ; pour repartir d'une fiche vide en mode simple, rechargez la page."));return false}
   setMode("easy");return true}
 async function importCardFile(f){if(/\.charx$/i.test(f.name)&&MODE!=="easy")return importCharx(f);
-  if(MODE==="easy")return easyFiles([f]);const vid=addVariant("personality",{kind:"import"});curCat="personality";go("elements");await importInto(vid,f);renderTabs();renderPanel()}
+  if(MODE==="easy")return easyFiles([f]);const vid=addVariant("personality",{kind:"import"});curCat="personality";go("elements");
+  /* Y4b (r32B): « Photos en vrac ? » cancelled → the empty « import » variant made just for this file goes, as it does on OK */
+  if(await importInto(vid,f)==="cancel"){const V=variants("personality");if(V[vid]&&V[vid].kind==="import"){delete V[vid];for(const p of Object.values(S.presets))if(p.slots.personality)p.slots.personality=p.slots.personality.filter(x=>x!==vid)}}renderTabs();renderPanel()}
 async function fileKind(f){const n=f.name.toLowerCase();if(n.endsWith(".cof"))return "cof";if(n.endsWith(".charx"))return "card";
   const h=new Uint8Array(await f.slice(0,40).arrayBuffer());if(h[0]===0x50&&h[1]===0x4b)return dec.decode(h.subarray(30,38))==="mimetype"?"cof":"chats";   /* a .cof starts with its mimetype entry; any other zip is an export */
   if(/\.(png|webp|jpe?g|avif|md|txt)$/.test(n))return "card";if(n.endsWith(".jsonl"))return "chats";
