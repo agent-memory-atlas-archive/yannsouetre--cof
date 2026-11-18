@@ -314,12 +314,13 @@ def cmd_import(a):
         print(f"ERROR  {e} — nothing written", file=sys.stderr)
         return 1
     dests = []
+    there = {pl.dest for pl in plans if pl.dest.exists()}   # empty folders the user gave (assign_destinations refused any other): kept (F1)
     try:
         for pl in plans:
             dests.append(PI.write_character(pl, opts, rep))
     except Exception as e:                          # all or nothing: the characters already written go (RFC 0006 § 3.7.4, hunt CLI-5)
         for d in dests:
-            shutil.rmtree(d, ignore_errors=True)
+            _remove_written(d, d in there)
         print(f"ERROR  {e} — nothing written", file=sys.stderr)
         return 1
     worst, out_json = 0, []
@@ -332,9 +333,9 @@ def cmd_import(a):
                 pr_["age_override"] = {"value": 18, "unit": "years", "basis": "declared"}
                 mp_.write_text(json.dumps(m_, ensure_ascii=False, indent=2) + "\n", "utf-8")
     for d in dests:
-        if (why := _declare_ageless(a, d)):
+        if (why := _declare_ageless(a, d, d in there)):
             for d2 in dests:
-                shutil.rmtree(d2, ignore_errors=True)
+                _remove_written(d2, d2 in there)
             print(f"STOP   {d.name}: {why}" if len(dests) > 1 else f"STOP   {why}", file=sys.stderr); return 2
     for d in dests:
         _declare_public(a, d)
@@ -406,10 +407,18 @@ def _person_check(a) -> str | None:
             "(scope conversational-persona); a public figure: `cof rights person --public`")
 
 
+def _remove_written(d: Path, existed: bool) -> None:
+    """r31-B F1: what this run wrote goes; a folder that was already there (always EMPTY: the import paths refuse a non-empty one
+    up front) stays, empty again — never removed."""
+    shutil.rmtree(d, ignore_errors=True)
+    if existed:
+        d.mkdir(parents=True, exist_ok=True)
+
+
 def _declare_ageless(a, d: Path, existed: bool = False) -> str | None:
     """`cof import --adult`: the folder was written with age 18 declared; mark it « adult, no specific age » (the 1.2.3 tooling
-    convention) — or, on a minor signal (an age under 18 the folder shows, the best-effort text detector), remove the folder
-    and return why (the caller stops)."""
+    convention) — or, on a minor signal (an age under 18 the folder shows, the best-effort text detector), remove what was written
+    and return why (the caller stops). `existed`: `d` was an empty folder before the run — emptied, kept (r31-B F1)."""
     if not getattr(a, "adult", False):
         return None
     from .agesignals import AGELESS_KEY
@@ -424,8 +433,7 @@ def _declare_ageless(a, d: Path, existed: bool = False) -> str | None:
     if why is None:
         why = ageless_refusal(d, m, default_preset_id(m), confirmed=bool(getattr(a, "confirm_adult", False))) if default_preset_id(m) else None
     if why:
-        if not existed:
-            shutil.rmtree(d, ignore_errors=True)
+        _remove_written(d, existed)
         return f"« adult, no specific age » refused: {why}. Nothing kept."
     if getattr(a, "confirm_adult", False):
         from .ops import ageless_text_signal
@@ -562,10 +570,15 @@ def _import_card(a, src: Path, ages: dict):
             print(f"WARN   declared adult by the author despite a minor signal ({signal_line(sig)}) — your declaration, your responsibility")
     removed = _purge_msg_arrays(card) if isinstance(card, dict) else []   # a conversation never stays in a card, whatever its key (RFC 0006 § 3.1.2)
     dest = Path(a.out) if a.out else Path(src.stem)
-    card_to_cof_dir(card, dest, png=png if a.keep_png else None, age=age, fictional=not a.real, language=a.lang or "en", removed=removed,
-                    original=a.original)
-    if (why := _declare_ageless(a, dest, True)):
-        print(f"STOP   {why}", file=sys.stderr); return 2
+    if (why := _output_refusal(dest, [src])):
+        print(f"ERROR  {why}", file=sys.stderr); return 1
+    with tempfile.TemporaryDirectory(prefix="cof-import-") as td:  # built and checked in a temporary folder: a refusal leaves -o as it was (F1)
+        work = Path(td) / "x"
+        card_to_cof_dir(card, work, png=png if a.keep_png else None, age=age, fictional=not a.real, language=a.lang or "en", removed=removed,
+                        original=a.original)
+        if (why := _declare_ageless(a, work)):
+            print(f"STOP   {why}", file=sys.stderr); return 2
+        _place(work, dest)
     _declare_public(a, dest)
     rep = Report()
     mf = validate_dir(dest, rep, recompute=True)
@@ -589,6 +602,8 @@ def _fname(manifest: dict) -> str:
 
 def cmd_export(a):
     src = Path(a.src)
+    if a.out and (why := _output_refusal(Path(a.out), [src])):     # `export x.cof --format card -o x.cof` replaced the .cof (F7)
+        print(f"ERROR  not exported: {why}", file=sys.stderr); return 1
     with tempfile.TemporaryDirectory() as td:
         d = src if src.is_dir() else unpack(src, td)
         manifest = json.loads((d / "manifest.json").read_text("utf-8"))
@@ -837,13 +852,13 @@ def _print_card_info(info: dict) -> None:
 
 
 def _refuse_hard(rep: Report, out: Path, what: str, as_json: bool) -> bool:
-    """A folder that `extract` or `merge` just wrote and that breaks a hard rule (a minor with intimate content or nudity, a real
-    person without a valid consent) is removed: those rules are never overridable (1.2.3, tests/test_hard_rule_matrix.py)."""
+    """A result of `extract` or `merge` that breaks a hard rule (a minor with intimate content or nudity, a real person without a
+    valid consent) is refused: those rules are never overridable (1.2.3, tests/test_hard_rule_matrix.py). The result was built in a
+    temporary folder (the caller's): nothing is removed here, and the user's `-o` folder was never touched (r31-B F1)."""
     from .convert import hard_rule_errors
     hard = hard_rule_errors(rep.errors)
     if not hard:
         return False
-    shutil.rmtree(out, ignore_errors=True)
     _print_report(rep, as_json)
     rules = sorted({"hard rule 2 (real persons)" if re.search(r"real (?:non-)?(?:public )?person|consent", e, re.I) else "hard rule 1 (minors)" for e in hard})
     print(f"ERROR  {what} refused — {', '.join(rules)}: the result would break it ({hard[0]}); nothing written"
@@ -851,7 +866,31 @@ def _refuse_hard(rep: Report, out: Path, what: str, as_json: bool) -> bool:
     return True
 
 
+def _output_refusal(out: Path, inputs) -> str | None:
+    """r31-B F1 / F7 / F13: an output that IS one of the inputs (or an existing file where a folder is written) is refused before
+    anything is written — a command never writes over, nor removes, what the user gave it."""
+    for s_ in inputs:
+        try:
+            same = Path(s_).exists() and out.exists() and out.resolve() == Path(s_).resolve()
+        except OSError:
+            same = False
+        if same:
+            return f"{out}: this is the input ({s_}) — give another output (-o); the input is never written over. Nothing written."
+    return None
+
+
+def _place(work: Path, out: Path) -> None:
+    """r31-B F1: the checked result, built in `work` (a temporary folder), goes into place only now: a new `-o` folder is created;
+    an existing one receives the files, as before."""
+    shutil.copytree(work, out, dirs_exist_ok=True)
+
+
 def cmd_merge(a):
+    out = Path(a.out)
+    if (why := _output_refusal(out, a.sources)):
+        print(f"ERROR  merge refused: {why}", file=sys.stderr); return 1
+    if out.exists() and not out.is_dir():
+        print(f"ERROR  merge refused: {out} exists and is not a folder — give another -o. Nothing written.", file=sys.stderr); return 1
     dirs = []
     with tempfile.TemporaryDirectory(prefix="cof-merge-") as td:
         for i, src in enumerate(a.sources):
@@ -860,11 +899,13 @@ def cmd_merge(a):
                 d = Path(td) / str(i); unpack(p, d); dirs.append(d)
             else:
                 dirs.append(p)
-        merge_dirs(dirs, Path(a.out))
-    rep = Report(); validate_dir(Path(a.out), rep, recompute=True)
-    if _refuse_hard(rep, Path(a.out), "merge", a.json):
-        return 1
-    Path(a.out, "manifest.json").write_text(json.dumps(json.loads(Path(a.out, "manifest.json").read_text("utf-8")) | {}, ensure_ascii=False, indent=2) + "\n", "utf-8")
+        work = Path(td) / "out"                                   # built and checked here; the user's -o is written only after the checks (F1)
+        merge_dirs(dirs, work)
+        rep = Report(); validate_dir(work, rep, recompute=True)
+        if _refuse_hard(rep, work, "merge", a.json):
+            return 1
+        (work / "manifest.json").write_text(json.dumps(json.loads((work / "manifest.json").read_text("utf-8")) | {}, ensure_ascii=False, indent=2) + "\n", "utf-8")
+        _place(work, out)
     print(f"merged into: {a.out}")
     return _print_report(rep, a.json)
 
@@ -1125,6 +1166,8 @@ def cmd_psyche_propose(a):
             print(f"proposal refused: {len(errors)} contract error(s) (docs/psyche-propose.md).", file=sys.stderr)
             return 1
         print(P.table(proposal, bundle, notes, a.accept if a.apply else None))
+        if a.out and (why := _output_refusal(Path(a.out), [a.src])):  # F7: the proposal never replaces the file it was made for
+            print(f"ERROR  {why}", file=sys.stderr); return 1
         if a.out:
             Path(a.out).write_text(json.dumps(proposal, ensure_ascii=False, indent=2) + "\n", "utf-8")
             print(f"proposal written: {a.out}")
@@ -1169,6 +1212,8 @@ def cmd_psyche_text(a):
         print(f"WARN   included on request: {_plural(stats['secret_kept'], 'secret psyche node')} (in « What she never tells »: the character never reveals them) — this text carries them: share it knowingly", file=sys.stderr)
     if not text:
         print("no psyche node to render for this preset", file=sys.stderr); return 1
+    if a.out and (why := _output_refusal(Path(a.out), [src])):     # F7: the text never replaces the file it was read from
+        print(f"ERROR  {why}", file=sys.stderr); return 1
     if a.out:
         Path(a.out).write_text(text, "utf-8"); print(f"written: {a.out} ({stats['rendered']} node(s))")
     elif not a.into_card:
@@ -1245,51 +1290,58 @@ def _refresh_auto_tags(dst: Path) -> None:
 
 def cmd_extract(a):
     src = Path(a.src)
+    final = Path(a.out)
+    if (why := _output_refusal(final, [src])):
+        print(f"ERROR  extract refused: {why}", file=sys.stderr); return 1
+    if final.exists() and not final.is_dir():
+        print(f"ERROR  extract refused: {final} exists and is not a folder — give another -o. Nothing written.", file=sys.stderr); return 1
     with tempfile.TemporaryDirectory() as td:
-        d = src if src.is_dir() else unpack(src, td)
+        d = src if src.is_dir() else unpack(src, Path(td) / "in")
+        out = Path(td) / "out"                                   # built and checked here; the user's -o is written only after the checks (F1)
         notes: list[str] = []
         if a.tag:
-            extract_tag(d, Path(a.out), a.tag)
+            extract_tag(d, out, a.tag)
         elif getattr(a, "identity", None):
             from .ops import extract_identity
-            extract_identity(d, Path(a.out), a.identity, notes)
+            extract_identity(d, out, a.identity, notes)
         else:
-            extract_preset(d, Path(a.out), a.preset)
+            extract_preset(d, out, a.preset)
         for n in notes:
             print(f"WARN   {n}")
         from .ops import strip_card_payloads_dir, unlist_lived_from_young
-        for n in strip_card_payloads_dir(Path(a.out)):
+        for n in strip_card_payloads_dir(out):
             print(f"WARN   {n}")
         from .ops import unlist_explicit_from_minors
-        gone = unlist_explicit_from_minors(Path(a.out))           # hard rule 1, whatever the flags (1.2.3, matrix)
+        gone = unlist_explicit_from_minors(out)           # hard rule 1, whatever the flags (1.2.3, matrix)
         if gone:
             print("WARN   hard rule 1: explicit memories unlisted from a preset under 18 or of unknown age: "
                   + ", ".join(f"{v} from {p}" for p, v in gone) + " (never: no flag keeps them)")
-        young = unlist_lived_from_young(Path(a.out))              # hard rule 1, whatever the flags (1.2.3)
+        young = unlist_lived_from_young(out)              # hard rule 1, whatever the flags (1.2.3)
         if young:
             print("WARN   lived memories lived with an adult preset, unlisted from a preset under 18 or of unknown age: "
                   + ", ".join(f"{v} from {p}" for p, v in young) + " (never: no flag keeps them)")
         if not getattr(a, "keep_personal", False):           # RFC 0002 § 5.7: personal memories never travel unasked; RFC 0004 § 3 ter: personal psyche nodes likewise
             from .ops import drop_personal_memories
             from .psyche import drop_personal_nodes
-            dropped = drop_personal_memories(Path(a.out))
+            dropped = drop_personal_memories(out)
             if dropped:
                 print(f"personal memories dropped: {', '.join(dropped)} (--keep-personal keeps them)")
-            dropped = drop_personal_nodes(Path(a.out))
+            dropped = drop_personal_nodes(out)
             if dropped:
                 print(f"personal psyche nodes dropped: {', '.join(dropped)} (--keep-personal keeps them)")
         if getattr(a, "no_intimate", False):
             from .ops import strip_intimate
-            gone = strip_intimate(Path(a.out))
+            gone = strip_intimate(out)
             print(f"--all-audiences: removed {', '.join(gone) or 'nothing'} (an explicit memory without media goes whole, one with media keeps its text); allowSexualUsage set to false; nudity and sexual dropped from tags.content")
         if getattr(a, "no_risk", False):                      # RFC 0004 § 3 septies: the risk purge, separate from the all-audiences one
             from .psyche import strip_risk
-            gone = strip_risk(Path(a.out))
+            gone = strip_risk(out)
             print(f"--no-risk: psyche nodes removed: {', '.join(gone) or 'none'} (inappropriate and dangerous, with the contradictions that lost a side); tags.content updated")
-    _refresh_auto_tags(Path(a.out))
-    rep = Report(); validate_dir(Path(a.out), rep, recompute=True)
-    if _refuse_hard(rep, Path(a.out), "extract", a.json):
-        return 1
+        _refresh_auto_tags(out)
+        rep = Report(); validate_dir(out, rep, recompute=True)
+        if _refuse_hard(rep, out, "extract", a.json):
+            return 1
+        _place(out, final)
     what = 'tags ' + '+'.join(a.tag) if a.tag else ('character ' + a.identity if getattr(a, "identity", None) else 'preset ' + a.preset)
     print(f"{what} extracted to: {a.out}")
     return _print_report(rep, a.json)
