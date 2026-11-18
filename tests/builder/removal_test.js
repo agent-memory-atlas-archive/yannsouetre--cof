@@ -429,6 +429,22 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
       // 3. two PNGs of the same view in one session (a new character)
       { const b = await openF(t3); await addPng(b, "b1", 3, "body.front.png"); await addPng(b, "b1", 4, "body.front.png"); const out = path.join(WORK, "f1-c.cof"); await build(b, out); await b.ctx.close();
         const im = imgsOf(out, "b1"); check(im.filter(x => /body\.front(\.\d)?\.jpg$/.test(x)).length === 3 && oneMemberEach(out), "F1: two PNGs of one view added to a variant that holds body.front.jpg — three distinct members " + JSON.stringify(im)); validate(out, "F1 two PNGs"); } }
+    // F2 (lot 15): the self-check at the end of the build — each inconsistency, forced through a hook, refuses the build with the path, logs it, downloads nothing
+    { const t3c = pk("03-clara-photos", "f2-photos");
+      const cases = {
+        "a member twice": ["const x=e.find(z=>/\\.jpg$/.test(z.name));e.push({name:x.name,data:x.data});window.__p=x.name", /member written 2 times/],
+        "bytes": ["const a=m.assets.find(z=>/\\.jpg$/.test(z.path));a.bytes=a.bytes+1;window.__p=a.path", /bytes \d+ declared/],
+        "sha256": ["const a=m.assets.find(z=>/\\.jpg$/.test(z.path));a.sha256='1'.repeat(64);window.__p=a.path", /sha256 differs/],
+        "asset without member": ["const a=m.assets.find(z=>/\\.jpg$/.test(z.path));e.splice(e.findIndex(z=>z.name===a.path),1);window.__p=a.path", /0 member/],
+        "cited file missing": ["const v=Object.values(m.elements.appearance.variants)[0];v.params='elements/appearance/zz/none.json';window.__p=v.params", /cited, not in the archive/] };
+      for (const [tag, [code, re]] of Object.entries(cases)) {
+        const b = await openF(t3c); const dl = []; b.on("dialog", d => dl.push(d.message()));
+        const r = await b.evaluate(async code => { window.__selfCheckHook = new Function("m", "e", code); const m0 = COFAI.log.entries().length; window.__dl = []; let err = null;
+          try { await buildBlob({ maxside: "0", fmt: "keep", loaded: "keep" }); } catch (x) { err = x.message; } window.__selfCheckHook = null;
+          return { err, p: window.__p, notes: COFAI.log.entries().slice(m0).filter(x => x.kind === "note").map(x => x.message), dl: window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").length }; }, code);
+        check(r.err && r.err.startsWith("Construction annulée : le fichier produit serait incohérent (« " + r.p) && dl.some(x => x === r.err) && r.notes.some(x => x.startsWith(r.p + " — ") && re.test(x)) && r.dl === 0, "F2 (" + tag + "): refused, the path named, the log has it, nothing downloaded — " + JSON.stringify(r).slice(0, 260));
+        await b.ctx.close(); }
+      const b = await openF(t3c); const ok2 = await b.evaluate(async () => { try { await buildBlob({ maxside: "0", fmt: "keep", loaded: "keep" }); return true; } catch (x) { return x.message; } }); check(ok2 === true, "F2: a sound build passes the self-check (" + ok2 + ")"); await b.ctx.close(); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 

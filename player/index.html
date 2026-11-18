@@ -1010,13 +1010,15 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   function usageOf(list) {
     const u = { requests: 0, input: 0, output: 0, thinking: 0, images: 0 };
     for (const e of list || []) {
-      if (!e || e.kind === "test" || e.kind === "models") continue;
+      if (!e || e.kind === "test" || e.kind === "models" || e.kind === "note") continue;
       if (e.kind === "image") { if (!e.code) u.images++; continue; }
       u.requests++; const t = e.tokens || {}; u.input += t.input || 0; u.output += t.output || 0; u.thinking += t.thinking || 0;
     }
     return u;
   }
-  const log = { entries: () => LOG.map(e => Object.assign({}, e)), text: logText, clear() { LOG.length = 0; }, usage: usageOf, mark: () => LOG.length ? LOG[LOG.length - 1].time + "#" + LOG.length : "", since: m => { if (!m) return LOG.map(e => Object.assign({}, e)); const n = Number(String(m).split("#")[1]) || 0; return LOG.slice(Math.min(n, LOG.length)).map(e => Object.assign({}, e)); } };
+  const log = { entries: () => LOG.map(e => Object.assign({}, e)), text: logText,
+    /* F2 (lot 15): a line from the page itself (no call), e.g. the build's self-check — never a request in the totals */
+    note(stage, code, message) { LOG.push({ time: new Date().toISOString(), provider: "page", model: "", host: "-", kind: "note", stage: String(stage || "").slice(0, 80), reqChars: 0, status: "-", ms: 0, code: String(code || "note").slice(0, 40), message: String(message || "").slice(0, 2000) }); if (LOG.length > LOG_MAX) LOG.shift(); }, clear() { LOG.length = 0; }, usage: usageOf, mark: () => LOG.length ? LOG[LOG.length - 1].time + "#" + LOG.length : "", since: m => { if (!m) return LOG.map(e => Object.assign({}, e)); const n = Number(String(m).split("#")[1]) || 0; return LOG.slice(Math.min(n, LOG.length)).map(e => Object.assign({}, e)); } };
 
   /* ---- model list (after a test that worked): suggestions under « Modèle »; a failure here is never a test failure ---------- */
   async function listModels(opts) {
