@@ -2422,15 +2422,16 @@ async function zipRead(buf){
   const u8=new Uint8Array(buf), dv=new DataView(buf); let eocd=-1;
   for(let i=u8.length-22;i>=Math.max(0,u8.length-70000);i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}}
   if(eocd<0)throw new Error("ZIP invalide");
-  const n=dv.getUint16(eocd+10,true), cdOff=dv.getUint32(eocd+16,true); const files=new Map(); let p=cdOff;
+  const n=dv.getUint16(eocd+10,true), cdOff=dv.getUint32(eocd+16,true); const files=new Map(); let p=cdOff; const seen=new Map();   /* B6 (lot 14b): a name met twice is counted (files.dups); the last copy is the one kept, as before */
   for(let i=0;i<n;i++){
     const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), usize=dv.getUint32(p+24,true), nlen=dv.getUint16(p+28,true), elen=dv.getUint16(p+30,true), clen=dv.getUint16(p+32,true), lho=dv.getUint32(p+42,true);
     const name=dec.decode(u8.subarray(p+46,p+46+nlen));
     const lnlen=dv.getUint16(lho+26,true), lelen=dv.getUint16(lho+28,true); const start=lho+30+lnlen+lelen;
     const comp=u8.subarray(start,start+csize);
-    files.set(name, method===0?comp.slice():await inflateRaw(comp));
+    files.set(name, method===0?comp.slice():await inflateRaw(comp));seen.set(name,(seen.get(name)||0)+1);
     p+=46+nlen+elen+clen;
   }
+  files.dups=[...seen].filter(([,c])=>c>1);
   return files;
 }
 /* </shared:zip> */

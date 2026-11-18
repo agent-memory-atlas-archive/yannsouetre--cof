@@ -262,6 +262,26 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
     /* simple */
     q = await open("?simple"); await q.fill("#e_name", NAME); await q.dispatchEvent("#e_name", "input"); out = path.join(WORK, "long-simple.cof"); await buildOut(q, out); lb = labels(out);
     check(lb.name === NAME && lb.max <= 120, "B1 simple: the name kept whole, labels ≤ 120 (" + lb.max + ")"); validate(out, "B1 simple"); await q.ctx.close(); }
+  /* ---------- 8. lot 14b B6: a file with a member written twice — the builder and the explorer warn at open (they do not refuse) ---------- */
+  { const src = path.join(WORK, "src01"); fs.cpSync(path.join(EX, "01-clara-text-only"), src, { recursive: true }); const ok1 = path.join(WORK, "tiny.cof"); let r = py(["-m", "cof_cli.cli", "pack", src, "-o", ok1]); if (r.status) throw new Error(r.stdout + r.stderr);
+    const dupf = path.join(WORK, "dup.cof");
+    r = spawnSync(process.env.PYTHON || "python3", ["-c", "import zipfile,sys,warnings;warnings.simplefilter('ignore');a=zipfile.ZipFile(sys.argv[1]);b=zipfile.ZipFile(sys.argv[2],'w');names=a.namelist();x=[n for n in names if n.endswith('.json') and n!='manifest.json'][0]\nfor n in names: b.writestr(a.getinfo(n),a.read(n))\nb.writestr(x,a.read(x));b.writestr(x,a.read(x));b.close();print(x)", ok1, dupf], { encoding: "utf8" });
+    const member = r.stdout.trim(); check(r.status === 0 && !!member && members(dupf).filter(x => x === member).length === 3, "B6: a tiny test file whose member « " + member + " » is written three times");
+    const b = await open("?nowelcome"); const dl = []; b.on("dialog", d => dl.push(d.message()));
+    await b.setInputFiles("#fileOpen", dupf); await b.waitForFunction(() => S.loadedManifest, null, { timeout: 30000 }); await b.waitForTimeout(600);
+    const want = "Ce fichier n'est pas conforme : le membre « " + member + " » y figure 3 fois. Seule la dernière copie est lue. Reconstruisez-le pour le réparer.";
+    for (let i = 0; i < 30 && !dl.length; i++) await b.waitForTimeout(200);
+    check(dl.includes(want), "B6 builder: opened (not refused), with « " + want + " » " + JSON.stringify(dl).slice(0, 200));
+    const ck = await b.evaluate(w => runChecks().filter(i => i.msg === w).map(i => i.sev), want); check(ck.join() === "minor", "B6 builder: the same line under « À relire » at step 7 (" + ck.join() + ")");
+    await b.evaluate(() => { go("build"); window.__dl = []; $("#btnBuild").click(); }); for (let i = 0; i < 40; i++) { if (await b.evaluate(() => window.__dl.some(x => x.type === "application/vnd.cof.character+zip"))) break; const x = await b.$("#dlg.on .dbtns .primary"); if (x) await x.click().catch(() => { }); await b.waitForTimeout(250); }
+    const fixed = path.join(WORK, "dup-rebuilt.cof"); await getCof(b, fixed); const mm = members(fixed);
+    check(mm.filter(x => x === member).length === 1 && await b.evaluate(w => !runChecks().some(i => i.msg === w), want), "B6 builder: rebuilt → the member once, the line gone"); validate(fixed, "B6 rebuilt"); await b.ctx.close();
+    const v = await open(""); const vl = []; v.on("dialog", d => vl.push(d.message())); await v.goto(v.url().replace(/builder\/.*$/, "viewer/index.html")); await v.waitForTimeout(500);
+    await v.evaluate(() => { try { localStorage.setItem("cof-viewer-lang", "fr"); } catch (e) { } });
+    await v.setInputFiles("#file", dupf); await v.waitForTimeout(1500);
+    const ve = "le membre « " + member + " » y figure 3 fois. Seule la dernière copie est lue. Ouvrez-le dans le builder et reconstruisez-le pour le réparer.";
+    check(vl.some(x => x.includes(ve) || x.includes("“" + member + "” appears 3 times")) && await v.evaluate(() => !document.getElementById("app").hidden), "B6 explorer: opened, with the warning (" + (vl[0] || "").slice(0, 160) + ")"); await v.ctx.close(); }
+
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
