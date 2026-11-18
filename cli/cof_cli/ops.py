@@ -68,6 +68,12 @@ def _copy_variant_files(src: Path, dst: Path, v: dict, prefix: str):
         copy_rel(src, v["mesh"]["path"], dst)
 
 
+def _cof_minor(v) -> tuple[int, int] | None:
+    """A declared `cof` version as (major, minor) for a numeric comparison ("1.10" > "1.2"); None when it is not N.N."""
+    mt = re.fullmatch(r"(\d+)\.(\d+)", str(v if v is not None else ""))
+    return (int(mt[1]), int(mt[2])) if mt else None
+
+
 def merge_dirs(sources: list[Path], dst: Path) -> dict:
     """Merge character directories. Same (name, nickname) ⇒ same identity; else additional identities."""
     dst.mkdir(parents=True, exist_ok=True)
@@ -77,8 +83,10 @@ def merge_dirs(sources: list[Path], dst: Path) -> dict:
     out["identities"] = {}
     taken_assets: dict[str, dict] = {}
     ids_by_key: dict[tuple[str, str], str] = {}
+    cof_versions: list = []
     for n, src in enumerate(sources):
         m = json.loads((src / "manifest.json").read_text("utf-8"))
+        cof_versions.append(m.get("cof"))
         prefix = f"m{n}"
         # identities of this file
         src_ids = m.get("identities") or {m.get("default_identity") or _slug(m.get("name")): {k: m.get(k) for k in ("name", "nickname", "summary", "fictional", "public_figure", "morphology") if m.get(k) is not None}}
@@ -202,6 +210,9 @@ def merge_dirs(sources: list[Path], dst: Path) -> dict:
                 tid = tg["id"] if all(x["id"] != tg["id"] for x in tl) else f"{prefix}-{tg['id']}"
                 tl.append({**tg, "id": tid, "presets": pres})
     out["assets"] = list({a["id"]: a for a in taken_assets.values()}.values())
+    declared = [(k, v) for v in cof_versions if (k := _cof_minor(v))]
+    if _cof_minor(out.get("cof")) and declared:           # the highest version a source declares (numeric major.minor): what it uses stays defined
+        out["cof"] = max(declared)[1]
     out["id"] = ulid_like()
     di = out["identities"][out["default_identity"]]
     for k in ("name", "nickname", "summary", "fictional", "public_figure", "morphology"):

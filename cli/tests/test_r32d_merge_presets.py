@@ -62,6 +62,18 @@ def _rename_presets(d: Path, ren: dict[str, str], order: list[str] | None = None
     (d / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
 
 
+def _distinct_bytes(d: Path) -> None:
+    """Make every file asset of an unpacked source differ by one trailing byte (sha256 and bytes updated)."""
+    import hashlib
+    m = _manifest(d)
+    for a in m.get("assets") or []:
+        f = d / a["path"] if a.get("path") else None
+        if f and f.is_file():
+            f.write_bytes(f.read_bytes() + b"\0")
+            a["sha256"], a["bytes"] = hashlib.sha256(f.read_bytes()).hexdigest(), f.stat().st_size
+    (d / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+
+
 def _merge(tmp: Path, sources: list[Path], name="duo.cof") -> Path:
     out = tmp / "out" / name
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -205,13 +217,14 @@ def test_child_before_its_parent_in_the_first_position_too(tmp_path):
     _rename_presets(w, {"look-f2": "fr"}, order=["fr", "look-f3", "look-f4", "default"])
     srcs = [w, _sample(tmp_path, "clara-mercier")]
     m = _check(_merge(tmp_path, srcs), tmp_path, srcs)
-    assert m["presets"]["m1-fr"]["identity"] == "id1" and m["presets"]["m1-fr-manga"]["extends"] == "m1-fr"
+    assert m["presets"]["m1-fr"]["identity"] == "id1" and m["presets"]["fr-manga"]["extends"] == "m1-fr"   # fr-manga does not collide, its parent does
 
 
 def test_three_sources(tmp_path):
     """Wren, Clara and a third character built from Wren (another name ⇒ another character): every id collides twice."""
     twin = _unpacked(tmp_path, "wren-calloway", "twin")
     _rename_presets(twin, {}, order=["look-f4", "look-f3", "default", "look-f2"], name="Wren Twin")
+    _distinct_bytes(twin)          # another character's face must not be the same bytes (a likeness is never shared)
     srcs = [_sample(tmp_path, "wren-calloway"), _sample(tmp_path, "clara-mercier"), twin]
     m = _check(_merge(tmp_path, srcs), tmp_path, srcs)
     assert len(m["identities"]) == 3 and m["cof"] == "1.2"
@@ -232,3 +245,16 @@ def test_merging_a_file_with_itself_still_validates(tmp_path):
             if p.get("extends"):
                 assert m["presets"][f"m1-{pid}"]["extends"] == f"m1-{p['extends']}"
                 assert m["presets"][pid]["extends"] == p["extends"]
+
+
+def test_cof_versions_compare_as_numbers_not_strings(tmp_path):
+    """"1.10" is above "1.2" (a string comparison says the opposite); a source whose `cof` is not N.N raises nothing."""
+    from cof_cli.ops import _cof_minor
+    assert _cof_minor("1.10") > _cof_minor("1.2") > _cof_minor("1.1") and _cof_minor("0.5") < _cof_minor("1.0")
+    assert _cof_minor(None) is None and _cof_minor("1.2.3") is None and _cof_minor(1.2) == (1, 2)
+    a, b = _unpacked(tmp_path, "wren-calloway", "a"), _unpacked(tmp_path, "clara-mercier", "b")
+    m = _manifest(b); m["cof"] = "1.10"; (b / "manifest.json").write_text(json.dumps(m), "utf-8")
+    from cof_cli.ops import merge_dirs
+    assert merge_dirs([a, b], tmp_path / "o1")["cof"] == "1.10"          # written as the source declared it
+    m["cof"] = "x"; (b / "manifest.json").write_text(json.dumps(m), "utf-8")
+    assert merge_dirs([a, b], tmp_path / "o2")["cof"] == "1.1"            # an unreadable version is not a candidate
