@@ -64,6 +64,12 @@ const wav = (() => { const n = 1600, b = Buffer.alloc(44 + n * 2); b.write("RIFF
   check(await cur(p) === "mmedia", "B2: « Ajouter une image, un son ou une courte vidéo (facultatif) »");
   await p.setInputFiles("#welcome [data-gmmfile]", { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("x") }); await W(p);
   check(/Ce fichier n'est ni une image, ni un son, ni une vidéo\./.test(await main(p)), "B2: a text file is refused in plain words");
+  /* M3 (lot 15): several files at once — each refused one is said with its name (the next one no longer overwrites it); a file without a browser type is judged by its extension, as the advanced mode does (cofType) */
+  await p.evaluate(() => { const inp = document.querySelector("#welcome [data-gmmfile]"); const dt = new DataTransfer(); dt.items.add(new File(["x"], "notes.txt", { type: "text/plain" })); dt.items.add(new File(["%PDF"], "plan.pdf", { type: "application/pdf" })); dt.items.add(new File([new Uint8Array([137, 80, 78, 71])], "sans-type.png", { type: "" })); inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true })); }); await W(p);
+  { const e = await p.evaluate(() => (document.querySelector("#welcome p.gerr[role=alert]") || {}).textContent || ""); const n = await p.evaluate(() => (G.draft.media || []).map(x => x.f.name));
+    check(e === "« notes.txt » : Ce fichier n'est ni une image, ni un son, ni une vidéo. « plan.pdf » : Ce fichier n'est ni une image, ni un son, ni une vidéo.", "M3: every refused file is named — " + e);
+    check(n.includes("sans-type.png"), "M3: a .png without a browser type is taken, as in the advanced mode " + JSON.stringify(n));
+    await p.evaluate(() => { G.draft.media = (G.draft.media || []).filter(x => x.f.name !== "sans-type.png"); gRender(); }); await W(p); }
   await p.setInputFiles("#welcome [data-gmmfile]", { name: "film.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(21 * 1000 * 1000) }); await W(p);
   check(/Cette vidéo pèse 21 Mo : le mode guidé accepte les vidéos jusqu'à 20 Mo \(quelques secondes suffisent\)\. Pour une vidéo plus lourde, passez par le mode avancé\./.test(await main(p)), "B2: a 21 Mo video is refused: « Cette vidéo pèse 21 Mo : le mode guidé accepte les vidéos jusqu'à 20 Mo… »");
   await p.setInputFiles("#welcome [data-gmmfile]", { name: "lourde.png", mimeType: "image/png", buffer: Buffer.alloc(5600000) }); await W(p);

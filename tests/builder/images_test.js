@@ -69,6 +69,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* a non-image is refused */
   dialogs.length = 0; await page.setInputFiles(card("want1") + " [data-psyimg] input[type=file]", txt); await page.waitForTimeout(300);
   check(await thumbs("want1") === 2 && dialogs.some(d => /image/.test(d)), "a text file is refused with a message, nothing added");
+  { const nm = path.basename(Array.isArray(txt) ? txt[0] : (txt.name || txt)); check(dialogs.some(d => d.includes("« " + nm + " »")), "M3 (lot 15): the refusal names the file — " + dialogs.join(" | ")); }
   /* more than 3 */
   await page.setInputFiles(card("want1") + " [data-psyimg] input[type=file]", imgs.slice(2)); await page.waitForFunction(() => S.psyche.want1.media.length === 4);
   let w = await checks(/want1/); check(w.some(l => /plus de 3 images|more than 3 images/.test(l)), "checks: more than 3 images warns (" + w.length + " lines)");
