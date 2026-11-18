@@ -1436,6 +1436,11 @@ def main(argv=None) -> int:
     except OSError as e:
         print(f"ERROR  {e.strerror or e}: {e.filename or ''}".rstrip(": "), file=sys.stderr)
         return 1
+    except (TypeError, AttributeError, KeyError) as e:           # two regressions vs 1.2.2 (review 18 Nov., F11): a mistyped field read by the model
+        if a.fn not in (cmd_export, cmd_psyche_text):
+            raise
+        print(f"ERROR  {'export' if a.fn is cmd_export else 'psyche text'}: the file is not conformant (a field of an unexpected type: {type(e).__name__}) — `cof validate` says why", file=sys.stderr)
+        return 1
 
 
 def build_parser() -> argparse.ArgumentParser:
