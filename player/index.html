@@ -5328,7 +5328,7 @@ function livedSummary(list) {                         // decision C: what will b
   if (by.size === 1 && !P.group) { const [pid, o] = [...by][0]; lines.push(t("sumAdd", { preset: plabel(pid), m: o.m, r: o.r })); }
   else for (const [pid, o] of by) lines.push(t("sumAddWho", { name: identityView(pid).name || pid, preset: plabel(pid), m: o.m, r: o.r }));
   const m = on.filter(x => x.type === "memory").length, p = on.length - m;
-  const explicit = P.explicitOn && ((A && convPids().some(livedExplicit)) || on.some(x => x.type === "memory" && livedExplicit(x.pid || P.pid)));
+  const explicit = (A && convPids().some(p => livedExplicitAge(p) !== null)) || on.some(x => x.type === "memory" && livedExplicitAge(x.pid || P.pid) !== null);   // r31 R2: the condition of the writing
   return `<b>${esc(t("sumTitle"))}</b><ul>${lines.map(l => `<li>${esc(l)}</li>`).join("")}<li class="warnli">${esc(A ? t("sumPersonalA", { m, p }) : t("sumPersonal", { m, p }))}</li>${explicit ? `<li>${esc(t("sumExplicit"))}</li>` : ""}<li>${esc(A ? t("sumNotA") : t("sumNot"))}</li></ul>`;
 }
 function updateDownload(list) {
@@ -5381,6 +5381,18 @@ async function openLived() {
 
 function livedExplicit(pid) {                        // the explicit choice was on, for an adult preset whose author allows it, never in a scene with a minor
   return !!(P.explicitOn && gateFor(pid).allowSexual && !(P.group && P.group.minorScene));
+}
+/* r31 R2: the ONE condition under which a memory lived in preset `pid` is marked explicit — the summary before the writing and the
+   writing itself call it. The age the memory is marked at, or null when it is not marked: the explicit choice was on (livedExplicit)
+   and the preset's life age is 18 or more; under « adult, no specific age » (no life age, a safety age of 18 or more) the declared
+   floor, 18. `m` is the manifest being written (the open one by default). */
+function livedExplicitAge(pid, m) {
+  if (!livedExplicit(pid)) return null;
+  m = m || M();
+  const life = SI.presetLifeAge(m, pid);
+  if (life !== null && isFinite(life) && life >= 0) return Math.floor(life) >= 18 ? Math.floor(life) : null;
+  const safety = SI.presetAge(m, pid);
+  return safety !== null && safety >= 18 ? 18 : null;
 }
 /* ---- the augmented .cof: the original archive, untouched members copied byte for byte, new members appended */
 function nextId(variants, prefix, cat) {             // a free id: not a variant, and no member of the archive under elements/<cat>/<id>/ (PA-19)
@@ -5532,13 +5544,13 @@ async function writeLived(items, conv) {
       if (Object.keys(when).length) node.when = when;
       node.who = [{ label: { [lang]: persona } }].concat(conv.pids.filter(q => q !== pid0).map(ownerOf).filter((o, i, arr) => o && o !== iid && ids[o] && arr.indexOf(o) === i).map(o => ({ identity: o })));
       Object.assign(node, { fidelity: "clear", origin: "lived", visibility: "personal", disclosure: "guarded" });
-      const exp = livedExplicit(pid0) && age !== null && age >= 18;           // the explicit choice was on: the text is gated like any explicit memory
-      if (exp) { node.explicit = "intimate"; node.when = Object.assign({}, node.when, { age: { value: age, unit: "years" } }); node.who = [{ identity: "self", shown: true }].concat(node.who); }
+      const xAge = livedExplicitAge(pid0, m), exp = xAge !== null;           // the explicit choice was on: the text is gated like any explicit memory (r31 R2: one condition)
+      if (exp) { node.explicit = "intimate"; node.when = Object.assign({}, node.when, { age: { value: xAge, unit: "years" } }); node.who = [{ identity: "self", shown: true }].concat(node.who); }
       node.links = [{ to: "memories/" + ep, type: "part-of" }];
       node.tags = [PLAYER_TAG, "lived:player"];
       const v = Object.assign({}, old && V[vid] ? V[vid] : {}, { kind: "moment", label: (title ? T.label.replace("{t}", title) : T.label0).slice(0, 80), memory: nodePath(vid) });
       v.media = [...new Set([...(Array.isArray(v.media) ? v.media : []).filter(x => !(old && x === old.aid)), asset.id])];
-      if (exp) { v.nudity = true; v.age = { value: age, unit: "years" }; hasExplicit = true; } else { delete v.nudity; delete v.age; }
+      if (exp) { v.nudity = true; v.age = { value: xAge, unit: "years" }; hasExplicit = true; } else { delete v.nudity; delete v.age; }
       if (tagIdentity && iid) v.identity = iid;
       V[vid] = v; listIn(m, pid0, "memories", vid);
       convVids[pid0] = { vid, node }; if (!old) added.push("memories/" + vid); hasMem = true;
@@ -5551,7 +5563,7 @@ async function writeLived(items, conv) {
     // each item in the preset it was lived in (in a group: its speaker's preset), never another one (PA-11)
     const pid0 = x.pid && m.presets[x.pid] ? x.pid : P.pid; written.add(pid0);
     const iid = ownerOf(pid0);
-    const explicit = livedExplicit(pid0), lifeAge = SI.presetLifeAge(m, pid0);
+    const xAge = livedExplicitAge(pid0, m), lifeAge = SI.presetLifeAge(m, pid0);   // r31 R2: the summary's condition
     const lang = x.lang;
     if (x.type === "memory") {
       const V = MV();
@@ -5568,9 +5580,9 @@ async function writeLived(items, conv) {
       }
       node.felt_then = { category: { set: "everyday", value: x.felt }, pad: { pleasure: Math.round(x.pleasure * 100) / 100, arousal: Math.round(x.arousal * 100) / 100 } };
       node.salience = x.salience; node.fidelity = "vivid"; node.origin = "lived"; node.visibility = "personal"; node.disclosure = "open";
-      const exp = explicit && lifeAge !== null && lifeAge >= 18;             // the explicit choice was on during this conversation (adult preset whose author allows it)
+      const exp = xAge !== null;                                             // the explicit choice was on during this conversation (adult preset whose author allows it)
       if (exp) {                                                             // marked as RFC 0002 § 5 wants it: the character shown, at an adult age, nudity on the variant
-        node.explicit = "intimate"; node.when.age = { value: Math.floor(lifeAge), unit: "years" };
+        node.explicit = "intimate"; node.when.age = { value: xAge, unit: "years" };
         node.who = [{ identity: "self", shown: true }].concat(node.who || []);
       }
       // part-of the period first (RFC 0006 § 3.2); RFC 0002 / 0006 define no « distilled from » link, so none is written to the conversation's moment
@@ -5580,7 +5592,7 @@ async function writeLived(items, conv) {
       const path = nodePath(vid);
       newFiles.push({ name: path, data: enc_.encode(JSON.stringify(node, null, 2) + "\n") });
       const v = { kind: "moment", label: (x.label || x.gist).trim().slice(0, 60), memory: path };
-      if (exp) { v.nudity = true; v.age = { value: Math.floor(lifeAge), unit: "years" }; hasExplicit = true; }
+      if (exp) { v.nudity = true; v.age = { value: xAge, unit: "years" }; hasExplicit = true; }
       if (tagIdentity && iid) v.identity = iid;
       V[vid] = v;
       listIn(m, pid0, "memories", vid);

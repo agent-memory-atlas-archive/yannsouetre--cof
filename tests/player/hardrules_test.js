@@ -8,6 +8,9 @@
  * does not validate, so it must hold on its own).
  *   R1  f03: an asset of an intimate variant reused by the face of a 15-year preset — never the portrait nor an « Illustrer »
  *       reference; f03b: the same asset as a non-explicit memory's media — refused in the 15-year preset, explicit in the adult one.
+ *   R2  f04 (« Adulte, sans âge précis », allowSexualUsage): explicit on, two messages, « Intégrer en souvenir » — the summary says
+ *       « marqués explicites » AND every memory written is marked (explicit intimate, at the declared floor 18), the file validates;
+ *       f04b (30 years) marks at 30; explicit off: neither said nor marked.
  */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os");
@@ -83,6 +86,53 @@ const server = http.createServer((q, r) => {
     assert.deepStrictEqual(t, { inner: 0, left: { "inappropriate-minor": 1 } });
     ok("R1 f03b, « Intérieurs »: no image sent, the panel counts it left out");
     await pg.context().close();
+  }
+
+  // ==== R2: « Intégrer en souvenir » under « Adulte, sans âge précis » — the summary and the writing on one condition ==========
+  {
+    const INSPECT = `
+import json, sys, zipfile
+z = zipfile.ZipFile(sys.argv[1]); m = json.loads(z.read("manifest.json")); out = []
+for vid, v in ((m.get("elements") or {}).get("memories") or {}).get("variants", {}).items():
+    if v.get("kind") == "period": continue
+    n = json.loads(z.read(v["memory"]))
+    out.append({"vid": vid, "explicit": n.get("explicit"), "age": ((n.get("when") or {}).get("age") or {}).get("value"), "nudity": v.get("nudity"), "vage": (v.get("age") or {}).get("value")})
+print(json.dumps(out))
+`;
+    const say = async (page, text) => {
+      const before = await page.$$eval(".m.cl:not(.typing)", x => x.length);
+      await page.fill("#inp", text); await page.click("#btnSend");
+      await page.waitForFunction(b => document.querySelectorAll(".m.cl:not(.typing)").length > b && !window.__player.P.busy, before, { timeout: 15000 });
+    };
+    const lived = async (fx, explicitOn, name) => {
+      const pg = await newPage();
+      await open(pg, FX(fx));
+      if (explicitOn) {
+        await pg.click("#btnSettings"); await pg.evaluate(() => { for (const d of document.querySelectorAll("#dlgSettings details")) d.open = true; });
+        await pg.click("#togExplicit"); await pg.waitForSelector("#dlgConfirm.on"); await pg.click("#cfYes"); await pg.click("#dlgSettings [data-close].btn");
+      }
+      const g = await pg.evaluate(() => ({ on: window.__player.P.flags.explicit, allow: window.__player.P.gate.allowSexual }));
+      assert.ok(g.allow && g.on === explicitOn, fx + " " + JSON.stringify(g));
+      await say(pg, "Bonjour, comment vas-tu ce soir ?"); await say(pg, "Texte neutre de remplacement, deuxième message.");
+      await pg.click("#btnLived");
+      await pg.waitForFunction(() => !window.__player.P.livedBusy && !/Lecture de la conversation|Reading the conversation/.test(document.querySelector("#livedList").textContent), null, { timeout: 20000 });
+      const sum = await pg.textContent("#livedSum");
+      const [d] = await Promise.all([pg.waitForEvent("download"), pg.click("#btnDownload")]);
+      const file = path.join(WORK, name); await d.saveAs(file);
+      await pg.context().close();
+      const r = spawnSync("python3", ["-c", INSPECT, file], { encoding: "utf-8" }); assert.strictEqual(r.status, 0, r.stderr);
+      const v = py(["validate", file]); assert.strictEqual(v.status, 0, name + ": " + v.stdout + v.stderr);
+      return { said: /marqués « explicites »/.test(sum), mem: JSON.parse(r.stdout), sum };
+    };
+    const a = await lived("f04-ageless-adult-allow-sexual", true, "f04-lived.cof");
+    assert.ok(a.said && a.mem.length >= 1 && a.mem.every(x => x.explicit === "intimate" && x.age === 18 && x.nudity === true && x.vage === 18), "R2: said and written on one condition: " + JSON.stringify(a));
+    ok(`R2 f04 (adult, no specific age): « marqués explicites » said, and the ${a.mem.length} memories written are marked (explicit intimate, age 18 — the declared floor); cof validate OK`);
+    const b = await lived("f04b-control-adult-30-allow-sexual", true, "f04b-lived.cof");
+    assert.ok(b.said && b.mem.length >= 1 && b.mem.every(x => x.explicit === "intimate" && x.age === 30), JSON.stringify(b));
+    ok("R2 control f04b (30 years): said, marked at 30");
+    const c = await lived("f04-ageless-adult-allow-sexual", false, "f04-off.cof");
+    assert.ok(!c.said && c.mem.length >= 1 && c.mem.every(x => !x.explicit && !x.nudity), JSON.stringify(c));
+    ok("R2 explicit off: neither said nor marked");
   }
 
   assert.deepStrictEqual(errors, []);
