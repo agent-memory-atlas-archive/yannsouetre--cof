@@ -68,7 +68,8 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
   /* H4 (lot 14): the image goes in through the drop zone (same handler as the file field) */
   { const z = await p.evaluate(() => { const d = document.querySelector("#welcome .gcur [data-gdrop]"); return d ? [d.textContent.trim(), d.getAttribute("tabindex"), d.getAttribute("role"), d.classList.contains("drop")] : null; });
     check(z && z[0] === "⬇ Déposez un fichier ici, ou cliquez pour choisir" && z[1] === "0" && z[2] === "button" && z[3], "H4: Apparence — a drop zone « Déposez un fichier ici, ou cliquez pour choisir », the simple mode's look (.drop), keyboard reachable " + JSON.stringify(z));
-    await p.focus("#welcome .gcur [data-gdrop]"); const [fc] = await Promise.all([p.waitForEvent("filechooser", { timeout: 5000 }).catch(() => null), p.keyboard.press("Enter")]);
+    /* lot 15: failed 2 runs in 8 under load — the guided screen re-renders just after the previous step and the focused zone was replaced before Enter; settle, focus, and make sure the zone is the active element */
+    await p.waitForTimeout(400); await p.focus("#welcome .gcur [data-gdrop]"); await p.waitForFunction(() => document.activeElement && document.activeElement.matches("[data-gdrop]"), null, { timeout: 3000 }); const [fc] = await Promise.all([p.waitForEvent("filechooser", { timeout: 5000 }).catch(() => null), p.keyboard.press("Enter")]);
     check(!!fc, "H4: Enter on the drop zone opens the file chooser"); }
   await dropOn(p, "#welcome .gcur [data-gdrop]", IMG_KEPT, "body.front.jpg", "image/jpeg"); await p.waitForTimeout(700);
   check(await p.evaluate(() => S.assets.filter(a => a.role === "view").length) === 1, "H4: an image dropped on the zone is added");
@@ -386,6 +387,11 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
       check(is.includes("minor|Fichiers de l'archive cités nulle part, non réécrits à la reconstruction (2) : « elements/undeclared/stray.txt », « elements/personality/zz/orphan.txt ».") || is.includes("minor|Fichiers de l'archive cités nulle part, non réécrits à la reconstruction (2) : « elements/personality/zz/orphan.txt », « elements/undeclared/stray.txt »."), "Q10: the two members the rebuild drops are said; the one kept with its variant is not " + JSON.stringify(is.filter(x => /nulle part/.test(x))));
       const out = path.join(WORK, "d8-extra-out.cof"); await build(b, out); await b.ctx.close(); const mm = members(out);
       check(mm.includes("elements/personality/p1/notes.md") && !mm.includes("elements/undeclared/stray.txt") && !mm.includes("elements/personality/zz/orphan.txt"), "Q10: what is kept or dropped is unchanged (notes.md kept with p1; the two others dropped, as said)"); }
+    // E3 (lot 15): two manifest entries for one path, the member present once (valid for the CLI) — the merge at open is said
+    { const t3 = pk("03-clara-photos", "e3-photos"); const e3 = path.join(WORK, "e3-twin.cof");
+      const r = py(["-c", "import zipfile,json,sys\na=zipfile.ZipFile(sys.argv[1]);m=json.loads(a.read('manifest.json'))\nx=[s for s in m['assets'] if s['path'].endswith('.jpg')][-1];m['assets'].append(dict(x,id=x['id']+'-twin'))\nb=zipfile.ZipFile(sys.argv[2],'w')\nfor i in a.infolist():\n    b.writestr(i,json.dumps(m) if i.filename=='manifest.json' else a.read(i.filename))\nb.close();print(x['path'])", t3, e3]);
+      const twin = r.stdout.trim(); const b = await openF(e3); const is = await issues(b);
+      check(is.includes("minor|Deux entrées du manifeste désignaient le même fichier « " + twin + " » : elles sont réunies."), "E3: the merge of two entries for « " + twin + " » is said " + JSON.stringify(is.filter(x => /réunies|figure/.test(x)))); await b.ctx.close(); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 

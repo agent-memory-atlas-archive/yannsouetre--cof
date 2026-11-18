@@ -279,6 +279,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(await page.evaluate(() => { const x = document.querySelector("[data-i=franchise]"); return !!x && x.value === "Star Trek" && getComputedStyle(x).display !== "none"; }), "A3: the franchise field shown with its value, though « original » is ticked");
     const out = path.join(WORK, "a3-out.cof"); await build(out); const m = readMan(out);
     check(m.tags.ip.original === true && m.tags.ip.franchise === "Star Trek", "A3: the rebuild keeps both fields as read (nothing erased) " + JSON.stringify(m.tags.ip)); }
+  { /* E2 (lot 15): a given name that the displayed name no longer contains — the CLI's warning, mirrored at step 7 */
+    await page.evaluate(() => { const I = S.identities[S.defaultIdentity]; I.given_name = "Pario"; I.name = "Clara Mercier"; });
+    let g = await page.evaluate(() => runChecks().filter(i => i.code === "given-name").map(i => i.sev + "|" + i.msg));
+    check(g.length === 1 && g[0] === "minor|Identité " + await page.evaluate(() => S.defaultIdentity) + " : le prénom « Pario » n'apparaît pas dans le nom « Clara Mercier » — corrigez « Prénom » ou le nom affiché.", "E2: " + JSON.stringify(g));
+    await page.evaluate(() => { S.identities[S.defaultIdentity].given_name = "clara"; }); g = await page.evaluate(() => runChecks().filter(i => i.code === "given-name"));
+    check(!g.length, "E2: case is ignored, as the CLI does"); }
   check(!errors.length, "no page errors " + errors.slice(0, 3).join(" | "));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED");
