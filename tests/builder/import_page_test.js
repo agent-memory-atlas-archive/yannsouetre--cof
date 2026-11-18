@@ -143,6 +143,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(JSON.stringify(m.preset_tags) === JSON.stringify(cm.preset_tags) && JSON.stringify(m.preset_tags) === JSON.stringify([{ id: "age-30", label: "30", facet: "age", presets: ["default"] }, { id: "character-ai", label: "Character.AI", facet: "source", presets: ["default"] }]), "preset tags for the explorer's left column: the age and the source, as cof import");
   }
 
+  /* S2 (r30): no page of the site loads the third-party counter script (gc.zgo.at/count.js) in the origin that keeps the AI keys —
+     every page counts with the explorer's Image pixel; the generators too, so it cannot come back */
+  {
+    const hits = []; const walk = d => { for (const n of fs.readdirSync(d)) { if (/^(node_modules|\.git)$/.test(n)) continue; const f = path.join(d, n); const st = fs.statSync(f); if (st.isDirectory()) walk(f); else if (/\.(html|py|js)$/.test(n) && !/tests[\\/]/.test(path.relative(ROOT, f)) && fs.readFileSync(f, "utf8").includes("gc.zgo.at")) hits.push(path.relative(ROOT, f)); } };
+    walk(ROOT); check(!hits.length, "S2: no page or generator references gc.zgo.at " + JSON.stringify(hits.slice(0, 5)));
+  }
   /* 3 bis. the explorer for people coming from Character.AI (viewer/character-ai/, generated from the explorer): the page links
      to it; a welcome window on the first visit; an imported file opens on its memories graph; the left column has the facets */
   {
