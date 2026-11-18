@@ -166,6 +166,33 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     if (memDrop) y2(await probe(p, "#step-memories .drop", "leave"), "memory media zone (« Souvenirs »), the drag leaves the window: no « over » left"); else check(false, "Y2: no memory drop zone found");
     await close(p); }
 
+  /* ---------- N4: « Ouvrir dans le player » asks first; the tab is opened by the confirmation's own click ---------- */
+  { const p = await open({ q: "?nowelcome" }); await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); });
+    await p.fill("#identityList [data-i=name]", "Lou"); await W(p);
+    await p.evaluate(() => { window.__wo = []; window.__woRet = "tab"; window.open = (u, n) => { window.__wo.push({ u, dlg: (document.querySelector("#dlg.on h3") || {}).textContent || "", act: !!(navigator.userActivation && navigator.userActivation.isActive) });
+      return window.__woRet === "tab" ? { closed: false, close() { window.__wo.push("close"); this.closed = true; }, postMessage() { window.__wo.push("post"); } } : null; }; go("build"); });
+    await p.click("#btnToPlayer"); await p.waitForSelector("#dlg.on");
+    const atQ = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, wo: window.__wo.length }));
+    check(atQ.h === "Ouvrir dans le player ?" && atQ.wo === 0, "N4: the question « Ouvrir dans le player ? » comes first — no tab opened before it " + JSON.stringify(atQ));
+    await p.click('#dlg.on .dbtns button[data-v="false"]'); await p.waitForTimeout(400);
+    check(await p.evaluate(() => window.__wo.length === 0), "N4: « Annuler » → no tab at all");
+    const b0 = await nCof(p);
+    await p.click("#btnToPlayer"); await p.waitForSelector("#dlg.on"); await p.click('#dlg.on .dbtns button.primary[data-v="true"]'); await p.waitForTimeout(1500);
+    const go1 = await p.evaluate(() => window.__wo.slice());
+    check(go1.length >= 1 && go1[0].u === "../player/#from-builder" && go1[0].dlg === "Ouvrir dans le player ?" && go1[0].act && !go1.includes("close"), "N4: « Ouvrir » opens the player's tab in its own click (the dialog still up, a user gesture) and the build goes on " + JSON.stringify(go1));
+    check(await nCof(p) === b0, "N4: the built file goes to the tab, not to the downloads");
+    /* the pop-up blocker said no: the old message, and no build */
+    await p.evaluate(() => { window.__wo = []; window.__woRet = null; }); const d0 = p.dialogs.length; const t0 = await p.evaluate(() => S._builtAt || 0);
+    await p.click("#btnToPlayer"); await p.waitForSelector("#dlg.on"); await p.click('#dlg.on .dbtns button.primary[data-v="true"]'); await p.waitForTimeout(800);
+    const bl = { alert: p.dialogs.slice(d0).join(" | "), built: await p.evaluate(t0 => (S._builtAt || 0) !== t0, t0), dlg: await p.evaluate(() => !!document.querySelector("#dlg.on")), busy: await p.evaluate(() => !!document.querySelector("#busy.on")) };
+    check(/a bloqué l'ouverture d'un onglet/.test(bl.alert) && !bl.built && !bl.dlg && !bl.busy, "N4: a blocked pop-up → « Le navigateur a bloqué l'ouverture d'un onglet… », nothing built " + JSON.stringify(bl));
+    /* the build fails after the tab is open: the tab is closed */
+    await p.evaluate(() => { window.__wo = []; window.__woRet = "tab"; window.__bb = buildBlob; buildBlob = async () => { throw new Error("r32 test failure"); }; });
+    await p.click("#btnToPlayer"); await p.waitForSelector("#dlg.on"); await p.click('#dlg.on .dbtns button.primary[data-v="true"]'); await p.waitForTimeout(800);
+    const fl = await p.evaluate(() => { buildBlob = window.__bb; return window.__wo.slice(); });
+    check(fl.length === 2 && fl[0].u && fl[1] === "close", "N4: the build fails after the tab was opened → the tab is closed " + JSON.stringify(fl));
+    await close(p); }
+
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.log("FAIL " + (e.stack || e)); process.exit(1); });
