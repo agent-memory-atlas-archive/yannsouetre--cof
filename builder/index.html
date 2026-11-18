@@ -7911,13 +7911,13 @@ async function gAddImage(o){const f=o.querySelector("[data-gimgfile]")?.files?.[
   gImgAges();G.err="";G.img.age="";gRender()}
 /* lot 12 (E2): a section left with nothing answered is « passée », not « fait » (the header still counts it) */
 function gSecPassed(s_){if(s_.id==="file")return false;if(s_.loop)return !s_.loop.list().length;return !G.realAns[s_.id]}
-function gNavSt(s_,i){let st=i===GSECTIONS.length-1&&G.built&&!S._editedAfterBuild?"done":i===G.sec?"cur":G.reached.has(i)&&gSecDone(s_)&&i!==GSECTIONS.length-1?"done":G.reached.has(i)?"seen":"todo";if(st==="done"&&i!==G.sec&&gSecPassed(s_))st="passed";return st}
+function gNavSt(s_,i){let st=i===GSECTIONS.length-1&&G.built&&!S._editedAfterBuild?"done":i===G.sec?(i!==GSECTIONS.length-1&&!s_.loop&&!gCurrent(s_)&&gSecDone(s_)?"done":"cur"):G.reached.has(i)&&gSecDone(s_)&&i!==GSECTIONS.length-1?"done":G.reached.has(i)?"seen":"todo";if(st==="done"&&gSecPassed(s_))st="passed";return st}   /* R5 (lot 15): the current section, every question answered or skipped, is « fait » (or « passée ») in the list too — as its body says */
 /* E7 (owner, 17 Nov.): the simple mode's blip() when a section becomes « fait » for the first time, and when the file is built; a 🔔/🔕 toggle in the header, remembered (one key), on by default.
    window.__gChimes counts the sounds asked for (tests read it); under automation (navigator.webdriver) the sound itself is not played unless window.__gSound is set */
 const G_SOUND_KEY="cofb-guided-sound";
 function gSoundOn(){try{return localStorage.getItem(G_SOUND_KEY)!=="off"}catch(e){return true}}
 function gChime(){if(!gSoundOn())return;window.__gChimes=(window.__gChimes||0)+1;if(navigator.webdriver&&!window.__gSound)return;blip()}
-function gChimeSections(){let n=0;GSECTIONS.forEach((s_,i)=>{if(i===GSECTIONS.length-1||G.chimed.has(i))return;if(gNavSt(s_,i)==="done"){G.chimed.add(i);n++}});if(n)gChime()}
+/* R5 (lot 15): the current section can now read « fait » in the list; its sound still comes when it is left (E7) */function gChimeSections(){let n=0;GSECTIONS.forEach((s_,i)=>{if(i===GSECTIONS.length-1||i===G.sec||G.chimed.has(i))return;if(gNavSt(s_,i)==="done"){G.chimed.add(i);n++}});if(n)gChime()}
 function gNavHtml(){return `<ol class="gnav">${GSECTIONS.map((s_,i)=>{const st=gNavSt(s_,i);
   return `<li class="${st}${st==="done"&&i===G.sec?" cur":""}"><button type="button" data-gsec="${i}" ${G.reached.has(i)?"":'aria-disabled="true"'} aria-current="${i===G.sec?"step":"false"}"><span class="gst">${st==="done"||st==="passed"?"✓":i+1}</span><span>${t(s_.l)}<small>${t(st==="done"?"fait":st==="passed"?"passée":st==="cur"?"en cours":"à faire")}</small></span></button></li>`}).join("")}</ol>
   <details class="glater"><summary>${t("Pas dans le mode guidé")}</summary><ul>${GLATER.map(x=>`<li>${esc(t(x))} — <span class="hint">${t("disponible dans le mode avancé")}</span></li>`).join("")}</ul></details>`}

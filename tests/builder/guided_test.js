@@ -391,6 +391,9 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(pv.p === "Section passée : aucune réponse. Cliquez sur une ligne (✎) pour répondre." && !pv.ok && !/✓/.test(pv.p) && pv.col !== pv.ink, "G2: a skipped section revisited: « " + pv.p + " » (muted), no « ✓ Section terminée. »");
     await q.click('#welcome [data-gedit="vmode"]'); await W(q); await pick(q, "desc"); while (await q.$("#welcome .gcur [data-gskip]")) await skip(q);
     const pa = await q.evaluate(() => ({ p: !!document.querySelector("#welcome [data-gpassed]"), ok: (document.querySelector("#welcome .gok") || {}).textContent || "" }));
+    { // R5 (lot 15): while still on that section, the list agrees with the body (« fait », not « en cours »)
+      const here = await q.evaluate(() => { const li = document.querySelectorAll("#welcome .gnav li")[3]; return { cls: li.className, txt: li.innerText.replace(/\s+/g, " ") }; });
+      check(pa.ok === "✓ Section terminée." && /done/.test(here.cls) && /fait/.test(here.txt) && !/en cours|passée/.test(here.txt), "R5: skipped, then answered, still open: body « ✓ Section terminée. » and list « " + here.txt + " » agree"); }
     await q.click('#welcome [data-gsec="2"]'); await W(q);
     const nav3 = await q.evaluate(() => document.querySelectorAll("#welcome .gnav li")[3].innerText.replace(/\s+/g, " "));
     check(!pa.p && pa.ok === "✓ Section terminée." && /fait/.test(nav3) && !/passée/.test(nav3), "G2: after one answer: « " + pa.ok + " », the list says « " + nav3 + " »");
