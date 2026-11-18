@@ -521,6 +521,16 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
       const { m } = unpackAll(out); const mm = members(out); const ids = new Set((m.assets || []).map(a => a.id));
       const memMedia = Object.values((m.elements.memories || {}).variants || {}).flatMap(v => { try { return []; } catch (e) { return []; } });
       check((m.assets || []).filter(a => a.path).every(a => mm.includes(a.path)) && mm.length === new Set(mm).size, "K1: every asset has its member, no member twice"); }
+    // K3 (lot 15): (a) the case rule applied when a file is added, so the table is right before the build; (b) an opened conformant file's case-only pair is never renamed
+    { const b = await open("?nowelcome"); const t = await b.evaluate(async () => { setMode("advanced"); S.identities[S.defaultIdentity].name = "K3"; const vid = addVariant("files", { kind: "document", label: "d" }), v = variants("files")[vid];
+        await onFiles("files", vid, v, "file", [new File(["lower"], "image.txt", { type: "text/plain" })]); await onFiles("files", vid, v, "file", [new File(["UPPER"], "IMAGE.TXT", { type: "text/plain" })]);
+        return fileRows().filter(r => r.vid === vid).map(r => [r.name, r.path.split("/").pop()]); });
+      check(JSON.stringify(t) === JSON.stringify([["image.txt", "image.txt"], ["IMAGE.2.TXT", "IMAGE.2.TXT"]]), "K3 (a): the table shows the written names before the build " + JSON.stringify(t));
+      const out = path.join(WORK, "k3a.cof"); await build(b, out); await b.ctx.close(); check(members(out).some(x => /\/IMAGE\.2\.TXT$/.test(x)) && members(out).some(x => /\/image\.txt$/.test(x)), "K3 (a): the archive holds what the table said");
+      const pair = path.join(WORK, "k3-pair.cof"); const t1p = pk("01-clara-text-only", "k3-src");
+      py(["-c", "import zipfile,json,sys,hashlib\na=zipfile.ZipFile(sys.argv[1]);m=json.loads(a.read('manifest.json'))\nm['elements']['files']={'variants':{'fi1':{'kind':'document','label':'v1','files':['a-x','a-y']}}}\nfor i,(p,d) in zip(('a-x','a-y'),(('elements/files/fi1/doc.jpg.txt',b'one'),('elements/files/fi1/Doc.JPG.txt',b'two'))):\n    m['assets'].append({'id':i,'path':p,'role':'document','mediaType':'text/plain','bytes':len(d),'sha256':hashlib.sha256(d).hexdigest(),'license':'CC0-1.0'})\nb=zipfile.ZipFile(sys.argv[2],'w')\nfor i in a.infolist():\n    b.writestr(i,json.dumps(m) if i.filename=='manifest.json' else a.read(i.filename))\nb.writestr('elements/files/fi1/doc.jpg.txt',b'one');b.writestr('elements/files/fi1/Doc.JPG.txt',b'two');b.close()", t1p, pair]);
+      const c = await openF(pair); const out2 = path.join(WORK, "k3b.cof"); await build(c, out2); await c.ctx.close();
+      check(members(out2).includes("elements/files/fi1/doc.jpg.txt") && members(out2).includes("elements/files/fi1/Doc.JPG.txt"), "K3 (b): an opened conformant file's case-only pair kept as named " + JSON.stringify(members(out2).filter(x => /fi1/.test(x)))); validate(out2, "K3 (b) rebuilt"); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
