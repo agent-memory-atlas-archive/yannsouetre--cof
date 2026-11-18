@@ -1501,6 +1501,18 @@ def _memory_rules(manifest: dict, src: Path, rep: "Report") -> None:
                         rep.errors.append(f"{where}: explicit node ({ex}) shows the real person '{iid or 'self'}' without consent scope {'intimate' if ex == 'intimate' else 'nudity / intimate'} (the 1.0 rule of appearance/intimate)")
                 elif w_.get("real"):
                     rep.errors.append(f"{where}: explicit node shows a real person who is not an identity of the file — never allowed")
+            # r31-B R6 (SPEC § 9.2): an intimate memory OF a real character needs its scope `intimate`, shown or not (the variant's
+            # nudity flag is satisfied by the scope `nudity`, which does not cover intimate content)
+            if ex == "intimate":
+                rec = (ids.get(me) or {}) if (ids and me) else _self_record(manifest)
+                own = rec.get("consent") if isinstance(rec, dict) else None
+                if own is None and ids and len(ids) == 1:
+                    own = (manifest.get("rights") or {}).get("consent")         # single character: the root record is its record
+                sc_ = set(((own if isinstance(own, dict) else {}).get("scope")) or [])
+                self_reported = any(w_.get("shown") and (w_.get("identity") == "self" or (me and w_.get("identity") == me)) for w_ in node.get("who") or [])
+                if isinstance(rec, dict) and rec.get("fictional") is False and "intimate" not in sc_ and not self_reported:
+                    rep.errors.append(f"{where}: explicit node (intimate) of the real person '{me or 'self'}' without consent scope intimate — intimate "
+                                      "content of a real person is never allowed without their explicit consent, shown or not (SPEC § 9.2)")
         elif rv.get("nudity") is True:
             rep.warnings.append(f"{where}: variant marked nudity but the node has no `explicit` value — set explicit: nudity or intimate")
         # real person's memory: factual
