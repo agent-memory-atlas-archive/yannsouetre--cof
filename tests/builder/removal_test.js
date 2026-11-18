@@ -489,7 +489,7 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
         const o5 = path.join(WORK, "k5-out.cof"); await build(c, o5); await c.ctx.close(); validate(o5, "K5 opened a..b.txt, rebuilt"); check(members(o5).includes("elements/files/fi1/a.b.txt"), "K5: written as a.b.txt"); }
       { const bad = path.join(WORK, "k5-seg.cof"); py(["-c", "import zipfile,json,sys\na=zipfile.ZipFile(sys.argv[1]);m=json.loads(a.read('manifest.json'));m['assets'][-1]['path']='elements/files/../x.txt'\nb=zipfile.ZipFile(sys.argv[2],'w')\nfor i in a.infolist():\n    b.writestr(i,json.dumps(m) if i.filename=='manifest.json' else a.read(i.filename))\nb.close()", hand, bad]);
         const c = await open("?nowelcome"); const dl = []; c.on("dialog", d => dl.push(d.message())); await c.setInputFiles("#fileOpen", bad); await c.waitForTimeout(1500);
-        check(dl.some(x => /^Ouverture impossible : .*asset a-x\.path/.test(x)), "K5: « .. » as a path segment stays refused at open — " + (dl[0] || "")); await c.ctx.close(); }
+        check(dl.some(x => x === "Ouverture impossible : chemin dangereux dans l'archive : elements/files/../x.txt"), "K5 / L5 (changed on purpose: the sentence now says what it is, with the path): « .. » as a path segment stays refused at open — " + (dl[0] || "")); await c.ctx.close(); }
       // a member nothing cites (kept as read) with such a name: renamed at open, said, rebuilt valid
       const hand2 = path.join(WORK, "g1-hand2.cof"); py(["-c", "import zipfile,sys\na=zipfile.ZipFile(sys.argv[1]);b=zipfile.ZipFile(sys.argv[2],'w')\nfor i in a.infolist():\n    b.writestr(i,a.read(i.filename))\nb.writestr('extensions/notes..v1.txt',b'kept');b.close()", t1h, hand2]);
       const c = await openF(hand2); const is = await issues(c);
