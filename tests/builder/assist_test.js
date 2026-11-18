@@ -498,7 +498,9 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
       check(g.iB > 0 && g.iN === g.iB + 1 && g.w.length === 2 && g.w[0] === g.w[1] && g.once === "Génération d'une traite", "H14: « Déroulement » at the end, just before the model's line; its two choices the same width " + JSON.stringify(g)); }
     await p.fill("#aDesc", "Une restauratrice."); await p.click("#welcome [data-aflow=steps]"); await p.waitForTimeout(60);
     check((await p.inputValue("#aDesc")) === "Une restauratrice.", "switching the flow keeps the description typed");
-    await p.click("#welcome [data-adecl=public]"); await p.click("#welcome [data-ach=audience][data-v=adult]"); await p.click("#welcome [data-astart]"); await p.waitForTimeout(150);
+    await p.click("#welcome [data-adecl=public]");
+    { const w = await p.evaluate(() => (document.querySelector("#welcome [data-aflowwarn]") || {}).textContent || ""); check(w === "« Génération étape par étape » est réservé à un personnage fictif : pour une personne réelle publique, choisissez « Génération d'une traite ».", "F4: the refusal shown as soon as « Personne réelle publique » and « étape par étape » are chosen together — " + w); }
+    await p.click("#welcome [data-ach=audience][data-v=adult]"); await p.click("#welcome [data-astart]"); await p.waitForTimeout(150);
     check(await p.evaluate(() => /réservé à un personnage fictif/.test(document.querySelector("#welcome .aerr").textContent) && AS.mode === "source" && AS.phase === "setup"), "« étape par étape » with « Personne réelle publique »: refused before anything is sent (the stepwise run is for a fictional character)");
     { const e = await p.evaluate(() => document.querySelector("#welcome .aerr").textContent);
       check(e === "« Génération étape par étape » est réservé à un personnage fictif : pour une personne réelle publique, choisissez « Génération d'une traite ».", "S6 (lot 15): the choices cited as labelled — " + e); }

@@ -145,10 +145,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await p.click("#welcome .gcur [data-gok]"); await W(p);   /* lot 11 (B2): no media */
   await p.click("#welcome [data-gsave]"); await W(p);
   const ml = await p.evaluate(() => [...document.querySelectorAll("#welcome .gloop li span")].map(x => x.textContent).join(" | "));
-  /* S3 (lot 15, changed on purpose): a period's row now shows its dates as typed — the end skipped, nothing after the arrow */
-  check(ml === "Le premier atelier | Les années Beaux-Arts · période (à vingt ans, à Paris →)" && await p.evaluate(() => Object.keys(S.memories).length === 2), "two memories in the list (moment, période) — « modifier », « retirer » (" + ml + ")");
+  /* S3 / F4 (lot 15, changed on purpose): a period's row now shows its dates as typed — the end skipped: « début : … », no bare arrow */
+  check(ml === "Le premier atelier | Les années Beaux-Arts · période (début : à vingt ans, à Paris)" && await p.evaluate(() => Object.keys(S.memories).length === 2), "two memories in the list (moment, période) — « modifier », « retirer » (" + ml + ")");
   { const rows = await p.evaluate(() => { const id = Object.keys(S.memories).find(k => S.memories[k].kind === "period"); const keep = JSON.stringify(S.memories[id].node.when); Object.assign(S.memories[id].node, { when: gPeriodWhen("8", "12", gML()) }); const r1 = gMemList().find(x => x[0] === id)[1]; S.memories[id].node.when = JSON.parse(keep); return r1; });
-    check(rows === "Les années Beaux-Arts · période (8 ans → 12 ans)", "S3: ages typed as numbers read « 8 ans → 12 ans » (" + rows + ")"); }
+    check(rows === "Les années Beaux-Arts · période (8 ans → 12 ans)", "S3: ages typed as numbers read « 8 ans → 12 ans » (" + rows + ")");
+    const r2 = await p.evaluate(() => { const id = Object.keys(S.memories).find(k => S.memories[k].kind === "period"); const keep = JSON.stringify(S.memories[id].node.when); S.memories[id].node.when = gPeriodWhen("", "12", gML()); const r = gMemList().find(x => x[0] === id)[1]; S.memories[id].node.when = JSON.parse(keep); return r; });
+    check(r2 === "Les années Beaux-Arts · période (fin : 12 ans)", "F4: an end without a start reads « (fin : 12 ans) » (" + r2 + ")"); }
   await p.click("#welcome [data-gloopedit]"); await W(p);
   check(/Le premier atelier/.test(await main(p)) && /Paul/.test(await main(p)), "« modifier » reopens the memory with its answers folded");
   await p.click("#welcome [data-gsave]"); await W(p);

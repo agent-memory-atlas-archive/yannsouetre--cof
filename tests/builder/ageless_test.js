@@ -154,6 +154,11 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   // R4 (lot 15, changed on purpose): the message now sits in a banner (role=alert) headed « ✖ n point(s) à corriger… », and the field is scrolled into view
   const ebState = () => page.evaluate(() => { const b = document.querySelector("#e_log [data-ebanner]"), f = document.activeElement, r = f && f.getBoundingClientRect();
     return { banner: !!b && b.getAttribute("role") === "alert", head: b ? b.querySelector("b").textContent : "", log: b ? b.textContent.replace(b.querySelector("b").textContent, "") : document.getElementById("e_log").textContent, focus: f && f.id, inView: !!r && r.top >= 0 && r.bottom <= innerHeight }; });
+  { // F4 (lot 15): the simple mode's drop zone is reachable and usable from the keyboard, as the guided zones
+    const z = await page.evaluate(() => { const d = document.getElementById("e_drop"); window.__ec = 0; document.getElementById("e_file").click = () => { window.__ec++; }; d.focus(); return { ti: d.getAttribute("tabindex"), role: d.getAttribute("role"), focused: document.activeElement === d }; });
+    await page.keyboard.press("Enter"); await page.keyboard.press(" "); const n = await page.evaluate(() => window.__ec);
+    await page.evaluate(() => { delete document.getElementById("e_file").click; });
+    check(z.ti === "0" && z.role === "button" && z.focused && n === 2, "F4: #e_drop — tabindex 0, role button, Enter and Space open the file chooser " + JSON.stringify([z, n])); }
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.click("#e_build"); await page.waitForTimeout(300);
   let eb = await ebState();
   { const fe = await page.evaluate(() => { const p = document.querySelector("[data-efielderr]"); return p ? { t: p.textContent, inBox: !!p.closest("#e_ageBox") } : null; });
