@@ -71,6 +71,15 @@ const py = args => spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cl
   check(nm.notes.some(x => x.hard && x.code === "minor") && nm.notes.filter(x => x.code === "minorStrip").length >= 3, "minor: the notes say the hard rule and each removal");
   const na = D.normalize({ language: "en", identity: { name: "Lou", fictional: true, morphology: { class: "human" } }, preset: { content: ["sexual"] }, rights: { allowSexualUsage: true } }, { audience: "minor" });
   check(na.draft.rights.allowSexualUsage === false && !na.draft.preset.content.length, "minor chosen as audience, no age given: the hard rule applies");
+  /* r31 F3: an audience never replaces an age — a human shape of unknown age with a flag or sexual text is blocked whatever the audience */
+  for (const audience of ["adult", "non-human"]) {
+    const u = D.normalize({ language: "fr", identity: { name: "Lina", fictional: true, morphology: { class: "human" } }, card: { description: "Lina est collégienne, elle joue du violon." }, preset: { content: ["sexual", "nudity"] } }, { audience, lang: "fr" });
+    const c = u.notes.map(x => x.code), h = u.notes.find(x => x.code === "ageUnknownAudience");
+    const shape = u.draft.identity.morphology.class;
+    check(shape === "human" ? (c.includes("ageUnknown") && u.notes.some(x => x.block) && !!h && h.hard && h.msg.includes("« " + audience + " »") && !c.includes("adultContent")) : !u.notes.some(x => x.block),
+      `r31 F3: audience « ${audience} », human shape, unknown age, sexual flags — blocked, the hard note « ne remplace pas un âge » (${c.join()})`);
+  }
+  for (const l of ["fr", "en", "de", "es", "zh", "ja"]) check(D.msg("ageUnknownAudience", l, { v: "adult" }).includes("adult") && D.msg("ageUnknownAudience", l, { v: "adult" }) !== "ageUnknownAudience", "r31 F3: ageUnknownAudience in " + l);
   const adult = D.normalize({ language: "en", identity: { name: "Vera", fictional: true, morphology: { class: "human" }, age: { value: 30 } }, preset: { content: ["sexual"] }, rights: { allowSexualUsage: true } });
   check(adult.draft.rights.allowSexualUsage === false && adult.draft.preset.content.includes("sexual") && adult.notes.some(x => x.code === "adultContent" && !x.hard) && adult.notes.some(x => x.code === "rightsIgnored"), "adult: adult content kept, with a warning (permissive, but it warns); the draft's rights ignored (BC-09)");
   /* hard rules 2 and 3 */
