@@ -205,6 +205,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     card.data.character_book = null; card.data.alternate_greetings = []; card.data.tags = [];
     await dropCard("plain.json", "application/json", Buffer.from(JSON.stringify(card)).toString("base64")); await p.waitForTimeout(300);
     check(await p.evaluate(() => !document.querySelector("#welcome [data-acardnot]")), "D6: nothing to say for a card without lorebook, greetings or tags"); }
+  { const fl = await p.evaluate(() => { const b = document.querySelector("#welcome [data-aflowcard]"); return b ? { h: b.querySelector("h3").textContent, p: b.querySelector("p").textContent, choices: !!document.querySelector("#welcome [data-aflow]") } : null; });
+    check(fl && fl.h === "Déroulement" && fl.p === "Une carte se convertit d'une traite." && !fl.choices, "S5 (lot 15): with a card, « Déroulement » stays with one line " + JSON.stringify(fl)); }
   await dropCard("caitools-card.png", "image/png", fs.readFileSync(path.join(ROOT, "tests/fixtures/platform-import/caitools-card.png")).toString("base64")); await p.waitForTimeout(300);
   check(await p.evaluate(() => /Wren Calloway/.test(document.querySelector("[data-acardname]").textContent) && !!document.querySelector("[data-acardorigbox]") && /ceiling|plafond/.test(document.querySelector("[data-alevelhint]").textContent)), "card read with the builder's reader (PNG): its name, « C'est ma création originale » (unticked), the level said to be a ceiling");
   await p.click("#welcome [data-astart]"); await finish(p);

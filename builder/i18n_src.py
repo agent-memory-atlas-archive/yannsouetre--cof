@@ -1322,6 +1322,7 @@ W2 = {
 "Contrôles relancés à {h} :": ("Checks run again at {h}:","Prüfungen um {h} erneut ausgeführt:","Controles relanzados a las {h}:","已于 {h} 重新检查：","{h} にチェックを再実行："),
 "Corrigez d'abord les erreurs de structure (étape 7) :": ("Fix the structure errors first (step 7):","Beheben Sie zuerst die Strukturfehler (Schritt 7):","Corrija primero los errores de estructura (paso 7):","请先修正结构错误（第 7 步）：","まず構造エラーを修正してください（ステップ 7）："),
 "(+ {n} autre(s))": ("(+ {n} other(s))","(+ {n} weitere)","(+ {n} otro(s))","（另有 {n} 项）","（ほか {n} 件）"),
+"Une carte se convertit d'une traite.": ("A card is converted in one go.","Eine Karte wird in einem Durchgang umgewandelt.","Una tarjeta se convierte de una vez.","卡片会一次性转换。","カードは一度に変換されます。"),
 "Planche remplacée : {o} → {n}.": ("Sheet replaced: {o} → {n}.","Bogen ersetzt: {o} → {n}.","Lámina sustituida: {o} → {n}.","设定图已替换：{o} → {n}。","シートを置き換えました：{o} → {n}。"),
 "La relation est retirée ; le personnage reste.": ("The relation is removed; the character stays.","Die Beziehung wird entfernt; die Figur bleibt.","Se quita la relación; el personaje se queda.","关系将被移除；角色保留。","関係は削除されます。キャラクターは残ります。"),
 "Le fichier est retiré du souvenir et du .cof.": ("The file is removed from the memory and from the .cof.","Die Datei wird aus der Erinnerung und aus der .cof entfernt.","El archivo se quita del recuerdo y del .cof.","该文件将从记忆和 .cof 中移除。","ファイルは記憶と .cof から削除されます。"),
