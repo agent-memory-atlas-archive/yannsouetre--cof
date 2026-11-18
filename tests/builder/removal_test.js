@@ -403,6 +403,12 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
     { const b = await open("?nowelcome"); const r = await b.evaluate(() => { const a = { id: "s2", path: "elements/appearance/a1/head.front.3.png", mediaType: "image/png", role: "view", _name: "photo.png" }; const out = [archiveName(a)];
         $("#b_imgfmt").value = "keep"; $("#b_maxside").value = "0"; out.push(archiveName(a)); $("#b_imgfmt").value = "webp"; out.push(archiveName(a)); out.push(archiveName(Object.assign({}, a, { _loaded: true }))); return out; });
       check(JSON.stringify(r) === JSON.stringify(["head.front.3.jpg", "photo.png", "head.front.3.webp", "photo.png"]), "S2: JPEG → .jpg; kept → the name as given; WebP → .webp; an image of the opened file kept as is → unchanged " + JSON.stringify(r)); await b.ctx.close(); }
+    // S4 (lot 15): replacing a « Character sheet » says so, under the sheet option
+    { const b = await open("?nowelcome"); const r = await b.evaluate(async () => { setMode("advanced"); const mk = async n => { const c = document.createElement("canvas"); c.width = c.height = 8; const bl = await new Promise(r => c.toBlob(r, "image/png")); return new File([bl], n, { type: "image/png" }); };
+        curCat = "appearance"; const vid = addVariant("appearance", { kind: "character-sheet", label: "Sheet" }); const v = variants("appearance")[vid];
+        await onFiles("appearance", vid, v, "image", [await mk("first.png")]); renderPanel(); const before = !!document.querySelector("[data-sheetnote]");
+        await onFiles("appearance", vid, v, "image", [await mk("second.png")]); renderPanel(); const n = document.querySelector("[data-sheetnote]"); return { before, note: n ? n.textContent : "", imgs: (v.images || []).length }; });
+      check(!r.before && r.note === "✓ Planche remplacée : first.png → second.png." && r.imgs === 1, "S4: " + JSON.stringify(r)); await b.ctx.close(); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
