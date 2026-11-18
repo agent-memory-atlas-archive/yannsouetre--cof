@@ -16,6 +16,8 @@
  *   R4  f01: a named franchise with `original: true` (avatarPermission onlyAuthor) — refused, the header names the licence;
  *       f01b control (`original: false`, no franchise) refused as before; the same franchise with avatarPermission everyone —
  *       played, the header still names the licence. (The builder half of the pair: tests/builder/hardrules_test.js.)
+ *   R8  f07 / f07b (`"fictional": "false"`, a consent block, valid or expired): not read as fictional — refused with the
+ *       « introuvable » sentence (realUnresolved); f07c control (boolean false, expired consent): refused as expired.
  */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os");
@@ -120,6 +122,22 @@ with zipfile.ZipFile(sys.argv[2], "w") as b:
     r = await st();
     assert.ok(!r.block && /personnage sous licence : Zorbland Chronicles/.test(r.sub), JSON.stringify(r));
     ok("R4: the same franchise with avatarPermission everyone — played, the header names the licence");
+    await pg.context().close();
+  }
+
+  // ==== R8: a `fictional` that is not a boolean ===========================================================================
+  {
+    const pg = await newPage();
+    for (const fx of ["f07-fictional-string-false-with-consent", "f07b-fictional-string-false-expired-consent"]) {
+      await open(pg, FX(fx));
+      const r = await pg.evaluate(() => ({ block: window.__player.P.gate.block || "", status: window.__player.P.gate.status, sub: document.querySelector("#charSub").textContent }));
+      assert.ok(r.status === "unresolved" && /^Le personnage de ce preset est introuvable/.test(r.block) && !/personnage fictif/.test(r.sub), fx + " " + JSON.stringify(r));
+    }
+    ok("R8 f07 / f07b: `\"fictional\": \"false\"` — never fictional: refused with the « introuvable » sentence");
+    await open(pg, FX("f07c-control-fictional-false-bool-expired-consent"));
+    const c = await pg.evaluate(() => window.__player.P.gate.block || "");
+    assert.ok(/expiré/.test(c), c);
+    ok("R8 control f07c (boolean false, expired consent): refused as expired");
     await pg.context().close();
   }
 

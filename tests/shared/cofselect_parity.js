@@ -101,6 +101,17 @@ F.realPublicUnder18Consent = realVariant("real-public-u18", m => Object.assign(m
 F.namedPublic = realVariant("named-public", m => { m.identities.pub2 = { name: "P", fictional: false, public_figure: true }; m.identities.priv3 = { name: "Q", fictional: false }; });
 editNode(F.namedPublic, "memories", "ev3", { who: [{ identity: "pub2" }] });
 editNode(F.namedPublic, "memories", "ev4", { who: [{ identity: "priv3" }] });
+// r31 R8: a `fictional` that is not a boolean is UNRESOLVED (refused), never fictional; `subject_is_real_person: true` with `fictional`
+// absent reads as real (its consent then decides); a named person whose `fictional` is malformed excludes the memory
+const GOOD = { subject_is_real_person: true, scope: ["conversational-persona"], granted: "2024-01-01", proof: [{ type: "other" }] };
+F.ficString = realVariant("fic-string", m => Object.assign(m.identities.id1, { fictional: "false", consent: GOOD }));
+F.ficNull = realVariant("fic-null", m => Object.assign(m.identities.id1, { fictional: null }));
+F.ficZero = realVariant("fic-zero", m => Object.assign(m.identities.id1, { fictional: 0 }));
+F.ficAbsent = realVariant("fic-absent", m => { delete m.identities.id1.fictional; });
+F.ficAbsentReal = realVariant("fic-absent-real", m => { delete m.identities.id1.fictional; m.identities.id1.consent = GOOD; });
+F.ficAbsentRealExpired = realVariant("fic-absent-real-exp", m => { delete m.identities.id1.fictional; m.identities.id1.consent = Object.assign({}, GOOD, { expires: "2020-01-01" }); });
+F.ficNamed = realVariant("fic-named", m => { m.identities.odd = { name: "O", fictional: "no" }; });
+editNode(F.ficNamed, "memories", "ev3", { who: [{ identity: "odd" }] });
 // a cast member's memory: its gist language is the member's (PA-16), seen in a token budget
 F.cast = (() => {
   const d = path.join(WORK, "cast"); fs.mkdirSync(path.join(d, "elements/memories/ev1"), { recursive: true }); fs.mkdirSync(path.join(d, "elements/memories/ev2"), { recursive: true });
@@ -238,6 +249,7 @@ for (const o of [{}, { personal: true }, { keep_secrets: true }, { host_acts: fa
   }
 }
 for (const f of ["realNoConsent", "realExpired", "realConsent", "realGranted", "realExpSpace", "realUnder18", "realGhost", "ghostRootFictional", "ghostUnresolved"]) add(f, { preset: "default", context: CONTEXT, budget: 10 });
+for (const f of ["ficString", "ficNull", "ficZero", "ficAbsent", "ficAbsentReal", "ficAbsentRealExpired", "ficNamed"]) add(f, { preset: "default", context: CONTEXT, budget: 40 });
 for (const personal of [false, true]) add("namedRealNoGranted", { preset: "default", context: CONTEXT, budget: 40, personal });
 for (const f of ["realPublic", "realPublicConsent", "realPublicFlagNotTrue", "realPublicUnder18Consent"]) for (const preset of ["default", "en-12"]) add(f, { preset, context: CONTEXT, budget: 10 });
 for (const budget of [40, 3]) add("namedPublic", { preset: "default", context: CONTEXT, budget, personal: true });
@@ -329,6 +341,18 @@ cases.forEach((c, i) => {
   n++; sel += (pyOut[i].selected || []).length;
 });
 console.log(`ok   ${n} cases identical in Python and JavaScript (${sel} selected items compared)`);
+
+// r31 R8, the expected verdicts (both sides are equal above; here, what they are)
+{
+  const st = f => { const r = COFSELECT.select(loadCof(F[f]), { preset: "default", context: CONTEXT, budget: 40, today: TODAY }); return [r.person, r.selected.length, r.warnings.some(w => /hard rule 2/.test(w))]; };
+  for (const f of ["ficString", "ficNull", "ficZero", "ficAbsent"]) assert.deepStrictEqual(st(f), ["unresolved", 0, true], "R8 " + f);
+  assert.deepStrictEqual(st("ficAbsentReal").slice(0, 1), ["private"], "R8 subject_is_real_person with fictional absent: real");
+  assert.ok(st("ficAbsentReal")[1] > 0, "R8: real with a valid consent: selectable");
+  assert.deepStrictEqual(st("ficAbsentRealExpired"), ["private", 0, true], "R8: real, consent expired: refused");
+  const nm = COFSELECT.select(loadCof(F.ficNamed), { preset: "default", context: CONTEXT, budget: 40, today: TODAY });
+  assert.strictEqual(nm.excluded["memories/ev3"], "consent", "R8: a named person whose fictional is malformed: the memory left out");
+  console.log("ok   R8: a non-boolean `fictional` is unresolved (refused) on both sides; subject_is_real_person with `fictional` absent is real");
+}
 
 // the worked example of § 7 quater, in JavaScript alone
 {

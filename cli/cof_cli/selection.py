@@ -422,6 +422,18 @@ def _period_members(manifest: dict, mem: dict, vids: list[str]) -> dict[str, set
 UNRESOLVED = "unresolved"
 
 
+def _record(holder: dict, consent, public_figure):
+    """r31 R8: `fictional` decides only when it is a bool; anything else (a string, None, a number, or absent) is UNRESOLVED —
+    refused, never read as fictional — except `consent.subject_is_real_person is True` with `fictional` absent, which reads
+    as real (cofselect.js `record`)."""
+    f = holder.get("fictional")
+    if isinstance(f, bool):
+        return {"fictional": f, "consent": consent, "public_figure": public_figure}
+    if "fictional" not in holder and isinstance(consent, dict) and consent.get("subject_is_real_person") is True:
+        return {"fictional": False, "consent": consent, "public_figure": public_figure}
+    return UNRESOLVED
+
+
 def owner_record(manifest: dict, iid: str | None, *, fallback_root: bool = True):
     """The record that rules consent for character `iid`: {"fictional", "consent"} from identities[iid] (a single-character
     file's consent may sit in rights.consent); a file without identities: the root (manifest.fictional, rights.consent).
@@ -431,13 +443,13 @@ def owner_record(manifest: dict, iid: str | None, *, fallback_root: bool = True)
     ids = manifest.get("identities") or {}
     root_consent = (manifest.get("rights") or {}).get("consent") if isinstance(manifest.get("rights"), dict) else None
     if not isinstance(ids, dict) or not ids:
-        return {"fictional": manifest.get("fictional"), "consent": root_consent, "public_figure": manifest.get("public_figure")}
+        return _record(manifest, root_consent, manifest.get("public_figure"))
     ident = ids.get(iid) if isinstance(iid, str) else None
     if isinstance(ident, dict):
         own = ident.get("consent")
         if own is None and len(ids) == 1:
             own = root_consent
-        return {"fictional": ident.get("fictional"), "consent": own, "public_figure": ident.get("public_figure")}
+        return _record(ident, own, ident.get("public_figure"))
     if not fallback_root:
         return None
     if isinstance(manifest.get("fictional"), bool):

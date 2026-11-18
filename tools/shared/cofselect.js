@@ -512,17 +512,26 @@
    * the record that rules consent for character `iid`; an id the file does not hold (or none, without default_identity)
    * falls back to the root record when the root says `fictional` (a bool), else it is UNRESOLVED and refused. */
   const UNRESOLVED = "unresolved";
+  /* r31 R8: `fictional` decides only when it is a boolean; a record whose `fictional` is anything else (a string, null, a number, or
+   * absent) is UNRESOLVED — refused, never read as fictional — except a `consent.subject_is_real_person === true` with `fictional`
+   * absent, which reads as real (selection._record) */
+  function record(holder, consent, pub) {
+    const f = get(holder, "fictional");
+    if (typeof f === "boolean") return { fictional: f, consent, public_figure: pub };
+    if (!has(holder, "fictional") && isObj(consent) && get(consent, "subject_is_real_person") === true) return { fictional: false, consent, public_figure: pub };
+    return UNRESOLVED;
+  }
   function ownerRecord(m, iid, fallbackRoot) {
     if (fallbackRoot === undefined) fallbackRoot = true;
     const ids = get(m, "identities");
     const rights = get(m, "rights");
     const rootConsent = isObj(rights) ? (get(rights, "consent") ?? null) : null;
-    if (!isObj(ids) || !T(ids)) return { fictional: get(m, "fictional"), consent: rootConsent, public_figure: get(m, "public_figure") };
+    if (!isObj(ids) || !T(ids)) return record(m, rootConsent, get(m, "public_figure"));
     const ident = typeof iid === "string" ? get(ids, iid) : undefined;
     if (isObj(ident)) {
       let own = get(ident, "consent") ?? null;
       if (own === null && Object.keys(ids).length === 1) own = rootConsent;
-      return { fictional: get(ident, "fictional"), consent: own, public_figure: get(ident, "public_figure") };
+      return record(ident, own, get(ident, "public_figure"));
     }
     if (!fallbackRoot) return null;
     if (typeof get(m, "fictional") === "boolean") return { fictional: m.fictional, consent: rootConsent, public_figure: get(m, "public_figure") };

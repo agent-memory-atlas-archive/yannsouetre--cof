@@ -10,7 +10,9 @@
       the preset given an adult age: no such error, the built file validates.
    R7 f12 (`age_override: {"value": "16"}`) and a face whose age has an unknown unit (`{"value": 16, "unit": "ans"}`): each said
       under « À relire » (« âge illisible ignoré (« … ») : indiquez-le. »), never loaded as 0; « Adulte, sans âge précis » refused
-      on that preset / variant until an age is typed; then allowed; nothing private written to the file. */
+      on that preset / variant until an age is typed; then allowed; nothing private written to the file.
+   R8 f07 (`"fictional": "false"` with a consent): loaded as a real person (never fictional), step 7 refuses with « « Fictif ? »
+      illisible … » until « Fictif ? » is answered; `subject_is_real_person: true` with `fictional` absent loads as real, no line. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -159,6 +161,30 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const LL = await q.evaluate(() => ["âge illisible ignoré (« {v} ») : indiquez-le.", "l'âge écrit dans le fichier est illisible (« {v} »)"].map(k => ["en", "de", "es", "zh", "ja"].map(l => I18N[l][k] || "")));
     check(LL.every(r => r.length === 5 && r.every(x => x.includes("{v}")) && new Set(r).size === 5), "R7: the two new texts in six languages: " + LL.map(r => r.join(" | ")).join(" ;; "));
     check(man !== "null" && !/_ageUnreadable/.test(man) && !/"value":0\b/.test(man), "R7: the manifest written has no private field and no age 0");
+    await ctx2.close();
+  }
+
+  /* ==== R8: a `fictional` that is not a boolean ==== */
+  {
+    const ctx = await ctxOf(); const p = await open(ctx, FX("f07-fictional-string-false-with-consent"));
+    const st = () => p.evaluate(() => { const I = S.identities[S.defaultIdentity]; return { fic: I.fictional, err: runChecks().filter(i => i.code === "fictional-unreadable").map(i => i.sev + "|" + i.msg) }; });
+    let r = await st();
+    check(r.fic === false && r.err.length === 1 && r.err[0] === 'error|Test Fictional String : « Fictif ? » illisible dans le fichier (« "false" ») : lu comme une personne réelle. Choisissez la réponse à l\'étape Personnage.', "R8 f07: loaded as a real person, step 7 refuses (" + JSON.stringify(r) + ")");
+    await p.evaluate(() => go("identity")); await p.waitForTimeout(300);
+    const sel = await p.$('[data-i="fictional"]');
+    if (sel) { await sel.selectOption("false"); await p.waitForTimeout(200); } else await p.evaluate(() => { delete S.identities[S.defaultIdentity]._fictionalUnreadable; });
+    r = await st();
+    check(!!sel && r.fic === false && !r.err.length, "R8 f07: « Fictif ? » answered (Non) — the line goes");
+    const LL = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => I18N[l]["« Fictif ? » illisible dans le fichier (« {v} ») : lu comme une personne réelle. Choisissez la réponse à l'étape Personnage."] || ""));
+    check(LL.every(x => x.includes("{v}")) && new Set(LL).size === 5, "R8: the line in six languages: " + LL.join(" | "));
+    await ctx.close();
+    const dir = path.join(WORK, "fic-absent-real"); fs.rmSync(dir, { recursive: true, force: true });
+    fs.cpSync(path.join(ROOT, "tests", "fixtures", "hardrules", "f07c-control-fictional-false-bool-expired-consent"), dir, { recursive: true });
+    { const mp = path.join(dir, "manifest.json"), m = JSON.parse(fs.readFileSync(mp, "utf8")); const I = m.identities[m.default_identity]; delete I.fictional; delete I.consent.expires; fs.writeFileSync(mp, JSON.stringify(m, null, 1)); }
+    const f2 = path.join(WORK, "fic-absent-real.cof"); { const z = spawnSync("python3", ["-c", ZIP, dir, f2], { encoding: "utf8" }); if (z.status !== 0) throw new Error(z.stderr); }
+    const ctx2 = await ctxOf(); const q = await open(ctx2, f2);
+    const r2 = await q.evaluate(() => { const I = S.identities[S.defaultIdentity]; return { fic: I.fictional, err: runChecks().filter(i => i.code === "fictional-unreadable").length }; });
+    check(r2.fic === false && r2.err === 0, "R8: subject_is_real_person with `fictional` absent — loaded as real, no question (" + JSON.stringify(r2) + ")");
     await ctx2.close();
   }
 
