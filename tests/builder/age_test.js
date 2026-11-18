@@ -258,6 +258,19 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(txt && !/souvenir/.test(txt) && /16/.test(txt) && /12/.test(txt), `${l}: the count line is translated — ${txt}`);
   }
   await page.evaluate(() => setLang("fr"));
+  { /* A1 (lot 15): an age that is not a number (null, "", an object without value) is a MISSING age — asked at step 7, never rebuilt as « 0, declared » */
+    for (const [tag, age] of [["null", { value: null, unit: "years", basis: "declared" }], ["empty", { value: "", unit: "years", basis: "declared" }], ["novalue", { unit: "years", basis: "apparent" }]]) {
+      const f = path.join(WORK, "a1-" + tag + ".cof"); pack(f, (src, m) => { m.elements.appearance.variants.a1.age = age; m.presets.default.age_override = { value: age.value === undefined ? null : age.value, unit: "years", basis: "declared" }; }); await open(f);
+      const st = await page.evaluate(() => ({ a: S.elements.appearance.variants.a1.age, po: S.presets.default.age_override, miss: runChecks().filter(i => i.code === "age-missing").map(i => i.msg) }));
+      check(st.a === undefined && st.po === undefined && st.miss.some(x => /appearance\.a1 /.test(x)), "A1 (" + tag + "): read as a missing age — step 7 asks for it " + JSON.stringify(st).slice(0, 220)); }
+    /* A2 (lot 15): an age below 0 is refused at step 7 (schema: number, minimum 0, no maximum); 17.9 is a valid age */
+    let f = path.join(WORK, "a2-neg.cof"); pack(f, (src, m) => { m.elements.appearance.variants.a1.age = { value: -1, unit: "years", basis: "declared" }; }); await open(f);
+    let rg = await page.evaluate(() => runChecks().filter(i => i.code === "age-range").map(i => i.sev + "|" + i.msg));
+    check(rg.includes("error|appearance.a1 : âge négatif (-1) : le format exige un âge de 0 ou plus."), "A2: age -1 refused at step 7 " + JSON.stringify(rg));
+    await page.evaluate(() => { S.elements.appearance.variants.a1.age = 17.9; }); rg = await page.evaluate(() => runChecks().filter(i => i.code === "age-range"));
+    check(!rg.length, "A2: 17.9 accepted (the schema's age is a number)");
+    await page.evaluate(() => { S.presets.default.age_override = -3; }); rg = await page.evaluate(() => runChecks().filter(i => i.code === "age-range").map(i => i.msg));
+    check(rg.some(x => /^Preset default : âge négatif \(-3\)/.test(x)), "A2: a preset's age below 0 refused too " + JSON.stringify(rg)); }
   check(!errors.length, "no page errors " + errors.slice(0, 3).join(" | "));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED");
