@@ -174,6 +174,7 @@ NOTES = {
     "fictionalUnknown": "Hard rule: the draft does not say clearly whether the character is fictional or a real person (“{v}”) — set identity.fictional to true or false.",
     "minorHit": "Hard rule: possibly sexual content for a minor character: {v} — edit it away; this check cannot be overridden.",
     "ageUnknown": "Hard rule: unknown age for a human-shaped character, with possibly sexual content or a nudity / sexual flag ({v}) — give its age (identity.age or identity.apparent_age).",
+    "ageUnknownAudience": "The audience « {v} » does not replace an age: this human-shaped character has no known age, which counts as a minor's — nothing is built until its age is given (identity.age or identity.apparent_age, or « adult » without a minor signal).",
 }
 
 
@@ -789,12 +790,16 @@ def normalize(d0, audience: str = "", adult_confirmed: bool = False) -> tuple[di
             N("minorHit", True, True, v=p + " « " + ", ".join(h) + " »")
     else:
         unknown = False
-        if I["morphology"]["class"] in HUMAN_FORM and (rule_age(d) is None or age_unread) and audience not in ("adult", "non-human"):
+        # r31-B F3: `--audience adult` / `non-human` no longer lifts the unknown-age brake on a human shape — an undeclared age is a
+        # minor's (and « adult » may just have been refused for a minor signal); a non-human shape is outside HUMAN_FORM anyway
+        if I["morphology"]["class"] in HUMAN_FORM and (rule_age(d) is None or age_unread):
             flags = [x for x in d["preset"]["content"] if x in ("nudity", "sexual")]
             hits = scan()
             if flags or hits:
                 unknown = True
                 N("ageUnknown", True, True, v=" ; ".join((flags + [p + " « " + ", ".join(h) + " »" for p, h in hits])[:3]))
+                if audience in ("adult", "non-human"):
+                    N("ageUnknownAudience", True, v=audience)
         if not unknown and any(x in ("nudity", "sexual") for x in d["preset"]["content"]):
             N("adultContent", v=", ".join(x for x in d["preset"]["content"] if x in ("nudity", "sexual")))
     n_r = len([x for x in d["psyche"] if x["risk"] != "none"])
