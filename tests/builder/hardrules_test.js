@@ -12,7 +12,11 @@
       under « À relire » (« âge illisible ignoré (« … ») : indiquez-le. »), never loaded as 0; « Adulte, sans âge précis » refused
       on that preset / variant until an age is typed; then allowed; nothing private written to the file.
    R8 f07 (`"fictional": "false"` with a consent): loaded as a real person (never fictional), step 7 refuses with « « Fictif ? »
-      illisible … » until « Fictif ? » is answered; `subject_is_real_person: true` with `fictional` absent loads as real, no line. */
+      illisible … » until « Fictif ? » is answered; `subject_is_real_person: true` with `fictional` absent loads as real, no line.
+   M4b (found by hand on r30) a text file without extension added as an appearance image: refused at once with « Ce fichier n'est
+      pas une image. » and its name, nothing added; a real PNG without extension: still accepted (typed by its bytes); a .heic
+      whose bytes are not an image: accepted (its extension says image), then « Construire » says in French, naming the file,
+      that it cannot be read — never the browser's raw English. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -186,6 +190,32 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const r2 = await q.evaluate(() => { const I = S.identities[S.defaultIdentity]; return { fic: I.fictional, err: runChecks().filter(i => i.code === "fictional-unreadable").length }; });
     check(r2.fic === false && r2.err === 0, "R8: subject_is_real_person with `fictional` absent — loaded as real, no question (" + JSON.stringify(r2) + ")");
     await ctx2.close();
+  }
+
+  /* ==== M4b: a non-image added as an image ==== */
+  {
+    const ctx = await ctxOf(); const p = await open(ctx, FX("f04b-control-adult-30-allow-sexual"));
+    const png = fs.readFileSync(path.join(ROOT, "tests", "fixtures", "hardrules", "f01-franchise-original-true", "elements", "appearance", "f1", "face.png")).toString("base64");
+    const r = await p.evaluate(async (b64) => { const s_ = atob(b64), u = new Uint8Array(s_.length); for (let i = 0; i < s_.length; i++) u[i] = s_.charCodeAt(i);
+      const vid = addVariant("appearance", { kind: "face", label: "f", age: 30, age_basis: "apparent" }), v = variants("appearance")[vid]; S.presets.default.slots.appearance = [vid];
+      const n0 = S.assets.length, out = {};
+      const add = async (f) => { const before = S.assets.length; await onFiles("appearance", vid, v, "image", [f]); return S.assets.length > before ? S.assets[S.assets.length - 1] : null; };
+      const t = await add(new File(["just some notes, not a picture\n"], "notes", { type: "" })); out.text = t ? [t.path, t.mediaType] : null;
+      const pn = await add(new File([u], "photo", { type: "" })); out.png = pn ? [pn.path.split("/").pop(), pn.mediaType] : null;
+      const he = await add(new File(["not an image either"], "pic.heic", { type: "" })); out.heic = he ? he.path.split("/").pop() : null;
+      out.added = S.assets.length - n0; return out; }, png);
+    check(r.text === null && p.__dialogs.some(x => /^Ce fichier n'est pas une image\. — « notes »$/.test(x)), "M4b: a text file without extension is refused at add, said with its name (" + JSON.stringify(r) + " " + JSON.stringify(p.__dialogs) + ")");
+    check(r.png && r.png[1] === "image/png" && /\.png$/.test(r.png[0]), "M4b: a real PNG without extension is still accepted, typed by its bytes");
+    check(!!r.heic, "M4b: a .heic (image extension) is accepted at add");
+    p.__dialogs.length = 0;
+    await p.evaluate(() => go("build")); await p.click("#btnBuild"); await p.waitForSelector("#dlg.on .dbtns", { timeout: 20000 }); await p.click("#dlg.on .dbtns .primary");
+    await p.waitForFunction(() => /échec|ne peut pas être lue/.test(document.querySelector("#buildLog").textContent) || [...document.querySelectorAll(".busy,.toast")].some(x => /ne peut pas être lue/.test(x.textContent)), null, { timeout: 30000 }).catch(() => {});
+    const log = await p.evaluate(() => document.querySelector("#buildLog").textContent);
+    const all = log + " " + p.__dialogs.join(" ");
+    check(/L'image « pic\.heic » ne peut pas être lue/.test(all) && !/could not be decoded/.test(all), "M4b: the build that cannot decode the .heic says so in French, naming the file (" + all.slice(0, 300) + ")");
+    const LL = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => I18N[l]["L'image « {f} » ne peut pas être lue (fichier abîmé ou format que ce navigateur ne décode pas) : remplacez-la, retirez-la, ou choisissez « conserver » pour la taille et le format des images."] || ""));
+    check(LL.every(x => x.includes("{f}")) && new Set(LL).size === 5, "M4b: the build sentence in six languages");
+    await ctx.close();
   }
 
   check(!errors.length, "no page errors " + JSON.stringify(errors));
