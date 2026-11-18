@@ -2361,11 +2361,22 @@ def test_psyche_images_nudity_and_real_persons(tmp_path):
     _pnode(d, "val1", who=[{"identity": "self", "shown": True}, {"label": {"en": "a friend"}, "shown": True}])
     assert any("every person shown must have a known age of 18 or more (unknown: a friend" in e for e in _val(d).errors)
     _pnode(d, "val1", who=[{"identity": "self", "shown": True}, {"label": {"en": "a friend"}, "shown": True, "age": {"value": 40, "unit": "years"}, "real": True}])
-    assert any("shows a real person who is not an identity of the file — never allowed" in e or "real person" in e for e in _val(d).errors) or _val(d).ok
+    errs = _val(d).errors
+    assert any("psyche.val1: an image with nudity shows a real person who is not an identity of the file — never allowed" in e for e in errs), errs
     m["identities"]["id1"]["fictional"] = False; _write(d, m)
-    assert any("shows the real person 'id1' without consent scope nudity / intimate" in e for e in _val(d).errors)
-    m["identities"]["id1"]["consent"] = {"scope": ["nudity", "conversational-persona", "likeness-image"], "given_by": "id1", "date": "2026-11-04", "evidence": "signed"}; _write(d, m)
-    assert not [e for e in _val(d).errors if "real person" in e and "psyche.val1" in e]
+    errs = _val(d).errors
+    assert any("shows the real person 'id1' without consent scope nudity / intimate" in e for e in errs), errs
+    assert any("psyche.val1: an image with nudity shows a real person who is not an identity of the file — never allowed" in e for e in errs), errs
+    # r31-C: the consent in its current shape (consent.schema.json) and the friend `real: true` removed — the file no longer has a
+    # schema error that could hide a hard rule, and no real-person error remains on psyche.val1.
+    _pnode(d, "val1", who=[{"identity": "self", "shown": True}])
+    m["identities"]["id1"]["consent"] = {"subject_is_real_person": True, "scope": ["nudity", "conversational-persona", "likeness-image"],
+                                         "granted": "2026-11-04", "proof": [{"type": "signed-document"}]}; _write(d, m)
+    rep = _val(d)
+    assert not [e for e in rep.errors if "real person" in e and "psyche.val1" in e], rep.errors
+    assert not [e for e in rep.errors if "consent" in e and "id1" in e], rep.errors
+    m["fictional"] = False; _write(d, m)                                   # the root mirrors the default identity: the file is clean
+    rep = _val(d); assert rep.ok, rep.errors
 
 
 def test_psyche_images_purges_extract_and_guard(tmp_path):
