@@ -187,6 +187,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await shot(p, "assisted-identity-fr-1400.png");
   await p.fill("#aNote", "un autre nom de famille"); await p.click("#welcome [data-aregen]"); await p.waitForSelector("#welcome [data-aaccept]");
   check(await p.evaluate(() => document.querySelector('#welcome [data-af="identity.name"]').value === "Inès Marchal" && /un autre nom de famille/.test(window.__calls[1].user) && /YOUR PREVIOUS PROPOSAL/.test(window.__calls[1].user)), "Régénérer: a new proposal; the remark and the previous proposal reach the prompt");
+  check(await p.inputValue("#aNote") === "", "lot 14b B7: the remark field is empty once the new proposal is shown (« " + await p.inputValue("#aNote") + " »)");
   /* lot 14 H11 (owner: « Régénérer » moved to the next step): without a remark, Enter in the remark field, a double click — the step stays « Identité » */
   { const st = () => p.evaluate(() => [AS.step, document.querySelector("#welcome .asteps li.cur")?.textContent || "", !!document.querySelector('#welcome [data-af="identity.name"]')]);
     await p.click("#welcome [data-aregen]"); await p.waitForSelector("#welcome [data-aaccept]"); const s1 = await st();

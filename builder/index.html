@@ -7487,7 +7487,7 @@ async function asPropose(regen){const st=COFDRAFT.STEPS[AS.step];const o=documen
   const prev=regen&&AS.prop?COFDRAFT.part(AS.prop,st.id):null;AS.busy=true;AS.err="";AS.editing=false;asRender();
   try{const {m}=await asCall(st.id,{previous:prev,note:regen?AS.note:""});AS.prop=COFDRAFT.part(m.draft,st.id);if(st.id==="identity"){AS.prop.language=m.draft.language||AS.choices.language||"en";asSourceAge(AS.prop)}   /* L1: the declared adult / minor and the author's age, as « D'après une source » */AS.note=""}
   catch(e){AS.err=asErrText(e);if(e&&e.code===COFAI.errors.ABORTED){AS.err=t("Annulé. « Réessayer » relance la demande ; rien n'a été ajouté.")}}
-  finally{AS.busy=false;AS.ctrl=null;asRender()}}
+  finally{AS.busy=false;AS.ctrl=null;const used=regen&&!AS.err;if(used)AS.note="";asRender();if(used){const f=document.querySelector("#welcome #aNote");if(f)f.value=""}}}   /* B7 (lot 14b): the remark has been applied — its field is emptied */
 function asApplyErr(e){if(e&&e.code&&Object.values(COFAI.errors).includes(e.code))return asErrText(e);return t("Ce brouillon n'a pas pu être appliqué au builder. « Réessayer » redemande cette étape au modèle ; rien d'autre n'a changé.")+(e&&e.message?" ("+String(e.message).slice(0,160)+")":"")}
 async function asAccept(){const o=document.getElementById("welcome");if(AS.editing)asReadEdits(o);const st=COFDRAFT.STEPS[AS.step].id;const before=JSON.parse(JSON.stringify(AS.draft)),was=AS.loaded;
   Object.assign(AS.draft,COFDRAFT.part(AS.prop,st));if(st==="identity"){AS.draft.language=AS.prop.language||AS.draft.language||"en";AS.draft.cof_draft=COFDRAFT.version;if(!await asIdentityQuestions()){AS.draft=before;return asRender()}}
