@@ -555,6 +555,9 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
       const out = path.join(WORK, "l1.cof"); const errs = await b.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg)); check(!errs.length, "L1: no blocking error " + JSON.stringify(errs).slice(0, 300));
       if (!errs.length) { const bb = await b.evaluate(async () => { try { const { blob } = await buildBlob({ maxside: "0", fmt: "keep", loaded: "keep" }); const u = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return { b64: btoa(s) }; } catch (x) { return { err: x.message }; } });
         check(!bb.err, "L1: the build passes the self-check " + (bb.err || "")); if (bb.b64) { fs.writeFileSync(out, Buffer.from(bb.b64, "base64")); validate(out, "L1 trailing spaces"); } } await b.ctx.close(); }
+    // L2 (lot 15): a member path the format refuses is said at step 7 (« À corriger »), not only by the self-check at the end
+    { const b = await open("?nowelcome"); const r = await b.evaluate(() => { S.assets.push({ id: "a-l2", path: "elements/files/fi9/a..b.txt", role: "document", mediaType: "text/plain" }); const is = runChecks().filter(i => i.code === "path-refused").map(i => i.sev + "|" + i.msg); S.assets.pop(); return is; }); await b.ctx.close();
+      check(r.length === 1 && r[0] === "error|Chemin refusé par le format : « elements/files/fi9/a..b.txt » — retirez ce fichier ou ajoutez-le de nouveau (son nom sera nettoyé).", "L2: step 7 names the file the format would refuse " + JSON.stringify(r)); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
