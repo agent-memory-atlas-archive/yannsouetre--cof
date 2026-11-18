@@ -4997,7 +4997,7 @@ async function deleteVariantFlow(cat,vid){const v=variants(cat)[vid];if(!v)retur
   for(const pid of pages){const c=ch[pid];const rv=c.rep?`« ${esc(variants(cat)[c.rep]?.label||c.rep)} »`:"";
     if(c.del)L.push(`<li>${t("Supprimer le preset")} <b>${lab(pid)}</b>${childrenOf(pid).length?` — ${childrenOf(pid).map(lab).join(", ")} ${t("reçoivent une copie de ce qu'ils en héritaient")}${rv?`, ${t("avec")} ${rv}`:""}`:""}</li>`);
     else L.push(`<li>${lab(pid)} : ${rv?t("remplacé par")+" "+rv:t("sans remplaçant")}${descendants(pid).some(q=>!S.presets[q].slots[cat]&&(resolveSlots(q)[cat]||[]).includes(vid))?` (${t("et presets qui en héritent")})`:""}</li>`)}
-  if(offered.length)L.push(`<li>${t("Retiré des propositions de :")} ${offered.map(lab).join(", ")}</li>`);
+  if(offered.length)L.push(`<li>${t("Retiré des propositions de :")} ${offered.map(lab).join(", ")}</li>`);if(S.thumbSrc&&(v.images||[]).includes(S.thumbSrc))L.push(`<li data-rmthumb>${t("Image de la vignette : elle reviendra à « Automatique ».")}</li>`);   /* M5 (lot 15): L8's line, when the whole variant goes */
   const gone=new Set(pages.filter(p=>ch[p].del));if(gone.has(S.defaultPreset)){const nd=Object.keys(S.presets).find(q=>!gone.has(q));L.push(`<li>${t("Nouveau preset par défaut :")} ${lab(nd)}</li>`)}
   const ok=await askChoice(pages.length?t("Récapitulatif"):t("Supprimer")+` « ${name} » ?`,`<ul style="margin:0 0 8px 18px;padding:0">${L.join("")}</ul>${DEL_NOTE()}`,[{label:t("Annuler"),value:false},{label:t("Supprimer"),value:true,primary:true}],pages.length?t("Récapitulatif"):"");
   if(ok!==true)return false;

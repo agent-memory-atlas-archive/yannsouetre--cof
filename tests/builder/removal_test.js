@@ -627,6 +627,11 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
       const ev1 = JSON.parse(zread(out, "elements/memories/ev1/memory.json") || "{}");
       check(Object.keys(m.identities).length === 1 && !(m.identities["clara-mercier"].relations || []).some(r => r.to === "martien"), "M2: Clara's relation towards Martien is gone " + JSON.stringify(m.identities["clara-mercier"].relations));
       check((ev1.who || []).some(w => !w.identity && w.label && w.label.fr === "Martien" && w.shown === true) && !(ev1.who || []).some(w => w.identity === "martien"), "M2: Clara's memory keeps Martien by name " + JSON.stringify(ev1.who)); }
+    // M5 (lot 15): L8's thumbnail line also in the recap when the image's whole VARIANT is deleted
+    { const c = await openF(pk("03-clara-photos", "m5-src")); const r = await c.evaluate(async () => { setMode("advanced"); const a = S.assets.find(x => x.role === "view"); let cat, vid; for (const [k, e] of Object.entries(S.elements)) for (const [w, v] of Object.entries(e.variants || {})) if ((v.images || []).includes(a.id)) { cat = k; vid = w; } S.thumbSrc = a.id;
+        const pr = deleteVariantFlow(cat, vid); let line = ""; for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 150)); const d = document.querySelector("#dlg.on"); if (!d) break; const th = d.querySelector("[data-rmthumb]"); if (th) { line = th.textContent; [...d.querySelectorAll(".dbtns button")].find(x => x.textContent.trim() === "Supprimer").click(); break; } (d.querySelector(".dbtns .primary") || {}).click?.(); }
+        const ok = await pr; return { line, ok, gone: !Object.values(S.elements[cat]?.variants || {}).some(v => (v.images || []).includes(a.id)), thumb: S.thumbSrc === a.id && S.assets.some(x => x.id === a.id) }; });
+      check(/Image de la vignette : elle reviendra à « Automatique »\./.test(r.line) && r.ok === true && r.gone && !r.thumb, "M5: the variant-deletion recap names the thumbnail's choice " + JSON.stringify(r)); await c.ctx.close(); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
