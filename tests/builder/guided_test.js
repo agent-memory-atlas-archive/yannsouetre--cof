@@ -301,6 +301,11 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   p = await open({ q: "?guide", vp: { width: 390, height: 844 }, dsf: 2 });
   check(await p.evaluate(() => document.documentElement.scrollWidth <= 391 && document.querySelector("#welcome .wbox").scrollWidth <= 391), "phone 390 px: section 1 without horizontal scroll");
   await p.screenshot({ path: path.join(SHOTS, "g1-identity-fr-390-dark.png") });
+  { /* S8 (lot 15): the band of sections scrolls sideways; every section reachable, the current one brought into view */
+    const b0 = await p.evaluate(() => { const n = document.querySelector("#welcome .gnav"); return { scroll: getComputedStyle(n).overflowX, wide: n.scrollWidth > n.clientWidth }; });
+    await p.evaluate(() => { G.reached = new Set(GSECTIONS.map((_, i) => i)); G.sec = GSECTIONS.length - 2; gRender(); }); await p.waitForTimeout(100);
+    const b1 = await p.evaluate(() => { const n = document.querySelector("#welcome .gnav"), c = n.querySelector("li.cur"), nr = n.getBoundingClientRect(), cr = c.getBoundingClientRect(); return { inView: cr.left >= nr.left - 1 && cr.right <= nr.right + 1, page: document.documentElement.scrollWidth <= 391 }; });
+    check(b0.scroll === "auto" && b0.wide && b1.inView && b1.page, "S8: at 390 px the band scrolls sideways (no page overflow) and the current section is brought into view " + JSON.stringify([b0, b1])); }
   await close(p);
   p = await open({ q: "?guide", scheme: "light", dsf: 2 });
   await p.fill("#gq_name", "Clara Mercier"); await p.press("#gq_name", "Enter"); await W(p);
