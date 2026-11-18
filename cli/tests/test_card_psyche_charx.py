@@ -282,6 +282,9 @@ def test_keep_intimate_images_and_explicit_memories(tmp_path):
     r = cof("export", d, "--format", "charx", "-o", out)
     assert r.returncode == 0 and "1 intimate or nude image (--keep-intimate)" in r.stdout, r.stdout + r.stderr
     assert not any(n.startswith("assets/background/") for n in zipfile.ZipFile(out).namelist())
+    r = cof("export", d, "--format", "charx", "--keep-intimate", "-o", out)      # r31 R12: the author does not allow sexual usage — still out
+    assert r.returncode == 0 and not any(n.startswith("assets/background/") for n in zipfile.ZipFile(out).namelist()), r.stdout + r.stderr
+    m = load(d); m["presets"]["default"]["permissions_override"] = dict(m["presets"]["default"].get("permissions_override") or {}, allowSexualUsage=True); save(d, m)
     r = cof("export", d, "--format", "charx", "--keep-intimate", "-o", out)
     assert r.returncode == 0 and "WARN   included on request: 1 intimate or nude image" in r.stdout, r.stdout + r.stderr
     x = json.loads(zipfile.ZipFile(out).read("x_cof.json"))

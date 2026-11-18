@@ -1010,10 +1010,12 @@ def charx_image_plan(src: Path, manifest: dict, pid: str | None, keep_intimate: 
     """The images a CHARX of this preset carries: the main icon (the preset's front head view, else its primary image,
     else — default preset only — the file's thumbnail), its expression images as `emotion` assets, one background.
     Intimate or nude images (CB-04: any variant of the file that refers to the asset; a thumbnail made from one) only with
-    `keep_intimate`; files through a symbolic link never (CB-06). Returns {assets, files (rel → Path), withheld,
+    `keep_intimate` AND what explicit_block asks (the author's allowSexualUsage, a real person's scope `intimate` — r31 R12); files through a symbolic link never (CB-06). Returns {assets, files (rel → Path), withheld,
     intimate_kept, intimate_rels} — `files` empty means no image is written (hard rule 2 then needs no likeness-image)."""
     from .container import inside_file
     from .model import asset_index, default_preset_id, first, preset_primary_image, resolved
+    if keep_intimate and explicit_block(manifest, pid, True):
+        keep_intimate = False                      # r31 R12: the condition of explicit memories — the author's allowSexualUsage (and a real person's scope `intimate`)
     r = resolved(manifest, pid)
     A = asset_index(manifest)
     hot = intimate_asset_ids(manifest, src)
