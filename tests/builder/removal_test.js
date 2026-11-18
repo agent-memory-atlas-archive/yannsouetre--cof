@@ -282,6 +282,28 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
     const ve = "le membre « " + member + " » y figure 3 fois. Seule la dernière copie est lue. Ouvrez-le dans le builder et reconstruisez-le pour le réparer.";
     check(vl.some(x => x.includes(ve) || x.includes("“" + member + "” appears 3 times")) && await v.evaluate(() => !document.getElementById("app").hidden), "B6 explorer: opened, with the warning (" + (vl[0] || "").slice(0, 160) + ")"); await v.ctx.close(); }
 
+  /* ---------- 9. lot 14b B8: the declared minor follows the same list as `cof validate` ---------- */
+  { const cast = fs.readFileSync(path.join(ROOT, "cli", "cof_cli", "cast.py"), "utf8"), val = fs.readFileSync(path.join(ROOT, "cli", "cof_cli", "validate.py"), "utf8"), psy = fs.readFileSync(path.join(ROOT, "cli", "cof_cli", "psyche.py"), "utf8");
+    const tup = (src, re) => { const m = src.match(re); return m ? [...m[1].matchAll(/"([^"]+)"/g)].map(x => x[1]) : null; };
+    const cli = { id: tup(cast, /for k in \(([^)]*"given_name"[^)]*)\)/), ps: tup(cast, /for k in \(([^)]*"archetype"[^)]*)\)/), presetIO: /identity_override/.test(cast) && /"prompts"/.test(cast),
+      mem: /\.get\("memories"\):\s*\n\s*used\.append\("elements\.memories"\)/.test(val), lang: /\.get\("language"\) for i in/.test(val), media: /role"\) == "memory-media"/.test(val) && /as_remembered/.test(val),
+      psyCat: /used12 = \["elements\.psyche"\]/.test(val), axes: [...val.matchAll(/\("(memories|psyche)", "(memory|node)", \(([^)]*)\)\)/g)].map(m => m[1] + ":" + [...m[3].matchAll(/"([^"]+)"/g)].map(x => x[1]).join(",")),
+      tags: (psy.match(/RISK_TAGS\s*=\s*\{([^}]*)\}/) || [, ""])[1].match(/"psyche-[a-z]+"/g)?.map(x => x.replace(/"/g, "")) || [] };
+    const q = await open("?nowelcome"); const B = await q.evaluate(() => JSON.parse(JSON.stringify(COF_ADDITIONS)));
+    const same = (a, b) => JSON.stringify([...(a || [])].sort()) === JSON.stringify([...(b || [])].sort());
+    check(same(cli.id, B["1.1"].identity) && same(cli.ps, B["1.1"].psycheFile) && cli.presetIO && same(B["1.1"].preset, ["identity_override", "prompts"]) && cli.mem && B["1.1"].category.includes("memories") && cli.lang && B["1.1"].identityTruthy.includes("language") && cli.media && B["1.1"].assetRole.includes("memory-media") && B["1.1"].assetKey.includes("as_remembered")
+      && cli.psyCat && B["1.2"].category.includes("psyche") && same(cli.tags, B["1.2"].contentTags) && cli.axes.join("|") === "memories:what|psyche:who,where,what" && same(B["1.2"].memoryNode, ["what"]) && same(B["1.2"].psycheNode, ["who", "where", "what"]),
+      "B8 parity: the builder's table of 1.1 / 1.2 additions is the CLI's list " + JSON.stringify(cli));
+    const buildWith = async (tag, setup) => { const k = await open("?nowelcome"); await k.evaluate(setup); await k.evaluate(() => { setMode("advanced"); go("build"); window.__dl = []; $("#btnBuild").click(); }); await k.waitForTimeout(300);
+      for (let i = 0; i < 40; i++) { if (await k.evaluate(() => window.__dl.some(x => x.type === "application/vnd.cof.character+zip"))) break; const x = await k.$("#dlg.on .dbtns .primary"); if (x) await x.click().catch(() => { }); await k.waitForTimeout(250); }
+      const out = path.join(WORK, "cof-" + tag + ".cof"); await getCof(k, out); await k.ctx.close(); const { m } = unpackAll(out); return { out, cof: m.cof }; };
+    for (const [tag, want, setup] of [["plain", "1.0", () => { S.identities[S.defaultIdentity].name = "Simple"; }],
+      ["given", "1.1", () => { const I = S.identities[S.defaultIdentity]; I.given_name = "Adv"; I.name = "Adv"; }],
+      ["family", "1.1", () => { const I = S.identities[S.defaultIdentity]; I.family_name = "Roy"; I.name = "Roy"; }],
+      ["nicknames", "1.1", () => { const I = S.identities[S.defaultIdentity]; I.name = "Lou"; I.nickname = "Loulou; La Lou"; }]]) {
+      const r = await buildWith(tag, setup); check(r.cof === want, `B8: ${tag} → cof "${r.cof}" (expected "${want}")`); validate(r.out, "B8 " + tag); }
+    await q.ctx.close(); }
+
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);

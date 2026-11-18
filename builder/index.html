@@ -8237,6 +8237,22 @@ function benchReport(){const s=COFAI.settings.load(),p=COFAI.provider(s.provider
   let txt=L.join("\n");if(s.key&&s.key.length>=4)txt=txt.split(s.key).join("[key removed]");return txt}
 async function benchZip(){const entries=[{name:"bench-report.txt",data:enc.encode(benchReport()),store:false}];for(const f of BENCH.files)entries.push({name:f.name,data:new Uint8Array(await f.blob.arrayBuffer()),store:true});
   const z=await zipBuild(entries);const blob=new Blob([z],{type:"application/zip"});window.__benchZip=blob;download(blob,"cof-bench-"+new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")+".zip")}
+/* B8 (lot 14b): the declared minor is the lowest one that defines everything the file uses — the same list as `cof validate`
+   (cli/cof_cli/validate.py, after validate_manifest, and cast.uses_1_1_fields): one table here, walked by removal_test against the CLI's source */
+const COF_ADDITIONS={"1.1":{identity:["gender","gender_label","relations","given_name","family_name","nicknames"],identityTruthy:["language"],preset:["identity_override","prompts"],psycheFile:["archetype","role"],category:["memories"],assetRole:["memory-media"],assetKey:["as_remembered"]},
+  "1.2":{category:["psyche"],contentTags:["psyche-inappropriate","psyche-dangerous"],memoryNode:["what"],psycheNode:["who","where","what"]}};
+function cofNeeds(m,entries){const A=COF_ADDITIONS,E=m.elements||{},has=v=>v!==undefined&&v!==null;const get=n=>{const f=(entries||[]).find(x=>x.name===n);if(!f)return null;try{return JSON.parse(dec.decode(f.data))}catch(e){return null}};const why={"1.1":[],"1.2":[]};
+  const a2=A["1.2"];for(const c of a2.category)if(E[c])why["1.2"].push("elements."+c);const ct=new Set((m.tags||{}).content||[]);for(const t_ of a2.contentTags)if(ct.has(t_))why["1.2"].push("tags.content "+t_);
+  for(const [vid,v] of Object.entries((E.memories||{}).variants||{})){const n=typeof v.memory==="string"?get(v.memory):null;if(n)for(const k of a2.memoryNode)if(n[k])why["1.2"].push("memories."+vid+"."+k)}
+  for(const [vid,v] of Object.entries((E.psyche||{}).variants||{})){const n=typeof v.node==="string"?get(v.node):null;if(n)for(const k of a2.psycheNode)if(n[k])why["1.2"].push("psyche."+vid+"."+k)}
+  const a1=A["1.1"];for(const c of a1.category)if(E[c])why["1.1"].push("elements."+c);
+  for(const [iid,I] of Object.entries(m.identities||{})){for(const k of a1.identity)if(has((I||{})[k]))why["1.1"].push("identities."+iid+"."+k);for(const k of a1.identityTruthy)if((I||{})[k])why["1.1"].push("identities."+iid+"."+k)}
+  for(const [pid,p] of Object.entries(m.presets||{}))for(const k of a1.preset)if(has((p||{})[k]))why["1.1"].push("presets."+pid+"."+k);
+  for(const a of m.assets||[]){if(a1.assetRole.includes(a.role))why["1.1"].push("assets "+a.role);for(const k of a1.assetKey)if(has(a[k]))why["1.1"].push("assets "+k)}
+  for(const [vid,v] of Object.entries((E.personality||{}).variants||{})){const ps=typeof v.psyche==="string"?get(v.psyche):null;if(ps)for(const k of a1.psycheFile)if(has(ps[k]))why["1.1"].push("personality."+vid+".psyche."+k)}
+  return {need:why["1.2"].length?"1.2":why["1.1"].length?"1.1":"1.0",why}}
+{const _a=assemble;assemble=async function(opts){const r=await _a(opts);const before=r.manifest.cof;cofAtLeast(r.manifest,cofNeeds(r.manifest,r.entries).need);
+  if(r.manifest.cof!==before){const i=r.entries.findIndex(e=>e.name==="COF.md");if(i>=0&&typeof selfDescription==="function")r.entries[i].data=enc.encode(selfDescription(r.manifest));const j=r.entries.findIndex(e=>e.name==="manifest.json");if(j>=0)r.entries[j].data=enc.encode(JSON.stringify(r.manifest,null,2)+"\n")}return r}}
 /* L2 (15 Nov.): builder/?simple (alias ?mode=simple) opens straight on a NEW character in Manuel + Mode simple — no welcome screen,
    whatever « Ne plus afficher » says. Nothing is wiped: the builder keeps no work between visits (no restore exists), so a fresh
    page is already a new character; ?welcome still wins. */
