@@ -149,8 +149,16 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   let es = await easyState(page);
   check(es.n >= 1 && es.box && !es.on && es.label === "Adulte, sans âge précis", "Mode simple: the box sits in « Âge apparent sur les photos » (" + JSON.stringify(es) + ")");
   await page.click("#e_build"); await page.waitForTimeout(300);
-  let eb = await page.evaluate(() => ({ log: document.getElementById("e_log").textContent, focus: document.activeElement && document.activeElement.id }));
-  check(eb.log === "Indiquez l'âge apparent sur les photos, ou cochez « Adulte, sans âge précis »." && eb.focus === "e_age", "Mode simple, a photo without an age: « Construire » says it plainly (no variant id) and puts the focus on the age field " + JSON.stringify(eb));
+  // R4 (lot 15, changed on purpose): the message now sits in a banner (role=alert) headed « ✖ n point(s) à corriger… », and the field is scrolled into view
+  const ebState = () => page.evaluate(() => { const b = document.querySelector("#e_log [data-ebanner]"), f = document.activeElement, r = f && f.getBoundingClientRect();
+    return { banner: !!b && b.getAttribute("role") === "alert", head: b ? b.querySelector("b").textContent : "", log: b ? b.textContent.replace(b.querySelector("b").textContent, "") : document.getElementById("e_log").textContent, focus: f && f.id, inView: !!r && r.top >= 0 && r.bottom <= innerHeight }; });
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.click("#e_build"); await page.waitForTimeout(300);
+  let eb = await ebState();
+  check(eb.banner && eb.head === "✖ 1 point à corriger avant de construire." && eb.log === "Indiquez l'âge apparent sur les photos, ou cochez « Adulte, sans âge précis »." && eb.focus === "e_age" && eb.inView, "Mode simple, a photo without an age: « Construire » says it plainly (no variant id) in a banner, and the age field is scrolled into view and focused " + JSON.stringify(eb));
+  { const nm = await page.inputValue("#e_name"); await page.fill("#e_name", ""); await page.dispatchEvent("#e_name", "input"); await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.click("#e_build"); await page.waitForTimeout(300);
+    const en = await ebState();
+    check(en.banner && en.head === "✖ 2 points à corriger avant de construire." && /nom manquant/.test(en.log) && en.focus === "e_name" && en.inView, "R4: no name → the banner counts both points; the name field first, scrolled into view and focused " + JSON.stringify(en));
+    await page.fill("#e_name", nm); await page.dispatchEvent("#e_name", "input"); }
   const adv = await page.evaluate(() => runChecks().filter(i => i.code === "age-missing").map(i => i.msg));
   check(adv.length && adv.every(m => /doit déclarer un âge représenté/.test(m)), "Mode avancé keeps the precise message: " + adv[0]);
   { // R3 (lot 15): the build refused in Mode avancé names the first structure error, and how many more
@@ -165,8 +173,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(many[0] === "Fix the structure errors first (step 7): E0 (+ 2 others)" && many[1] === "Fix the structure errors first (step 7): E0 (+ 1 other)", "R3: « (+ n others) » counts the errors only " + JSON.stringify(many));
     await page.evaluate(() => { setLang("fr"); setMode("easy"); }); dialogs.length = 0; }
   await page.evaluate(() => setLang("en")); await page.evaluate(() => setMode("easy")); await page.click("#e_build"); await page.waitForTimeout(200);
-  eb = await page.evaluate(() => document.getElementById("e_log").textContent);
-  check(eb === "Give the apparent age in the photos, or tick “Adult, no specific age”.", "Mode simple (en): " + eb);
+  eb = await ebState();
+  check(eb.head === "✖ 1 point to fix before building." && eb.log === "Give the apparent age in the photos, or tick “Adult, no specific age”.", "Mode simple (en): " + JSON.stringify(eb));
   await page.evaluate(() => { setLang("fr"); setMode("easy"); });
   dialogs.length = 0; await page.click("#e_ageless"); await page.waitForTimeout(300); es = await easyState(page);
   check(es.on && es.field.dis && es.field.v === "" && es.field.ph === "adulte (âge non précisé)" && es.ages.every(([a, b, l]) => a === 18 && b === "declared" && l) && !dialogs.length,
