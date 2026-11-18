@@ -555,6 +555,24 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
       const out = path.join(WORK, "l1.cof"); const errs = await b.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg)); check(!errs.length, "L1: no blocking error " + JSON.stringify(errs).slice(0, 300));
       if (!errs.length) { const bb = await b.evaluate(async () => { try { const { blob } = await buildBlob({ maxside: "0", fmt: "keep", loaded: "keep" }); const u = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return { b64: btoa(s) }; } catch (x) { return { err: x.message }; } });
         check(!bb.err, "L1: the build passes the self-check " + (bb.err || "")); if (bb.b64) { fs.writeFileSync(out, Buffer.from(bb.b64, "base64")); validate(out, "L1 trailing spaces"); } } await b.ctx.close(); }
+    // M4 (lot 15): an image without extension or with a trailing dot is named from its type (never .bin); the type is judged on the cleaned name (« a.pñg » → a.png typed image/png; « a.png. » → a.png)
+    { const b = await open("?nowelcome"); const jpg = fs.readFileSync(IMG_KEPT).toString("base64");
+      const r = await b.evaluate(async (b64) => { setMode("advanced"); S.identities[S.defaultIdentity].name = "M4"; const s_ = atob(b64), u = new Uint8Array(s_.length); for (let i = 0; i < s_.length; i++) u[i] = s_.charCodeAt(i); const F = n => new File([u], n, { type: "" });
+        const vid = addVariant("appearance", { kind: "face", label: "f", age: 30, age_basis: "apparent" }), v = variants("appearance")[vid]; const img = [];
+        for (const n of ["photo", "photo.", "a.pñg", "a.png."]) { await onFiles("appearance", vid, v, "image", [F(n)]); const a = S.assets[S.assets.length - 1]; img.push([n, a.path.split("/").pop(), a.mediaType]); }
+        memNew("moment"); const mv = Object.keys(S.memories).pop(), m = S.memories[mv]; m.node.gist = { fr: "x" }; m.label = "x"; for (const n of ["a.pñg", "a.png."]) await memAttachOne(mv, m, F(n)).ready;
+        const mem = m.media.map(a => [a.path.split("/").pop(), a.mediaType]);
+        const exec = runChecks().filter(i => /exécutable/.test(i.msg)).map(i => i.msg);
+        return { img, mem, exec, types: [cofType(F("a.pñg")), cofType(F("a.png.")), cofExt("a.png."), cofName("a.png.")] }; }, jpg);
+      check(JSON.stringify(r.img) === JSON.stringify([["photo", "head.front.jpg", "image/jpeg"], ["photo.", "head.front.2.jpg", "image/jpeg"], ["a.pñg", "head.front.3.png", "image/png"], ["a.png.", "head.front.4.png", "image/png"]]), "M4: appearance names follow the type, no .bin " + JSON.stringify(r.img));
+      check(!r.exec.length, "M4: step 7 sees no « exécutable » .bin " + JSON.stringify(r.exec));
+      check(JSON.stringify(r.mem) === JSON.stringify([["a.png", "image/png"], ["a.2.png", "image/png"]]), "M4: memory media typed on the cleaned name " + JSON.stringify(r.mem));
+      check(JSON.stringify(r.types) === JSON.stringify(["image/png", "image/png", "png", "a.png"]), "M4: cofType / cofExt / cofName after cleaning " + JSON.stringify(r.types));
+      /* the name the table shows (archiveName) is the one step 7 and the archive use */
+      const names = await b.evaluate(() => { go("build"); return S.assets.filter(a => a.role === "view").map(a => archiveName(a)); });
+      const bb = await b.evaluate(async () => { const { blob } = await buildBlob({ maxside: "1024", fmt: "jpeg", loaded: "keep" }); const u = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
+      const out = path.join(WORK, "m4.cof"); fs.writeFileSync(out, Buffer.from(bb, "base64")); validate(out, "M4 images without extension"); const mem_ = members(out);
+      check(names.every(n => mem_.some(x => x.endsWith("/" + n))) && !mem_.some(x => /\.bin$/.test(x)), "M4: the table's names are the archive's members " + JSON.stringify(names)); await b.ctx.close(); }
     // L2 (lot 15): a member path the format refuses is said at step 7 (« À corriger »), not only by the self-check at the end
     { const b = await open("?nowelcome"); const r = await b.evaluate(() => { S.assets.push({ id: "a-l2", path: "elements/files/fi9/a..b.txt", role: "document", mediaType: "text/plain" }); const is = runChecks().filter(i => i.code === "path-refused").map(i => i.sev + "|" + i.msg); S.assets.pop(); return is; }); await b.ctx.close();
       check(r.length === 1 && r[0] === "error|Chemin refusé par le format : « elements/files/fi9/a..b.txt » — retirez ce fichier ou ajoutez-le de nouveau (son nom sera nettoyé).", "L2: step 7 names the file the format would refuse " + JSON.stringify(r)); }
