@@ -532,6 +532,13 @@ def consent_problem(manifest: dict, iid: str | None, need, today: str | None = N
 # identity, or the root of a single-character file) — an extra key the 1.2 schemas accept and every reader keeps
 # (docs/IMPLEMENTING.md « Real persons »; a first-class field in format 1.3). No tool can verify it: the author is responsible.
 
+def explicit_use(node: dict, variant: dict | None = None) -> str:
+    """The consent scope an explicit memory of a real person needs, as the validator (SPEC § 9.2): `explicit: intimate` →
+    the use `intimate` (scope `intimate`); `explicit: nudity`, or a memory flagged only by its variant's `nudity: true` →
+    the use `nudity` (scope `nudity` or `intimate`)."""
+    return "intimate" if (node or {}).get("explicit") == "intimate" else "nudity"
+
+
 PERSON_USES = ("persona", "images", "generated-image", "intimate", "nudity", "voice")
 USE_SCOPES = {"persona": ["conversational-persona"], "images": ["likeness-image"], "generated-image": ["likeness-image"],
               "intimate": ["intimate"], "nudity": ["nudity"], "voice": ["voice-synthesis"]}
@@ -692,8 +699,8 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
             if node.get("explicit") or rv.get("nudity") is True:
                 if not (adult and perms.get("allowSexualUsage") is True and allow_explicit):
                     excluded[key] = "explicit"; continue          # hard rule: never for a minor or unknown-age preset
-                if person_use(manifest, owner, "intimate", today, age=safety_age)[0] != ALLOWED:
-                    excluded[key] = "explicit"; continue          # r31 R6 (hard rule 2): a real person's explicit memory needs the scope `intimate`
+                if person_use(manifest, owner, explicit_use(node, rv), today, age=safety_age)[0] != ALLOWED:
+                    excluded[key] = "explicit"; continue          # r31 R6 (hard rule 2), as the validator: intimate → scope `intimate`; nudity → `nudity` or `intimate`
             lived = node.get("origin") == "lived"
             if lived and out_of_reach(vid):                       # lived in an adult present, listed by a young preset (1.2.3)
                 excluded[key] = "after-now"; continue

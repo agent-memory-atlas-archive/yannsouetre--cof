@@ -504,14 +504,15 @@ def kept_to_self(manifest: dict, pid: str | None) -> str:
 
 
 def memory_section(src: Path, manifest: dict, pid: str | None, keep_personal: bool = False, keep_secrets: bool = False, stats: dict | None = None,
-                   shown_psyche: set | None = None, drop_explicit: bool = False) -> tuple[str, list[tuple[str, dict, dict]], int]:
+                   shown_psyche: set | None = None, drop_explicit=False) -> tuple[str, list[tuple[str, dict, dict]], int]:
     """The "Memories" section of MEMORY.md (RFC 0002 § 6.4): canon gists in timeline order, each with its
     when-marker, disclosure and fidelity. Returns (markdown, [(vid, variant, node)] exported, personal nodes dropped).
     `disclosure: secret` nodes stay behind unless `keep_secrets` (hunt 1.2.2 CLI-02, decided B): an agent talks;
     their count goes to `stats["secret_dropped"]` when a dict is given. A `links:` line names only what the same export
     tells: memories it keeps and the psyche nodes in `shown_psyche`; a link to a withheld secret reads « (something she
     keeps to herself) », any other withheld target is dropped (CB-10). `drop_explicit`: explicit memories stay behind —
-    the agent export sets it unless --keep-intimate AND allowSexualUsage on an adult preset (hard rule 1, CB-01, CB-16)."""
+    the agent export sets it unless --keep-intimate AND allowSexualUsage on an adult preset (hard rule 1, CB-01, CB-16); it may
+    be a callable(node, variant) -> bool deciding memory by memory (a real person's consent scope, r31 R6)."""
     from .memories import gist_text, load_nodes, preset_memories, text_in, timeline, when_label
     from .model import resolve_variant
     from .model import variant_owner
@@ -535,7 +536,7 @@ def memory_section(src: Path, manifest: dict, pid: str | None, keep_personal: bo
         if node.get("disclosure") == "secret" and not keep_secrets:
             secret_dropped += 1; continue              # a secret never leaves with an agent that talks, unless asked (CLI-02)
         rv_ = resolve_variant(manifest, "memories", vid) or {}
-        if drop_explicit and (node.get("explicit") or rv_.get("nudity") is True):
+        if (node.get("explicit") or rv_.get("nudity") is True) and (drop_explicit(node, rv_) if callable(drop_explicit) else drop_explicit):
             if stats is not None:
                 stats["explicit_dropped"] = stats.get("explicit_dropped", 0) + 1
             continue
@@ -667,13 +668,20 @@ def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal:
     psy_nodes, done["inappropriate_dropped"] = drop_inappropriate(manifest, load_psyche(src, manifest), pid)   # RG-01
     psy_kept, pst = select_nodes(manifest, psy_nodes, pid, keep_personal, keep_dangerous)
     shown = {v for v in psy_kept if (psy_nodes.get(v) or {}).get("disclosure") != "secret"}      # SOUL.md tells these (secrets: one line)
+    why_ex: set = set()
+    def _drop_ex(n_: dict, rv_: dict) -> bool:                 # memory by memory: the scope follows its `explicit` value (r31-C)
+        w_ = explicit_memory_block(manifest, pid, keep_intimate, n_, rv_)
+        if w_:
+            why_ex.add(w_)
+        return bool(w_)
     section, kept, dropped = memory_section(src, manifest, pid, keep_personal, keep_secrets, mst, shown_psyche=shown,
-                                            drop_explicit=bool(explicit_block(manifest, pid, keep_intimate)))
+                                            drop_explicit=_drop_ex)
     done["memory_nodes"], done["personal_dropped"] = len(kept), dropped
     done["secret_dropped"] = mst.get("secret_dropped", 0)
     done["lived_young_dropped"] = mst.get("lived_young_dropped", 0)
     done["explicit_dropped"] = mst.get("explicit_dropped", 0)
-    done["explicit_why"] = explicit_block(manifest, pid, keep_intimate)
+    done["explicit_why"] = (explicit_block(manifest, pid, keep_intimate, "nudity") or ("consent" if "consent" in why_ex else "")
+                            if why_ex else explicit_block(manifest, pid, keep_intimate))
     done["explicit_kept"] = sum(1 for _, rv_, n in kept if n.get("explicit") or rv_.get("nudity") is True)
     done["secret_kept"] = sum(1 for _, _, n in kept if n.get("disclosure") == "secret")
     done["psyche_secret_dropped"] = wst.get("secret", 0); done["psyche_secret_kept"] = wst.get("secret_kept", 0)
@@ -1199,19 +1207,19 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
     book = _lorebook(src, p, data)
     mst: dict = {}
     _, kept, personal_dropped = memory_section(src, manifest, pid, keep_personal, keep_secrets, mst)
-    explicit_dropped = explicit_kept = secret_kept = personal_kept = explicit_rights = 0
+    explicit_dropped = explicit_kept = secret_kept = personal_kept = explicit_rights = explicit_consent = 0
+    from .selection import explicit_use
     name = data.get("name") or "the character"
     entries, x_memories = [], []
     sexual_ok = effective_permissions(manifest, pid).get("allowSexualUsage") is True
-    intimate_ok = _intimate_consent(manifest, pid)
     for vid, rv, node in kept:
         if node.get("explicit") or rv.get("nudity") is True:
             if info.get("minor") or not keep_intimate:
                 explicit_dropped += 1; continue
             if not sexual_ok:                       # --keep-intimate AND the author's allowSexualUsage, as `cof select` (CB-16)
                 explicit_dropped += 1; explicit_rights += 1; continue
-            if not intimate_ok:                     # r31 R6 (hard rule 2): a real person's explicit memory needs the scope `intimate`
-                explicit_dropped += 1; continue
+            if not _intimate_consent(manifest, pid, explicit_use(node, rv)):   # r31 R6 (hard rule 2), as the validator: intimate → `intimate`; nudity → `nudity` or `intimate`
+                explicit_dropped += 1; explicit_consent += 1; continue
             explicit_kept += 1
         lang, text = gist_text(manifest, vid, node, pid)
         if not text.strip():
@@ -1291,7 +1299,7 @@ def export_charx(src: Path, out: Path, preset: str | None = None, keep_personal:
         z.writestr("x_cof.json", json.dumps(x_cof, ensure_ascii=False, indent=2))
     return {**info, "assets": len(assets), "images": len(files), "memory_entries": len(entries), "personal_dropped": personal_dropped,
             "secret_dropped": mst.get("secret_dropped", 0), "lived_young_dropped": mst.get("lived_young_dropped", 0),
-            "explicit_dropped": explicit_dropped, "explicit_rights": explicit_rights,
+            "explicit_dropped": explicit_dropped, "explicit_rights": explicit_rights, "explicit_consent": explicit_consent,
             "images_withheld": withheld, "metadata_notes": meta_notes, "images_linked": plan["linked"],
             "kept_on_request": on_request, "not_carried": not_carried, "pid": pid}
 
@@ -1312,11 +1320,12 @@ def first_language(manifest: dict, pid: str | None) -> str:
             or (manifest.get("languages") or ["en"])[0] or "en")
 
 
-def explicit_block(manifest: dict, pid: str | None, keep_intimate: bool) -> str:
-    """Why explicit memories stay out of an agent / Hermes export, or "" when they may go: never for a minor or
-    unknown-age preset ("minor"); otherwise only on request ("flag": --keep-intimate) and with the author's
-    allowSexualUsage ("rights") — the rule of card, PNG and CHARX (CB-16); and, for a real person, their consent scope
-    `intimate` ("consent", r31 R6 — hard rule 2, as `cof select` and the player)."""
+def explicit_block(manifest: dict, pid: str | None, keep_intimate: bool, use: str = "intimate") -> str:
+    """Why explicit content stays out of an export, or "" when it may go: never for a minor or unknown-age preset
+    ("minor"); otherwise only on request ("flag": --keep-intimate) and with the author's allowSexualUsage ("rights") — the
+    rule of card, PNG and CHARX (CB-16); and, for a real person, the consent scope of `use` ("consent", r31 R6 — hard rule
+    2, as `cof select`, the player and the validator): `intimate` needs the scope `intimate`, `nudity` the scope `nudity` or
+    `intimate`. A memory's use is selection.explicit_use(node, variant) — see explicit_memory_block."""
     from .model import effective_permissions
     if minor_reason(manifest, pid):
         return "minor"
@@ -1324,17 +1333,24 @@ def explicit_block(manifest: dict, pid: str | None, keep_intimate: bool) -> str:
         return "flag"
     if effective_permissions(manifest, pid).get("allowSexualUsage") is not True:
         return "rights"
-    if not _intimate_consent(manifest, pid):
+    if not _intimate_consent(manifest, pid, use):
         return "consent"
     return ""
 
 
-def _intimate_consent(manifest: dict, pid: str | None) -> bool:
-    """r31 R6 (hard rule 2): the preset's character may carry intimate content — fictional, or a real person whose valid
-    consent holds the scope `intimate` (selection.person_use, the decision `cof select` and the player use)."""
+def explicit_memory_block(manifest: dict, pid: str | None, keep_intimate: bool, node: dict, variant: dict | None = None) -> str:
+    """explicit_block for one explicit memory: the consent scope it needs follows its `explicit` value (the validator's
+    rule, SPEC § 9.2) — `intimate` → scope `intimate`; `nudity` or only the variant's `nudity: true` → `nudity` or `intimate`."""
+    from .selection import explicit_use
+    return explicit_block(manifest, pid, keep_intimate, explicit_use(node, variant))
+
+
+def _intimate_consent(manifest: dict, pid: str | None, use: str = "intimate") -> bool:
+    """r31 R6 (hard rule 2): the preset's character may carry this explicit content — fictional, or a real person whose valid
+    consent holds the scope of `use` (selection.person_use, the decision `cof select`, the player and the validator use)."""
     from .model import preset_age, preset_owner
     from .selection import ALLOWED, person_use
-    return person_use(manifest, preset_owner(manifest, pid), "intimate", age=preset_age(manifest, pid))[0] == ALLOWED
+    return person_use(manifest, preset_owner(manifest, pid), use, age=preset_age(manifest, pid))[0] == ALLOWED
 
 
 def minor_reason(manifest: dict, pid: str | None) -> str:

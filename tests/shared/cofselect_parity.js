@@ -115,6 +115,11 @@ editNode(F.ficNamed, "memories", "ev3", { who: [{ identity: "odd" }] });
 // r31 R6: an explicit memory of a real person needs the scope `intimate` (fixture of the review, read as is; a copy with the scope)
 F.r6 = path.join(ROOT, "tests", "fixtures", "hardrules", "f06-real-person-explicit-memory-no-intimate-scope");
 F.r6Intimate = (() => { const d = path.join(WORK, "r6-intimate"); fs.cpSync(F.r6, d, { recursive: true }); editManifest(d, m => m.identities.r.consent.scope.push("intimate")); return d; })();
+// r31-C: the scope follows the validator — x1 `explicit: nudity` (scope `nudity` only), x1 flagged only by its variant's nudity,
+// and x1 `explicit: nudity` with neither `nudity` nor `intimate` in the scope
+F.r6Nudity = (() => { const d = path.join(WORK, "r6-nudity"); fs.cpSync(F.r6, d, { recursive: true }); editNode(d, "memories", "x1", { explicit: "nudity" }); return d; })();
+F.r6Flag = (() => { const d = path.join(WORK, "r6-flag"); fs.cpSync(F.r6, d, { recursive: true }); editNode(d, "memories", "x1", { explicit: null }); return d; })();
+F.r6NoScope = (() => { const d = path.join(WORK, "r6-noscope"); fs.cpSync(F.r6Nudity, d, { recursive: true }); editManifest(d, m => { m.identities.r.consent.scope = ["conversational-persona"]; }); return d; })();
 // a cast member's memory: its gist language is the member's (PA-16), seen in a token budget
 F.cast = (() => {
   const d = path.join(WORK, "cast"); fs.mkdirSync(path.join(d, "elements/memories/ev1"), { recursive: true }); fs.mkdirSync(path.join(d, "elements/memories/ev2"), { recursive: true });
@@ -253,7 +258,7 @@ for (const o of [{}, { personal: true }, { keep_secrets: true }, { host_acts: fa
 }
 for (const f of ["realNoConsent", "realExpired", "realConsent", "realGranted", "realExpSpace", "realUnder18", "realGhost", "ghostRootFictional", "ghostUnresolved"]) add(f, { preset: "default", context: CONTEXT, budget: 10 });
 for (const f of ["ficString", "ficNull", "ficZero", "ficAbsent", "ficAbsentReal", "ficAbsentRealExpired", "ficNamed"]) add(f, { preset: "default", context: CONTEXT, budget: 40 });
-for (const f of ["r6", "r6Intimate"]) for (const allow_explicit of [false, true]) add(f, { preset: "default", context: "", budget: 40, allow_explicit });
+for (const f of ["r6", "r6Intimate", "r6Nudity", "r6Flag", "r6NoScope"]) for (const allow_explicit of [false, true]) add(f, { preset: "default", context: "", budget: 40, allow_explicit });
 for (const personal of [false, true]) add("namedRealNoGranted", { preset: "default", context: CONTEXT, budget: 40, personal });
 for (const f of ["realPublic", "realPublicConsent", "realPublicFlagNotTrue", "realPublicUnder18Consent"]) for (const preset of ["default", "en-12"]) add(f, { preset, context: CONTEXT, budget: 10 });
 for (const budget of [40, 3]) add("namedPublic", { preset: "default", context: CONTEXT, budget, personal: true });
@@ -364,7 +369,11 @@ console.log(`ok   ${n} cases identical in Python and JavaScript (${sel} selected
   const a = r("r6"), b = r("r6Intimate");
   assert.ok(!a.memories.includes("x1") && a.excluded["memories/x1"] === "explicit" && a.memories.includes("m2"), JSON.stringify(a.memories));
   assert.ok(b.memories.includes("x1"), JSON.stringify(b.memories));
+  for (const f of ["r6Nudity", "r6Flag"]) assert.ok(r(f).memories.includes("x1"), f + ": " + JSON.stringify(r(f).memories));
+  const c = r("r6NoScope");
+  assert.ok(!c.memories.includes("x1") && c.excluded["memories/x1"] === "explicit", JSON.stringify(c.memories));
   console.log("ok   R6: a real person's explicit memory needs the scope `intimate` (left out without it, selected with it), both sides");
+  console.log("ok   r31-C: `explicit: nudity` (or only the variant's nudity) needs `nudity` or `intimate` — selected with `nudity`, left out with neither, both sides");
 }
 
 // the worked example of § 7 quater, in JavaScript alone

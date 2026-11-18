@@ -134,12 +134,11 @@ def export_hermes(src: Path, out: Path, preset: str | None = None, keep_personal
 
 def _memory_entries(src: Path, pid: str | None, keep_personal: bool, keep_secrets: bool = False, keep_intimate: bool = False) -> list[tuple[int, str]]:
     """(salience, 'label (when): gist') per canon memory of the preset, timeline order."""
-    from .convert import explicit_block
+    from .convert import explicit_memory_block
     from .memories import gist_text, load_nodes, preset_memories, timeline, when_label
     from .model import default_preset_id, resolve_variant
     manifest = json.loads((src / "manifest.json").read_text("utf-8"))
     pid = pid or default_preset_id(manifest)
-    no_explicit = bool(explicit_block(manifest, pid, keep_intimate))     # --keep-intimate AND allowSexualUsage, never a minor (CB-01, CB-16)
     from .selection import lived_out_of_reach
     nodes = load_nodes(src, manifest)
     oor = lived_out_of_reach(manifest, nodes, pid)                # lived with an adult preset, listed by a young one: never (1.2.3)
@@ -153,7 +152,7 @@ def _memory_entries(src: Path, pid: str | None, keep_personal: bool, keep_secret
         if secret and not keep_secrets:
             continue                                   # a secret never leaves with an agent that talks, unless asked (CLI-02)
         rv = resolve_variant(manifest, "memories", vid) or {}
-        if no_explicit and (node.get("explicit") or rv.get("nudity") is True):
+        if (node.get("explicit") or rv.get("nudity") is True) and explicit_memory_block(manifest, pid, keep_intimate, node, rv):   # flag, rights, minor, consent scope (CB-01, CB-16, r31 R6)
             continue
         lang, text = gist_text(manifest, vid, node, pid)
         when = when_label(rv.get("kind"), node, lang)
