@@ -147,7 +147,13 @@ const CRC=(()=>{const t=new Int32Array(256);for(let n=0;n<256;n++){let c=n;for(l
 function crc32(u8){let c=-1;for(let i=0;i<u8.length;i++)c=CRC[(c^u8[i])&255]^(c>>>8);return (c^-1)>>>0}
 const enc=new TextEncoder(), dec=new TextDecoder();
 async function deflateRaw(u8){const cs=new CompressionStream("deflate-raw");const w=cs.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(cs.readable).arrayBuffer())}
-async function inflateRaw(u8){const ds=new DecompressionStream("deflate-raw");const w=ds.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(ds.readable).arrayBuffer())}
+/* M1 (r30): bounded like the player's and the explorer's readers — at most 20 000 entries, 512 Mo per entry, 1 Go in all, and a ratio of 100 above 1 Mo; the
+   inflated bytes are counted as they come, so a size the archive lies about stops at its declared value */
+const ZLIM={entries:20000,entry:512*1024**2,total:1024**3,ratio:100};
+function zTooBig(n){const k="trop gros ou trop compressé";return new Error(((typeof t==="function"&&t(k))||k)+(n?" : "+String(n).slice(0,80):""))}
+async function inflateRaw(u8,cap,name){const ds=new DecompressionStream("deflate-raw");const w=ds.writable.getWriter();w.write(u8).catch(()=>{});w.close().catch(()=>{});const r=ds.readable.getReader();const parts=[];let n=0;const lim=cap==null?ZLIM.entry:cap;
+  for(;;){const {done,value}=await r.read();if(done)break;n+=value.length;if(n>lim){try{await r.cancel()}catch(x){}throw zTooBig(name)}parts.push(value)}
+  const out=new Uint8Array(n);let o=0;for(const x of parts){out.set(x,o);o+=x.length}return out}
 const STORED_EXT=new Set(["jpg","jpeg","webp","avif","png","gif","opus","ogg","mp3","flac","m4a","mp4","webm","glb","vrm","spz","ply","3mf","safetensors","onnx","npz","zip","wav","vrma","pdf"]);
 const MIME="application/vnd.cof.character+zip";
 
@@ -178,13 +184,14 @@ async function zipRead(buf){
   const u8=new Uint8Array(buf), dv=new DataView(buf); let eocd=-1;
   for(let i=u8.length-22;i>=Math.max(0,u8.length-70000);i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}}
   if(eocd<0)throw new Error("ZIP invalide");
-  const n=dv.getUint16(eocd+10,true), cdOff=dv.getUint32(eocd+16,true); const files=new Map(); let p=cdOff; const seen=new Map();   /* B6 (lot 14b): a name met twice is counted (files.dups); the last copy is the one kept, as before */
+  const n=dv.getUint16(eocd+10,true), cdOff=dv.getUint32(eocd+16,true); const files=new Map(); let p=cdOff; const seen=new Map();let total=0;if(n>ZLIM.entries)throw zTooBig();   /* B6 (lot 14b): a name met twice is counted (files.dups); the last copy is the one kept, as before */
   for(let i=0;i<n;i++){
     const method=dv.getUint16(p+10,true), csize=dv.getUint32(p+20,true), usize=dv.getUint32(p+24,true), nlen=dv.getUint16(p+28,true), elen=dv.getUint16(p+30,true), clen=dv.getUint16(p+32,true), lho=dv.getUint32(p+42,true);
     const name=dec.decode(u8.subarray(p+46,p+46+nlen));
     const lnlen=dv.getUint16(lho+26,true), lelen=dv.getUint16(lho+28,true); const start=lho+30+lnlen+lelen;
     const comp=u8.subarray(start,start+csize);
-    files.set(name, method===0?comp.slice():await inflateRaw(comp));seen.set(name,(seen.get(name)||0)+1);
+    if(usize>ZLIM.entry||(usize>1<<20&&usize/Math.max(csize,1)>ZLIM.ratio))throw zTooBig(name);total+=usize;if(total>ZLIM.total)throw zTooBig();
+    files.set(name, method===0?comp.slice():await inflateRaw(comp,usize,name));seen.set(name,(seen.get(name)||0)+1);
     p+=46+nlen+elen+clen;
   }
   files.dups=[...seen].filter(([,c])=>c>1);

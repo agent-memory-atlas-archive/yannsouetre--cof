@@ -669,6 +669,15 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
       py(["-c", "import zipfile,json,sys\na=zipfile.ZipFile(sys.argv[1]);m=json.loads(a.read('manifest.json'));v=list(m['elements']['appearance']['variants'].values())[0];v['accessory']='<img src=x onerror=1>'\nb=zipfile.ZipFile(sys.argv[2],'w')\nfor i in a.infolist():\n    b.writestr(i,json.dumps(m) if i.filename=='manifest.json' else a.read(i.filename))\nb.close()", src, f]);
       const c = await open("?nowelcome"); const dl = []; c.on("dialog", d => dl.push(d.message())); await c.setInputFiles("#fileOpen", f); await c.waitForTimeout(1500);
       check(dl.some(x => /^Ouverture impossible : identifiants non conformes .*appearance\.[a-z0-9.-]+\.accessory/.test(x)) && !(await c.evaluate(() => window.__pwned)), "S3: an accessory that is not a word is refused at open, as kind / garment / area — " + (dl[0] || "")); await c.ctx.close(); }
+    // M1 (r30): the builder's reader is bounded like the player's — a member above 1 Mo compressed more than 100 times, or one that inflates past its declared size, is refused
+    { const src = pk("01-clara-text-only", "zb-src");
+      const bomb = path.join(WORK, "zb-ratio.cof"), liar = path.join(WORK, "zb-liar.cof");
+      py(["-c", "import zipfile,sys\na=zipfile.ZipFile(sys.argv[1]);b=zipfile.ZipFile(sys.argv[2],'w',zipfile.ZIP_DEFLATED)\nfor i in a.infolist():\n    b.writestr(i,a.read(i.filename))\nb.writestr('extensions/zeros.bin',b'\\0'*(3<<20));b.close()", src, bomb]);
+      py(["-c", "import zipfile,sys,struct\na=zipfile.ZipFile(sys.argv[1]);b=zipfile.ZipFile(sys.argv[2],'w',zipfile.ZIP_DEFLATED)\nfor i in a.infolist():\n    b.writestr(i,a.read(i.filename))\nb.writestr('extensions/notes.txt',b'abc'*20000);b.close()\nd=bytearray(open(sys.argv[2],'rb').read());k=d.rfind(b'PK\\x01\\x02')\nwhile k>=0:\n    n=struct.unpack('<H',d[k+28:k+30])[0]\n    if d[k+46:k+46+n]==b'extensions/notes.txt': d[k+24:k+28]=struct.pack('<I',1000);break\n    k=d.rfind(b'PK\\x01\\x02',0,k)\nopen(sys.argv[2],'wb').write(bytes(d))", src, liar]);
+      for (const [tag, f, name] of [["ratio", bomb, "extensions/zeros.bin"], ["inflates past its declared size", liar, "extensions/notes.txt"]]) {
+        const c = await open("?nowelcome"); const dl = []; c.on("dialog", d => dl.push(d.message())); await c.setInputFiles("#fileOpen", f); await c.waitForTimeout(1500);
+        check(dl.some(x => x === "Ouverture impossible : trop gros ou trop compressé : " + name), "M1 (r30, " + tag + "): refused with the player's words — " + (dl[0] || "")); await c.ctx.close(); }
+      const c = await openF(src); check(await c.evaluate(() => !!S.loadedManifest), "M1 (r30): an ordinary file still opens"); await c.ctx.close(); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
