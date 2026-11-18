@@ -4,7 +4,7 @@
    « retirer », another one added → the removed image's bytes are nowhere in the archive; a memory's image removed while editing
    it, and a whole memory with its image removed → their bytes are nowhere either. Advanced mode: the same sample, clip and video
    file added twice to one variant → distinct paths and ids, two members each. A forced bad state (two assets, one path; an asset
-   nothing refers to) → the build still gives a valid archive. Every built file is validated with this CLI and the released 1.2.2 CLI.
+   nothing refers to) → the build still gives a valid archive, every asset kept under its own name. Every built file is validated with this CLI and the released 1.2.2 CLI.
    Usage: node tests/builder/removal_test.js [repo-root]. Exit code 1 on any failure. */
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), crypto = require("crypto");
 const { spawnSync } = require("child_process");
@@ -137,7 +137,8 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
   for (let i = 0; i < 40; i++) { if (await q.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; const b = await q.$("#dlg.on .dbtns .primary"); if (b) await b.click().catch(() => { }); await q.waitForTimeout(250); }
   const a2 = path.join(WORK, "force.cof"); await getCof(q, a2);
   { const mem = members(a2); const dup = mem.filter((x, i) => mem.indexOf(x) !== i); const { m } = unpackAll(a2);
-    check(!dup.length && !(m.assets || []).some(a => /-ghost2?$/.test(a.id)) && !mem.includes("elements/voice/zz/ghost.mp3"), "forced bad state: no member twice, the unreferenced assets not shipped (" + mem.length + " members)");
+    const gh = (m.assets || []).filter(a => /-ghost2?$/.test(a.id)); const paths = (m.assets || []).map(a => a.path);
+    check(!dup.length && gh.length === 2 && new Set(paths).size === paths.length && gh.every(a => mem.includes(a.path)), "forced bad state (two assets with one path, an unreferenced asset): no member twice, every asset kept under its own name (" + gh.map(a => a.path).join(", ") + ")");   /* coordinator: the build never drops an asset on a guess */
     validate(a2, "forced bad state"); }
   await q.ctx.close();
   /* ---------- 4. addendum (owner, 22:20): every remove control of the advanced and simple modes — removed bytes, asset and duplicate members ---------- */

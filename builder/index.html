@@ -4744,11 +4744,9 @@ async function assemble(opts){
   manifest.completeness={...kpis[S.defaultPreset],computed_by:"cof-builder/0.15.0",computed_at:manifest.provenance.modified};
   manifest.coverage={elements:Object.keys(elements),variants:Object.values(elements).reduce((n,e)=>n+Object.keys(e.variants).length,0),presets:Object.keys(presets).length,identities:Object.keys(identities).length};
   if(lowestAge()!==null&&lowestAge()<ADULT&&!Object.values(S.presets).some(p=>p.permissions_override?.allowSexualUsage===false))manifest.rights.permissions.allowSexualUsage=false;   // un preset mineur sans surcharge ⇒ pas d'usage sexuel au niveau fichier
-  /* H1 (lot 14): safety net — an asset nothing in the file refers to (by id or by path) is not shipped, and no two members share a name */
-  {const ref=JSON.stringify({...manifest,assets:undefined});const all=manifest.assets||[];const keep=new Set(all.filter(a=>ref.includes(JSON.stringify(a.id))||(a.path&&ref.includes(JSON.stringify(a.path)))).map(a=>a.id));
-   for(let ch=true;ch;){ch=false;for(const a of all){const src=[a.source,a.derived_from].filter(Boolean);if(keep.has(a.id)){for(const x of src)if(!keep.has(x)&&all.some(y=>y.id===x)){keep.add(x);ch=true}}else if(src.some(x=>keep.has(x))){keep.add(a.id);ch=true}}}
-   const gone=all.filter(a=>!keep.has(a.id));if(gone.length){manifest.assets=all.filter(a=>keep.has(a.id));const live=new Set(manifest.assets.map(a=>a.path).filter(Boolean));for(const a of gone){if(!a.path||live.has(a.path))continue;const i=files.findIndex(f=>f.name===a.path);if(i>=0)files.splice(i,1);if(a.transcript&&!manifest.assets.some(x=>x.transcript===a.transcript)){const j=files.findIndex(f=>f.name===a.transcript);if(j>=0)files.splice(j,1)}}}
-   const seen=new Set();for(let i=0;i<files.length;i++){if(seen.has(files[i].name)){files.splice(i,1);i--}else seen.add(files[i].name)}}
+  /* H1 (lot 14): safety net — never two members with one name (an asset whose path is already written got a suffixed path above). An asset nothing seems
+     to refer to is still shipped: a container never drops a file on a guess (coordinator's decision after rt_keep) */
+  {const seen=new Set();for(let i=0;i<files.length;i++){if(seen.has(files[i].name)){files.splice(i,1);i--}else seen.add(files[i].name)}}
   files.unshift({name:"manifest.json",data:enc.encode(JSON.stringify(manifest,null,2)+"\n"),store:false});files.unshift({name:"mimetype",data:enc.encode(MIME),store:true});
   return {manifest,entries:files}}
 async function processImage(blob,a,opts){const maxHead=Number(opts.maxside)||0;if(!maxHead&&opts.fmt==="keep")return {blob,path:a.path,w:a.width,h:a.height};
