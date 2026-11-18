@@ -68,8 +68,7 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
   /* H4 (lot 14): the image goes in through the drop zone (same handler as the file field) */
   { const z = await p.evaluate(() => { const d = document.querySelector("#welcome .gcur [data-gdrop]"); return d ? [d.textContent.trim(), d.getAttribute("tabindex"), d.getAttribute("role"), d.classList.contains("drop")] : null; });
     check(z && z[0] === "⬇ Déposez un fichier ici, ou cliquez pour choisir" && z[1] === "0" && z[2] === "button" && z[3], "H4: Apparence — a drop zone « Déposez un fichier ici, ou cliquez pour choisir », the simple mode's look (.drop), keyboard reachable " + JSON.stringify(z));
-    /* lot 15: failed 2 runs in 8 under load — the guided screen re-renders just after the previous step and the focused zone was replaced before Enter; settle, focus, and make sure the zone is the active element */
-    await p.waitForTimeout(400); await p.focus("#welcome .gcur [data-gdrop]"); await p.waitForFunction(() => document.activeElement && document.activeElement.matches("[data-gdrop]"), null, { timeout: 3000 }); const [fc] = await Promise.all([p.waitForEvent("filechooser", { timeout: 5000 }).catch(() => null), p.keyboard.press("Enter")]);
+    await p.focus("#welcome .gcur [data-gdrop]"); const [fc] = await Promise.all([p.waitForEvent("filechooser", { timeout: 5000 }).catch(() => null), p.keyboard.press("Enter")]);
     check(!!fc, "H4: Enter on the drop zone opens the file chooser"); }
   await dropOn(p, "#welcome .gcur [data-gdrop]", IMG_KEPT, "body.front.jpg", "image/jpeg"); await p.waitForTimeout(700);
   check(await p.evaluate(() => S.assets.filter(a => a.role === "view").length) === 1, "H4: an image dropped on the zone is added");
@@ -392,6 +391,14 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
       const r = py(["-c", "import zipfile,json,sys\na=zipfile.ZipFile(sys.argv[1]);m=json.loads(a.read('manifest.json'))\nx=[s for s in m['assets'] if s['path'].endswith('.jpg')][-1];m['assets'].append(dict(x,id=x['id']+'-twin'))\nb=zipfile.ZipFile(sys.argv[2],'w')\nfor i in a.infolist():\n    b.writestr(i,json.dumps(m) if i.filename=='manifest.json' else a.read(i.filename))\nb.close();print(x['path'])", t3, e3]);
       const twin = r.stdout.trim(); const b = await openF(e3); const is = await issues(b);
       check(is.includes("minor|Deux entrées du manifeste désignaient le même fichier « " + twin + " » : elles sont réunies."), "E3: the merge of two entries for « " + twin + " » is said " + JSON.stringify(is.filter(x => /réunies|figure/.test(x)))); await b.ctx.close(); }
+    // S1 (lot 15): removal confirmations in one shape — « Retirer « x » ? » and a « Retirer » button (a relation, a memory's media)
+    { const dlgOf = async (b, sel) => { await b.evaluate(q => document.querySelector(q).click(), sel); await b.waitForSelector("#dlg.on", { timeout: 5000 }); const r = await b.evaluate(() => ({ h: document.querySelector("#dlg h3").textContent, btn: [...document.querySelectorAll("#dlg.on .dbtns button")].map(x => x.textContent) })); await b.evaluate(() => [...document.querySelectorAll("#dlg.on .dbtns button")].find(x => /Annuler/.test(x.textContent)).click()); return r; };
+      const b = await openF(pk("11-duo-clara-martien", "s1-duo")); await b.evaluate(() => go("identity")); await b.waitForTimeout(300);
+      let r = await dlgOf(b, "[data-rdel]"); check(/^Retirer « .+ » \?$/.test(r.h) && r.btn.includes("Retirer"), "S1: a relation — " + JSON.stringify(r)); await b.ctx.close();
+      const c = await openF(pk("10-clara-mercier", "s1-clara")); await c.evaluate(() => { go("memories"); renderMemories(); document.querySelectorAll("#memList details").forEach(d => d.open = true); }); await c.waitForTimeout(400);
+      if (!(await c.$("[data-mrm]"))) await c.evaluate(() => { const b = [...document.querySelectorAll("#memList [data-mid]")].length ? null : document.querySelector("#memList .variant summary, #memList [data-vfold]"); if (b) b.click(); }); await c.waitForTimeout(300);
+      if (await c.$("[data-mrm]")) { r = await dlgOf(c, "[data-mrm]"); check(/^Retirer « .+ » \?$/.test(r.h) && r.btn.includes("Retirer") && !r.btn.includes("retirer"), "S1: a memory's media — " + JSON.stringify(r)); } else check(false, "S1: no memory media button found in the Memories panel");
+      await c.ctx.close(); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
