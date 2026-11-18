@@ -292,6 +292,12 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     await assert.rejects(COFAI.complete(conv), e => e.code === "config" && e.reason === "no-url");
     COFAI.settings.save(Object.assign(COFAI.settings.load(), { baseUrl: " https://gw.example.com/v1// " }));
     assert.strictEqual(COFAI.settings.load().baseUrl, "https://gw.example.com/v1", "trimmed, trailing slashes removed");
+    // A7 (lot 15): a full endpoint is taken back to its base; an address with a space is refused at once; the key is stored trimmed
+    for (const u of ["https://gw.example.com/v1/chat/completions", "https://gw.example.com/v1/models/", "https://gw.example.com/v1/Chat/Completions"]) {
+      COFAI.settings.save(Object.assign(COFAI.settings.load(), { baseUrl: u })); assert.strictEqual(COFAI.settings.load().baseUrl, "https://gw.example.com/v1", u); }
+    assert.strictEqual(COFAI.customUrlProblem("https://gw.example .com/v1"), "bad-url");
+    COFAI.settings.save(Object.assign(COFAI.settings.load(), { key: "  " + KC + "  " })); assert.strictEqual(COFAI.settings.load().key, KC, "key stored trimmed");
+    COFAI.settings.save(Object.assign(COFAI.settings.load(), { baseUrl: "https://gw.example.com/v1", key: "" }));
     await assert.rejects(COFAI.complete(conv), e => e.code === "config" && e.reason === "no-model");
     COFAI.settings.save(Object.assign(COFAI.settings.load(), { model: "team-model", key: KC }));
     await assert.rejects(COFAI.image({ prompt: "x" }), e => e.code === "unsupported");

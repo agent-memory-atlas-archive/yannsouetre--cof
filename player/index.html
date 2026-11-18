@@ -466,12 +466,13 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 
   /* the address of `custom`: trimmed, trailing slashes removed; https:// only (http:// only for this computer: localhost,
      127.0.0.1, [::1]), no user name or password in it. customUrlProblem → "" when usable, else a reason the pages translate. */
-  const tidyUrl = u => String(u == null ? "" : u).trim().slice(0, 500).replace(/\/+$/, "");
+  const tidyUrl = u => String(u == null ? "" : u).trim().slice(0, 500).replace(/\/+$/, "").replace(/\/(chat\/completions|models)$/i, "").replace(/\/+$/, "");   /* A7 (lot 15): a full endpoint given as the address (…/v1/chat/completions, …/v1/models) is taken back to its base */
   const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\])$/i;
   function parseUrl(u) { try { return typeof URL === "function" ? new URL(u) : null; } catch (e) { return null; } }
   function customUrlProblem(u) {
     u = tidyUrl(u);
     if (!u) return "no-url";
+    if (/\s/.test(u)) return "bad-url";   /* A7 (lot 15): an address with a space is refused at once */
     const x = parseUrl(u);
     if (!x || !x.hostname) return "bad-url";
     if (x.username || x.password || /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*@/i.test(u)) return "url-credentials";
@@ -621,7 +622,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
       const was = { key: slot.key, origin: id === "custom" ? originOf(slot.baseUrl) : "" };
       for (const k of ["model", "imageModel", "key", "baseUrl"]) {
         if (!(k in s)) continue;   // (`tested` is written by COFAI.test / a call that worked, never by a page)
-        const v = String(s[k] == null ? "" : s[k]).trim();
+        const v = k === "baseUrl" ? tidyUrl(s[k]) : String(s[k] == null ? "" : s[k]).trim();   /* A7: the base address stored, never an endpoint */
         if (id !== prev && (v === "" || v === String(prevSlot[k] || ""))) continue;   // a switch: the previous provider's values stay with it
         slot[k] = v;
       }
@@ -683,7 +684,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
       key, baseUrl, temperature: "temperature" in o ? temp(o.temperature) : v.temperature };
     const p = byId(id);
     return Object.assign(s, { p, modelId: s.model || p.defaultModel, imageModelId: s.imageModel || p.defaultImageModel,
-      base: (OWN_URL(id) && s.baseUrl ? s.baseUrl : p.baseUrl).replace(/\/+$/, "") });   // PA-02: hosted providers use their own address only
+      base: (OWN_URL(id) && s.baseUrl ? tidyUrl(s.baseUrl) : p.baseUrl).replace(/\/+$/, "") });   // PA-02: hosted providers use their own address only
   }
 
   /* ---- transport --------------------------------------------------------------------------------------------------- */
