@@ -5345,7 +5345,7 @@ async function readCof(f){const files=await zipRead(await f.arrayBuffer());if(de
    {const WORD=/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/,LNG=/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/,PATH=/^(?!\/)(?!.*\.\.)[A-Za-z0-9._\/-]+$/;   // kinds, garments, languages and paths are written into the page too (hunt H3-19 / H3-22)
     for(const [cat,e] of Object.entries(m.elements||{}))for(const [vid,v] of Object.entries(e?.variants||{})){for(const k of ["kind","garment","area","daz_category"])if(v&&v[k]!=null&&!WORD.test(String(v[k])))bad.push(`${cat}.${vid}.${k}`);if(v&&v.language!=null&&!LNG.test(String(v.language)))bad.push(`${cat}.${vid}.language`)}
     for(const [iid,I] of Object.entries(m.identities||{}))if(I&&I.language!=null&&!LNG.test(String(I.language)))bad.push(`identity ${iid}.language`);
-    for(const a of m.assets||[])if(a?.path!=null&&!PATH.test(String(a.path)))bad.push(`asset ${String(a?.id).slice(0,40)}.path`)}
+    for(const a of m.assets||[])if(a?.path!=null&&!(/^(?!\/)[A-Za-z0-9._\/-]+$/.test(String(a.path))&&cofSafePath(String(a.path))))bad.push(`asset ${String(a?.id).slice(0,40)}.path`)}   /* K5 (lot 15): a name that merely contains « .. » (written by older builders) opens and is renamed (fixPaths, « À relire »); « .. » as a path SEGMENT, a leading « / » or other characters stay refused */
    if(bad.length)throw new Error(t("identifiants non conformes (lettres minuscules, chiffres, . et - ; le fichier est peut-être altéré)")+" : "+bad.slice(0,3).join(", "))}   // ids are written into the page: a hostile file must not get that far
   return {m,files}}
 function migrate45(m){const ids=m.identities||{};const idAge={};for(const [k,I] of Object.entries(ids)){idAge[k]=I.age;delete I.age}const def=idAge[m.default_identity]||m.age;delete m.age;
