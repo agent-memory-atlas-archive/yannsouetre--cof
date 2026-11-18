@@ -204,7 +204,7 @@ header #btnWelcome{padding:4px 7px}
 #welcome .aprop{border:0;padding:0;margin:0;min-width:0}#welcome .aprop[disabled] :is(textarea,input,select){background:transparent;color:var(--ink);opacity:1;border-color:transparent;resize:none;padding-left:0;-webkit-text-fill-color:var(--ink)}
 #welcome .aprop[disabled] select{appearance:none}#welcome .aprop[disabled] [data-adel]{display:none}
 #welcome .afields{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px 10px}#welcome .af{min-width:0;font-size:13px}#welcome .af.wide{grid-column:1/-1}
-#welcome .af label{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}#welcome .af label.inline{color:var(--ink);font-size:13px;margin-top:18px}#welcome .af input[type=checkbox]{width:auto}
+#welcome .af label{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}#welcome .af label.inline{color:var(--ink);font-size:13px;margin-top:18px}#welcome .af.abool{display:flex;align-items:flex-end;padding-bottom:9px}#welcome .af.abool label.inline{display:flex;align-items:center;gap:6px;margin:0}#welcome .af input[type=checkbox]{width:auto}
 #welcome .aitem{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px;background:var(--panel)}#welcome .aitemh{display:flex;gap:8px;align-items:center;margin-bottom:4px;min-width:0}#welcome .aitemh b{overflow-wrap:anywhere}#welcome .aitemh .btn{margin-left:auto}
 #welcome .aload{display:flex;align-items:center;gap:10px;padding:16px;border:1px dashed var(--line);border-radius:10px}
 #welcome .spin{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:aspin 1s linear infinite;flex:none}@keyframes aspin{to{transform:rotate(360deg)}}
@@ -7407,7 +7407,7 @@ function setP(o,p,v){const ks=p.split(".");let a=o;for(const k of ks.slice(0,-1)
 /* UX-30: in a proposal being read (not edited), the card macros read as words; the draft itself keeps {{char}} / {{user}} */
 let asShowMacros=false;const asMacroView=v=>typeof v==="string"&&asShowMacros?v.replace(/\{\{\s*char\s*\}\}/gi,t("le personnage")).replace(/\{\{\s*user\s*\}\}/gi,t("vous")):v;
 function asFieldHtml(obj,[p,type,label],key){const v=asMacroView(getP(obj,p));const id="af-"+key+"-"+p.replace(/\./g,"_");const lab=`<label for="${id}">${t(label)}</label>`;
-  if(type==="bool")return `<div class="af"><label class="inline"><input type="checkbox" id="${id}" data-af="${esc(p)}" data-at="bool" ${v?"checked":""}> ${t(label)}</label></div>`;
+  if(type==="bool")return `<div class="af abool"><label class="inline"><input type="checkbox" id="${id}" data-af="${esc(p)}" data-at="bool" ${v?"checked":""}> ${t(label)}</label></div>`;
   if(type==="area")return `<div class="af wide">${lab}<textarea id="${id}" data-af="${esc(p)}" rows="${Math.min(12,Math.max(2,Math.ceil(String(v||"").length/60)+String(v||"").split("\n").length-1))}">${esc(v??"")}</textarea></div>`;
   if(type==="num")return `<div class="af">${lab}<input id="${id}" type="number" data-af="${esc(p)}" data-at="num" value="${esc(v??"")}"></div>`;
   if(type==="list")return `<div class="af">${lab}<input id="${id}" type="text" data-af="${esc(p)}" data-at="list" value="${esc((v||[]).join(", "))}"></div>`;
