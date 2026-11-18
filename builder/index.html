@@ -792,7 +792,7 @@ main>div,.row>div,.easy-main>div,.easy-icons>div{min-width:0}fieldset{min-width:
     const blob = JSON.stringify(body || {}) + " " + (text || "");
     const extra = { provider: s.provider, status };
     const rep = replacementModel(msg); if (rep) extra.suggestModel = rep;   // « … use models/<id> » / « use <id> instead »: the page offers « Utiliser <id> »
-    if (status === 401 || /API_KEY_INVALID|invalid[_ ]api[_ ]key|invalid x-api-key|authentication_error|Incorrect API key/i.test(blob))
+    if (status === 401 || /API_KEY_INVALID|API key not valid|API key expired|invalid[_ ]api[_ ]key|invalid x-api-key|authentication_error|Incorrect API key/i.test(blob))   /* A5 (lot 15): Gemini's sentence alone (no « reason » detail) is a key refusal too */
       return new CofAIError(CODES.BAD_KEY, "the key was refused: " + msg, extra);
     if (status === 403) return new CofAIError(CODES.BAD_KEY, "access refused (key without the right to this model or this API): " + msg, extra);
     if (status === 429 || status === 402 || /RESOURCE_EXHAUSTED|insufficient_quota|rate_limit|credit/i.test(blob))

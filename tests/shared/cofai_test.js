@@ -166,6 +166,11 @@ async function t(name, fn) { await fn(); n++; console.log("ok  ", name); }
     await assert.rejects(COFAI.complete(conv), e => e.code === "safety");
     stub(() => ({ status: 400, body: { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT", details: [{ reason: "API_KEY_INVALID" }] } } }));
     await assert.rejects(COFAI.complete(conv), e => e.code === "bad-key" && !e.message.includes(KEY));
+    // A5 (lot 15): the same refusal without its « reason » detail (as a proxy or an older API version answers) — still the key's refusal
+    stub(() => ({ status: 400, body: { error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" } } }));
+    await assert.rejects(COFAI.complete(conv), e => e.code === "bad-key");
+    stub(() => ({ status: 400, body: { error: { code: 400, message: "API key expired. Please renew the API key.", status: "INVALID_ARGUMENT" } } }));
+    await assert.rejects(COFAI.complete(conv), e => e.code === "bad-key");
     stub(() => ({ status: 429, body: { error: { message: "Resource has been exhausted", status: "RESOURCE_EXHAUSTED" } } }));
     await assert.rejects(COFAI.complete(conv), e => e.code === "quota");
   });

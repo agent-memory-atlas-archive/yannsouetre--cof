@@ -547,6 +547,11 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     await say(pg, "Encore ?");
     assert.ok(/La clé a été refusée/.test(await pg.textContent(".m.err")) && await pg.isVisible(".m.err [data-open-settings]"));
     assert.ok(/non testé/.test(await pg.textContent("#modelState")), "a refused key clears the test: the header says so");
+    // lot 15 (A5): Gemini's own answer to a bad key (HTTP 400, INVALID_ARGUMENT, the sentence alone) → the same message and button
+    await pg.evaluate(() => { COFAI._fetch = async () => ({ ok: false, status: 400, text: async () => JSON.stringify({ error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" } }) }); });
+    await say(pg, "Et maintenant ?");
+    { const last = await pg.evaluate(() => { const e = [...document.querySelectorAll(".m.err")].pop(); return { t: e.textContent, btn: !!e.querySelector("[data-open-settings]") }; });
+      assert.ok(/La clé a été refusée par le fournisseur/.test(last.t) && !/La requête a été refusée/.test(last.t) && last.btn, "A5: Gemini's key refusal: " + last.t); }
     await pg.screenshot({ path: path.join(WORK, "hunt-review-timeout-fr.png") });
     await ctx.close();
   }
