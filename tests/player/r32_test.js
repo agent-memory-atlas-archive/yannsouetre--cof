@@ -88,6 +88,35 @@ with zipfile.ZipFile(dst, "w") as z:
       await page.close(); await page.ctx.close();
     } }
 
+  /* ---------- PZ: a member that lies about its size (declared 10 bytes, 5 000 inside) — refused with the builder's words ---------- */
+  { const MK = `
+import os, struct, sys, zipfile
+src, dst, lie = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
+with zipfile.ZipFile(dst, "w") as z:
+    z.writestr(zipfile.ZipInfo("mimetype"), "application/vnd.cof.character+zip", compress_type=zipfile.ZIP_STORED)
+    for d, _, fs in sorted(os.walk(src)):
+        for f in sorted(fs):
+            rel = os.path.relpath(os.path.join(d, f), src).replace(os.sep, "/")
+            if rel != "mimetype": z.write(os.path.join(d, f), rel, compress_type=zipfile.ZIP_DEFLATED)
+    z.writestr("elements/memories/x1/lie.bin", b"A" * 5000, compress_type=zipfile.ZIP_DEFLATED)
+if lie:
+    b = bytearray(open(dst, "rb").read()); name = b"elements/memories/x1/lie.bin"
+    i = b.rfind(b"PK\x01\x02", 0, b.rfind(name)); struct.pack_into("<I", b, i + 24, 10); lho = struct.unpack_from("<I", b, i + 42)[0]; struct.pack_into("<I", b, lho + 22, 10)
+    open(dst, "wb").write(bytes(b))
+`;
+    const mk = (out, lie) => { const f = path.join(WORK, out); const r = py(["-c", MK, path.join(ROOT, "spec", "examples", "01-clara-text-only"), f, lie ? "1" : "0"], WORK); if (r.status !== 0) throw new Error(r.stdout + r.stderr); return f; };
+    const LIE = mk("pz-lie.cof", true), OKF = mk("pz-ok.cof", false);
+    for (const lang of ["fr", "en"]) {
+      const page = await newPage(lang); await page.goto(URL_ + "?lang=" + lang); await page.waitForTimeout(300);
+      const d0 = page.dialogs.length; await page.setInputFiles("#fileOpen", LIE); await page.waitForTimeout(1500);
+      const said = page.dialogs.slice(d0).join(" | ") + " " + (await page.evaluate(() => (document.querySelector("#refusal") || {}).textContent || ""));
+      const want = lang === "fr" ? "trop gros ou trop compressé : elements/memories/x1/lie.bin" : await page.evaluate(() => window.__player.I18N.en.tooBig + " : elements/memories/x1/lie.bin");
+      check(said.includes(want) && await page.evaluate(() => !window.__player.P.cof), `PZ ${lang}: the lying member refused at open — « ${said.trim().slice(0, 140)} »`);
+      await page.setInputFiles("#fileOpen", OKF); await page.waitForFunction(() => window.__player.P.cof, null, { timeout: 30000 }).catch(() => { });
+      check(await page.evaluate(() => !!window.__player.P.cof), `PZ ${lang}: the same file with honest sizes opens`);
+      await page.close(); await page.ctx.close();
+    } }
+
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close();
   console.log(good ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(good ? 0 : 1);

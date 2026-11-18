@@ -1156,6 +1156,13 @@ async function sha256Hex(buf) {
 async function readCof(buf, fileName) {                // the archive read and checked; sets P.arc (the conversation is left as it is)
   const arc = readArchive(buf);
   if (arc.first !== "mimetype" || arc.order[0] !== "mimetype") throw new Error(t("notCof"));
+  /* PZ (r32): the builder's rule — every deflated member is inflated once at open and its bytes counted against the size the archive
+     declares; a member that lies about it (declared 10 bytes, 5 000 inside) is refused with the builder's words, before anything is shown */
+  for (const name of arc.order) { const e = arc.entries.get(name); if (e.method !== 8) continue;
+    const ds = new DecompressionStream("deflate-raw"), w = ds.writable.getWriter(), r = ds.readable.getReader();
+    w.write(e.comp).catch(() => { }); w.close().catch(() => { });
+    let n = 0; try { for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > e.usize) { try { await r.cancel(); } catch (x) { } break; } } } catch (x) { }   // a damaged stream is said where the member is read, as before
+    if (n > e.usize) throw new Error(t("tooBig") + " : " + name.slice(0, 80)); }
   const prevArc = P.arc;
   P.arc = Object.assign(arc, { fileName, size: buf.byteLength, inflated: 0, hash: null });
   const mt = await bytesOf("mimetype", 1024);
