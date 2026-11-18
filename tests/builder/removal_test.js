@@ -598,6 +598,17 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
         const r = await c.evaluate(async (fn) => { window.__selfCheckHook = new Function("m", fn); try { await buildBlob({ maxside: "0", fmt: "keep", loaded: "keep" }); return "built"; } catch (e) { return e.message; } finally { window.__selfCheckHook = null; } }, fn);
         check(/^Construction annulée : le fichier produit serait incohérent \(« (presets|default_preset)/.test(r), "M1: the self-check refuses (" + tag + ") — " + r.slice(0, 200)); }
       await c.ctx.close(); }
+    // M2 (lot 15): deleting Martien in 11-duo — the confirmation says beforehand that Clara's relation and one of her memories cite him; the relation goes, the memory keeps him by name; step 7 clean, the file valid
+    { const c = await openF(pk("11-duo-clara-martien", "m2-src")); await c.evaluate(() => go("identity")); await c.waitForTimeout(200);
+      const txt = await c.evaluate(async () => { const b = [...document.querySelectorAll("#identityList [data-idel]")].find(x => /Martien/.test(x.closest("h4").textContent)); b.click(); await new Promise(r => setTimeout(r, 200)); const q = s => (document.querySelector("#dlg.on " + s) || {}).textContent || ""; return { rel: q("[data-mentrel]"), who: q("[data-mentwho]") }; });
+      check(txt.rel === "1 relation d'autres personnages vers « Martien » : retirée avec lui.", "M2: the confirmation counts the relations towards him — " + txt.rel);
+      check(txt.who === "« Martien » est cité dans « avec qui » par 1 souvenir ou trait d'autres personnages : il y reste nommé, sans lien vers un personnage.", "M2: the confirmation counts the « avec qui » mentions — " + txt.who);
+      await c.evaluate(() => [...document.querySelectorAll("#dlg.on .dbtns button")].find(x => x.textContent.trim() === "Supprimer").click()); await c.waitForTimeout(400);
+      const is = await issues(c); check(!is.some(x => /^error/.test(x)), "M2: step 7 has no error after the deletion " + JSON.stringify(is.filter(x => /^error/.test(x))));
+      const out = path.join(WORK, "m2.cof"); await build(c, out); await c.ctx.close(); validate(out, "M2 Martien deleted"); const { m } = unpackAll(out);
+      const ev1 = JSON.parse(zread(out, "elements/memories/ev1/memory.json") || "{}");
+      check(Object.keys(m.identities).length === 1 && !(m.identities["clara-mercier"].relations || []).some(r => r.to === "martien"), "M2: Clara's relation towards Martien is gone " + JSON.stringify(m.identities["clara-mercier"].relations));
+      check((ev1.who || []).some(w => !w.identity && w.label && w.label.fr === "Martien" && w.shown === true) && !(ev1.who || []).some(w => w.identity === "martien"), "M2: Clara's memory keeps Martien by name " + JSON.stringify(ev1.who)); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
