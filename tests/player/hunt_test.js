@@ -423,6 +423,12 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
   assert.strictEqual(await page.getAttribute("#inp", "aria-label"), "Nachricht");
   await page.click("#btnSettings");
   assert.ok((await page.textContent("#rememberNote")).includes(new URL(URL_).origin), "the « remember » note names this site");
+  { /* P-2 (r30): opened from a file (double-click), the note speaks of this computer's pages — no « (file://) », no « (null) » */
+    const fctx = await browser.newContext({ locale: "fr-FR" }); const fp = await fctx.newPage(); await fctx.route(/^https?:\/\//, r => r.abort());
+    await fp.goto("file://" + path.join(ROOT, "player", "index.html")); await fp.waitForTimeout(500); await fp.evaluate(() => document.querySelector("#btnSettings").click()); await fp.waitForTimeout(200);
+    const nt = await fp.evaluate(() => document.querySelector("#rememberNote").textContent);
+    assert.ok(/ouvertes depuis un fichier : chaque page COF ouverte depuis cet ordinateur peut la lire/.test(nt) && !/file:|null/.test(nt), "P-2: the note for a page opened from a file — " + nt);
+    await fctx.close(); }
   await page.click("#dlgSettings [data-close].btn");
   await page.selectOption("#selLang", "en"); await setAi(page, { provider: "mock" });
   ok("PA-21/22/23: errors in the interface language (key echo scrubbed, provider text under « Details »), network hint, empty reply, wrong shape; aria-labels; « remember » note");
