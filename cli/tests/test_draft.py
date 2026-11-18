@@ -34,6 +34,9 @@ CRAFTED = {
     "unknown_age": {"language": "fr", "identity": {"name": "Ann", "fictional": "false", "morphology": {"class": "humanoid"}, "age": {"value": "quinze ans"}, "ip": {"original": "maybe", "based_on": "Une saga"}},
                     "card": {"description": "Elle fait l’amour."}, "psyche": [{"id": i, "kind": "contradiction", "gist": "g", "links": [{"to": f"psyche/{i + 1}", "type": "conflicts"}, {"to": f"psyche/{i + 2}", "type": "conflicts"}]} for i in range(70)],
                     "memories": [{"id": i, "kind": "moment", "gist": f"g{i}"} for i in range(65)]},
+    # lot 15 (R2): an 80-character name — every composed label within the schema's 120 characters, the name whole (same in JS and Python)
+    "long_name": {"language": "fr", "identity": {"name": "Aurélienne-Marguerite de la Tour-d'Auvergne-Lauragais Castelnau-Montmorency-Roch", "fictional": True, "morphology": {"class": "human"}, "age": {"value": 34}},
+                  "card": {"description": "Une chevalière qui chante."}, "appearance": {"description": "Grande, cheveux roux."}, "voice": {"description": "Une voix grave.", "gender_presentation": "masculine", "age_perceived": "30s"}},
     # regression check (BC-02 residual): an unreadable canonical age is unknown whatever the apparent age says; the apparent age
     # alone reaches the file as the preset's age (basis « apparent »)
     "unreadable_apparent": {"language": "fr", "identity": {"name": "Jo", "fictional": True, "morphology": {"class": "human"}, "age": "15 ans", "apparent_age": 18},
@@ -187,3 +190,17 @@ def test_w1_word_filter_both_directions():
     for lang, texts in W1_FREE.items():
         for t in texts:
             assert not D.sexual_hits(t), (lang, t, D.sexual_hits(t))
+
+
+def test_long_name_labels(tmp_path):
+    """lot 15 (R2): `cof draft build` with an 80-character name — the name kept whole, every label ≤ 120 characters, valid."""
+    src = tmp_path / "long.json"
+    src.write_text(json.dumps(CRAFTED["long_name"]), "utf-8")
+    out = tmp_path / "long"
+    assert main(["draft", "build", str(src), "-o", str(out)]) == 0
+    m = json.loads((out / "manifest.json").read_text("utf-8"))
+    labels = [v["label"] for e in m["elements"].values() for v in e["variants"].values() if v.get("label")] + [p["label"] for p in m["presets"].values()]
+    assert m["name"] == CRAFTED["long_name"]["identity"]["name"] and len(m["name"]) == 80
+    assert max(len(x) for x in labels) <= D.LABEL_MAX and any("…" in x for x in labels), labels
+    rep = Report(); validate_dir(out, rep, recompute=False)
+    assert not rep.errors, rep.errors

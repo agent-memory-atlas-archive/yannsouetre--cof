@@ -742,7 +742,7 @@
     for (const n of d.psyche) if (n.risk === "inappropriate") content.add("psyche-inappropriate"); else if (n.risk === "dangerous") content.add("psyche-dangerous");
     const manual = [...new Set(["ai-generated"].concat(I.tags || [], (media.face && media.face.kit) || (media.body && media.body.kit) ? ["placeholder-kit"] : []))].slice(0, 30);
     const perms = {}; for (const [k] of PERMS) perms[k] = d.rights[k];
-    const cof = d.psyche.length ? "1.2" : (d.memories.length || preset.prompts || idRec.gender) ? "1.1" : "1.0";
+    const cof = d.psyche.length ? "1.2" : (d.memories.length || preset.prompts || ["gender", "gender_label", "relations", "given_name", "family_name", "nicknames"].some(k => idRec[k] !== undefined && idRec[k] !== null) || idRec.language) ? "1.1" : "1.0";   /* R2 (lot 15): the validator's 1.1 list (an identity's language or first name alone needs 1.1) */
     const manifest = {
       cof, id: opts.id || ulid(now), name: I.name, ...(I.nickname ? { nickname: I.nickname } : {}), ...(I.summary ? { summary: I.summary } : {}), fictional: I.fictional, morphology: idRec.morphology,
       languages: [...new Set([lang, d.preset.language])], identities: { id1: idRec }, default_identity: "id1",

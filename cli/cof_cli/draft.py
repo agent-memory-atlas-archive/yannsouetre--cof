@@ -199,6 +199,26 @@ def band_age(b):
     return n + 5 if m.group(2) == "s" and n % 10 == 0 else n
 
 
+LABEL_MAX = 120   # manifest schema: a variant / preset label is at most 120 characters (code points)
+
+
+def cap_label(x, m: int = LABEL_MAX) -> str:
+    """A label cut to `m` characters with « … » (whole code points), as cofdraft.js capLabel (lot 15, R2)."""
+    s = "" if x is None else str(x)
+    return s if len(s) <= m else s[:m - 1].rstrip() + "…"
+
+
+def fit_name(make, name, m: int = LABEL_MAX) -> str:
+    """A label composed from the name: the NAME part is shortened with « … » so the whole fits; the name itself is kept whole elsewhere."""
+    nm = str(name or "")
+    out = make(nm)
+    over = len(out) - m
+    if over <= 0:
+        return out
+    keep = max(1, len(nm) - over - 1)
+    return cap_label(make(nm[:keep].rstrip() + "…"), m)
+
+
 def voice_label(name, canonical, lang, kit_label, generated):
     W = _VOICE_W.get(lang) or _VOICE_W.get(str(lang or "")[:2]) or _VOICE_W["en"]
     c = canonical or {}
@@ -580,7 +600,7 @@ def normalize(d0, audience: str = "", adult_confirmed: bool = False) -> tuple[di
     for c in P0.get("content") if isinstance(P0.get("content"), list) else []:
         if c in CONTENT and c != "none" and c not in content:
             content.append(c)
-    d["preset"] = {"label": _s(P0.get("label"), 80) or (I["name"] or "Default"), "style": _pick(P0.get("style"), STYLES, "cartoon"),
+    d["preset"] = {"label": _s(P0.get("label"), 80) or cap_label(I["name"] or "Default"), "style": _pick(P0.get("style"), STYLES, "cartoon"),
                    "language": _s(P0.get("language"), 20) if LANG_RE.match(_s(P0.get("language"), 20)) else d["language"], "content": content}
     v = _s(P0.get("scene"), 600)
     if v:
@@ -887,11 +907,11 @@ def to_cof(d: dict, *, now: str, id: str, voice: dict | None = None, generator: 
         age = ageless_age()
     style = d["preset"]["style"]
     files["elements/personality/p1/card.json"] = _json(_card(d))
-    elements["personality"] = {"variants": {"p1": {"kind": "card", "label": I["name"], "card": "elements/personality/p1/card.json", "language": lang}}}
+    elements["personality"] = {"variants": {"p1": {"kind": "card", "label": cap_label(I["name"]), "card": "elements/personality/p1/card.json", "language": lang}}}
     slots["personality"] = ["p1"]
     app = {}
     if d.get("appearance", {}).get("description"):
-        app["d1"] = {"kind": "description", "label": I["name"] + " — description", "text": d["appearance"]["description"]}
+        app["d1"] = {"kind": "description", "label": fit_name(lambda n: n + " — description", I["name"]), "text": d["appearance"]["description"]}
     if app:
         elements["appearance"] = {"variants": app}
         slots["appearance"] = list(app)
@@ -912,7 +932,7 @@ def to_cof(d: dict, *, now: str, id: str, voice: dict | None = None, generator: 
         if kv:
             prof["kit"] = dict(kv["kit"], id=kv["id"])
         files["elements/voice/v1/profile.json"] = _json(prof)
-        lbl = voice_label(I["name"], canonical, lang, (kv["label"].get(lang) or kv["label"]["en"]) if kv and kv.get("label") else "", bool(d.get("voice")))
+        lbl = fit_name(lambda n: voice_label(n, canonical, lang, (kv["label"].get(lang) or kv["label"]["en"]) if kv and kv.get("label") else "", bool(d.get("voice"))), I["name"])
         elements["voice"] = {"variants": {"v1": {"kind": "described", "label": lbl, "language": d["preset"]["language"] or lang, "profile": "elements/voice/v1/profile.json"}}}
         slots["voice"] = ["v1"]
     if d["memories"]:
@@ -967,7 +987,7 @@ def to_cof(d: dict, *, now: str, id: str, voice: dict | None = None, generator: 
         if x not in manual:
             manual.append(x)
     perms = {k: d["rights"][k] for k, _ in PERMS}
-    cof = "1.2" if d["psyche"] else "1.1" if (d["memories"] or "prompts" in preset or "gender" in rec) else "1.0"
+    cof = "1.2" if d["psyche"] else "1.1" if (d["memories"] or "prompts" in preset or any(rec.get(k) is not None for k in ("gender", "gender_label", "relations", "given_name", "family_name", "nicknames")) or rec.get("language")) else "1.0"   # R2 (lot 15): the validator's 1.1 list
     g = d.get("generated") or {}
     langs = []
     for x in (lang, d["preset"]["language"]):
@@ -983,6 +1003,13 @@ def to_cof(d: dict, *, now: str, id: str, voice: dict | None = None, generator: 
                 "rights": {"permissions": perms, "consent": None},
                 "provenance": {"created": now, "modified": now, "generator": generator or "cof-draft/" + VERSION, "source": [f"model:{g.get('provider') or '?'}/{g['model']} ({g.get('mode') or 'draft'})"] if g.get("model") else [], "c2pa": None, "signatures": []},
                 "metadata": {"@context": {"dc": "http://purl.org/dc/elements/1.1/"}, "dc:creator": [d["rights"].get("creator", "")]}, "extensions": {}}
+    for e in (manifest.get("elements") or {}).values():            # R2 (lot 15): whatever composed it, no label above the schema's limit
+        for v in ((e or {}).get("variants") or {}).values():
+            if isinstance(v, dict) and isinstance(v.get("label"), str) and len(v["label"]) > LABEL_MAX:
+                v["label"] = cap_label(v["label"])
+    for p_ in (manifest.get("presets") or {}).values():
+        if isinstance(p_, dict) and isinstance(p_.get("label"), str) and len(p_["label"]) > LABEL_MAX:
+            p_["label"] = cap_label(p_["label"])
     return manifest, files
 
 
