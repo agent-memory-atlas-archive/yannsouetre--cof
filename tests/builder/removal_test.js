@@ -13,6 +13,8 @@ const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "cof-removal-"));
 process.on("exit", () => { try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
 const REL_CLI = process.env.COF_REL_CLI || path.join(ROOT, "..", "cof-psyche", "cli");
+/* lot 15: the released CLI is imported from its folder (cwd) — `-I` used to skip that folder and run the editable install (1.2.0); its version is checked once */
+if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { const vv = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "--version"], { encoding: "utf8", cwd: REL_CLI }); if (!/^cof-cli 1\.2\.2\b/.test((vv.stdout || "").trim())) { console.log("FAIL the released CLI in " + REL_CLI + " is not 1.2.2: " + (vv.stdout + vv.stderr).trim()); process.exit(1); } else console.log("ok   the released CLI is " + vv.stdout.trim()); }
 let ok = true;
 const check = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); ok = ok && !!c; };
 const py = (a, cwd) => spawnSync(process.env.PYTHON || "python3", a, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });
@@ -33,7 +35,7 @@ const sha = buf => crypto.createHash("sha256").update(buf).digest("hex");
 function zread(file, name) { const r = py(["-c", "import zipfile,sys\nz=zipfile.ZipFile(sys.argv[1])\ntry: sys.stdout.write(z.read(sys.argv[2]).decode('utf-8'))\nexcept KeyError: pass", file, name]); return r.stdout; }
 function validate(file, tag) { let v = py(["-m", "cof_cli.cli", "validate", file]); const er = r => (r.stdout + r.stderr).split("\n").filter(l => /ERROR|Traceback|Error:/.test(l)).join(" | ").slice(0, 400);
   check(v.status === 0, tag + ": valid with this CLI " + (v.status ? er(v) : ""));
-  if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { v = py(["-I", "-m", "cof_cli.cli", "validate", file], REL_CLI); check(v.status === 0, tag + ": valid with the released 1.2.2 CLI " + (v.status ? er(v) : "")); } }
+  if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { v = py(["-m", "cof_cli.cli", "validate", file], REL_CLI); check(v.status === 0, tag + ": valid with the released 1.2.2 CLI " + (v.status ? er(v) : "")); } }
 function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file)); fs.rmSync(d, { recursive: true, force: true }); py(["-m", "cof_cli.cli", "unpack", file, "-o", d]);
   const hashes = new Set(); const walk = p => { for (const n of fs.readdirSync(p)) { const f = path.join(p, n); if (fs.statSync(f).isDirectory()) walk(f); else hashes.add(sha(fs.readFileSync(f))); } }; walk(d);
   return { d, m: JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8")), hashes }; }
@@ -330,7 +332,7 @@ for n in a.namelist():
 b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
     const [sid, spath] = r.stdout.trim().split(" "); const pm = JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", "import zipfile,json,sys;z=zipfile.ZipFile(sys.argv[1]);m=json.loads(z.read('manifest.json'));v=m['elements']['voice']['variants'];k=list(v)[0];print(json.dumps({'n':sum(1 for x in m['assets'] if x.get('path')==sys.argv[2]),'prof':json.loads(z.read(v[k]['profile']))['samples'][0] if v[k].get('profile') else None}))", bad, spath], { encoding: "utf8" }).stdout);
     check(r.status === 0 && members(bad).filter(x => x === spath).length === 3 && pm.n === 3 && (pm.prof && (pm.prof.id === sid || pm.prof === sid)), "C1: the owner's shape built by the test — 3 assets with one path, the member 3 times, profile.json's sample cites " + sid + " " + JSON.stringify(pm));
-    let rel = py(["-I", "-m", "cof_cli.cli", "validate", bad], REL_CLI); check(rel.status !== 0, "C1: the released CLI refuses it (as for the owner's file)");
+    let rel = py(["-m", "cof_cli.cli", "validate", bad], REL_CLI); check(rel.status !== 0, "C1: the released CLI refuses it (as for the owner's file)");
     const b = await open("?nowelcome"); const dl = []; b.on("dialog", d => dl.push(d.message())); await b.setInputFiles("#fileOpen", bad); await b.waitForFunction(() => S.loadedManifest, null, { timeout: 30000 }); for (let i = 0; i < 30 && !dl.length; i++) await b.waitForTimeout(200);
     const st = await b.evaluate(() => ({ n: S.assets.filter(a => a.role === "voice-sample").length, ids: S.assets.filter(a => a.role === "voice-sample").map(a => a.id), merged: S._mergedAssets }));
     check(dl.some(x => /y figure 3 fois/.test(x)) && st.n === 1 && st.ids[0] === sid, "C1: opened with the warning; the three assets merged into the one the voice cites (" + sid + ") " + JSON.stringify(st.merged));

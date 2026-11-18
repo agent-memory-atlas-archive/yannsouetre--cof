@@ -17,6 +17,8 @@ const OWN_WORK = !process.argv[3];
 process.on("exit", () => { if (OWN_WORK && !process.env.KEEP) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
 const SHOTS = process.env.SHOTS ? path.resolve(process.env.SHOTS) : path.join(WORK, "shots"); fs.mkdirSync(SHOTS, { recursive: true });
 const REL_CLI = process.env.COF_REL_CLI || path.join(ROOT, "..", "cof-psyche", "cli");
+/* lot 15: the released CLI is imported from its folder (cwd) — `-I` used to skip that folder and run the editable install (1.2.0); its version is checked once */
+if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { const vv = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "--version"], { encoding: "utf8", cwd: REL_CLI }); if (!/^cof-cli 1\.2\.2\b/.test((vv.stdout || "").trim())) { console.log("FAIL the released CLI in " + REL_CLI + " is not 1.2.2: " + (vv.stdout + vv.stderr).trim()); process.exit(1); } else console.log("ok   the released CLI is " + vv.stdout.trim()); }
 let ok = true;
 const check = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); ok = ok && !!c; };
 const py = (a, cwd) => spawnSync(process.env.PYTHON || "python3", a, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });
@@ -499,7 +501,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const w1 = W_("L'école"), w2 = W_("Les vacances"), w3 = W_("La jeunesse");
     check(w1.from?.age?.value === 6 && w1.to?.age?.value === 11 && w2.from?.age?.value === 9 && w2.to?.age?.value === 10 && Object.values(w3.label || {})[0] === "l'enfance – le lycée" && !w3.from && !w3.to, "H3: written as the advanced mode writes a period (from.age / to.age; words in the label) " + JSON.stringify([w1, w2, w3]));
     let v = py(["-m", "cof_cli.cli", "validate", out]); check(v.status === 0, "H3: valid with this CLI");
-    if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { v = py(["-I", "-m", "cof_cli.cli", "validate", out], REL_CLI); check(v.status === 0, "H3: valid with the released 1.2.2 CLI " + (v.status ? (v.stdout + v.stderr).split("\n").filter(l => /ERROR/.test(l)).join(" | ") : "")); }
+    if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { v = py(["-m", "cof_cli.cli", "validate", out], REL_CLI); check(v.status === 0, "H3: valid with the released 1.2.2 CLI " + (v.status ? (v.stdout + v.stderr).split("\n").filter(l => /ERROR/.test(l)).join(" | ") : "")); }
     await close(q); }
 
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));

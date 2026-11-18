@@ -15,6 +15,8 @@ const OWN_WORK = !process.argv[3];
 const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-realperson-")));
 fs.mkdirSync(WORK, { recursive: true });
 const PSYCHE_122 = path.resolve(ROOT, "..", "cof-psyche", "cli");          // the released 1.2.2 CLI, read only (never written)
+/* lot 15: the released CLI is imported from its folder (cwd) — `-I` used to skip that folder and run the editable install (1.2.0); its version is checked once */
+if (fs.existsSync(path.join(PSYCHE_122, "cof_cli"))) { const vv = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "--version"], { encoding: "utf8", cwd: PSYCHE_122 }); if (!/^cof-cli 1\.2\.2\b/.test((vv.stdout || "").trim())) { console.log("FAIL the released CLI in " + PSYCHE_122 + " is not 1.2.2: " + (vv.stdout + vv.stderr).trim()); process.exit(1); } else console.log("ok   the released CLI is " + vv.stdout.trim()); }
 let ok = true;
 const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok = ok && !!cond; };
 const py = (args, cwd) => spawnSync(process.env.PYTHON || "python3", args, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });

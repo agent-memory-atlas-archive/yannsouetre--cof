@@ -12,6 +12,8 @@ const { chromium } = require("playwright");
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "cof-guided-media-"));
 const REL_CLI = process.env.COF_REL_CLI || path.join(ROOT, "..", "cof-psyche", "cli");
+/* lot 15: the released CLI is imported from its folder (cwd) — `-I` used to skip that folder and run the editable install (1.2.0); its version is checked once */
+if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { const vv = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "--version"], { encoding: "utf8", cwd: REL_CLI }); if (!/^cof-cli 1\.2\.2\b/.test((vv.stdout || "").trim())) { console.log("FAIL the released CLI in " + REL_CLI + " is not 1.2.2: " + (vv.stdout + vv.stderr).trim()); process.exit(1); } else console.log("ok   the released CLI is " + vv.stdout.trim()); }
 let ok = true;
 const check = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); ok = ok && !!c; };
 const py = (a, cwd) => spawnSync(process.env.PYTHON || "python3", a, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });
@@ -114,7 +116,7 @@ const wav = (() => { const n = 1600, b = Buffer.alloc(44 + n * 2); b.write("RIFF
   const out = path.join(WORK, "clara.cof"); fs.writeFileSync(out, Buffer.from(b64, "base64"));
   check(b64.length > 0, "the guided file is built");
   let v = py(["-m", "cof_cli.cli", "validate", out]); check(v.status === 0, "validates with this CLI " + (v.status ? (v.stdout + v.stderr).slice(-400) : ""));
-  if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { v = py(["-I", "-m", "cof_cli.cli", "validate", out], REL_CLI); check(v.status === 0, "validates with the released 1.2.2 CLI " + (v.status ? (v.stdout + v.stderr).slice(-400) : "")); }
+  if (fs.existsSync(path.join(REL_CLI, "cof_cli"))) { v = py(["-m", "cof_cli.cli", "validate", out], REL_CLI); check(v.status === 0, "validates with the released 1.2.2 CLI " + (v.status ? (v.stdout + v.stderr).slice(-400) : "")); }
   const d = path.join(WORK, "unz"); py(["-m", "cof_cli.cli", "unpack", out, "-o", d]);
   const m = JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8")); const mv = m.elements.memories.variants;
   const evK = Object.keys(mv).find(k => mv[k].label === "Le premier atelier"), epK = Object.keys(mv).find(k => mv[k].kind === "period"), vK = Object.keys(mv).find(k => mv[k].label === "Le vernis");
