@@ -490,6 +490,30 @@ b.close();print(s["id"]+" "+s["path"])`, base, bad], { encoding: "utf8" });
       const src = fs.readFileSync(path.join(fs.existsSync(path.join(REL_CLI, "cof_cli")) ? REL_CLI : path.join(ROOT, "cli"), "cof_cli", "container.py"), "utf8"); const mm = src.match(/SAFE_PATH = re\.compile\(r"([^"]+)"\)/);
       const q = await open("?nowelcome"); const js = await q.evaluate(() => COF_PATH.source); await q.ctx.close();
       check(mm && mm[1].replace(/\\Z$/, "$") === js.replace(/\\\//g, "/"), "G1: the builder's path rule equals the CLI's SAFE_PATH (" + (mm && mm[1]) + " / " + js + ")"); }
+    // K1 (lot 15): every intake makes a cleaned name unique against its folder AFTER cleaning (é/e, 写真/😀, image/IMAGE, the same file twice)
+    { const b = await open("?nowelcome"); const r = await b.evaluate(async () => { setMode("advanced"); S.identities[S.defaultIdentity].name = "K1";
+        const pairs = [["é", "e"], ["写真", "😀"], ["image", "IMAGE"], ["same", "same"]]; const out = {};
+        const mk = (n, i, type) => new File(["content-" + n + "-" + i], n, { type });
+        // files
+        { const vid = addVariant("files", { kind: "document", label: "docs" }), v = variants("files")[vid]; for (const [x, y] of pairs) for (const [i, n] of [[1, x], [2, y]]) await onFiles("files", vid, v, "file", [mk(n + ".txt", i, "text/plain")]); out.files = S.assets.filter(a => (v.files || []).includes(a.id)).map(a => a.path.split("/").pop()); }
+        // voice samples
+        { const vid = addVariant("voice", { kind: "samples", label: "v" }), v = variants("voice")[vid]; for (const [x, y] of pairs) for (const [i, n] of [[1, x], [2, y]]) await onFiles("voice", vid, v, "sample", [mk(n + ".wav", i, "audio/wav")]); out.samples = S.assets.filter(a => (v.samples || []).includes(a.id)).map(a => a.path.split("/").pop()); }
+        // motion clips
+        { const vid = addVariant("motion", { kind: "clips", label: "m" }), v = variants("motion")[vid]; for (const [x, y] of pairs) for (const [i, n] of [[1, x], [2, y]]) await onFiles("motion", vid, v, "clip", [mk(n + ".bvh", i, "text/plain")]); out.clips = S.assets.filter(a => (v.clips || []).includes(a.id)).map(a => a.path.split("/").pop()); }
+        // memory media (advanced and guided share memAttachOne)
+        { memNew("moment"); const vid = Object.keys(S.memories).pop(), m = S.memories[vid]; m.node.gist = { fr: "Un moment." }; m.label = "Moment"; for (const [x, y] of pairs) for (const [i, n] of [[1, x], [2, y]]) memAttachOne(vid, m, mk(n + ".png", i, "image/png")); out.mem = m.media.map(a => a.path.split("/").pop()); }
+        // psyche images and voice engines use the same helper: checked through it
+        { S.psyche.k1 = { kind: "value", node: {}, media: [{ id: "a-psy-k1", path: "elements/psyche/k1/e.png" }] }; out.psy = [uniqName("elements/psyche/k1/E.png"), uniqName("elements/psyche/k1/f.png")]; delete S.psyche.k1;
+          S.files.set("elements/voice/v9/engines/model.onnx", new Blob(["x"])); out.eng = [uniqName("elements/voice/v9/engines/MODEL.onnx")]; S.files.delete("elements/voice/v9/engines/model.onnx"); }
+        return out; });
+      check(JSON.stringify(r.psy) === JSON.stringify(["elements/psyche/k1/E.2.png", "elements/psyche/k1/f.png"]) && r.eng[0] === "elements/voice/v9/engines/MODEL.2.onnx", "K1: psyche images and voice engines — the same uniqueness (without case) " + JSON.stringify([r.psy, r.eng])); delete r.psy; delete r.eng;
+      const lowerUnique = L => new Set(L.map(x => x.toLowerCase())).size === L.length;
+      for (const [k, L] of Object.entries(r)) check(L.length === 8 && lowerUnique(L) && L.every(x => /^(?!.*\.\.)[A-Za-z0-9._-]+$/.test(x)), "K1 " + k + ": eight files, eight names unique without case, conformant " + JSON.stringify(L));
+      const errs = await b.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg)); check(!errs.length, "K1: no blocking error before the build " + JSON.stringify(errs).slice(0, 300));
+      const out = path.join(WORK, "k1.cof"); await build(b, out); await b.ctx.close(); validate(out, "K1 every intake");
+      const { m } = unpackAll(out); const mm = members(out); const ids = new Set((m.assets || []).map(a => a.id));
+      const memMedia = Object.values((m.elements.memories || {}).variants || {}).flatMap(v => { try { return []; } catch (e) { return []; } });
+      check((m.assets || []).filter(a => a.path).every(a => mm.includes(a.path)) && mm.length === new Set(mm).size, "K1: every asset has its member, no member twice"); }
     // a sound file: no line
     { const b = await openF(t1); check(!(await issues(b)).some(x => /absent de l'archive/.test(x)), "D8: a complete file → no such line"); await b.ctx.close(); } }
 
