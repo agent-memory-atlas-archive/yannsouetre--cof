@@ -500,8 +500,10 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check((await p.inputValue("#aDesc")) === "Une restauratrice.", "switching the flow keeps the description typed");
     await p.click("#welcome [data-adecl=public]"); await p.click("#welcome [data-ach=audience][data-v=adult]"); await p.click("#welcome [data-astart]"); await p.waitForTimeout(150);
     check(await p.evaluate(() => /réservé à un personnage fictif/.test(document.querySelector("#welcome .aerr").textContent) && AS.mode === "source" && AS.phase === "setup"), "« étape par étape » with « Personne réelle publique »: refused before anything is sent (the stepwise run is for a fictional character)");
+    { const e = await p.evaluate(() => document.querySelector("#welcome .aerr").textContent);
+      check(e === "« Génération étape par étape » est réservé à un personnage fictif : pour une personne réelle publique, choisissez « Génération d'une traite ».", "S6 (lot 15): the choices cited as labelled — " + e); }
     await p.evaluate(() => { AS.src = "card"; asRender(); });
-    check(await p.evaluate(() => !document.querySelector("#welcome [data-aflowbox]")), "source « Une carte de personnage »: no « Déroulement » (always in one go)");
+    check(await p.evaluate(() => !document.querySelector("#welcome [data-aflowbox]") && /Une carte se convertit d'une traite/.test((document.querySelector("#welcome [data-aflowcard]") || {}).textContent || "")), "source « Une carte de personnage »: no choice of « Déroulement » (always in one go) — S5 (lot 15): the title stays with one line");
     await p.close(); await p.ctx.close();
   }
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
