@@ -173,7 +173,7 @@ def _sample_dir(tmp: Path, name: str, folder: str, twin: str | None = None, p2: 
         for a in m.get("assets") or []:
             f = d / a["path"] if a.get("path") else None
             if f and f.is_file():
-                f.write_bytes(f.read_bytes() + b"\0")
+                f.write_bytes(f.read_bytes() + b"\0" + twin.encode())          # each twin its own bytes
                 a["sha256"], a["bytes"] = hashlib.sha256(f.read_bytes()).hexdigest(), f.stat().st_size
     if p2:
         P = m["elements"]["personality"]["variants"]
@@ -221,4 +221,56 @@ def test_m2_asset_sources_and_preset_defaults_follow_their_own_file(tmp_path, ca
     twin = next(i for i, x in m["identities"].items() if x["name"] == "Clara Mercier Twin")
     got_d = {pid: (p["defaults"]["posture"], preset_owner(m, pid)) for pid, p in m["presets"].items() if p.get("defaults")}
     assert sorted(got_d.values()) == sorted([("ps1", m["default_identity"]), ("m1-ps1", twin)]), got_d
+    _validates(out, tmp_path)
+
+
+# ---- M3 ------------------------------------------------------------------------------------------------------------
+
+def _duo(tmp: Path, capsys, tag: str, a: str, b: str) -> Path:
+    """A two-character file built by program: Clara Mercier renamed `a` merged with Clara renamed `b` (ids id1 and m1-id1), then a
+    relation from the first to the second (RFC 0003 § 3)."""
+    A = _sample_dir(tmp, "clara-mercier", f"{tag}-a", twin=a)
+    B = _sample_dir(tmp, "clara-mercier", f"{tag}-b", twin=b)
+    d, _ = _merge(tmp, [A, B], f"duo-{tag}", capsys)
+    m = _manifest(d)
+    first, second = list(m["identities"])
+    m["identities"][first]["relations"] = [{"to": second, "type": "friend"}]
+    _write(d, m)
+    return d
+
+
+def _relations(m: dict) -> dict:
+    return {m["identities"][i]["name"]: [m["identities"].get(r["to"], {}).get("name") for r in m["identities"][i].get("relations") or []] for i in m["identities"]}
+
+
+def test_m3_a_duo_merged_after_another_character_keeps_its_relation(tmp_path, capsys):
+    D = _duo(tmp_path, capsys, "d1", "Mai", "Theo")
+    S = _sample_dir(tmp_path, "wren-calloway", "solo")
+    W = _sample_dir(tmp_path, "clara-mercier", "solo2", twin="Solo")          # holds id1: the duo's id1 is renamed
+    for srcs, name in (([W, D], "solo-duo"), ([S, W, D], "two-solos-duo")):
+        out, _ = _merge(tmp_path, srcs, name, capsys)
+        rel = _relations(_manifest(out))
+        assert rel["Clara Mercier Mai"] == ["Clara Mercier Theo"], rel
+        _validates(out, tmp_path)
+
+
+def test_m3_duo_plus_duo(tmp_path, capsys):
+    D1 = _duo(tmp_path, capsys, "d1", "Mai", "Theo")
+    D2 = _duo(tmp_path, capsys, "d2", "Clemence", "Jules")
+    for srcs, name in (([D1, D2], "duo-duo"), ([D2, D1], "duo-duo-rev")):
+        out, _ = _merge(tmp_path, srcs, name, capsys)
+        rel = _relations(_manifest(out))
+        assert rel["Clara Mercier Mai"] == ["Clara Mercier Theo"] and rel["Clara Mercier Clemence"] == ["Clara Mercier Jules"], rel
+        assert rel["Clara Mercier Theo"] == [] and rel["Clara Mercier Jules"] == [], rel
+        _validates(out, tmp_path)
+
+
+def test_m3_a_unified_character_keeps_its_own_relation(tmp_path, capsys):
+    """The duo's first character is also in the merged file (same name) next to another character whose id is the duo's partner's:
+    the duo's relation still names its partner, never the newcomer."""
+    D = _duo(tmp_path, capsys, "d1", "Mai", "Theo")
+    F = _duo(tmp_path, capsys, "f", "Mai", "Zoe")         # Mai (id1, unified) and Zoé (m1-id1 — the id of Théo in D)
+    out, text = _merge(tmp_path, [D, F], "unified", capsys)
+    rel = _relations(_manifest(out))
+    assert rel["Clara Mercier Mai"] == ["Clara Mercier Theo"], rel
     _validates(out, tmp_path)

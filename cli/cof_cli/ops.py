@@ -147,7 +147,7 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
         prefix = f"m{n}"
         # identities of this file
         src_ids = m.get("identities") or {m.get("default_identity") or _slug(m.get("name")): {k: m.get(k) for k in ("name", "nickname", "summary", "fictional", "public_figure", "morphology") if m.get(k) is not None}}
-        id_map = {}
+        id_map, fresh = {}, []
         src_default = m.get("default_identity") or next(iter(src_ids))
         for iid, ident in src_ids.items():
             key = _ident_key(m, ident)
@@ -162,6 +162,11 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
                 if iid == src_default and not ident.get("consent") and (m.get("rights") or {}).get("consent"):
                     ident["consent"] = m["rights"]["consent"]
                 out["identities"][new_iid] = ident; ids_by_key[key] = new_iid; id_map[iid] = new_iid
+                fresh.append(new_iid)
+        for new_iid in fresh:                            # RFC 0003 § 3: a relation names another character of ITS file — it follows that file's identity map (r32-F M3)
+            for r in out["identities"][new_iid].get("relations") or []:
+                if isinstance(r, dict) and isinstance(r.get("to"), str) and r["to"] in id_map:
+                    r["to"] = id_map[r["to"]]
         ip_srcs.append(((src_ids.get(src_default) or {}).get("name") or m.get("name") or src.name, (m.get("tags") or {}).get("ip")))
         if n == 0:
             out["default_identity"] = id_map.get(m.get("default_identity") or next(iter(src_ids)))

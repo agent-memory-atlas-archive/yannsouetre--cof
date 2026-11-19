@@ -7,6 +7,8 @@
       CLI; the player blocks the licensed character with the same sentence as when its file is opened alone.
    M2 derives_from of every element of the output followed the merged file's renames (the first character's p2 then derived from the second's
       p1; Clara's psyche bel4 from her twin's bel3): only the merged file's own elements follow now; step 7 says it as cof validate does.
+   M3 a character unified with an open one had its relations re-mapped by the merged file's ids (it then named a newcomer); a duo merged after
+      another character keeps its relation (the CLI made it a relation to oneself).
    Usage: node tests/builder/r32f_merge_test.js [repo-root] [work-dir]. Exit code 1 on failure. */
 const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -39,15 +41,15 @@ def twin(t):
     m["name"]=m["name"]+" "+t
     for p in m["presets"].values():
         for nm in set(o for o in old if o): p["label"]=(p.get("label") or "").replace(nm,nm+" "+t)
-    distinct()
+    distinct(t)
 def p2():
     P=m["elements"]["personality"]["variants"]; (d/"elements/personality/p2").mkdir(parents=True,exist_ok=True)
     shutil.copyfile(d/P["p1"]["card"],d/"elements/personality/p2/card.json")
     P["p2"]={"kind":P["p1"]["kind"],"derives_from":"p1","language":"fr","label":"FR","card":"elements/personality/p2/card.json"}
-def distinct():
+def distinct(t=""):
     for a in m.get("assets") or []:
         f=d/a["path"] if a.get("path") else None
-        if f and f.is_file(): f.write_bytes(f.read_bytes()+b"\\0"); a["sha256"]=hashlib.sha256(f.read_bytes()).hexdigest(); a["bytes"]=f.stat().st_size
+        if f and f.is_file(): f.write_bytes(f.read_bytes()+b"\\0"+t.encode()); a["sha256"]=hashlib.sha256(f.read_bytes()).hexdigest(); a["bytes"]=f.stat().st_size
 ${edit || ""}
 (d/"manifest.json").write_text(json.dumps(m,ensure_ascii=False,indent=2)+"\\n","utf-8")
 with zipfile.ZipFile(out,"w") as z:
@@ -87,7 +89,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const state = probe ? await p.evaluate(probe) : null;
     await p.evaluate(() => { window.__dl.length = 0; go("build"); }); await p.click("#btnBuild");
     for (let i = 0; i < 4; i++) { const has = await p.waitForSelector("#dlg.on .dbtns .primary", { timeout: 15000 }).then(() => true).catch(() => false); if (!has) break; await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(600); if (await p.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; }
-    await p.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 30000 }).catch(() => {});
+    await p.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 150000 }).catch(() => {});
     const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); if (!b) return ""; const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
     const out = path.join(WORK, tag + ".cof"); if (b64) fs.writeFileSync(out, Buffer.from(b64, "base64"));
     await ctx.close();
@@ -118,6 +120,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await ctx.close(); return r;
   };
 
+  const judge = (tag, r) => { check(!r.refused && !r.issues.some(x => x.sev === "error") && r.out, `${tag}: step 7 has no error and the file is built ${r.refused.slice(0, 200)} ${JSON.stringify(r.issues.filter(x => x.sev === "error").map(x => x.msg)).slice(0, 400)}`); if (r.out) validates(tag, r.out); };
   if (want("M1")) {
   /* ==== M1: the licence mark survives the merge, in both orders, in the builder and in the CLI ==== */
   const alone = { [manifestOf(LIC).name]: (await blocks(LIC))[manifestOf(LIC).name], [manifestOf(LIC2).name]: (await blocks(LIC2))[manifestOf(LIC2).name] };
@@ -161,7 +164,6 @@ distinct()`)]); check(r.out && !r.issues.some(x => x.code === "ip-merged") && ma
   }
   if (want("M2")) {
   /* ==== M2: derives_from never crosses characters (personality cards of two multilingual files; Clara's psyche bel4 → bel3) ==== */
-  const judge = (tag, r) => { check(!r.refused && !r.issues.some(x => x.sev === "error") && r.out, `${tag}: step 7 has no error and the file is built ${r.refused.slice(0, 200)} ${JSON.stringify(r.issues.filter(x => x.sev === "error").map(x => x.msg)).slice(0, 400)}`); if (r.out) validates(tag, r.out); };
   { const W1 = FX("wren-calloway.cof", "W-p2", "p2()"), W2 = FX("wren-calloway.cof", "W2-p2", `twin("Twin")
 p2()`);
     const r = await run("M2-p2", W1, [W2], () => { const V = S.elements.personality.variants; return Object.fromEntries(Object.entries(V).map(([k, v]) => [k, v.derives_from || null])); });
@@ -180,6 +182,31 @@ p2()`);
     check(r.state.length === 1 && /^error personality\.p2 \(derives_from\) : personality\.\S+ appartient à un autre personnage \(Wren Calloway Twin\)\.$/.test(r.state[0]), "M2-check: a card deriving from another character's card is an error at step 7 " + JSON.stringify(r.state));
     check(!!r.refused && !r.out, "M2-check: and the build is refused (« Corrigez d'abord… »)"); }
 
+  }
+  /* ==== M3: relations of a duo (RFC 0003 § 3) follow ITS file's identity map ==== */
+  if (want("M3")) {
+    /* a two-character file (light: Wren): Wren renamed `a` merged (CLI) with Wren renamed `b`, a relation from the first to the second, packed */
+    const DUO = (tag, a, b) => { const A = FX("wren-calloway.cof", `${tag}-a`, `twin("${a}"); m["default_identity"]="id1"`), B = FX("wren-calloway.cof", `${tag}-b`, `twin("${b}"); m["default_identity"]="id1"`), d = path.join(WORK, "duo-" + tag), out = path.join(WORK, "duo-" + tag + ".cof");
+      fs.rmSync(d, { recursive: true, force: true }); let r = py(["-m", "cof_cli.cli", "merge", A, B, "-o", d]); if (!fs.existsSync(path.join(d, "manifest.json"))) throw new Error(r.stdout + r.stderr);
+      r = py(["-c", `import json,sys
+from pathlib import Path
+d=Path(sys.argv[1]); m=json.loads((d/"manifest.json").read_text("utf-8")); f,s=list(m["identities"])
+m["identities"][f]["relations"]=[{"to":s,"type":"friend"}]
+(d/"manifest.json").write_text(json.dumps(m,ensure_ascii=False,indent=2)+"\\n","utf-8")`, d]); if (r.status !== 0) throw new Error(r.stderr);
+      r = py(["-m", "cof_cli.cli", "pack", d, "-o", out]); if (r.status !== 0) throw new Error(r.stdout + r.stderr); fs.rmSync(d, { recursive: true, force: true }); fs.rmSync(A); fs.rmSync(B); return out; };
+    /* (each source declares default_identity id1, as Clara does: the duo's ids collide with the open file's and are renamed) */
+    const rels = () => Object.fromEntries(Object.values(S.identities).map(I => [I.name, (I.relations || []).map(r => (S.identities[r.to] || {}).name || "?" + r.to)]));
+    const builtRels = f => { const m = manifestOf(f); return Object.fromEntries(Object.values(m.identities).map(I => [I.name, (I.relations || []).map(r => (m.identities[r.to] || {}).name || "?" + r.to)])); };
+    const D1 = DUO("d1", "Mai", "Theo"), D2 = DUO("d2", "Clemence", "Jules"), SOLO = FX("wren-calloway.cof", "solo", `twin("Solo"); m["default_identity"]="id1"`), DF = DUO("f", "Mai", "Zoe");
+    for (const [tag, first, more, want_] of [["M3-solo+duo", SOLO, [D1], { "Wren Calloway Mai": ["Wren Calloway Theo"] }],
+                                              ["M3-duo+duo", D1, [D2], { "Wren Calloway Mai": ["Wren Calloway Theo"], "Wren Calloway Clemence": ["Wren Calloway Jules"] }],
+                                              ["M3-duo+duo-unified", D1, [DF], { "Wren Calloway Mai": ["Wren Calloway Theo"], "Wren Calloway Zoe": [] }]]) {
+      const r = await run(tag, first, more, rels);
+      judge(tag, r);
+      const okRel = o => Object.entries(want_).every(([k, v]) => JSON.stringify(o[k]) === JSON.stringify(v));
+      check(okRel(r.state), `${tag}: each relation names its own partner at step 7 ${JSON.stringify(r.state)}`);
+      if (r.out) check(okRel(builtRels(r.out)), `${tag}: and in the built file ${JSON.stringify(builtRels(r.out))}`);
+    }
   }
   check(errors.length === 0, "no page errors " + errors.join(" | ").slice(0, 400));
   await browser.close(); server.close();
