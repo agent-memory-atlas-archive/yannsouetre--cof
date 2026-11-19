@@ -85,9 +85,9 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await new Promise(r => server.listen(0, r)); const PORT = server.address().port, BASE = `http://localhost:${PORT}/builder/`;
   const browser = await chromium.launch(); const errors = [];
   /* builder: open `first`, merge each of `more` (an array = one pick of several files), read step 7, build; { refused, out, issues, state } */
-  const run = async (tag, first, more, probe) => {
+  const run = async (tag, first, more, probe, lang) => {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
-    await ctx.addInitScript(() => { try { if (!sessionStorage.getItem("s")) { sessionStorage.setItem("s", "1"); localStorage.clear(); localStorage.setItem("cof-lang", "fr"); localStorage.setItem("cof-mode", "advanced"); } } catch (e) {} window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });
+    await ctx.addInitScript(l => { window.__lang = l; }, lang || "fr"); await ctx.addInitScript(() => { try { if (!sessionStorage.getItem("s")) { sessionStorage.setItem("s", "1"); localStorage.clear(); localStorage.setItem("cof-lang", window.__lang || "fr"); localStorage.setItem("cof-mode", "advanced"); } } catch (e) {} window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });
     const p = await ctx.newPage(); const dialogs = []; p.on("pageerror", e => errors.push(tag + ": " + e.message)); p.on("dialog", d => { dialogs.push(d.message()); d.accept().catch(() => {}); });
     await p.goto(BASE + "?nowelcome"); await p.waitForTimeout(500);
     await p.setInputFiles("#fileOpen", first); await p.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await p.waitForTimeout(800);
@@ -292,6 +292,24 @@ p2()`)]], ["clara+clara-twin", [path.join(ROOT, "viewer/samples/clara-mercier.co
       check(diff.filter(k => /\.(memory|node|psyche)$/.test(k)).length === 0, `M10 ${tag}: every memory / psyche node and psyche sheet has its content ${diff.filter(k => /\.(memory|node|psyche)$/.test(k)).slice(0, 8).join(", ")}`);
       check(diff.filter(k => !/\.(card|memory|node|psyche)$/.test(k)).length === 0, `M10 ${tag}: every other per-variant file (profile, spec, params, code, visemes) has its content ${diff.filter(k => !/\.(card|memory|node|psyche)$/.test(k)).slice(0, 8).join(", ")}`);
       check(JSON.stringify(ta) === JSON.stringify(tb), `M10 ${tag}: every voice transcript is kept (${ta.length})`);
+    }
+  }
+  /* ==== M11: a relation's label in another language survives an untouched rebuild (gallery duo: « brother and sister » became « frère et sœur ») ==== */
+  if (want("M11")) {
+    const A = FX("wren-calloway.cof", "R11a", `twin("Mai")`), B = FX("wren-calloway.cof", "R11b", `twin("Theo")`), d = path.join(WORK, "duo-r11"), out = path.join(WORK, "duo-r11.cof");
+    fs.rmSync(d, { recursive: true, force: true }); let r0 = py(["-m", "cof_cli.cli", "merge", A, B, "-o", d]);
+    r0 = py(["-c", `import json,sys
+from pathlib import Path
+d=Path(sys.argv[1]); m=json.loads((d/"manifest.json").read_text("utf-8")); f,s=list(m["identities"])
+m["identities"][f]["relations"]=[{"to":s,"type":"sibling","label":{"fr":"frère et sœur","en":"brother and sister"}}]
+(d/"manifest.json").write_text(json.dumps(m,ensure_ascii=False,indent=2)+"\\n","utf-8")`, d]); if (r0.status !== 0) throw new Error(r0.stderr);
+    r0 = py(["-m", "cof_cli.cli", "pack", d, "-o", out]); fs.rmSync(d, { recursive: true, force: true });
+    for (const lang of ["fr", "en"]) {
+      const tag = "M11-rebuilt-" + lang;
+      const r = await run(tag, out, [], null, lang);
+      check(!r.refused && r.out, `${tag}: rebuilt untouched ${r.refused.slice(0, 200)}`); if (!r.out) continue;
+      const rel = Object.values(manifestOf(r.out).identities).flatMap(I => I.relations || []);
+      check(rel.length === 1 && JSON.stringify(rel[0].label) === JSON.stringify({ fr: "frère et sœur", en: "brother and sister" }), `${tag}: the relation keeps every language's label ${JSON.stringify(rel)}`);
     }
   }
   check(errors.length === 0, "no page errors " + errors.join(" | ").slice(0, 400));
