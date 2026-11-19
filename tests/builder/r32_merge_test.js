@@ -34,6 +34,20 @@ m["presets"]={k:P[k] for k in kids+roots}
 (d/"manifest.json").write_text(json.dumps(m,ensure_ascii=False,indent=2)+"\\n","utf-8")`, clara, d]);
   if (r.status !== 0) throw new Error(r.stdout + r.stderr);
   r = py(["-m", "cof_cli.cli", "pack", d, "-o", claraRe]); if (r.status !== 0) throw new Error(r.stdout + r.stderr); }
+/* a third character for the one-pick case: Wren renamed « Wren Twin » (labels too), her files one byte different (a likeness is never shared) */
+const twin = path.join(WORK, "wren-twin.cof");
+{ const d = path.join(WORK, "twin"); fs.rmSync(d, { recursive: true, force: true });
+  let r = py(["-c", `import json,sys,zipfile,hashlib
+from pathlib import Path
+d=Path(sys.argv[2]); zipfile.ZipFile(sys.argv[1]).extractall(d)
+m=json.loads((d/"manifest.json").read_text("utf-8")); m["name"]="Wren Twin"
+for p in m["presets"].values(): p["label"]=(p.get("label") or "").replace("Wren Calloway","Wren Twin")
+for a in m.get("assets") or []:
+    f=d/a["path"] if a.get("path") else None
+    if f and f.is_file() and a.get("role")!="derived": f.write_bytes(f.read_bytes()+b"\\0"); a["sha256"]=hashlib.sha256(f.read_bytes()).hexdigest(); a["bytes"]=f.stat().st_size
+(d/"manifest.json").write_text(json.dumps(m,ensure_ascii=False,indent=2)+"\\n","utf-8")`, wren, d]);
+  if (r.status !== 0) throw new Error(r.stdout + r.stderr);
+  r = py(["-m", "cof_cli.cli", "pack", d, "-o", twin]); if (r.status !== 0) throw new Error(r.stdout + r.stderr); }
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png" };
 const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
 
@@ -47,7 +61,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const p = await ctx.newPage(); const dialogs = []; p.on("pageerror", e => errors.push(tag + ": " + e.message)); p.on("dialog", d => { dialogs.push(d.message()); d.accept().catch(() => {}); });
     await p.goto(BASE + "?nowelcome"); await p.waitForTimeout(500);
     await p.setInputFiles("#fileOpen", first); await p.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await p.waitForTimeout(800);
-    for (const f of more) { const n0 = await p.evaluate(() => Object.keys(S.presets).length); await p.setInputFiles("#fileMerge", f); await p.waitForFunction(n => Object.keys(S.presets).length > n, n0, { timeout: 60000 }); await p.waitForTimeout(1200); }
+    for (const f of more) { const n0 = await p.evaluate(() => Object.keys(S.presets).length), k = Array.isArray(f) ? f.length : 1; await p.setInputFiles("#fileMerge", f); await p.waitForFunction(([n, k]) => Object.keys(S.presets).length >= n + 4 * k, [n0, k], { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(1200 * k); }
     const issues = await p.evaluate(() => (runChecks() || []).filter(x => x.sev === "error").map(x => x.msg));
     await p.evaluate(() => { window.__dl.length = 0; go("build"); }); await p.click("#btnBuild");
     for (let i = 0; i < 4; i++) { const has = await p.waitForSelector("#dlg.on .dbtns .primary", { timeout: 15000 }).then(() => true).catch(() => false); if (!has) break; await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(600); if (await p.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; }
@@ -75,6 +89,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   judge("clara+wren (no default_identity)", await run("clara+wren", clara, [wren]), [clara, wren]);
   /* a child preset placed before its parent in the merged file: its extends follows its own file's renamed parent */
   judge("wren+clara-reordered (children before parents)", await run("wren+clara-re", wren, [claraRe]), [wren, claraRe]);
+  /* two files in ONE pick (« Importer un personnage » accepts several): each keeps its memories (the second used to replace the first's) */
+  judge("clara+[wren, twin] (one pick)", await run("clara+wren+twin", clara, [[wren, twin]]), [clara, wren, twin]);
   /* the same file merged twice: one character (same name), kept conformant */
   judge("wren+wren (same file twice)", await run("wren+wren", wren, [wren]), [wren], true);
   check(errors.length === 0, "no page errors " + errors.join(" | ").slice(0, 400));
