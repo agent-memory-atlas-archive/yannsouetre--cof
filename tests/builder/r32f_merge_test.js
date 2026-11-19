@@ -43,6 +43,11 @@ def twin(t):
     m["name"]=m["name"]+" "+t
     for p in m["presets"].values():
         for nm in set(o for o in old if o): p["label"]=(p.get("label") or "").replace(nm,nm+" "+t)
+    for v in ((m.get("elements") or {}).get("personality") or {}).get("variants",{}).values():   # the card names its character too
+        if isinstance(v.get("card"),str) and (d/v["card"]).is_file():
+            cj=json.loads((d/v["card"]).read_text("utf-8")); dd=cj.get("data",cj)
+            if isinstance(dd.get("name"),str) and dd["name"]: dd["name"]=dd["name"]+" "+t
+            (d/v["card"]).write_text(json.dumps(cj,ensure_ascii=False,indent=2),"utf-8")
     distinct(t)
 def p2():
     P=m["elements"]["personality"]["variants"]; (d/"elements/personality/p2").mkdir(parents=True,exist_ok=True)
@@ -248,6 +253,46 @@ distinct("rr")`);                                                     // the sam
       check(kept ? b[withC] === "" : !!b[withC], `${tag}: the player's gate for ${withC} follows what the file holds (${kept ? "plays" : "refused"}) « ${String(b[withC]).slice(0, 100)} »`);
     }
     { const r = await run("M5-RR-alone", RR, []); console.log("info M5-RR-alone (not a merge): " + (r.out ? "built" : "refused: " + r.refused.slice(0, 160))); }
+  }
+  /* ==== M10: a file made by `cof merge` keeps the second character's colliding variant's files under the first's folder with a prefixed
+     name (elements/personality/p1/m1-card.json): an untouched rebuild must keep every variant's card / node / transcript as the file has them ==== */
+  if (want("M10")) {
+    const contents = (f, side) => JSON.parse(py(["-c", `import zipfile,json,sys
+z=zipfile.ZipFile(sys.argv[1]); m=json.loads(z.read("manifest.json")); out={}
+def rd(p):
+    try: return json.loads(z.read(p))
+    except Exception: return None
+for cat,e in (m.get("elements") or {}).items():
+    for vid,v in (e.get("variants") or {}).items():
+        for fld in ("card","psyche","memory","node","profile","spec","params","code","visemes"):
+            if isinstance(v.get(fld),str):
+                x=rd(v[fld])
+                if fld=="profile" and isinstance(x,dict):   # its samples name assets by id and path: cof merge leaves the FIRST character's ids there (reported), the page writes the variant's own
+                    for smp in x.get("samples") or []:
+                        if isinstance(smp,dict): [smp.pop(k,None) for k in ("id","path","transcript")]
+                out[cat+"."+vid+"."+fld]=x
+for a in m.get("assets") or []:
+    if a.get("transcript"): out["transcript:"+a["id"]]=z.read(a["transcript"]).decode("utf-8","replace").strip()
+print(json.dumps(out))`, f]).stdout);
+    /* by content: keys sorted; the rebuild's own bookkeeping set aside (a card's dates, its default character_version and creator, the empty
+       strings, lists and objects any rebuild adds) — what the file says about the character is compared */
+    const norm = x => { if (x && typeof x === "object" && !Array.isArray(x)) { const o = {}; for (const k of Object.keys(x).sort()) { if (["creation_date", "modification_date", "character_version", "creator"].includes(k)) continue; const v = norm(x[k]); if (v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length) || (v && typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length)) continue; o[k] = v; } return o; } return Array.isArray(x) ? x.map(norm) : x; };
+    const pairs = [["wren+wren-twin", [path.join(ROOT, "viewer/samples/wren-calloway.cof"), FX("wren-calloway.cof", "W10", `twin("Twin")
+p2()`)]], ["clara+clara-twin", [path.join(ROOT, "viewer/samples/clara-mercier.cof"), FX("clara-mercier.cof", "C10", `twin("Twin")`)]]];
+    const given = (process.env.M10_FILES || "").split(",").filter(Boolean);   /* files already merged elsewhere, checked the same way (a hand check; nothing is copied) */
+    for (const [tag, srcs] of given.length ? given.map(f => [path.basename(f), f]) : pairs) {
+      const c = typeof srcs === "string" ? { out: srcs, text: "" } : cliMerge("M10-" + tag, srcs); check(!!c.out, `M10 ${tag}: cof merge wrote a file ${c.text.slice(-200)}`); if (!c.out) continue;
+      const r = await run("M10-" + tag + "-rebuilt", c.out, []);
+      check(!r.refused && r.out, `M10 ${tag}: rebuilt untouched ${r.refused.slice(0, 200)}`); if (!r.out) continue;
+      const A = contents(c.out), B = contents(r.out);
+      const keys = Object.keys(A).filter(k => !k.startsWith("transcript:")), diff = [];
+      for (const k of keys) { const b = k in B ? B[k] : Object.entries(B).find(([kk]) => kk === k)?.[1]; if (JSON.stringify(norm(A[k])) !== JSON.stringify(norm(b))) diff.push(k); }
+      const ta = Object.entries(A).filter(([k]) => k.startsWith("transcript:")).map(([, v]) => v).sort(), tb = Object.entries(B).filter(([k]) => k.startsWith("transcript:")).map(([, v]) => v).sort();
+      check(diff.filter(k => /\.card$/.test(k)).length === 0, `M10 ${tag}: every card has the content it had in the merged file (${keys.filter(k => /\.card$/.test(k)).length} cards) ${diff.filter(k => /\.card$/.test(k)).join(", ")}`);
+      check(diff.filter(k => /\.(memory|node|psyche)$/.test(k)).length === 0, `M10 ${tag}: every memory / psyche node and psyche sheet has its content ${diff.filter(k => /\.(memory|node|psyche)$/.test(k)).slice(0, 8).join(", ")}`);
+      check(diff.filter(k => !/\.(card|memory|node|psyche)$/.test(k)).length === 0, `M10 ${tag}: every other per-variant file (profile, spec, params, code, visemes) has its content ${diff.filter(k => !/\.(card|memory|node|psyche)$/.test(k)).slice(0, 8).join(", ")}`);
+      check(JSON.stringify(ta) === JSON.stringify(tb), `M10 ${tag}: every voice transcript is kept (${ta.length})`);
+    }
   }
   check(errors.length === 0, "no page errors " + errors.join(" | ").slice(0, 400));
   await browser.close(); server.close();
