@@ -9,6 +9,8 @@
       p1; Clara's psyche bel4 from her twin's bel3): only the merged file's own elements follow now; step 7 says it as cof validate does.
    M3 a character unified with an open one had its relations re-mapped by the merged file's ids (it then named a newcomer); a duo merged after
       another character keeps its relation (the CLI made it a relation to oneself).
+   M4 Wren open, then Clara + Clara-Martien picked together: Martien's memory named « clara-mercier » (its file's id) after Clara had been
+      unified with the open Clara (« personne inconnue dans « avec qui » », build refused): who / about follow the file's identity map now.
    Usage: node tests/builder/r32f_merge_test.js [repo-root] [work-dir]. Exit code 1 on failure. */
 const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -207,6 +209,17 @@ m["identities"][f]["relations"]=[{"to":s,"type":"friend"}]
       check(okRel(r.state), `${tag}: each relation names its own partner at step 7 ${JSON.stringify(r.state)}`);
       if (r.out) check(okRel(builtRels(r.out)), `${tag}: and in the built file ${JSON.stringify(builtRels(r.out))}`);
     }
+  }
+  /* ==== M4: two files picked at once after an open file — Clara unified with Clara, the memory's who follows its file's identity map ==== */
+  if (want("M4")) {
+    const S_ = f => path.join(ROOT, "viewer/samples", f);
+    const r = await run("M4-wren+[clara,martien]", S_("wren-calloway.cof"), [[S_("clara-mercier.cof"), S_("clara-martien.cof")]], () => {
+      const ids = Object.fromEntries(Object.entries(S.identities).map(([k, I]) => [k, I.name]));
+      return { ids, who: Object.entries(S.memories).flatMap(([vid, mm]) => (mm.node.who || []).filter(w => w && w.identity && w.identity !== "self").map(w => [vid, w.identity, ids[w.identity] || null])) }; });
+    judge("M4-wren+[clara,martien]", r);
+    check(r.state.who.length > 0 && r.state.who.every(([, , nm]) => nm), `M4: every memory's « avec qui » names a character of the file ${JSON.stringify(r.state.who).slice(0, 400)}`);
+    check(r.state.who.some(([, , nm]) => nm === "Clara Mercier"), "M4: the Martien file's memory names Clara Mercier (unified)");
+    check(Object.values(r.state.ids).filter(n => n === "Clara Mercier").length === 1, "M4: one Clara Mercier");
   }
   check(errors.length === 0, "no page errors " + errors.join(" | ").slice(0, 400));
   await browser.close(); server.close();
