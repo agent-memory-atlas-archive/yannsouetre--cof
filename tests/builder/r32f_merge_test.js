@@ -221,6 +221,34 @@ m["identities"][f]["relations"]=[{"to":s,"type":"friend"}]
     check(r.state.who.some(([, , nm]) => nm === "Clara Mercier"), "M4: the Martien file's memory names Clara Mercier (unified)");
     check(Object.values(r.state.ids).filter(n => n === "Clara Mercier").length === 1, "M4: one Clara Mercier");
   }
+  /* ==== M5: a real person's consent merged second — never dropped in silence, never given to another, never widened ==== */
+  if (want("M5")) {
+    const RN = FX("f02-real-person-memory-image-no-who", "RN", `rename("Paul Sans Accord")
+for i in m["identities"].values(): i.pop("consent",None)
+distinct("rn")`);                                                     // a real person, no consent
+    const RP = FX("f02-real-person-memory-image-no-who", "RP");          // « Paul », consent on identities.p (conversational-persona)
+    const RR = FX("f02-real-person-memory-image-no-who", "RR", `rename("Paul Droits"); c=m["identities"]["p"].pop("consent"); m["rights"]["consent"]=c
+distinct("rr")`);                                                     // the same consent written in rights.consent (the file's default character)
+    const consents = f => { const m = manifestOf(f); const o = {}; for (const [k, I] of Object.entries(m.identities)) o[I.name] = I.consent ? I.consent.scope : null; o._root = m.rights && m.rights.consent ? m.rights.consent.scope : null; return o; };
+    for (const [tag, first, more, withC] of [["M5-RN+RP", RN, [RP], "Paul"], ["M5-RP+RN", RP, [RN], "Paul"], ["M5-RN+RR", RN, [RR], "Paul Droits"], ["M5-RR+RN", RR, [RN], "Paul Droits"]]) {
+      const r = await run(tag, first, more);
+      if (tag === "M5-RR+RN") {   /* a consent kept only in rights.consent, with a uri proof, opened first: the rebuild is refused with a sentence (the same as RR alone: not a merge defect, reported) */
+        check(r.out || /preuve de consentement/.test(r.refused), `${tag}: built, or refused with a sentence ${r.refused.slice(0, 160)}`); continue; }
+      check(!r.refused && r.out, `${tag}: built ${r.refused.slice(0, 200)}`);
+      if (!r.out) continue;
+      validates(tag, r.out);
+      const c = consents(r.out), alone = consents(first === RN ? more[0] : first);
+      const kept = c[withC] || (c._root && manifestOf(r.out).identities[manifestOf(r.out).default_identity].name === withC ? c._root : null);
+      const said = r.issues.some(x => x.code === "consent-not-kept" && x.msg.startsWith(withC + " :"));
+      check(!c["Paul Sans Accord"] && !(c._root && manifestOf(r.out).identities[manifestOf(r.out).default_identity].name === "Paul Sans Accord"), `${tag}: the person without consent never gains one ${JSON.stringify(c)}`);
+      check(!kept || JSON.stringify(kept) === JSON.stringify(["conversational-persona"]), `${tag}: a consent kept is never widened ${JSON.stringify(kept)}`);
+      check(kept || said, `${tag}: ${withC}'s consent is kept, or step 7 says it is not (« le consentement écrit sur ce personnage n'est pas repris… ») ${JSON.stringify(c)} ${JSON.stringify(r.issues.filter(x => /consent/.test(x.code || "")).map(x => x.msg)).slice(0, 300)}`);
+      const b = await blocks(r.out);
+      check(/Paul Sans Accord/.test(b["Paul Sans Accord"] || ""), `${tag}: the player refuses Paul Sans Accord « ${String(b["Paul Sans Accord"]).slice(0, 100)} »`);
+      check(kept ? b[withC] === "" : !!b[withC], `${tag}: the player's gate for ${withC} follows what the file holds (${kept ? "plays" : "refused"}) « ${String(b[withC]).slice(0, 100)} »`);
+    }
+    { const r = await run("M5-RR-alone", RR, []); console.log("info M5-RR-alone (not a merge): " + (r.out ? "built" : "refused: " + r.refused.slice(0, 160))); }
+  }
   check(errors.length === 0, "no page errors " + errors.join(" | ").slice(0, 400));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
