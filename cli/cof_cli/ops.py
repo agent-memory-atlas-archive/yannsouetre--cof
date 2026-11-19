@@ -28,6 +28,28 @@ def _slug(s: str) -> str:
     return re.sub(r"[^a-z0-9-]+", "-", s.lower()).strip("-")[:40] or "x"
 
 
+def _free_id(base: str, prefix: str, taken) -> str:
+    """An id not in `taken`: `base` itself, else `prefix-base` (the merge's usual rename), else `prefix-base-2`, `-3`…
+    (a source that is itself a merge may already hold `m1-default`: the renamed id must never overwrite it)."""
+    if base not in taken:
+        return base
+    cand, k = f"{prefix}-{base}", 2
+    while cand in taken:
+        cand, k = f"{prefix}-{base}-{k}", k + 1
+    return cand
+
+
+def _free_path(dst: Path, rel: str, prefix: str) -> str:
+    """A relative path not yet written in `dst`: `rel`, else its file name prefixed (`prefix-name`), else `prefix-2-name`…"""
+    if not (dst / rel).exists():
+        return rel
+    parts = rel.split("/"); name = parts[-1]
+    parts[-1], k = f"{prefix}-{name}", 2
+    while (dst / "/".join(parts)).exists():
+        parts[-1], k = f"{prefix}-{k}-{name}", k + 1
+    return "/".join(parts)
+
+
 def _copy_tree_assets(src: Path, dst: Path, m: dict, prefix: str, taken_assets: dict[str, dict]) -> dict:
     """Copy files of `m` from src to dst, renaming paths under a prefix to avoid collisions; returns id remap."""
     aid_map = {}
@@ -37,18 +59,14 @@ def _copy_tree_assets(src: Path, dst: Path, m: dict, prefix: str, taken_assets: 
         if dup and a.get("sha256", "0" * 64) != "0" * 64:
             aid_map[old_id] = dup["id"]            # same bytes already present → reuse
             continue
-        new_id = old_id if old_id not in {x["id"] for x in taken_assets.values()} else f"{prefix}-{old_id}"
+        new_id = _free_id(old_id, prefix, {x["id"] for x in taken_assets.values()})
         a = dict(a); a["id"] = new_id
         if a.get("path"):
-            newp = a["path"]
-            if (dst / newp).exists():
-                parts = newp.split("/"); parts[-1] = f"{prefix}-{parts[-1]}"; newp = "/".join(parts)
+            newp = _free_path(dst, a["path"], prefix)
             if (src / a["path"]).is_file():
                 copy_rel(src, a["path"], dst, newp)
             if a.get("transcript") and (src / a["transcript"]).is_file():
-                t = a["transcript"]
-                if (dst / t).exists():
-                    parts = t.split("/"); parts[-1] = f"{prefix}-{parts[-1]}"; t = "/".join(parts)
+                t = _free_path(dst, a["transcript"], prefix)
                 copy_rel(src, a["transcript"], dst, t); a["transcript"] = t
             a["path"] = newp
         taken_assets[a.get("sha256") or new_id] = a
@@ -60,9 +78,7 @@ def _copy_variant_files(src: Path, dst: Path, v: dict, prefix: str):
     for fld in ("card", "psyche", "story", "lorebook", "params", "code", "spec", "profile", "vec", "visemes", "path", "skeleton", "memory", "node"):
         rel = v.get(fld)
         if isinstance(rel, str) and (src / rel).is_file():
-            newrel = rel
-            if (dst / rel).exists():
-                parts = rel.split("/"); parts[-1] = f"{prefix}-{parts[-1]}"; newrel = "/".join(parts)
+            newrel = _free_path(dst, rel, prefix)
             copy_rel(src, rel, dst, newrel); v[fld] = newrel
     if isinstance(v.get("mesh"), dict) and (src / v["mesh"]["path"]).is_file():
         copy_rel(src, v["mesh"]["path"], dst)
@@ -97,7 +113,7 @@ def merge_dirs(sources: list[Path], dst: Path) -> dict:
             if key in ids_by_key:
                 id_map[iid] = ids_by_key[key]
             else:
-                new_iid = iid if iid not in out["identities"] else f"{prefix}-{iid}"
+                new_iid = _free_id(iid, prefix, out["identities"])
                 ident = json.loads(json.dumps(ident))
                 # each character keeps ITS rights: the source file's rights travel with its characters
                 if not ident.get("rights") and m.get("rights") and json.dumps(m["rights"].get("permissions"), sort_keys=True) != json.dumps((base.get("rights") or {}).get("permissions"), sort_keys=True):
@@ -116,7 +132,7 @@ def merge_dirs(sources: list[Path], dst: Path) -> dict:
         for cat, e in (m.get("elements") or {}).items():
             for vid, v in (e.get("variants") or {}).items():
                 nv = json.loads(json.dumps(v))
-                new_vid = vid if vid not in out["elements"].get(cat, {"variants": {}})["variants"] else f"{prefix}-{vid}"
+                new_vid = _free_id(vid, prefix, out["elements"].get(cat, {"variants": {}})["variants"])
                 vid_map[(cat, vid)] = new_vid
                 for lst in ("images", "derived", "samples", "clips", "videos", "media", "files"):
                     if nv.get(lst):
@@ -178,7 +194,7 @@ def merge_dirs(sources: list[Path], dst: Path) -> dict:
                 (dst / rel).write_text(json.dumps(node, ensure_ascii=False, indent=2) + "\n", "utf-8")
         pid_map, taken_pids = {}, set(out["presets"])
         for pid in (m.get("presets") or {}):             # this file's whole old → new preset map first: a parent may come after its child
-            pid_map[pid] = pid if pid not in taken_pids else f"{prefix}-{pid}"
+            pid_map[pid] = _free_id(pid, prefix, taken_pids)
             taken_pids.add(pid_map[pid])
         for pid, p in (m.get("presets") or {}).items():
             np_ = json.loads(json.dumps(p))
@@ -207,7 +223,7 @@ def merge_dirs(sources: list[Path], dst: Path) -> dict:
             if same:
                 same["presets"] = list(dict.fromkeys(same["presets"] + pres))
             else:
-                tid = tg["id"] if all(x["id"] != tg["id"] for x in tl) else f"{prefix}-{tg['id']}"
+                tid = _free_id(tg["id"], prefix, {x["id"] for x in tl})
                 tl.append({**tg, "id": tid, "presets": pres})
     out["assets"] = list({a["id"]: a for a in taken_assets.values()}.values())
     declared = [(k, v) for v in cof_versions if (k := _cof_minor(v))]

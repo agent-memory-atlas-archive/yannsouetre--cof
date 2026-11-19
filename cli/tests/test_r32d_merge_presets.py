@@ -258,3 +258,86 @@ def test_cof_versions_compare_as_numbers_not_strings(tmp_path):
     assert merge_dirs([a, b], tmp_path / "o1")["cof"] == "1.10"          # written as the source declared it
     m["cof"] = "x"; (b / "manifest.json").write_text(json.dumps(m), "utf-8")
     assert merge_dirs([a, b], tmp_path / "o2")["cof"] == "1.1"            # an unreadable version is not a candidate
+
+
+# ---- r32-E: a renamed id never overwrites an id the output already holds -------------------------------------------
+# A source that is itself a merge holds `m1-default` (and m1- variants, assets…): merging it with a third character
+# renamed that one's `default` to `m1-default` too, silently replacing the first. `_free_id` picks `m1-default-2`.
+
+def _by_label_check(out: Path, sources: list[Path], tmp: Path) -> None:
+    """Every preset of every source is in the output (same label, same character's name), owned by that character, and
+    resolves to the same elements, compared by (category, kind, label) since ids may carry any rename."""
+    from cof_cli.model import resolve_variant
+    out_m = _manifest(out)
+
+    def name_of(m, iid):
+        return ((m.get("identities") or {}).get(iid) or {}).get("name") or m.get("name")
+
+    def sigs(m, pid):
+        return {c: sorted((c, (resolve_variant(m, c, v) or {}).get("kind"), (resolve_variant(m, c, v) or {}).get("label")) for v in vs)
+                for c, vs in resolve_preset_slots(m, pid).items() if vs}
+    for src in sources:
+        sm = _source_manifest(src, tmp)
+        for pid, p in sm["presets"].items():
+            name = name_of(sm, preset_owner(sm, pid))
+            cands = [q for q, x in out_m["presets"].items() if x.get("label") == p.get("label") and name_of(out_m, preset_owner(out_m, q)) == name]
+            assert len(cands) == 1, (src.name, pid, name, cands)
+            q = cands[0]
+            assert sigs(out_m, q) == sigs(sm, pid), (src.name, pid, q)
+            for c, vs in resolve_preset_slots(out_m, q).items():
+                for v in vs:
+                    assert variant_owner(out_m, c, v) == preset_owner(out_m, q), (q, c, v)
+
+
+def _twin(tmp: Path) -> Path:
+    t = _unpacked(tmp, "wren-calloway", "twin")
+    _rename_presets(t, {}, name="Wren Twin")
+    m = _manifest(t)
+    for p in m["presets"].values():                       # labels name the character: a twin's presets read « Wren Twin · … »
+        p["label"] = (p.get("label") or "").replace("Wren Calloway", "Wren Twin")
+    (t / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    _distinct_bytes(t)
+    return t
+
+
+def test_free_id_and_free_path(tmp_path):
+    from cof_cli.ops import _free_id, _free_path
+    assert _free_id("a", "m1", {"b"}) == "a" and _free_id("a", "m1", {"a"}) == "m1-a"
+    assert _free_id("default", "m1", {"default", "m1-default"}) == "m1-default-2"
+    assert _free_id("default", "m1", {"default", "m1-default", "m1-default-2"}) == "m1-default-3"
+    (tmp_path / "e").mkdir(); (tmp_path / "e" / "x.png").write_bytes(b"1")
+    assert _free_path(tmp_path, "e/y.png", "m1") == "e/y.png" and _free_path(tmp_path, "e/x.png", "m1") == "e/m1-x.png"
+    (tmp_path / "e" / "m1-x.png").write_bytes(b"2")
+    assert _free_path(tmp_path, "e/x.png", "m1") == "e/m1-2-x.png"
+
+
+def test_a_merge_merged_with_a_third_character(tmp_path):
+    """(Wren + Clara) + Twin and Wren + (Clara + Twin): the output of a merge already holds m1- ids."""
+    w, c, t = _sample(tmp_path, "wren-calloway"), _sample(tmp_path, "clara-mercier"), _twin(tmp_path)
+    wc = _merge(tmp_path, [w, c], "wc.cof")
+    assert "m1-default" in _manifest(wc)["presets"]
+    out1 = _merge(tmp_path, [wc, t], "wc_t.cof")
+    m1 = _manifest(out1)
+    assert len(m1["identities"]) == 3 and "m1-default-2" in m1["presets"] and preset_owner(m1, "m1-default") != preset_owner(m1, "m1-default-2")
+    ct = _merge(tmp_path, [c, t], "ct.cof")
+    out2 = _merge(tmp_path, [w, ct], "w_ct.cof")
+    for out in (out1, out2):
+        _by_label_check(out, [w, c, t], tmp_path)
+        _validates_123(out)
+        _validates_122(out, tmp_path)
+        assert _manifest(out)["cof"] == "1.2"
+
+
+def test_clara_martien_then_wren(tmp_path):
+    """clara-martien.cof holds Martien's `m1-default`: Wren's renamed `default` must not replace it."""
+    cm = tmp_path / "src" / "clara-martien.cof"
+    cm.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(SAMPLES / "clara-martien.cof", cm)
+    w = _sample(tmp_path, "wren-calloway")
+    out = _merge(tmp_path, [cm, w], "cm_w.cof")
+    m = _manifest(out)
+    assert {x["name"] for x in m["identities"].values()} == {"Clara Mercier", "Martien", "Wren Calloway"}
+    assert m["identities"]["martien"]["default_preset"] == "m1-default" and preset_owner(m, "m1-default") == "martien"
+    _by_label_check(out, [cm, w], tmp_path)
+    _validates_123(out)
+    _validates_122(out, tmp_path)
