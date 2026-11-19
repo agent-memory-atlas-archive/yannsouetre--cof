@@ -274,3 +274,40 @@ def test_m3_a_unified_character_keeps_its_own_relation(tmp_path, capsys):
     rel = _relations(_manifest(out))
     assert rel["Clara Mercier Mai"] == ["Clara Mercier Theo"], rel
     _validates(out, tmp_path)
+
+
+# ---- M6 ------------------------------------------------------------------------------------------------------------
+
+def _adult_nude(tmp: Path) -> Path:
+    """An adult with an intimate appearance variant, tags.content ['nudity'] (the hand test's AN: f03b with its adult preset only, no memories)."""
+    d = _fixture(tmp, "f03b-shared-asset-memory-media-jeune", "an", char="Adulte Nu")
+    m = _manifest(d)
+    m["presets"] = {"default": m["presets"]["adulte"]}
+    m["default_preset"] = "default"
+    for p in m["presets"].values():
+        p.get("slots", {}).pop("memories", None)
+    m["elements"].pop("memories", None)
+    shutil.rmtree(d / "elements" / "memories", ignore_errors=True)
+    m["assets"] = [a for a in m["assets"] if "memories" not in a.get("path", "")]
+    _write(d, m)
+    return d
+
+
+@pytest.mark.parametrize("order", ["nude-first", "nude-second"])
+def test_m6_tags_content_is_the_union_of_the_sources(tmp_path, capsys, order):
+    AN = _adult_nude(tmp_path)
+    O = _fixture(tmp_path, "f04b-control-adult-30-allow-sexual", "orig", char="Original Trente", distinct=True)
+    m0 = _manifest(O)
+    m0["tags"]["content"] = ["violence"]
+    _write(O, m0)
+    out, text = _merge(tmp_path, [AN, O] if order == "nude-first" else [O, AN], f"content-{order}", capsys)
+    content = _manifest(out)["tags"]["content"]
+    assert set(content) == {"nudity", "violence"} and "none" not in content, content
+    _validates(out, tmp_path)
+
+
+def test_m6_two_none_stay_none(tmp_path, capsys):
+    O = _fixture(tmp_path, "f04b-control-adult-30-allow-sexual", "o1")
+    P = _fixture(tmp_path, "f04b-control-adult-30-allow-sexual", "o2", char="Autre Original", distinct=True)
+    out, _ = _merge(tmp_path, [O, P], "none", capsys)
+    assert _manifest(out)["tags"]["content"] == ["none"]

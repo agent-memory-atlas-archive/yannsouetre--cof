@@ -141,6 +141,7 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
     ids_by_key: dict[tuple[str, str], str] = {}
     cof_versions: list = []
     ip_srcs: list[tuple[str, dict | None]] = []          # (the source's default character's name, its tags.ip) — M1
+    content_srcs: list = []                               # each source's tags.content — M6
     for n, src in enumerate(sources):
         m = json.loads((src / "manifest.json").read_text("utf-8"))
         cof_versions.append(m.get("cof"))
@@ -167,6 +168,7 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
             for r in out["identities"][new_iid].get("relations") or []:
                 if isinstance(r, dict) and isinstance(r.get("to"), str) and r["to"] in id_map:
                     r["to"] = id_map[r["to"]]
+        content_srcs.append((m.get("tags") or {}).get("content"))
         ip_srcs.append(((src_ids.get(src_default) or {}).get("name") or m.get("name") or src.name, (m.get("tags") or {}).get("ip")))
         if n == 0:
             out["default_identity"] = id_map.get(m.get("default_identity") or next(iter(src_ids)))
@@ -280,6 +282,9 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
     declared = [(k, v) for v in cof_versions if (k := _cof_minor(v))]
     if _cof_minor(out.get("cof")) and declared:           # the highest version a source declares (numeric major.minor): what it uses stays defined
         out["cof"] = max(declared)[1]
+    contents = list(dict.fromkeys(c for cs in content_srcs for c in (cs if isinstance(cs, list) else []) if isinstance(c, str)))
+    if contents:                                          # tags.content: the union of the sources' (r32-F M6) — what one character carries, the file says
+        out.setdefault("tags", {})["content"] = [c for c in contents if c != "none"] or ["none"]
     mip = merge_ip([ip for _, ip in ip_srcs])
     if mip is not None:
         out.setdefault("tags", {})["ip"] = mip
