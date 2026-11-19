@@ -411,7 +411,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
   await stubFetch(page, `return { status: 401, body: { error: { message: "invalid token zz-custom-provider-key-000… (truncated)" } } };`);
   await say(page, "Hallo");
   let last = await page.$eval("#msgs .m.err:last-child", e => ({ text: e.querySelector(".tx").childNodes[0].textContent, det: e.querySelector("details") ? e.querySelector("details").textContent : "" }));
-  assert.ok(/Schlüssel wurde abgelehnt/.test(last.text) && !/refused/.test(last.text) && /Details/.test(last.det) && !/provider-key/.test(last.det), JSON.stringify(last));
+  assert.ok(/Der Anbieter hat den Schlüssel abgelehnt/.test(last.text) && !/refused/.test(last.text) && /Details/.test(last.det) && !/provider-key/.test(last.det), JSON.stringify(last));
   await stubFetch(page, `return { throw: "Failed to fetch" };`); await say(page, "Hallo 2");
   last = await page.$eval("#msgs .m.err:last-child .tx", e => e.childNodes[0].textContent);
   assert.ok(/nicht erreichbar/.test(last) && /OLLAMA_ORIGINS/.test(last) && /Aktuelle Basis-URL: http:\/\/localhost:9\/v1/.test(last), last);
