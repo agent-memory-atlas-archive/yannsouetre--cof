@@ -142,6 +142,7 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
     cof_versions: list = []
     ip_srcs: list[tuple[str, dict | None]] = []          # (the source's default character's name, its tags.ip) — M1
     content_srcs: list = []                               # each source's tags.content — M6
+    in_sources: dict[str, int] = {}                       # output identity → number of sources that held it, when more than one — M9
     for n, src in enumerate(sources):
         m = json.loads((src / "manifest.json").read_text("utf-8"))
         cof_versions.append(m.get("cof"))
@@ -154,6 +155,7 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
             key = _ident_key(m, ident)
             if key in ids_by_key:
                 id_map[iid] = ids_by_key[key]
+                in_sources[ids_by_key[key]] = in_sources.get(ids_by_key[key], 1) + 1    # M9: unified by name — said
             else:
                 new_iid = _free_id(iid, prefix, out["identities"])
                 ident = json.loads(json.dumps(ident))
@@ -293,6 +295,14 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
             who = list(dict.fromkeys(nm for nm, ip in ip_srcs if _ip_mark(ip)))
             notes.append(f"licence mark ({mark}) comes from {', '.join(repr(x) for x in who)}: tags.ip is file-level, so it applies to "
                          "every character of the merged file, the others too (check tags.ip)")
+    if in_sources:
+        from .model import variant_owner
+        mems = ((out.get("elements") or {}).get("memories") or {}).get("variants") or {}
+        for iid, k in in_sources.items():
+            np_ = sum(1 for pid in out["presets"] if preset_owner(out, pid) == iid)
+            nm_ = sum(1 for vid in mems if variant_owner(out, "memories", vid) == iid)
+            notes.append(f"{(out['identities'][iid].get('name') or iid)!r} is in {k} sources: merged as one character ({np_} preset{'s' if np_ != 1 else ''}, "
+                         f"{nm_} memor{'ies' if nm_ != 1 else 'y'})")
     out["id"] = ulid_like()
     di = out["identities"][out["default_identity"]]
     for k in ("name", "nickname", "summary", "fictional", "public_figure", "morphology"):

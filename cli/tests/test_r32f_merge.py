@@ -311,3 +311,17 @@ def test_m6_two_none_stay_none(tmp_path, capsys):
     P = _fixture(tmp_path, "f04b-control-adult-30-allow-sexual", "o2", char="Autre Original", distinct=True)
     out, _ = _merge(tmp_path, [O, P], "none", capsys)
     assert _manifest(out)["tags"]["content"] == ["none"]
+
+
+# ---- M9 ------------------------------------------------------------------------------------------------------------
+
+def test_m9_a_character_unified_by_name_is_said(tmp_path, capsys):
+    W = _sample_dir(tmp_path, "wren-calloway", "w1")
+    W2 = _sample_dir(tmp_path, "wren-calloway", "w2")
+    T = _sample_dir(tmp_path, "wren-calloway", "t", twin="Twin")
+    out, text = _merge(tmp_path, [W, W2, T], "unified", capsys)
+    lines = [x for x in text.splitlines() if x.startswith("note: 'Wren Calloway'")]
+    assert lines == ["note: 'Wren Calloway' is in 2 sources: merged as one character (8 presets, 8 memories)"], text
+    assert "Twin' is in" not in text
+    out2, text2 = _merge(tmp_path, [W, T], "distinct", capsys)
+    assert " sources: merged as one character" not in text2
