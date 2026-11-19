@@ -171,7 +171,7 @@ const COF = fileOf(CLARA, "clara.cof", "application/vnd.cof.character+zip");
     /* English */
     const en = await p.evaluate(() => I18N.en["« {a} » et « {b} » sont la même image (octets identiques) — gardez-en une."]);
     const tr = await p.evaluate(() => ["en", "de", "es", "ja", "zh"].map(l => (I18N[l] || {})["« {a} » et « {b} » sont la même image (octets identiques) — gardez-en une."] || ""));
-    check(en === "« {a} » and « {b} » are the same image (identical bytes) — keep one." && tr.every(x => x.includes("{a}") && x.includes("{b}")), "DUP: six languages, both names kept " + JSON.stringify(tr));
+    check(en === "“{a}” and “{b}” are the same image (identical bytes) — keep one." && tr.every(x => x.includes("{a}") && x.includes("{b}")), "DUP: six languages, both names kept " + JSON.stringify(tr));
     /* one removed → no line */
     await p.evaluate(v => removeFile("asset:" + variants("appearance")[v].images[1]), vid); await W(p);
     c = await checks();

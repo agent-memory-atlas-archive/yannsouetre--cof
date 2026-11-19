@@ -26,7 +26,7 @@ const server = http.createServer((q, r) => {
 });
 const WANT = {
   fr: "Ouverte depuis un dossier (file://), la page ne peut pas charger l'exemple Clara : ouvrez un fichier .cof avec « Ouvrir un .cof ».",
-  en: "Opened from a folder (file://), the page cannot load the Clara example: open a .cof file with « Open a .cof »."
+  en: "Opened from a folder (file://), the page cannot load the Clara example: open a .cof file with “Open a .cof”."
 };
 
 (async () => {
