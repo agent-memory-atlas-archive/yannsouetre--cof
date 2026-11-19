@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .container import copy_rel, safe_rel
 from .convert import ulid_like
-from .model import preset_alternatives, resolve_preset_slots
+from .model import preset_alternatives, preset_owner, resolve_preset_slots
 
 NOW = lambda: datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -204,7 +204,7 @@ def merge_dirs(sources: list[Path], dst: Path) -> dict:
                 np_["alternatives"] = {cat: [vid_map.get((cat, x), x) for x in vids] for cat, vids in p["alternatives"].items()}
             if p.get("primary_image"):
                 np_["primary_image"] = aid_map.get(p["primary_image"], p["primary_image"])
-            np_["identity"] = id_map.get(p.get("identity") or m.get("default_identity") or next(iter(src_ids)))
+            np_["identity"] = id_map.get(preset_owner(m, pid) or next(iter(src_ids)))   # its identity, else its parent's (extends), else the default character
             if pid == m.get("default_preset"):
                 for oi in {id_map.get(src_default)}:
                     out["identities"][oi].setdefault("default_preset", new_pid)

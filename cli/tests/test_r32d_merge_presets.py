@@ -341,3 +341,28 @@ def test_clara_martien_then_wren(tmp_path):
     _by_label_check(out, [cm, w], tmp_path)
     _validates_123(out)
     _validates_122(out, tmp_path)
+
+
+def test_a_preset_inheriting_its_character_through_extends(tmp_path):
+    """A child preset without `identity` belongs to its parent's character (inherited through extends), not to the file's
+    default character: Martien's « look » preset of clara-martien.cof stays Martien's after a merge."""
+    d = tmp_path / "src" / "cm"
+    unpack(_sample_path(tmp_path, "clara-martien"), d)
+    m = _manifest(d)
+    m["presets"]["m1-look"] = {"label": "Martien — look", "extends": "m1-default", "slots": {}}
+    (d / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    assert preset_owner(_manifest(d), "m1-look") == "martien"
+    _validates_123(d)
+    out = _merge(tmp_path, [_sample(tmp_path, "wren-calloway"), d], "w_cm.cof")
+    o = _manifest(out)
+    look = next(k for k, p in o["presets"].items() if p.get("label") == "Martien — look")
+    assert o["identities"][preset_owner(o, look)]["name"] == "Martien" and preset_owner(o, o["presets"][look]["extends"]) == preset_owner(o, look)
+    _validates_123(out)
+    _validates_122(out, tmp_path)
+
+
+def _sample_path(tmp: Path, name: str) -> Path:
+    dst = tmp / "src" / f"{name}.cof"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(SAMPLES / f"{name}.cof", dst)
+    return dst
