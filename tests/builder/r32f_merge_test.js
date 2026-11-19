@@ -337,6 +337,9 @@ distinct("orns")`);
     const r2 = await run("M7-OR+M15s", OR0, [M15s]);
     check(r2.issues.some(x => x.sev === "error" && /usage sexuel autorisé alors que l'âge du preset est 15/.test(x.msg)), `M7: a minor whose own rights allow sexual usage is still an error, though the file's rights do not ${JSON.stringify(r2.issues.filter(x => x.sev === "error").map(x => x.msg)).slice(0, 300)}`);
   }
+  /* a hand check on files given by path (PAIRS="a.cof+b.cof;…", ONLY=PAIRS): open the first, merge the others, build, validate — nothing is copied */
+  if (process.env.PAIRS && want("PAIRS")) for (const pr of process.env.PAIRS.split(";").filter(Boolean)) { const fsx = pr.split("+"); const tag = "pair-" + fsx.map(f => path.basename(f, ".cof").slice(0, 6)).join("+");
+    const r = await run(tag, fsx[0], fsx.slice(1)); judge(tag, r); if (r.out) fs.rmSync(r.out); }
   check(errors.length === 0, "no page errors " + errors.join(" | ").slice(0, 400));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
