@@ -104,6 +104,15 @@ def main(argv):
     if not same:
         for src in argv[1:]:
             sm, sd = load(Path(src))
+            for cat in ("memories", "psyche"):          # each memory and psyche node keeps its media (a psyche node may borrow a memory's picture)
+                for vid, v in (((sm.get("elements") or {}).get(cat) or {}).get("variants") or {}).items():
+                    checked += 1
+                    name = char_name(sm, variant_owner(sm, cat, vid))
+                    cands = [q for q, w in ((E.get(cat) or {}).get("variants") or {}).items() if (w.get("kind"), w.get("label")) == (v.get("kind"), v.get("label")) and char_name(out_m, variant_owner(out_m, cat, q)) == name]
+                    if len(cands) != 1:
+                        problems.append(f"{Path(src).name} {cat}.{vid} ({name}): {len(cands)} match(es) in the output")
+                    elif len(E[cat]["variants"][cands[0]].get("media") or []) != len(v.get("media") or []):
+                        problems.append(f"{Path(src).name} {cat}.{vid} → {cands[0]}: {len(v.get('media') or [])} media in the source, {len(E[cat]['variants'][cands[0]].get('media') or [])} in the output")
             for pid in sm.get("presets") or {}:
                 checked += 1
                 label, name = sm["presets"][pid].get("label") or pid, char_name(sm, preset_owner(sm, pid))
