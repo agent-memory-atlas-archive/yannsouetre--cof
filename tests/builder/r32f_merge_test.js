@@ -85,22 +85,24 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await new Promise(r => server.listen(0, r)); const PORT = server.address().port, BASE = `http://localhost:${PORT}/builder/`;
   const browser = await chromium.launch(); const errors = [];
   /* builder: open `first`, merge each of `more` (an array = one pick of several files), read step 7, build; { refused, out, issues, state } */
-  const run = async (tag, first, more, probe, lang) => {
+  const run = async (tag, first, more, probe, lang, opt) => {
+    opt = opt || {};   /* r32-H: opt.base (another page, the reference), opt.trigger (a page function starting the write instead of « Construire ») */
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
     await ctx.addInitScript(l => { window.__lang = l; }, lang || "fr"); await ctx.addInitScript(() => { try { if (!sessionStorage.getItem("s")) { sessionStorage.setItem("s", "1"); localStorage.clear(); localStorage.setItem("cof-lang", window.__lang || "fr"); localStorage.setItem("cof-mode", "advanced"); } } catch (e) {} window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });
     const p = await ctx.newPage(); const dialogs = []; p.on("pageerror", e => errors.push(tag + ": " + e.message)); p.on("dialog", d => { dialogs.push(d.message()); d.accept().catch(() => {}); });
-    await p.goto(BASE + "?nowelcome"); await p.waitForTimeout(500);
+    await p.goto((opt.base || BASE) + "?nowelcome"); await p.waitForTimeout(500);
     await p.setInputFiles("#fileOpen", first); await p.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await p.waitForTimeout(800);
     for (const f of more) { const n0 = await p.evaluate(() => Object.keys(S.presets).length), k = Array.isArray(f) ? f.length : 1; await p.setInputFiles("#fileMerge", f); await p.waitForFunction(([n, k]) => Object.keys(S.presets).length >= n + k, [n0, k], { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(1200 * k); }
     const issues = await p.evaluate(() => (runChecks() || []).map(x => ({ sev: x.sev, msg: x.msg, code: x.code })));
     const state = probe ? await p.evaluate(probe) : null;
-    await p.evaluate(() => { window.__dl.length = 0; go("build"); }); await p.click("#btnBuild");
-    for (let i = 0; i < 4; i++) { const has = await p.waitForSelector("#dlg.on .dbtns .primary", { timeout: 15000 }).then(() => true).catch(() => false); if (!has) break; await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(600); if (await p.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; }
+    await p.evaluate(() => { window.__dl.length = 0; go("build"); }); if (opt.trigger) await p.evaluate(opt.trigger); else await p.click("#btnBuild");
+    const dlg = [];
+    for (let i = 0; i < 4; i++) { const has = await p.waitForSelector("#dlg.on .dbtns .primary", { timeout: 15000 }).then(() => true).catch(() => false); if (!has) break; dlg.push(await p.evaluate(() => (document.querySelector("#dlg.on .dbody") || {}).innerText || "")); await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(600); if (await p.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; }
     await p.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 150000 }).catch(() => {});
     const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); if (!b) return ""; const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
     const out = path.join(WORK, tag + ".cof"); if (b64) fs.writeFileSync(out, Buffer.from(b64, "base64"));
     await ctx.close();
-    return { refused: dialogs.find(d => /Corrigez d'abord/.test(d)) || "", out: b64 ? out : "", issues, state };
+    return { refused: dialogs.find(d => /Corrigez d'abord/.test(d)) || "", out: b64 ? out : "", issues, state, dlg };
   };
   /* the CLI's merge of the same sources (into WORK), as a packed .cof for the player */
   const cliMerge = (tag, srcs) => {
@@ -135,11 +137,13 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   for (const [L, lname, mark] of [[LIC, "Test Franchise Controle", "non original"], [LIC2, "Test Franchise Originale", "Zorbland Chronicles"]]) {
     for (const [order, srcs] of [["first", [L, OR]], ["second", [OR, L]]]) {
       const tag = `M1-${lname.split(" ").pop()}-${order}`;
-      const r = await run(tag, srcs[0], [srcs[1]], () => { const DI = S.identities[S.defaultIdentity]; return { ip: DI.ip, franchise: DI.franchise }; });
+      const r = await run(tag, srcs[0], [srcs[1]], () => Object.fromEntries(Object.values(S.identities).map(I => [I.name, { ip: I.ip, franchise: I.franchise }])));
       check(!r.refused && r.out, `${tag}: built ${r.refused.slice(0, 200)}`);
       const line = r.issues.filter(x => x.code === "ip-merged");
       check(line.length === 1 && line[0].sev === "minor" && line[0].msg.includes(`(${mark}) vient de « ${lname} »`) && !line[0].msg.includes("Original Trente"), `${tag}: step 7 says where the licence mark comes from, minor: ${JSON.stringify(line).slice(0, 300)}`);
-      check(order === "first" || (mark === "non original" ? r.state.ip === "franchise" : /Zorbland Chronicles/.test(r.state.franchise)), `${tag}: the default character's form shows the merged mark ${JSON.stringify(r.state)}`);
+      /* r32-H: each character's form shows its OWN file's mark (M1 wrote the merged mark into the default character's form; the build now
+         reads every card) — the licensed character's form says it, the original's stays original */
+      check((mark === "non original" ? r.state[lname].ip === "franchise" : /Zorbland Chronicles/.test(r.state[lname].franchise)) && r.state["Original Trente"].ip === "original" && !String(r.state["Original Trente"].franchise || "").trim(), `${tag}: the licensed character's form shows its mark, the original's stays original ${JSON.stringify(r.state)}`);
       if (!r.out) continue;
       const ip = manifestOf(r.out).tags.ip;
       check(mark === "non original" ? ip.original === false : ip.franchise === "Zorbland Chronicles", `${tag}: the built file carries the licence mark ${JSON.stringify(ip)}`);
@@ -336,6 +340,81 @@ for p in m["presets"].values(): p.pop("permissions_override",None)
 distinct("orns")`);
     const r2 = await run("M7-OR+M15s", OR0, [M15s]);
     check(r2.issues.some(x => x.sev === "error" && /usage sexuel autorisé alors que l'âge du preset est 15/.test(x.msg)), `M7: a minor whose own rights allow sexual usage is still an error, though the file's rights do not ${JSON.stringify(r2.issues.filter(x => x.sev === "error").map(x => x.msg)).slice(0, 300)}`);
+  }
+  /* ==== H (r32-H, hard rule 2): the licence mark of a file with several characters is the most protective reading of ALL its characters'
+     cards, at build — a character's protection is removed only by editing THAT character's card. A merge no longer writes the incoming mark
+     into the default character's card: each character keeps its own file's mark. H2: the pre-build confirmation's « Personnage sous licence »
+     warning reads every character written, each with its own rights. ==== */
+  if (want("H")) {
+    const card = (nm, ip, fr) => `(() => { const I = Object.values(S.identities).find(x => x.name === ${JSON.stringify(nm)}); I.ip = ${JSON.stringify(ip)}; I.franchise = ${JSON.stringify(fr)}; return (runChecks() || []).filter(x => x.code === "ip-merged").map(x => x.msg); })()`;
+    const cards = () => Object.fromEntries(Object.values(S.identities).map(I => [I.name, [I.ip, I.franchise]]));
+    const alone = (await blocks(LIC2))["Test Franchise Originale"];
+    const lic = /Personnage sous licence \(« Zorbland Chronicles »\)/;
+    for (const [order, srcs] of [["lic-first", [LIC2, OR]], ["lic-second", [OR, LIC2]]]) {
+      /* the merge leaves each card with its own file's mark */
+      { const tag = `H-${order}-cards`; const r = await run(tag, srcs[0], [srcs[1]], cards);
+        check(r.state["Original Trente"][0] === "original" && !String(r.state["Original Trente"][1]).trim() && /Zorbland Chronicles/.test(r.state["Test Franchise Originale"][1]), `${tag}: each character's card holds its own file's mark ${JSON.stringify(r.state)}`);
+        const ip = r.out ? manifestOf(r.out).tags.ip : {}; check(ip.franchise === "Zorbland Chronicles", `${tag}: the built file carries the franchise ${JSON.stringify(ip)}`);
+        /* H2: the confirmation names the licensed character, whichever is first */
+        check(r.dlg.some(d => lic.test(d) && /Test Franchise Originale/.test(d)), `${tag}: the pre-build confirmation warns « Personnage sous licence (« Zorbland Chronicles ») » for Test Franchise Originale ${JSON.stringify(r.dlg).slice(0, 600)}`); }
+      /* the ORIGINAL character's card set back to « personnage original » (the user's natural gesture): the mark stays */
+      { const tag = `H-${order}-orig-edited`; const r = await run(tag, srcs[0], [srcs[1]], new Function("return " + card("Original Trente", "original", "")));
+        const ip = r.out ? manifestOf(r.out).tags.ip : {};
+        check(r.out && ip.franchise === "Zorbland Chronicles", `${tag}: the built file STILL carries the franchise ${JSON.stringify(ip)}`);
+        check(r.state.length === 1 && r.state[0].includes("(Zorbland Chronicles) vient de « Test Franchise Originale »"), `${tag}: step 7 still says where the mark comes from ${JSON.stringify(r.state)}`);
+        check(r.dlg.some(d => lic.test(d)), `${tag}: the pre-build confirmation still warns`);
+        if (r.out) { validates(tag, r.out); const b = await blocks(r.out); check(b["Test Franchise Originale"] === alone && b["Original Trente"] === "", `${tag}: the player still refuses the licensed character with the same sentence, the original plays ${JSON.stringify(b).slice(0, 300)}`); } }
+      /* the LICENSED character's own card set to « personnage original »: an explicit act — the mark is gone, and the step-7 line */
+      { const tag = `H-${order}-lic-edited`; const r = await run(tag, srcs[0], [srcs[1]], new Function("return " + card("Test Franchise Originale", "original", "")));
+        const ip = r.out ? manifestOf(r.out).tags.ip : {};
+        check(r.out && ip.original === true && !ip.franchise && !ip.based_on, `${tag}: the mark is gone ${JSON.stringify(ip)}`);
+        check(r.state.length === 0, `${tag}: no « Fusion » line ${JSON.stringify(r.state)}`);
+        check(!r.dlg.some(d => /Personnage sous licence/.test(d)), `${tag}: no licence warning before the build`); }
+    }
+    /* « non original » (no work named) merged second, the original's card edited: original stays false */
+    { const tag = "H-noorig-orig-edited"; const r = await run(tag, OR, [LIC], new Function("return " + card("Original Trente", "original", "")));
+      const ip = r.out ? manifestOf(r.out).tags.ip : {}; check(r.out && ip.original === false, `${tag}: the built file stays « non original » ${JSON.stringify(ip)}`);
+      check(r.state.length === 1 && r.state[0].includes("(non original) vient de « Test Franchise Controle »"), `${tag}: step 7 says it ${JSON.stringify(r.state)}`); }
+    /* two franchises: both; one character's own card freed → only the other's work */
+    { const r = await run("H-two", ZO, [KR], new Function("return " + card("Krell Hero", "original", "")));
+      const ip = r.out ? manifestOf(r.out).tags.ip : {};
+      check(ip.original === false && ip.franchise === "Zorbland Chronicles", `H-two: Krell Hero's own card freed → only Zorbland Chronicles ${JSON.stringify(ip)}`); }
+    { const r = await run("H-two-orig", OR, [ZO, KR], new Function("return " + card("Original Trente", "original", "")));
+      const ip = r.out ? manifestOf(r.out).tags.ip : {};
+      check(ip.original === false && ip.franchise === "Zorbland Chronicles; Krell Saga", `H-two-orig: both works, in order, joined as M1 does ${JSON.stringify(ip)}`);
+      check(r.state.length === 2, `H-two-orig: one step-7 line per licensed character ${JSON.stringify(r.state)}`); }
+    /* a merged character unified with an open one (same name): its file's mark goes onto that card, never lost */
+    { const ORK = FX("f04b-control-adult-30-allow-sexual", "ORK", `rename("Original Trente"); m["tags"]["ip"]={"original":False,"franchise":"Krell Saga","based_on":None}
+distinct("ork")`);
+      const r = await run("H-unified", OR, [ORK], cards); const ip = r.out ? manifestOf(r.out).tags.ip : {};
+      check(Object.keys(r.state).length === 1 && r.state["Original Trente"][0] === "franchise" && /Krell Saga/.test(r.state["Original Trente"][1]) && ip.original === false && ip.franchise === "Krell Saga", `H-unified: the unified character's card and the built file carry the merged file's mark ${JSON.stringify(r.state)} ${JSON.stringify(ip)}`); }
+    /* « Exporter le .cof » of ONE character out of a merged file: the union over the characters written — that character's own mark */
+    for (const [who, want_] of [["Original Trente", null], ["Test Franchise Originale", "Zorbland Chronicles"]]) {
+      const tag = `H-part-${who.split(" ").pop()}`;
+      const r = await run(tag, OR, [LIC2], null, "fr", { trigger: `(() => { const pids = Object.keys(S.presets).filter(p => S.identities[ownerP(p)].name === ${JSON.stringify(who)}); window.__pe = exportPresets(pids, "part"); })()` });
+      const m = r.out ? manifestOf(r.out) : null;
+      check(m && Object.keys(m.identities || {}).length <= 1 && (m.tags.ip.franchise || null) === want_, `${tag}: the exported file carries ${want_ || "no franchise"} ${m ? JSON.stringify(m.tags.ip) : "(no file) " + JSON.stringify(r.dlg).slice(0, 300)}`);
+      check(want_ ? r.dlg.some(d => lic.test(d)) : !r.dlg.some(d => /Personnage sous licence/.test(d)), `${tag}: the confirmation warns only for a licensed character exported ${JSON.stringify(r.dlg).slice(0, 400)}`);
+    }
+    /* single-character files and the examples: tags.ip byte-identical to the reference page (a98b5c3) */
+    const REF = process.env.REF_SITE || "/tmp/claude-0/-home-claude/c552477f-0c45-55fb-938a-9aec3b601ee7/scratchpad/rev32b/site";
+    if (fs.existsSync(path.join(REF, "builder/index.html"))) {
+      const ref = http.createServer((q, s) => { let f = path.join(REF, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(REF)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
+      await new Promise(r => ref.listen(0, r)); const RBASE = `http://localhost:${ref.address().port}/builder/`;
+      const strip = x => { if (Array.isArray(x)) return x.map(strip); if (x && typeof x === "object") { const o = {}; for (const k of Object.keys(x)) if (!/^(created|modified|updated|built_at|generated_at|computed_at)$/.test(k)) o[k] = strip(x[k]); return o; } return x; };
+      const exs = fs.readdirSync(path.join(ROOT, "spec/examples")).filter(d => fs.existsSync(path.join(ROOT, "spec/examples", d, "manifest.json"))).map(d => { const out = path.join(WORK, "ex-" + d + ".cof"), cp = path.join(WORK, "ex-" + d); fs.rmSync(cp, { recursive: true, force: true }); fs.cpSync(path.join(ROOT, "spec/examples", d), cp, { recursive: true }); py(["-m", "cof_cli.cli", "pack", cp, "-o", out]); fs.rmSync(cp, { recursive: true, force: true }); return [d, out]; })   /* pack writes into the folder it packs: a copy, never the repository's example */.filter(([, f]) => fs.existsSync(f));
+      for (const [tag, f] of [["OR", OR], ["LIC", LIC], ["LIC2", LIC2], ...exs]) {
+        const a = await run("H-same-" + tag, f, []), b = await run("H-ref-" + tag, f, [], null, "fr", { base: RBASE });
+        if (!a.out || !b.out) { check(!a.out === !b.out, `H-same ${tag}: built by both pages or by neither (${!!a.out}/${!!b.out})`); continue; }
+        const ma = manifestOf(a.out), mb = manifestOf(b.out);
+        check(JSON.stringify(ma.tags.ip) === JSON.stringify(mb.tags.ip), `H-same ${tag}: tags.ip byte-identical ${JSON.stringify(ma.tags.ip)}`);
+        const sa = JSON.stringify(strip(ma)), sb = JSON.stringify(strip(mb));
+        check(!exs.some(([d]) => d === tag) || sa === sb, `H-same ${tag}: the untouched rebuild's manifest is identical except timestamps${sa === sb ? "" : " — first difference at " + [...sa].findIndex((c, i) => c !== sb[i]) + ": " + sa.slice([...sa].findIndex((c, i) => c !== sb[i]) - 80, [...sa].findIndex((c, i) => c !== sb[i]) + 80)}`);
+        fs.rmSync(a.out); fs.rmSync(b.out);
+      }
+      for (const [, f] of exs) fs.rmSync(f);
+      ref.close();
+    } else console.log("info H-same: no reference page at " + REF);
   }
   /* a hand check on files given by path (PAIRS="a.cof+b.cof;…", ONLY=PAIRS): open the first, merge the others, build, validate — nothing is copied */
   if (process.env.PAIRS && want("PAIRS")) for (const pr of process.env.PAIRS.split(";").filter(Boolean)) { const fsx = pr.split("+"); const tag = "pair-" + fsx.map(f => path.basename(f, ".cof").slice(0, 6)).join("+");
