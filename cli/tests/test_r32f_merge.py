@@ -149,3 +149,76 @@ def test_m1_two_originals_say_nothing(tmp_path, capsys):
     P = _fixture(tmp_path, "f04b-control-adult-30-allow-sexual", "o2", char="Autre Original")
     out, text = _merge(tmp_path, [O, P], "originals", capsys)
     assert _manifest(out)["tags"]["ip"]["original"] is True and "note: licence mark" not in text
+
+
+# ---- M2 ------------------------------------------------------------------------------------------------------------
+
+def _sample_dir(tmp: Path, name: str, folder: str, twin: str | None = None, p2: bool = False, edit=None) -> Path:
+    """An unpacked copy of a sample. `twin`: every character renamed « <name> <twin> » (labels too) and every file one byte different
+    (another character: a likeness is never shared); `p2`: a French personality card deriving from p1 (a multilingual file)."""
+    from cof_cli.container import unpack
+    import hashlib
+    d = tmp / "src" / folder
+    unpack(SAMPLES / f"{name}.cof", d)
+    m = _manifest(d)
+    if twin:
+        old = {i: x.get("name") for i, x in (m.get("identities") or {}).items()}
+        for x in (m.get("identities") or {}).values():
+            x["name"] = f"{x['name']} {twin}"
+        m["name"] = f"{m['name']} {twin}"
+        for p in m["presets"].values():
+            for nm in set(old.values()) | {m["name"][: -len(twin) - 1]}:
+                if nm:
+                    p["label"] = (p.get("label") or "").replace(nm, f"{nm} {twin}")
+        for a in m.get("assets") or []:
+            f = d / a["path"] if a.get("path") else None
+            if f and f.is_file():
+                f.write_bytes(f.read_bytes() + b"\0")
+                a["sha256"], a["bytes"] = hashlib.sha256(f.read_bytes()).hexdigest(), f.stat().st_size
+    if p2:
+        P = m["elements"]["personality"]["variants"]
+        (d / "elements/personality/p2").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(d / P["p1"]["card"], d / "elements/personality/p2/card.json")
+        P["p2"] = {"kind": P["p1"]["kind"], "derives_from": "p1", "language": "fr", "label": "FR", "card": "elements/personality/p2/card.json"}
+    if edit:
+        edit(m)
+    _write(d, m)
+    return d
+
+
+def test_m2_derives_from_stays_inside_its_character(tmp_path, capsys):
+    A = _sample_dir(tmp_path, "wren-calloway", "a", p2=True)
+    B = _sample_dir(tmp_path, "wren-calloway", "b", twin="Twin", p2=True)
+    out, _ = _merge(tmp_path, [A, B], "p2", capsys)
+    V = _manifest(out)["elements"]["personality"]["variants"]
+    assert V["p2"]["derives_from"] == "p1" and V["m1-p2"]["derives_from"] == "m1-p1", {k: v.get("derives_from") for k, v in V.items()}
+    _validates(out, tmp_path)
+
+
+def test_m2_psyche_derives_from_stays_inside_its_character(tmp_path, capsys):
+    A = _sample_dir(tmp_path, "clara-mercier", "a")
+    B = _sample_dir(tmp_path, "clara-mercier", "b", twin="Twin")
+    out, _ = _merge(tmp_path, [A, B], "psy", capsys)
+    V = _manifest(out)["elements"]["psyche"]["variants"]
+    assert V["bel4"]["derives_from"] == "bel3" and V["m1-bel4"]["derives_from"] == "m1-bel3"
+    _validates(out, tmp_path)
+
+
+def test_m2_asset_sources_and_preset_defaults_follow_their_own_file(tmp_path, capsys):
+    def dflt(m):
+        m["presets"][m["default_preset"]]["defaults"] = {"posture": "ps1"}
+    A = _sample_dir(tmp_path, "clara-martien", "a", edit=dflt)
+    B = _sample_dir(tmp_path, "clara-martien", "b", twin="Twin", edit=dflt)
+    src = {a["id"]: (a.get("source"), a.get("derived_from")) for a in _manifest(A)["assets"]}
+    out, _ = _merge(tmp_path, [A, B], "assets", capsys)
+    m = _manifest(out)
+    got = {a["id"]: (a.get("source"), a.get("derived_from")) for a in m["assets"]}
+    for aid, refs in src.items():
+        if aid in got:
+            assert got[aid] == refs, (aid, got[aid], refs)      # the first file's asset still derives from ITS asset
+    renamed = {a: b for a, b in got.items() if a.startswith("m1-")}
+    assert renamed and all((s is None or s.startswith("m1-")) and (d is None or d.startswith("m1-")) for s, d in renamed.values()), renamed
+    twin = next(i for i, x in m["identities"].items() if x["name"] == "Clara Mercier Twin")
+    got_d = {pid: (p["defaults"]["posture"], preset_owner(m, pid)) for pid, p in m["presets"].items() if p.get("defaults")}
+    assert sorted(got_d.values()) == sorted([("ps1", m["default_identity"]), ("m1-ps1", twin)]), got_d
+    _validates(out, tmp_path)

@@ -5,6 +5,8 @@
       in the player. Now the most protective reading (original false if any file says so, the union of the named works) goes into the default
       character's form, and step 7 says « Fusion : la mention de licence (…) vient de « … » … » (minor). Both orders, in the builder AND the
       CLI; the player blocks the licensed character with the same sentence as when its file is opened alone.
+   M2 derives_from of every element of the output followed the merged file's renames (the first character's p2 then derived from the second's
+      p1; Clara's psyche bel4 from her twin's bel3): only the merged file's own elements follow now; step 7 says it as cof validate does.
    Usage: node tests/builder/r32f_merge_test.js [repo-root] [work-dir]. Exit code 1 on failure. */
 const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -14,6 +16,7 @@ const OWN_WORK = !process.argv[3];
 process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
 const CLI_122 = "/home/claude/cof-work/cof-psyche/cli";
 let ok = true;
+const want = k => !process.env.ONLY || process.env.ONLY.split(",").includes(k);   /* ONLY=M2,M4 runs those sections (a re-run while fixing) */
 const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok = ok && !!cond; };
 const py = (args, cwd) => spawnSync(process.env.PYTHON || "python3", args, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });
 fs.mkdirSync(WORK, { recursive: true });
@@ -23,11 +26,24 @@ const FX = (name, tag, edit) => {
   const r = py(["-c", `import json,sys,shutil,os,zipfile,hashlib
 from pathlib import Path
 src,d,out=Path(sys.argv[1]),Path(sys.argv[2]),sys.argv[3]
-shutil.rmtree(d,ignore_errors=True); shutil.copytree(src,d)
+shutil.rmtree(d,ignore_errors=True)
+if src.suffix==".cof": zipfile.ZipFile(src).extractall(d)
+else: shutil.copytree(src,d)
 m=json.loads((d/"manifest.json").read_text("utf-8"))
 def rename(nm):
     m["name"]=nm
     for i in (m.get("identities") or {}).values(): i["name"]=nm
+def twin(t):
+    old=[x.get("name") for x in (m.get("identities") or {}).values()]+[m.get("name")]
+    for x in (m.get("identities") or {}).values(): x["name"]=x["name"]+" "+t
+    m["name"]=m["name"]+" "+t
+    for p in m["presets"].values():
+        for nm in set(o for o in old if o): p["label"]=(p.get("label") or "").replace(nm,nm+" "+t)
+    distinct()
+def p2():
+    P=m["elements"]["personality"]["variants"]; (d/"elements/personality/p2").mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(d/P["p1"]["card"],d/"elements/personality/p2/card.json")
+    P["p2"]={"kind":P["p1"]["kind"],"derives_from":"p1","language":"fr","label":"FR","card":"elements/personality/p2/card.json"}
 def distinct():
     for a in m.get("assets") or []:
         f=d/a["path"] if a.get("path") else None
@@ -40,7 +56,7 @@ with zipfile.ZipFile(out,"w") as z:
         for f in sorted(fs):
             rel=os.path.relpath(os.path.join(dd,f),d).replace(os.sep,"/")
             if rel!="mimetype": z.write(os.path.join(dd,f),rel,compress_type=zipfile.ZIP_DEFLATED)
-shutil.rmtree(d)`, path.join(ROOT, "tests/fixtures/hardrules", name), d, out]);
+shutil.rmtree(d)`, name.endsWith(".cof") ? path.join(ROOT, "viewer/samples", name) : path.join(ROOT, "tests/fixtures/hardrules", name), d, out]);
   if (r.status !== 0) throw new Error(r.stdout + r.stderr);
   return out;
 };
@@ -102,6 +118,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await ctx.close(); return r;
   };
 
+  if (want("M1")) {
   /* ==== M1: the licence mark survives the merge, in both orders, in the builder and in the CLI ==== */
   const alone = { [manifestOf(LIC).name]: (await blocks(LIC))[manifestOf(LIC).name], [manifestOf(LIC2).name]: (await blocks(LIC2))[manifestOf(LIC2).name] };
   check(/sous droits de tiers/.test(alone["Test Franchise Controle"]) && /Zorbland Chronicles/.test(alone["Test Franchise Originale"]), "M1: each licensed file alone is refused by the player (« sous droits de tiers ») " + JSON.stringify(alone).slice(0, 300));
@@ -141,6 +158,29 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   { const r = await run("M1-originals", OR, [FX("f04b-control-adult-30-allow-sexual", "OR2", `rename("Autre Original")
 distinct()`)]); check(r.out && !r.issues.some(x => x.code === "ip-merged") && manifestOf(r.out).tags.ip.original === true, "M1-originals: two original characters — no licence line, original kept"); }
 
+  }
+  if (want("M2")) {
+  /* ==== M2: derives_from never crosses characters (personality cards of two multilingual files; Clara's psyche bel4 → bel3) ==== */
+  const judge = (tag, r) => { check(!r.refused && !r.issues.some(x => x.sev === "error") && r.out, `${tag}: step 7 has no error and the file is built ${r.refused.slice(0, 200)} ${JSON.stringify(r.issues.filter(x => x.sev === "error").map(x => x.msg)).slice(0, 400)}`); if (r.out) validates(tag, r.out); };
+  { const W1 = FX("wren-calloway.cof", "W-p2", "p2()"), W2 = FX("wren-calloway.cof", "W2-p2", `twin("Twin")
+p2()`);
+    const r = await run("M2-p2", W1, [W2], () => { const V = S.elements.personality.variants; return Object.fromEntries(Object.entries(V).map(([k, v]) => [k, v.derives_from || null])); });
+    judge("M2-p2", r);
+    const own = r.state, twinP2 = Object.keys(own).find(k => k !== "p2" && own[k] && own[k] !== "p1");
+    check(own.p2 === "p1" && twinP2 && own[own[twinP2]] === null && own[twinP2] !== "p1", `M2-p2: each p2 derives from its own character's p1 ${JSON.stringify(own)}`);
+    const V = r.out ? manifestOf(r.out).elements.personality.variants : {}; check(V.p2 && V.p2.derives_from === "p1", "M2-p2: the built file's p2 derives from p1"); }
+  { const C1 = path.join(ROOT, "viewer/samples/clara-mercier.cof"), C2 = FX("clara-mercier.cof", "C-twin", `twin("Twin")`);
+    const r = await run("M2-psyche", C1, [C2], () => Object.fromEntries(Object.entries(S.psyche).filter(([k, v]) => v.derives_from).map(([k, v]) => [k, [v.derives_from, v.identity || null]])));
+    judge("M2-psyche", r);
+    check(r.state.bel4 && r.state.bel4[0] === "bel3" && Object.entries(r.state).filter(([k]) => k !== "bel4").every(([k, v]) => v[0] !== "bel3"), `M2-psyche: Clara's bel4 still derives from her bel3, the twin's from its own ${JSON.stringify(r.state)}`); }
+  /* step 7 holds the validator's « derives from …, an element of another character » (the existing sentence « appartient à un autre personnage ») */
+  { const W1 = FX("wren-calloway.cof", "W-p2", "p2()"), W2 = FX("wren-calloway.cof", "W2-p2", `twin("Twin")
+p2()`);
+    const r = await run("M2-check", W1, [W2], () => { const V = S.elements.personality.variants; const t2 = Object.keys(V).find(k => k !== "p1" && k !== "p2" && !V[k].derives_from); V.p2.derives_from = t2; return (runChecks() || []).filter(x => x.code === "derives-other-character").map(x => x.sev + " " + x.msg); });
+    check(r.state.length === 1 && /^error personality\.p2 \(derives_from\) : personality\.\S+ appartient à un autre personnage \(Wren Calloway Twin\)\.$/.test(r.state[0]), "M2-check: a card deriving from another character's card is an error at step 7 " + JSON.stringify(r.state));
+    check(!!r.refused && !r.out, "M2-check: and the build is refused (« Corrigez d'abord… »)"); }
+
+  }
   check(errors.length === 0, "no page errors " + errors.join(" | ").slice(0, 400));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);

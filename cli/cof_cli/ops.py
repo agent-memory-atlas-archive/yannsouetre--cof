@@ -165,8 +165,9 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
         ip_srcs.append(((src_ids.get(src_default) or {}).get("name") or m.get("name") or src.name, (m.get("tags") or {}).get("ip")))
         if n == 0:
             out["default_identity"] = id_map.get(m.get("default_identity") or next(iter(src_ids)))
+        before = {id(a) for a in taken_assets.values()}
         aid_map = _copy_tree_assets(src, dst, m, prefix, taken_assets)
-        for a in taken_assets.values():          # remap cross-asset references of this file's assets
+        for a in [a for a in taken_assets.values() if id(a) not in before]:   # remap cross-asset references of THIS file's assets only (r32-F M2)
             for fld in ("source", "derived_from"):
                 if a.get(fld) in aid_map:
                     a[fld] = aid_map[a[fld]]
@@ -186,11 +187,12 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
                 _copy_variant_files(src, dst, nv, prefix)
                 out["elements"].setdefault(cat, {"variants": {}})["variants"][new_vid] = nv
         ref_map = {f"{c}/{v0}": f"{c}/{v1}" for (c, v0), v1 in vid_map.items() if v0 != v1}   # qualified refs of this file's renamed variants
-        for cat, e in out["elements"].items():   # fix derives_from after renames
-            for vid, v in e["variants"].items():
-                if v.get("derives_from") and (cat, v["derives_from"]) in vid_map:
-                    v["derives_from"] = vid_map[(cat, v["derives_from"])]
+        for (cat, vid0), vid1 in vid_map.items():   # fix derives_from after renames: THIS file's elements only (r32-F M2 — another
+            v = out["elements"][cat]["variants"][vid1]   # character's `p2` must never follow this file's rename of its own `p1`)
+            if v.get("derives_from") and (cat, v["derives_from"]) in vid_map:
+                v["derives_from"] = vid_map[(cat, v["derives_from"])]
         id_refs = {f"identities/{i0}": f"identities/{i1}" for i0, i1 in id_map.items() if i0 != i1}
+        link_map = {**ref_map, **id_refs}             # a node's links may name a character (`identities/<id>`): it follows that character (r32-F M2)
 
         def rename_axes(node: dict) -> None:
             """People, places and objects of a node follow the renames (RFC 0005 § 2.6): `who[].identity` with its
@@ -216,8 +218,8 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
             if (ref_map or id_refs) and isinstance(rel, str) and (dst / rel).is_file():
                 node = json.loads((dst / rel).read_text("utf-8"))
                 for ln in node.get("links") or []:
-                    if isinstance(ln, dict) and ln.get("to") in ref_map:
-                        ln["to"] = ref_map[ln["to"]]
+                    if isinstance(ln, dict) and ln.get("to") in link_map:
+                        ln["to"] = link_map[ln["to"]]
                 rename_axes(node)
                 (dst / rel).write_text(json.dumps(node, ensure_ascii=False, indent=2) + "\n", "utf-8")
         for (cat, vid0), vid1 in vid_map.items():        # psyche nodes (RFC 0004): links, a stance's `about`, who / where / what follow the renames
@@ -225,8 +227,8 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
             if (ref_map or id_refs) and isinstance(rel, str) and (dst / rel).is_file():
                 node = json.loads((dst / rel).read_text("utf-8"))
                 for ln in node.get("links") or []:
-                    if isinstance(ln, dict) and ln.get("to") in ref_map:
-                        ln["to"] = ref_map[ln["to"]]
+                    if isinstance(ln, dict) and ln.get("to") in link_map:
+                        ln["to"] = link_map[ln["to"]]
                 a = node.get("about")
                 if isinstance(a, dict) and a.get("node") in ref_map:
                     a["node"] = ref_map[a["node"]]
@@ -246,6 +248,8 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
                 np_["alternatives"] = {cat: [vid_map.get((cat, x), x) for x in vids] for cat, vids in p["alternatives"].items()}
             if p.get("primary_image"):
                 np_["primary_image"] = aid_map.get(p["primary_image"], p["primary_image"])
+            if isinstance(p.get("defaults"), dict):          # a library's default variant follows ITS file's renames, as slots do (r32-F M2 sweep)
+                np_["defaults"] = {cat: vid_map.get((cat, x), x) if isinstance(x, str) else x for cat, x in p["defaults"].items()}
             np_["identity"] = id_map.get(preset_owner(m, pid) or next(iter(src_ids)))   # its identity, else its parent's (extends), else the default character
             if pid == m.get("default_preset"):
                 for oi in {id_map.get(src_default)}:
