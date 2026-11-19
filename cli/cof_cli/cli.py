@@ -942,13 +942,19 @@ def cmd_merge(a):
             else:
                 dirs.append(p)
         work = Path(td) / "out"                                   # built and checked here; the user's -o is written only after the checks (F1)
-        merge_dirs(dirs, work)
+        notes: list[str] = []
+        merge_dirs(dirs, work, notes)
         rep = Report(); validate_dir(work, rep, recompute=True)
         if _refuse_hard(rep, work, "merge", a.json):
             return 1
         (work / "manifest.json").write_text(json.dumps(json.loads((work / "manifest.json").read_text("utf-8")) | {}, ensure_ascii=False, indent=2) + "\n", "utf-8")
         _place(work, out)
     print(f"merged into: {a.out}")
+    if a.json:
+        rep.info["merge_notes"] = notes
+    else:
+        for line in notes:
+            print(f"note: {line}")
     return _print_report(rep, a.json)
 
 

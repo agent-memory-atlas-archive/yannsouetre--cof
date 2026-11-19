@@ -90,8 +90,48 @@ def _cof_minor(v) -> tuple[int, int] | None:
     return (int(mt[1]), int(mt[2])) if mt else None
 
 
-def merge_dirs(sources: list[Path], dst: Path) -> dict:
-    """Merge character directories. Same (name, nickname) ⇒ same identity; else additional identities."""
+_IP_NAMED = ("franchise", "based_on")
+
+
+def _ip_names(v) -> list[str]:
+    """The names a tags.ip franchise / based_on string holds (a merged one joins several with "; ")."""
+    return [x.strip() for x in v.split(";") if x.strip()] if isinstance(v, str) else []
+
+
+def _ip_mark(ip) -> str:
+    """A licence mark in words: the works tags.ip names, else "not original" when `original` is false, else ""."""
+    if not isinstance(ip, dict):
+        return ""
+    names = list(dict.fromkeys(n for k in _IP_NAMED for n in _ip_names(ip.get(k))))
+    return ", ".join(names) if names else ("not original" if ip.get("original") is False else "")
+
+
+def merge_ip(ips: list) -> dict | None:
+    """Hard rule 2 (r32-F M1): tags.ip is a file-level mark, so the merged file carries the most protective reading of its
+    sources' — `original` false if ANY says false; `franchise` / `based_on` the union of their names (deduplicated, stable
+    order, joined with "; "); any other key of tags.ip kept from the first source that has it. A source without tags.ip
+    contributes nothing; None when no source has one."""
+    srcs = [ip for ip in ips if isinstance(ip, dict)]
+    if not srcs:
+        return None
+    out = json.loads(json.dumps(srcs[0]))
+    for ip in srcs[1:]:
+        if ip.get("original") is False:
+            out["original"] = False
+        for k, v in ip.items():
+            if k not in _IP_NAMED and k != "original" and k not in out:
+                out[k] = json.loads(json.dumps(v))
+    for k in _IP_NAMED:
+        names = list(dict.fromkeys(n for ip in srcs for n in _ip_names(ip.get(k))))
+        if names:
+            out[k] = "; ".join(names)
+    return out
+
+
+def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -> dict:
+    """Merge character directories. Same (name, nickname) ⇒ same identity; else additional identities.
+    `notes` receives one line per thing the merge decided that the user should know (r32-F)."""
+    notes = notes if notes is not None else []
     dst.mkdir(parents=True, exist_ok=True)
     base = json.loads((sources[0] / "manifest.json").read_text("utf-8"))
     out = json.loads(json.dumps(base))
@@ -100,6 +140,7 @@ def merge_dirs(sources: list[Path], dst: Path) -> dict:
     taken_assets: dict[str, dict] = {}
     ids_by_key: dict[tuple[str, str], str] = {}
     cof_versions: list = []
+    ip_srcs: list[tuple[str, dict | None]] = []          # (the source's default character's name, its tags.ip) — M1
     for n, src in enumerate(sources):
         m = json.loads((src / "manifest.json").read_text("utf-8"))
         cof_versions.append(m.get("cof"))
@@ -121,6 +162,7 @@ def merge_dirs(sources: list[Path], dst: Path) -> dict:
                 if iid == src_default and not ident.get("consent") and (m.get("rights") or {}).get("consent"):
                     ident["consent"] = m["rights"]["consent"]
                 out["identities"][new_iid] = ident; ids_by_key[key] = new_iid; id_map[iid] = new_iid
+        ip_srcs.append(((src_ids.get(src_default) or {}).get("name") or m.get("name") or src.name, (m.get("tags") or {}).get("ip")))
         if n == 0:
             out["default_identity"] = id_map.get(m.get("default_identity") or next(iter(src_ids)))
         aid_map = _copy_tree_assets(src, dst, m, prefix, taken_assets)
@@ -229,6 +271,14 @@ def merge_dirs(sources: list[Path], dst: Path) -> dict:
     declared = [(k, v) for v in cof_versions if (k := _cof_minor(v))]
     if _cof_minor(out.get("cof")) and declared:           # the highest version a source declares (numeric major.minor): what it uses stays defined
         out["cof"] = max(declared)[1]
+    mip = merge_ip([ip for _, ip in ip_srcs])
+    if mip is not None:
+        out.setdefault("tags", {})["ip"] = mip
+        mark = _ip_mark(mip)
+        if mark and any(_ip_mark(ip) != mark for _, ip in ip_srcs):   # the mark now reaches characters whose own file did not carry it (all of it)
+            who = list(dict.fromkeys(nm for nm, ip in ip_srcs if _ip_mark(ip)))
+            notes.append(f"licence mark ({mark}) comes from {', '.join(repr(x) for x in who)}: tags.ip is file-level, so it applies to "
+                         "every character of the merged file, the others too (check tags.ip)")
     out["id"] = ulid_like()
     di = out["identities"][out["default_identity"]]
     for k in ("name", "nickname", "summary", "fictional", "public_figure", "morphology"):

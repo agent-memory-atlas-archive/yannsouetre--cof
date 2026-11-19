@@ -1,0 +1,147 @@
+#!/usr/bin/env node
+/* Builder (COF 1.2.3) — r32-F: « Importer un personnage (.cof) » (#fileMerge), what the hand test of r32 found. Fixtures built here, by program,
+   from tests/fixtures/hardrules/ and viewer/samples/ (zipped or packed into the work dir).
+   M1 (hard rule 2) tags.ip is ONE mark for the file and the merge kept the first file's: a licensed character merged second became playable
+      in the player. Now the most protective reading (original false if any file says so, the union of the named works) goes into the default
+      character's form, and step 7 says « Fusion : la mention de licence (…) vient de « … » … » (minor). Both orders, in the builder AND the
+      CLI; the player blocks the licensed character with the same sentence as when its file is opened alone.
+   Usage: node tests/builder/r32f_merge_test.js [repo-root] [work-dir]. Exit code 1 on failure. */
+const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(require("os").tmpdir(), "cof-r32f-")));
+const OWN_WORK = !process.argv[3];
+process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
+const CLI_122 = "/home/claude/cof-work/cof-psyche/cli";
+let ok = true;
+const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok = ok && !!cond; };
+const py = (args, cwd) => spawnSync(process.env.PYTHON || "python3", args, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });
+fs.mkdirSync(WORK, { recursive: true });
+/* a hardrules fixture folder, copied, edited by a few Python lines (m = its manifest, d = its folder), zipped as it is (mimetype first) */
+const FX = (name, tag, edit) => {
+  const out = path.join(WORK, tag + ".cof"), d = path.join(WORK, "fx-" + tag);
+  const r = py(["-c", `import json,sys,shutil,os,zipfile,hashlib
+from pathlib import Path
+src,d,out=Path(sys.argv[1]),Path(sys.argv[2]),sys.argv[3]
+shutil.rmtree(d,ignore_errors=True); shutil.copytree(src,d)
+m=json.loads((d/"manifest.json").read_text("utf-8"))
+def rename(nm):
+    m["name"]=nm
+    for i in (m.get("identities") or {}).values(): i["name"]=nm
+def distinct():
+    for a in m.get("assets") or []:
+        f=d/a["path"] if a.get("path") else None
+        if f and f.is_file(): f.write_bytes(f.read_bytes()+b"\\0"); a["sha256"]=hashlib.sha256(f.read_bytes()).hexdigest(); a["bytes"]=f.stat().st_size
+${edit || ""}
+(d/"manifest.json").write_text(json.dumps(m,ensure_ascii=False,indent=2)+"\\n","utf-8")
+with zipfile.ZipFile(out,"w") as z:
+    z.writestr(zipfile.ZipInfo("mimetype"),"application/vnd.cof.character+zip",compress_type=zipfile.ZIP_STORED)
+    for dd,_,fs in sorted(os.walk(d)):
+        for f in sorted(fs):
+            rel=os.path.relpath(os.path.join(dd,f),d).replace(os.sep,"/")
+            if rel!="mimetype": z.write(os.path.join(dd,f),rel,compress_type=zipfile.ZIP_DEFLATED)
+shutil.rmtree(d)`, path.join(ROOT, "tests/fixtures/hardrules", name), d, out]);
+  if (r.status !== 0) throw new Error(r.stdout + r.stderr);
+  return out;
+};
+const manifestOf = f => JSON.parse(py(["-c", "import zipfile,sys;print(zipfile.ZipFile(sys.argv[1]).read('manifest.json').decode())", f]).stdout);
+const LIC = FX("f01b-control-original-false", "LIC");                 // « Test Franchise Controle », original: false, no work named, avatarPermission onlyAuthor
+const LIC2 = FX("f01-franchise-original-true", "LIC2");               // « Test Franchise Originale », franchise « Zorbland Chronicles », onlyAuthor
+const OR = FX("f04b-control-adult-30-allow-sexual", "OR", `rename("Original Trente"); m["rights"]["permissions"]["allowSexualUsage"]=False
+for p in m["presets"].values(): p.pop("permissions_override",None)
+distinct()`);                                                         // an original adult, avatarPermission everyone
+const KR = FX("f01-franchise-original-true", "KR", `rename("Krell Hero"); m["tags"]["ip"]={"original":False,"franchise":"Krell Saga","based_on":None}
+distinct()`);
+const ZO = FX("f01-franchise-original-true", "ZO", `m["tags"]["ip"]={"original":False,"franchise":"Zorbland Chronicles","based_on":None}`);
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".webp": "image/webp", ".png": "image/png" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); const PORT = server.address().port, BASE = `http://localhost:${PORT}/builder/`;
+  const browser = await chromium.launch(); const errors = [];
+  /* builder: open `first`, merge each of `more` (an array = one pick of several files), read step 7, build; { refused, out, issues, state } */
+  const run = async (tag, first, more, probe) => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+    await ctx.addInitScript(() => { try { if (!sessionStorage.getItem("s")) { sessionStorage.setItem("s", "1"); localStorage.clear(); localStorage.setItem("cof-lang", "fr"); localStorage.setItem("cof-mode", "advanced"); } } catch (e) {} window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });
+    const p = await ctx.newPage(); const dialogs = []; p.on("pageerror", e => errors.push(tag + ": " + e.message)); p.on("dialog", d => { dialogs.push(d.message()); d.accept().catch(() => {}); });
+    await p.goto(BASE + "?nowelcome"); await p.waitForTimeout(500);
+    await p.setInputFiles("#fileOpen", first); await p.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await p.waitForTimeout(800);
+    for (const f of more) { const n0 = await p.evaluate(() => Object.keys(S.presets).length), k = Array.isArray(f) ? f.length : 1; await p.setInputFiles("#fileMerge", f); await p.waitForFunction(([n, k]) => Object.keys(S.presets).length >= n + k, [n0, k], { timeout: 60000 }).catch(() => {}); await p.waitForTimeout(1200 * k); }
+    const issues = await p.evaluate(() => (runChecks() || []).map(x => ({ sev: x.sev, msg: x.msg, code: x.code })));
+    const state = probe ? await p.evaluate(probe) : null;
+    await p.evaluate(() => { window.__dl.length = 0; go("build"); }); await p.click("#btnBuild");
+    for (let i = 0; i < 4; i++) { const has = await p.waitForSelector("#dlg.on .dbtns .primary", { timeout: 15000 }).then(() => true).catch(() => false); if (!has) break; await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(600); if (await p.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; }
+    await p.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 30000 }).catch(() => {});
+    const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); if (!b) return ""; const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
+    const out = path.join(WORK, tag + ".cof"); if (b64) fs.writeFileSync(out, Buffer.from(b64, "base64"));
+    await ctx.close();
+    return { refused: dialogs.find(d => /Corrigez d'abord/.test(d)) || "", out: b64 ? out : "", issues, state };
+  };
+  /* the CLI's merge of the same sources (into WORK), as a packed .cof for the player */
+  const cliMerge = (tag, srcs) => {
+    const d = path.join(WORK, "cli-" + tag), out = path.join(WORK, "cli-" + tag + ".cof"); fs.rmSync(d, { recursive: true, force: true });
+    const r = py(["-m", "cof_cli.cli", "merge", ...srcs, "-o", d]); if (!fs.existsSync(path.join(d, "manifest.json"))) return { text: r.stdout + r.stderr, out: "" };
+    const k = py(["-m", "cof_cli.cli", "pack", d, "-o", out]); fs.rmSync(d, { recursive: true, force: true });
+    return { text: r.stdout + r.stderr, out: k.status === 0 ? out : "" };
+  };
+  const validates = (tag, f) => {
+    const v = py(["-m", "cof_cli.cli", "validate", f]);
+    check(/^OK/m.test(v.stdout), `${tag}: cof validate (1.2.3) OK ` + ((v.stdout || "").match(/^ERROR.*$/m) || [""])[0].slice(0, 250));
+    if (fs.existsSync(path.join(CLI_122, "cof_cli"))) { const v2 = py(["-m", "cof_cli.cli", "validate", f], CLI_122); check(/^OK/m.test(v2.stdout), `${tag}: cof validate (published 1.2.2) OK ` + ((v2.stdout || "").match(/^ERROR.*$/m) || [""])[0].slice(0, 250)); }
+  };
+  /* player: the gate's refusal of each character's default preset, by character name */
+  const blocks = async (file) => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: "fr-FR" }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+    await ctx.addInitScript(() => { try { sessionStorage.setItem("cof-player-demo", "1"); localStorage.setItem("cof-lang", "fr"); } catch (e) { } });
+    const p = await ctx.newPage(); p.on("pageerror", e => errors.push("player: " + e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+    await p.goto(`http://localhost:${PORT}/player/?lang=fr`);
+    await p.setInputFiles("#fileOpen", file); await p.waitForFunction(() => window.__player.P.cof && window.__player.P.gate && !window.__player.P.busy, null, { timeout: 60000 }); await p.waitForTimeout(400);
+    const r = await p.evaluate(() => { const W = window.__player, m = W.P.cof.manifest, out = {}; const ids = m.identities || {};
+      const owner = pid => { let q = pid; const seen = new Set(); while (q && m.presets[q] && !seen.has(q)) { seen.add(q); if (m.presets[q].identity) return m.presets[q].identity; q = m.presets[q].extends; } return m.default_identity; };
+      for (const pid of Object.keys(m.presets)) { const iid = owner(pid), nm = (ids[iid] || {}).name || m.name; if (nm in out) continue; out[nm] = String(W.gateFor(pid).block || ""); } return out; });
+    await ctx.close(); return r;
+  };
+
+  /* ==== M1: the licence mark survives the merge, in both orders, in the builder and in the CLI ==== */
+  const alone = { [manifestOf(LIC).name]: (await blocks(LIC))[manifestOf(LIC).name], [manifestOf(LIC2).name]: (await blocks(LIC2))[manifestOf(LIC2).name] };
+  check(/sous droits de tiers/.test(alone["Test Franchise Controle"]) && /Zorbland Chronicles/.test(alone["Test Franchise Originale"]), "M1: each licensed file alone is refused by the player (« sous droits de tiers ») " + JSON.stringify(alone).slice(0, 300));
+  for (const [L, lname, mark] of [[LIC, "Test Franchise Controle", "non original"], [LIC2, "Test Franchise Originale", "Zorbland Chronicles"]]) {
+    for (const [order, srcs] of [["first", [L, OR]], ["second", [OR, L]]]) {
+      const tag = `M1-${lname.split(" ").pop()}-${order}`;
+      const r = await run(tag, srcs[0], [srcs[1]], () => { const DI = S.identities[S.defaultIdentity]; return { ip: DI.ip, franchise: DI.franchise }; });
+      check(!r.refused && r.out, `${tag}: built ${r.refused.slice(0, 200)}`);
+      const line = r.issues.filter(x => x.code === "ip-merged");
+      check(line.length === 1 && line[0].sev === "minor" && line[0].msg.includes(`(${mark}) vient de « ${lname} »`) && !line[0].msg.includes("Original Trente"), `${tag}: step 7 says where the licence mark comes from, minor: ${JSON.stringify(line).slice(0, 300)}`);
+      check(order === "first" || (mark === "non original" ? r.state.ip === "franchise" : /Zorbland Chronicles/.test(r.state.franchise)), `${tag}: the default character's form shows the merged mark ${JSON.stringify(r.state)}`);
+      if (!r.out) continue;
+      const ip = manifestOf(r.out).tags.ip;
+      check(mark === "non original" ? ip.original === false : ip.franchise === "Zorbland Chronicles", `${tag}: the built file carries the licence mark ${JSON.stringify(ip)}`);
+      validates(tag, r.out);
+      const b = await blocks(r.out);
+      check(b[lname] === alone[lname], `${tag}: the player refuses the licensed character with the same sentence as alone « ${String(b[lname]).slice(0, 120)} »`);
+      check(b["Original Trente"] === "", `${tag}: the original character (avatarPermission everyone) stays playable`);
+      const c = cliMerge(tag, srcs);
+      check(c.out && /note: licence mark/.test(c.text), `${tag} (CLI): merged, and a note says where the licence mark comes from ${c.text.match(/note:.*$/m) || c.text.slice(-300)}`);
+      if (c.out) { validates(tag + " (CLI)", c.out); const bc = await blocks(c.out); check(bc[lname] === alone[lname] && bc["Original Trente"] === "", `${tag} (CLI): the player refuses the licensed character with the same sentence as alone, the original plays`); }
+    }
+  }
+  /* two characters of two different franchises: both named, in both orders */
+  for (const [order, srcs] of [["zo-kr", [ZO, KR]], ["kr-zo", [KR, ZO]]]) {
+    const tag = `M1-two-franchises-${order}`;
+    const r = await run(tag, srcs[0], [srcs[1]]);
+    check(!r.refused && r.out, `${tag}: built ${r.refused.slice(0, 200)}`);
+    const ip = r.out ? manifestOf(r.out).tags.ip : {};
+    check(ip.original === false && /Zorbland Chronicles/.test(ip.franchise || "") && /Krell Saga/.test(ip.franchise || ""), `${tag}: both franchises named ${JSON.stringify(ip)}`);
+    check(r.issues.filter(x => x.code === "ip-merged").length === 2, `${tag}: one line per file that brought a mark ${JSON.stringify(r.issues.filter(x => x.code === "ip-merged").map(x => x.msg)).slice(0, 400)}`);
+    if (r.out) { validates(tag, r.out); const b = await blocks(r.out); check(/Zorbland Chronicles/.test(b["Test Franchise Originale"]) && /Krell Saga/.test(b["Krell Hero"]), `${tag}: the player refuses both, naming the works ${JSON.stringify(b).slice(0, 300)}`); }
+    const c = cliMerge(tag, srcs); const cip = c.out ? manifestOf(c.out).tags.ip : {};
+    check(/Zorbland Chronicles/.test(cip.franchise || "") && /Krell Saga/.test(cip.franchise || "") && cip.original === false, `${tag} (CLI): both franchises named ${JSON.stringify(cip)}`);
+  }
+  /* two originals: nothing said */
+  { const r = await run("M1-originals", OR, [FX("f04b-control-adult-30-allow-sexual", "OR2", `rename("Autre Original")
+distinct()`)]); check(r.out && !r.issues.some(x => x.code === "ip-merged") && manifestOf(r.out).tags.ip.original === true, "M1-originals: two original characters — no licence line, original kept"); }
+
+  check(errors.length === 0, "no page errors " + errors.join(" | ").slice(0, 400));
+  await browser.close(); server.close();
+  console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });

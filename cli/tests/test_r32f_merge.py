@@ -1,0 +1,151 @@
+"""r32-F: `cof merge` — what the hand test of r32 found (fixtures built here, by program, from tests/fixtures/hardrules/ and
+viewer/samples/).
+
+M1 (hard rule 2) tags.ip is a file-level mark and the merge kept the FIRST file's: a licensed character merged second became
+   playable. The merged file now carries the most protective reading (original false if any source says so, the union of the
+   named works), and says it with a `note:` line.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from cof_cli.cli import main
+from cof_cli.model import effective_permissions, preset_owner
+from cof_cli.validate import Report, validate_dir
+
+ROOT = Path(__file__).resolve().parents[2]
+HARD = ROOT / "tests" / "fixtures" / "hardrules"
+SAMPLES = ROOT / "viewer" / "samples"
+CLI_122 = Path("/home/claude/cof-work/cof-psyche/cli")
+
+
+def _manifest(d: Path) -> dict:
+    return json.loads((d / "manifest.json").read_text("utf-8"))
+
+
+def _write(d: Path, m: dict) -> None:
+    (d / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+
+
+def _fixture(tmp: Path, name: str, folder: str, **edit) -> Path:
+    """A copy of a hardrules fixture folder; `name` renames its character; `ip` replaces tags.ip; `perms` updates rights."""
+    d = tmp / "src" / folder
+    shutil.copytree(HARD / name, d)
+    m = _manifest(d)
+    if "char" in edit:
+        m["name"] = edit["char"]
+        for i in (m.get("identities") or {}).values():
+            i["name"] = edit["char"]
+    if "ip" in edit:
+        if edit["ip"] is None:
+            m["tags"].pop("ip", None)
+        else:
+            m["tags"]["ip"] = edit["ip"]
+    if "perms" in edit:
+        m["rights"]["permissions"].update(edit["perms"])
+    if edit.get("distinct"):                     # another character's files: one byte different (a likeness is never shared)
+        import hashlib
+        for a in m.get("assets") or []:
+            f = d / a["path"] if a.get("path") else None
+            if f and f.is_file():
+                f.write_bytes(f.read_bytes() + b"\0")
+                a["sha256"], a["bytes"] = hashlib.sha256(f.read_bytes()).hexdigest(), f.stat().st_size
+    _write(d, m)
+    return d
+
+
+def _merge(tmp: Path, sources: list[Path], name: str, capsys) -> tuple[Path, str]:
+    out = tmp / "out" / name
+    out.parent.mkdir(parents=True, exist_ok=True)
+    capsys.readouterr()
+    main(["merge", *map(str, sources), "-o", str(out)])
+    text = capsys.readouterr().out
+    assert (out / "manifest.json").is_file(), "merge wrote nothing: " + text
+    return out, text
+
+
+def _validates(out: Path, tmp: Path) -> None:
+    rep = Report()
+    validate_dir(out, rep, recompute=True)
+    assert rep.ok, rep.errors
+    if not (CLI_122 / "cof_cli").is_dir():
+        return
+    env = dict(os.environ, PYTHONPATH=str(CLI_122))
+    r = subprocess.run([sys.executable, "-m", "cof_cli.cli", "validate", str(out.resolve())], capture_output=True, text=True, env=env, cwd=tmp)
+    assert r.returncode == 0 and r.stdout.strip().endswith("OK"), r.stdout[-3000:] + r.stderr[-2000:]
+
+
+def _blocked_as_licensed(m: dict, pid: str) -> bool:
+    """The player's licence gate (tools/player/player.js gateFor): tags.ip `original: false` or a named work, and the preset's
+    effective avatarPermission is not « everyone »."""
+    ip = (m.get("tags") or {}).get("ip") or {}
+    work = any(isinstance(ip.get(k), str) and ip[k].strip() for k in ("franchise", "based_on"))
+    return (ip.get("original") is False or work) and effective_permissions(m, pid).get("avatarPermission") != "everyone"
+
+
+def _pid_of(m: dict, char: str) -> str:
+    iid = next(i for i, x in m["identities"].items() if x.get("name") == char)
+    return next(p for p in m["presets"] if preset_owner(m, p) == iid)
+
+
+# ---- M1 ------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("order", ["licensed-first", "licensed-second"])
+@pytest.mark.parametrize("lic", ["f01b-control-original-false", "f01-franchise-original-true"])
+def test_m1_licence_mark_survives_the_merge_in_both_orders(tmp_path, capsys, order, lic):
+    L = _fixture(tmp_path, lic, "lic")
+    O = _fixture(tmp_path, "f04b-control-adult-30-allow-sexual", "orig", char="Original Trente", perms={"allowSexualUsage": False})
+    lname = _manifest(L)["name"]
+    srcs = [L, O] if order == "licensed-first" else [O, L]
+    alone = _manifest(L)
+    assert _blocked_as_licensed(alone, "default")
+    out, text = _merge(tmp_path, srcs, f"{lic}-{order}", capsys)
+    m = _manifest(out)
+    ip = m["tags"]["ip"]
+    if lic == "f01b-control-original-false":
+        assert ip["original"] is False, ip
+    else:
+        assert ip["franchise"] == "Zorbland Chronicles", ip
+    assert _blocked_as_licensed(m, _pid_of(m, lname)), (ip, m["identities"])
+    assert not _blocked_as_licensed(m, _pid_of(m, "Original Trente"))     # avatarPermission everyone: played (the licence is named, and said)
+    note = [x for x in text.splitlines() if x.startswith("note: licence mark")]
+    assert len(note) == 1 and repr(lname) in note[0] and "Original Trente" not in note[0], text
+    assert text.index("merged into") < text.index(note[0])
+    _validates(out, tmp_path)
+
+
+def test_m1_two_franchises_are_both_named(tmp_path, capsys):
+    A = _fixture(tmp_path, "f01-franchise-original-true", "a", ip={"original": False, "franchise": "Zorbland Chronicles", "based_on": None})
+    B = _fixture(tmp_path, "f01-franchise-original-true", "b", char="Krell Saga Hero", distinct=True, ip={"original": False, "franchise": "Krell Saga", "based_on": "The Krell Novels"})
+    for srcs, first in (([A, B], "Zorbland Chronicles"), ([B, A], "Krell Saga")):
+        out, text = _merge(tmp_path, srcs, f"two-{first[:4]}", capsys)
+        ip = _manifest(out)["tags"]["ip"]
+        assert ip["original"] is False
+        assert set(ip["franchise"].split("; ")) == {"Zorbland Chronicles", "Krell Saga"} and ip["franchise"].startswith(first), ip
+        assert ip["based_on"] == "The Krell Novels", ip
+        assert "Zorbland Chronicles" in text and "Krell Saga" in text and "note: licence mark" in text
+        _validates(out, tmp_path)
+
+
+def test_m1_merged_twice_never_repeats_a_name_and_a_source_without_ip_adds_nothing(tmp_path, capsys):
+    A = _fixture(tmp_path, "f01-franchise-original-true", "a", ip={"original": False, "franchise": "Zorbland Chronicles", "based_on": None})
+    O = _fixture(tmp_path, "f04b-control-adult-30-allow-sexual", "orig", char="Original Trente")
+    out1, _ = _merge(tmp_path, [A, O], "once", capsys)
+    out2, _ = _merge(tmp_path, [out1, A], "twice", capsys)
+    assert _manifest(out2)["tags"]["ip"]["franchise"] == "Zorbland Chronicles"
+    N = _fixture(tmp_path, "f04b-control-adult-30-allow-sexual", "noip", char="Sans Ip", ip=None)
+    out3, text = _merge(tmp_path, [O, N], "noip", capsys)
+    assert _manifest(out3)["tags"]["ip"] == {"original": True, "franchise": None, "based_on": None}
+    assert "note: licence mark" not in text
+
+
+def test_m1_two_originals_say_nothing(tmp_path, capsys):
+    O = _fixture(tmp_path, "f04b-control-adult-30-allow-sexual", "o1")
+    P = _fixture(tmp_path, "f04b-control-adult-30-allow-sexual", "o2", char="Autre Original")
+    out, text = _merge(tmp_path, [O, P], "originals", capsys)
+    assert _manifest(out)["tags"]["ip"]["original"] is True and "note: licence mark" not in text
