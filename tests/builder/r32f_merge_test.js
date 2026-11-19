@@ -312,6 +312,31 @@ m["identities"][f]["relations"]=[{"to":s,"type":"sibling","label":{"fr":"frère 
       check(rel.length === 1 && JSON.stringify(rel[0].label) === JSON.stringify({ fr: "frère et sœur", en: "brother and sister" }), `${tag}: the relation keeps every language's label ${JSON.stringify(rel)}`);
     }
   }
+  /* ==== M7: the step-7 check « usage sexuel autorisé alors que l'âge du preset est 15 » read the FILE's permissions, not the preset's character's ==== */
+  if (want("M7")) {
+    const RC = FX("f06-real-person-explicit-memory-no-intimate-scope", "RC", `m["identities"]["r"]["consent"]["scope"].append("intimate")`);   // a real adult whose rights allow sexual usage
+    const M15 = FX("f04b-control-adult-30-allow-sexual", "M15", `rename("Mineur Quinze")
+for p in m["presets"].values():
+    p["age_override"]={"value":15,"unit":"years","basis":"declared"}; p.pop("permissions_override",None)
+m["rights"]["permissions"]["allowSexualUsage"]=False
+distinct("m15")`);
+    const r = await run("M7-RC+M15", RC, [M15]);
+    check(!r.issues.some(x => /usage sexuel autorisé alors que l'âge du preset est 15/.test(x.msg)), `M7: no « usage sexuel autorisé … 15 » for the minor whose own rights forbid it ${JSON.stringify(r.issues.filter(x => x.sev === "error").map(x => x.msg)).slice(0, 300)}`);
+    if (r.out) { validates("M7-RC+M15", r.out); const m = manifestOf(r.out); const minor = Object.entries(m.identities).find(([, I]) => I.name === "Mineur Quinze")[0];
+      check(((m.identities[minor].rights || m.rights).permissions || {}).allowSexualUsage === false, "M7: the built file gives the minor allowSexualUsage false"); }
+    else check(!/usage sexuel/.test(r.refused), `M7: not refused for sexual usage ${r.refused.slice(0, 200)}`);
+    /* the check still holds when the minor's OWN rights allow it */
+    const M15s = FX("f04b-control-adult-30-allow-sexual", "M15s", `rename("Mineur Permis")
+for p in m["presets"].values():
+    p["age_override"]={"value":15,"unit":"years","basis":"declared"}; p.pop("permissions_override",None)
+m["rights"]["permissions"]["allowSexualUsage"]=True
+distinct("m15s")`);
+    const OR0 = FX("f04b-control-adult-30-allow-sexual", "ORns", `rename("Adulte Prudent"); m["rights"]["permissions"]["allowSexualUsage"]=False
+for p in m["presets"].values(): p.pop("permissions_override",None)
+distinct("orns")`);
+    const r2 = await run("M7-OR+M15s", OR0, [M15s]);
+    check(r2.issues.some(x => x.sev === "error" && /usage sexuel autorisé alors que l'âge du preset est 15/.test(x.msg)), `M7: a minor whose own rights allow sexual usage is still an error, though the file's rights do not ${JSON.stringify(r2.issues.filter(x => x.sev === "error").map(x => x.msg)).slice(0, 300)}`);
+  }
   check(errors.length === 0, "no page errors " + errors.join(" | ").slice(0, 400));
   await browser.close(); server.close();
   console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
