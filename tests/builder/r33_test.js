@@ -58,7 +58,7 @@ const SENT = n => `L'image « ${n} » ne peut pas être lue (fichier abîmé ou 
   const W = p => p.waitForTimeout(80);
   const nCof = p => p.evaluate(() => window.__dl.filter(b => b.type === "application/vnd.cof.character+zip").length);
   /* every in-page confirmation answered with its primary button; returns when a .cof was handed over or nothing is going on any more */
-  const run = async (p, click, o) => { o = o || {}; const n0 = await nCof(p); const d0 = p.dialogs.length; const titles = []; click(); await p.waitForTimeout(300);
+  const run = async (p, click, o) => { o = o || {}; const n0 = await nCof(p); const d0 = p.dialogs.length; const titles = []; await Promise.resolve(click()).catch(e => titles.push({ h: "click failed", body: String(e).slice(0, 200) })); await p.waitForTimeout(300);
     let idle = 0;
     for (let i = 0; i < 160; i++) {
       if (await nCof(p) > n0 && !(await p.evaluate(() => document.querySelector("#busy.on")))) break;
@@ -120,12 +120,12 @@ const SENT = n => `L'image « ${n} » ne peut pas être lue (fichier abîmé ou 
     await p.evaluate(({ f }) => { const i = document.getElementById("e_file"); const dt = new DataTransfer(); dt.items.add(new File([Uint8Array.from(atob(f.b64), c => c.charCodeAt(0))], f.name, { type: f.type })); i.files = dt.files; i.dispatchEvent(new Event("change", { bubbles: true })); }, { f });
     await p.waitForTimeout(500); await p.evaluate(() => { const a = document.getElementById("e_ageless"); if (a && !a.checked) a.click(); }); await W(p); };
   { const p = await open({ q: "?nowelcome" }); await simple(p, BAD.text);
-    const r = await run(p, () => p.click("#e_build"));
+    const r = await run(p, () => p.evaluate(() => document.getElementById("e_build").click()));
     const banner = await p.evaluate(() => (document.querySelector("#e_log [data-ebanner]") || {}).textContent || "");
     check(!r.built && banner.includes(SENT("texte.jpg")) && await lockFree(p), "R1 simple: « Construire » → the banner of the simple mode names the image with the sentence (before any build) " + JSON.stringify({ banner: banner.slice(0, 120), alerts: r.alerts }));
     await close(p); }
   { const p = await open({ q: "?nowelcome" }); await simple(p, JFIF.empty);
-    const r = await run(p, () => p.click("#e_build"));
+    const r = await run(p, () => p.evaluate(() => document.getElementById("e_build").click()));
     check(r.built && !r.alerts.length, "R1 simple: a valid images.jfif with an empty type builds " + JSON.stringify(r.alerts));
     await close(p); }
 
@@ -175,7 +175,7 @@ const SENT = n => `L'image « ${n} » ne peut pas être lue (fichier abîmé ou 
   { fs.writeFileSync(disk, JPG); const p = await open({ q: "?nowelcome" }); await p.evaluate(() => { if (MODE !== "easy") setMode("easy"); }); await p.fill("#e_name", "bip"); await W(p);
     await p.setInputFiles("#e_file", disk); await p.waitForTimeout(500); await p.evaluate(() => { const a = document.getElementById("e_ageless"); if (a && !a.checked) a.click(); }); await W(p);
     await p.evaluate(() => runChecks()); await probeIdle(p); stale();
-    const r = await run(p, () => p.click("#e_build"));
+    const r = await run(p, () => p.evaluate(() => document.getElementById("e_build").click()));
     const log = await p.evaluate(() => document.getElementById("e_log").textContent);
     check(!r.built && r.alerts.some(a => a.includes("échec : " + SENT("images.jfif"))) && log.includes(SENT("images.jfif")) && await lockFree(p), "R1 simple: changed on disk → a window « échec : … » (and the log line) " + JSON.stringify({ alerts: r.alerts, log: log.slice(0, 80) }));
     await close(p); }

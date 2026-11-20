@@ -211,7 +211,11 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(r.png && r.png[1] === "image/png" && /\.png$/.test(r.png[0]), "M4b: a real PNG without extension is still accepted, typed by its bytes");
     check(!!r.heic, "M4b: a .heic (image extension) is accepted at add");
     p.__dialogs.length = 0;
-    await p.evaluate(() => go("build")); await p.click("#btnBuild"); await p.waitForSelector("#dlg.on .dbtns", { timeout: 20000 }); await p.click("#dlg.on .dbtns .primary");
+    /* r33 R1: the image is now found by the checks BEFORE the build (step 7 error, the build refused in a window naming it); an in-page
+       confirmation, if one came, is answered as before */
+    await p.evaluate(() => go("build")); await p.click("#btnBuild");
+    for (let i = 0; i < 80 && !p.__dialogs.some(x => /ne peut pas être lue/.test(x)); i++) { await p.evaluate(() => { const b = document.querySelector("#dlg.on .dbtns .primary"); if (b) b.click(); }); await p.waitForTimeout(250); }
+    check(p.__dialogs.some(x => /Corrigez d'abord les erreurs de structure \(étape 7\) : L'image « pic\.heic » ne peut pas être lue/.test(x)), "M4b (r33 R1): the .heic that cannot be decoded is refused by the checks before the build, in a window naming it (" + JSON.stringify(p.__dialogs).slice(0, 300) + ")");
     await p.waitForFunction(() => /échec|ne peut pas être lue/.test(document.querySelector("#buildLog").textContent) || [...document.querySelectorAll(".busy,.toast")].some(x => /ne peut pas être lue/.test(x.textContent)), null, { timeout: 30000 }).catch(() => {});
     const log = await p.evaluate(() => document.querySelector("#buildLog").textContent);
     const all = log + " " + p.__dialogs.join(" ");
