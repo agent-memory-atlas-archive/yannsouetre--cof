@@ -1411,9 +1411,10 @@ def cmd_migrate(a):
 
 
 def _placeholder_png(image_path: Path | None) -> bytes:
-    """1024² PNG of the preset's front head image (Pillow converts JPEG / WebP); without an image, a flat grey placeholder.
-    An image that cannot be converted is an error, never a silent grey square: Pillow is the `png` extra
-    (`pip install "cof-cli[png]"`)."""
+    """1024² PNG of the preset's front head image, else its primary image (Pillow converts JPEG / WebP); without an image,
+    a flat grey placeholder. The image is fitted in the square, centred on white, never stretched — as the builder's
+    PNG card does (a full-body primary image keeps its proportions). An image that cannot be converted is an error,
+    never a silent grey square: Pillow is the `png` extra (`pip install "cof-cli[png]"`)."""
     import io
     try:
         from PIL import Image
@@ -1423,7 +1424,11 @@ def _placeholder_png(image_path: Path | None) -> bytes:
         if Image is None:
             raise ValueError(f"converting {image_path.name} to PNG needs Pillow — pip install \"cof-cli[png]\" (or give the preset a PNG front head image)")
         try:
-            im = Image.open(image_path).convert("RGB").resize((1024, 1024))
+            src = Image.open(image_path).convert("RGB")
+            k = min(1024 / src.width, 1024 / src.height)
+            w, h = max(1, min(1024, round(src.width * k))), max(1, min(1024, round(src.height * k)))
+            im = Image.new("RGB", (1024, 1024), (255, 255, 255))
+            im.paste(src.resize((w, h)), ((1024 - w) // 2, (1024 - h) // 2))
         except Exception as e:
             raise ValueError(f"{image_path.name} cannot be read as an image ({e})") from e
         buf = io.BytesIO(); im.save(buf, "PNG")
