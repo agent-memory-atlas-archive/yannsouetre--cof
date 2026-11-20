@@ -5287,6 +5287,7 @@ async function writePlan(kind){const P={kind,items:[],lines:[],blocks:[],contain
   if(!card){const {touched}=buildImages();const ms=$("#b_maxside").value,fmt=$("#b_imgfmt").value;const F={jpeg:"JPEG",webp:"WebP"}[fmt];
     if(touched.length&&(ms!=="0"||fmt!=="keep")){const n=touched.length;P.lines.push(ms!=="0"&&fmt!=="keep"?tp("{n} image(s) à réencoder : côté max {s} px, format {f}.",{"n":n,"s":ms,"f":F}):ms!=="0"?tp("{n} image(s) à réduire : côté max {s} px.",{"n":n,"s":ms}):tp("{n} image(s) à convertir au format {f}.",{"n":n,"f":F}))}
     {const ul=[];uncitedLines((sev,msg)=>ul.push(msg));for(const x of ul)P.lines.push(x)}   /* F4 (lot 15): the Q10 line in this window too */
+    ipMergeLines((sev,msg)=>P.lines.push(msg),S._planOnly||null);   /* R2 (r33, owner's decision): the licence consequence of a merged file in the build window too (the characters written) */
     const dropPers=!!$("#b_mem_droppers")?.checked,{allAud,noRisk}=purgeFlags();
     const pm=mem.filter(m=>m.node?.visibility==="personal").length,pp=psy.filter(m=>m.node?.visibility==="personal").length;
     let v=0;for(const [cat,e] of Object.entries(S.elements||{}))for(const x of Object.values(e.variants||{}))if((cat==="appearance"&&x.kind==="intimate")||x.nudity===true)v++;const exAll=mem.filter(m=>m.node?.explicit||m.nudity),ex=exAll.length,exL=exAll.filter(m=>!(dropPers&&m.node?.visibility==="personal")),exW=exL.filter(m=>!(m.media||[]).length&&!m.media_from).length;
@@ -5487,7 +5488,7 @@ function fileIp(DI){const one=I=>{const p=String(I.franchise||"").split("—");r
 function cardMark(I){const w=String(I.franchise||"").split(/[—;]/).map(x=>x.trim()).filter(Boolean);return w.length?[...new Set(w)].join(", "):I.ip!=="original"?t("non original"):""}
 /* step 7 (M1, r32-F; H1, r32-H): when the file's mark covers a character whose own card does not say it — at least one licensed character
    and one that is not, or two different marks — one line per licensed character, naming it and ITS mark */
-function ipMergeLines(push){const ids=Object.values(S.identities||{});if(ids.length<2)return;const all=ids.map(cardMark);if(!all.some(Boolean)||all.every(x=>x===all[0]))return;
+function ipMergeLines(push,only){const ids=Object.entries(S.identities||{}).filter(([k])=>!only||only.has(k)).map(([,I])=>I);   /* only: the characters written (R2, r33: an exported part) */if(ids.length<2)return;const all=ids.map(cardMark);if(!all.some(Boolean)||all.every(x=>x===all[0]))return;
   for(const [i,I] of ids.entries())if(all[i])push("minor",t("Fusion : la mention de licence ({marque}) vient de « {personnage} » ; elle vaut pour tout le fichier, donc aussi pour les autres personnages.").replace("{marque}",()=>all[i]).replace("{personnage}",()=>I.name||""),"ip-merged")}
 function unreadableAgeLines(push){const L=(lbl,raw)=>push("major",`${lbl} : ${t("âge illisible ignoré (« {v} ») : indiquez-le.").replace("{v}",()=>raw)}`,"age-unreadable");
   for(const [pid,p] of Object.entries(S.presets||{}))if(p._ageUnreadable&&(p.age_override===undefined||p.age_override===null||p.age_override===""))L(`${t("Preset")} ${pid}`,p._ageUnreadable);

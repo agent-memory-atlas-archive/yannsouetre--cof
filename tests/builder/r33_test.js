@@ -9,7 +9,7 @@
        SOUL.md), the buttons come back. Untouched rebuilds of the examples are byte-identical (timestamps aside) to the r32 page's.
    R2  a merged file whose licence mark comes from one character: the sentence of step 7 (ipMergeLines) is also in « Construire le .cof ? »,
        « Ouvrir dans le player ? », « Exporter le .cof ? » (only for the characters written).
-   Usage: node tests/builder/r33_test.js [repo-root] [work-dir]. Exit code 1 on any failure.
+   Usage: node tests/builder/r33_test.js [repo-root] [work-dir]. Exit code 1 on any failure. ONLY=R1|bytes|R2|R3 runs one part.
    OLD=<path of an unmodified builder/index.html> compares the untouched rebuilds with that page (default: the r32 page of the scratch). */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
@@ -79,7 +79,7 @@ const SENT = n => `L'image « ${n} » ne peut pas être lue (fichier abîmé ou 
   const checksOf = async p => { await p.evaluate(() => go("checks")); await probeIdle(p);
     return p.evaluate(() => ({ head: (document.querySelector("#issueList [data-checkshead]") || {}).textContent || "", err: [...document.querySelectorAll("#issueList .iblk-err li")].map(x => x.textContent), codes: runChecks().filter(i => i.sev === "error").map(i => i.code + ":" + i.msg) })); };
 
-  if (process.env.ONLY !== "bytes") {
+  if (!process.env.ONLY || process.env.ONLY === "R1") {
   /* ---------- R1-0: what the browser decodes (the probe and the build agree) ---------- */
   { const p = await open({ q: "?nowelcome" });
     for (const [k, f] of Object.entries(Object.assign({}, BAD, JFIF))) {
@@ -184,7 +184,7 @@ const SENT = n => `L'image « ${n} » ne peut pas être lue (fichier abîmé ou 
   }
   /* ---------- R1: untouched rebuilds of the examples (and a new character with one re-encoded image) are byte-identical to the r32 page's,
      timestamps aside (manifest: provenance.modified, completeness.computed_at) ---------- */
-  if (!fs.existsSync(OLD)) check(false, "R1 bytes: the unmodified page is missing (" + OLD + ")");
+  if (process.env.ONLY && process.env.ONLY !== "bytes") { } else if (!fs.existsSync(OLD)) check(false, "R1 bytes: the unmodified page is missing (" + OLD + ")");
   else {
     const cofs = [];
     for (const d of fs.readdirSync(EX).filter(x => fs.statSync(path.join(EX, x)).isDirectory()).sort()) {
@@ -237,6 +237,23 @@ print("same",len(na))`;
       fs.rmSync(fa, { force: true }); fs.rmSync(fb, { force: true }); }
     for (const f of cofs) if (f.startsWith(WORK)) fs.rmSync(f, { force: true });
   }
+
+  /* ---------- R2: a merged file's licence consequence, also in the windows that write a .cof (only for the characters written) ---------- */
+  if (!process.env.ONLY || process.env.ONLY === "R2") {
+    const p = await open({ q: "?nowelcome" });
+    await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); window.__prev = S.loadedManifest; });
+    await p.setInputFiles("#fileOpen", path.join(ROOT, "viewer", "samples", "clara-martien.cof"));
+    await p.waitForFunction(() => S.loadedManifest !== window.__prev && !document.getElementById("busy").classList.contains("on"), null, { timeout: 120000 }); await p.waitForTimeout(400);
+    const ids = await p.evaluate(() => { const k = Object.keys(S.identities); const I = S.identities[k[1]]; I.franchise = "Zorbland Chronicles"; I.ip = "licensed"; S.perms.modification = "allowModification"; for (const x of Object.values(S.identities)) if (x.perms) x.perms.modification = "allowModification"; return k; });
+    const T = await p.evaluate(() => runChecks().filter(i => i.code === "ip-merged").map(i => i.msg));
+    const dlg = (kind, only) => p.evaluate(async ({ kind, only }) => { S._planOnly = only ? new Set(only) : null; const pr = confirmWrite(kind); let r = null;
+      for (let i = 0; i < 100 && !r; i++) { await new Promise(z => setTimeout(z, 50)); const d = document.querySelector("#dlg.on"); if (d) { r = { h: d.querySelector("h3").textContent, b: d.querySelector(".dbody").textContent }; const c = d.querySelector('.dbtns button[data-v="false"]') || [...d.querySelectorAll(".dbtns button")].find(x => !x.classList.contains("primary")); if (c) c.click(); } }
+      await pr; S._planOnly = null; return r; }, { kind, only });
+    check(T.length === 1 && /^Fusion : la mention de licence \(Zorbland Chronicles\) vient de « /.test(T[0]), "R2: step 7 has the merge line " + JSON.stringify(T));
+    for (const [kind, h3, only, want] of [["cof", "Construire le .cof ?", null, true], ["player", "Ouvrir dans le player ?", null, true], ["part", "Exporter le .cof ?", ids, true], ["part", "Exporter le .cof ?", [ids[1]], false], ["part", "Exporter le .cof ?", [ids[0]], false], ["png", "Exporter la carte de personnage (PNG) ?", null, false], ["soul", "Exporter SOUL.md + IDENTITY.md ?", null, false]]) {
+      const r = await dlg(kind, only);
+      check(r && r.h === h3 && T.length === 1 && r.b.includes(T[0]) === want, `R2: « ${h3} »${only ? " (characters written: " + only.join(", ") + ")" : ""} ${want ? "says" : "does not say"} the merge line` + (r ? "" : " [no dialog]")); }
+    await close(p); }
 
   console.log(errors.length ? "page errors: " + JSON.stringify(errors.slice(0, 5)) : "no page error");
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
