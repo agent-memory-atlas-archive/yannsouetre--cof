@@ -39,5 +39,5 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.24243775
     description: "Version 1.2.2"
-version: 1.2.2
-date-released: "2026-11-15"
+version: 1.2.3
+date-released: "2026-11-22"
