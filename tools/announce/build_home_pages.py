@@ -131,6 +131,7 @@ def page(lang, T):
 <p class="status">{T["status"]}</p>
 <div class="cta">
   <a class="pri" href="viewer/">{T["cta"]["explore"]}</a>
+  <a href="player/">{T["cta"]["talk"]}</a>
   <a href="builder/">{T["cta"]["build"]}</a>
   <a href="https://github.com/yannsouetre/ComfyUI-COF">{T["cta"]["comfy"]}</a>
   <a href="https://github.com/yannsouetre/cof">{T["cta"]["github"]}</a>

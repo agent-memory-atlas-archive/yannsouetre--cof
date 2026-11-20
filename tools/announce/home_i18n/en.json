@@ -23,6 +23,7 @@
  "status": "<b>Now: 1.2.3</b>, 22 November 2026 — the <a href=\"player/\">player</a>: talk with a character from a <code>.cof</code> through your own AI, then keep what was lived; the builder drafts a character with your AI, in Simple mode or Advanced mode (<a href=\"https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.3.md\">notes</a>). Before: 1.2.2, 15 November — the builder keeps everything it does not model, agent hosts in <code>cof-cli</code>; 1.2.1, 8 November — Character.AI import; 1.2, 8 November — a psyche; 1.1, 30 October — memories; 1.0, 17 October. Every 1.x file stays valid and readable by every 1.x tool.",
  "cta": {
   "explore": "Explore a .cof →",
+  "talk": "Talk with a character",
   "build": "Build one in your browser",
   "comfy": "ComfyUI nodes",
   "github": "Source on GitHub"
