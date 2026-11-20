@@ -91,7 +91,8 @@ Not tried with a real key: OpenRouter, another OpenAI-compatible online service,
 
 - **The pages**, nothing to install: the [player](https://yannsouetre.github.io/cof/player/), the [builder](https://yannsouetre.github.io/cof/builder/), the [explorer](https://yannsouetre.github.io/cof/viewer/) and the [import page](https://yannsouetre.github.io/cof/import/).
 - **The command line**: `pip install cof-cli==1.2.3`.
-- **The flagship example**, Clara Mercier, is attached to this release as `clara-mercier.cof` and as a `.zip` holding it.
+- **The flagship example**, Clara Mercier, is attached to this release as `clara-mercier.cof` (15.5 MB) and as a `.zip` holding it.
+- **A small file for hosts and tests**, `clara-mercier-en-agent.cof` (5 237 208 bytes, md5 `d20d36a06c7d6d06ad29b1cf7ec182a2`), is attached too: the one-preset slice of Clara, made from the file above with `cof extract --preset en-agent` then `cof pack`. Its only preset, « Clara — AI agent (EN) », is the default one and carries a character card; it has 5 memories and 22 psyche nodes, and no child preset. It validates with cof-cli 1.2.2 and 1.2.3, with one expected warning (a backstage accessory that a memory names). Its licence and permissions are Clara's.
 
 ## Next
 
