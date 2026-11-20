@@ -20,7 +20,7 @@
   "kicker": "COF · 一种开放格式"
  },
  "lede": "一种开放文件格式，把定义一个 AI 角色的一切打包在一起——性格、外貌、声音、3D、动作、智能体技能、记忆和心理——<b>并内置其权利与同意</b>。同一个文件可以在聊天应用、图像生成器、ComfyUI、游戏引擎或智能体中打开。",
- "status": "<b>当前版本：1.2.3</b>，2026年11月29日——<a href=\"player/\">player</a>：用你自己的 AI 与 <code>.cof</code> 中的角色对话，并保存经历；builder 可借助你的 AI 起草角色，提供简易模式和高级模式（<a href=\"https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.3.md\">发布说明</a>）。此前：1.2.2，11月15日——Builder保留它未建模的一切内容，<code>cof-cli</code> 支持智能体宿主；1.2.1，11月8日——Character.AI 导入；1.2，11月8日——心理；1.1，10月30日——记忆；1.0，10月17日。每个 1.x 文件都保持有效，并可由每个 1.x 工具读取。",
+ "status": "<b>当前版本：1.2.3</b>，2026年11月22日——<a href=\"player/\">player</a>：用你自己的 AI 与 <code>.cof</code> 中的角色对话，并保存经历；builder 可借助你的 AI 起草角色，提供简易模式和高级模式（<a href=\"https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.3.md\">发布说明</a>）。此前：1.2.2，11月15日——Builder保留它未建模的一切内容，<code>cof-cli</code> 支持智能体宿主；1.2.1，11月8日——Character.AI 导入；1.2，11月8日——心理；1.1，10月30日——记忆；1.0，10月17日。每个 1.x 文件都保持有效，并可由每个 1.x 工具读取。",
  "cta": {
   "explore": "查看一个 .cof →",
   "build": "在浏览器中构建一个",
