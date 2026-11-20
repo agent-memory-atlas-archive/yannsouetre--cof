@@ -10,7 +10,7 @@
    R2  a merged file whose licence mark comes from one character: the sentence of step 7 (ipMergeLines) is also in « Construire le .cof ? »,
        « Ouvrir dans le player ? », « Exporter le .cof ? » (only for the characters written).
    Usage: node tests/builder/r33_test.js [repo-root] [work-dir]. Exit code 1 on any failure. ONLY=R1|bytes|R2|R3 runs one part.
-   OLD=<path of an unmodified builder/index.html> compares the untouched rebuilds with that page (default: the r32 page of the scratch). */
+   OLD=<path of an unmodified builder/index.html> compares the untouched rebuilds with that page; without OLD this part is skipped, and the test says so. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -24,7 +24,7 @@ const check = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); ok = ok && !
 const py = (a, cwd) => spawnSync(process.env.PYTHON || "python3", a, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli"), env: Object.assign({}, process.env, { PYTHONPATH: path.join(ROOT, "cli") }) });
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg" };
 /* the old page (for the byte comparison) is served under /old-builder/ next to the current tree */
-const OLD = process.env.OLD || "/tmp/claude-0/-home-claude/c552477f-0c45-55fb-938a-9aec3b601ee7/scratchpad/rev32c/site/builder/index.html";
+const OLD = process.env.OLD || "";
 const server = http.createServer((q, s) => { const u = decodeURIComponent(q.url.split("?")[0].split("#")[0]);
   if (u === "/old-builder/" || u === "/old-builder/index.html") { try { s.writeHead(200, { "content-type": mime[".html"] }); return s.end(fs.readFileSync(OLD)); } catch (e) { s.writeHead(404); return s.end(); } }
   let f = path.join(ROOT, u); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); const b = fs.readFileSync(f); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(b); } catch (e) { s.writeHead(404); s.end(); } });
@@ -184,7 +184,8 @@ const SENT = n => `L'image « ${n} » ne peut pas être lue (fichier abîmé ou 
   }
   /* ---------- R1: untouched rebuilds of the examples (and a new character with one re-encoded image) are byte-identical to the r32 page's,
      timestamps aside (manifest: provenance.modified, completeness.computed_at) ---------- */
-  if (process.env.ONLY && process.env.ONLY !== "bytes") { } else if (!fs.existsSync(OLD)) check(false, "R1 bytes: the unmodified page is missing (" + OLD + ")");
+  if (process.env.ONLY && process.env.ONLY !== "bytes") { } else if (!OLD) console.log("info R1 bytes: skipped — set OLD=<path of an unmodified builder/index.html> to compare the untouched rebuilds");
+  else if (!fs.existsSync(OLD)) check(false, "R1 bytes: the unmodified page is missing (" + OLD + ")");
   else {
     const cofs = [];
     for (const d of fs.readdirSync(EX).filter(x => fs.statSync(path.join(EX, x)).isDirectory()).sort()) {

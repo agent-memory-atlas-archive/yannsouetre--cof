@@ -397,8 +397,8 @@ distinct("ork")`);
       check(want_ ? r.dlg.some(d => lic.test(d)) : !r.dlg.some(d => /Personnage sous licence/.test(d)), `${tag}: the confirmation warns only for a licensed character exported ${JSON.stringify(r.dlg).slice(0, 400)}`);
     }
     /* single-character files and the examples: tags.ip byte-identical to the reference page (a98b5c3) */
-    const REF = process.env.REF_SITE || "/tmp/claude-0/-home-claude/c552477f-0c45-55fb-938a-9aec3b601ee7/scratchpad/rev32b/site";
-    if (fs.existsSync(path.join(REF, "builder/index.html"))) {
+    const REF = process.env.REF_SITE || "";   /* REF_SITE=<folder of an earlier copy of the site (builder/index.html in it)>; without it this comparison is skipped */
+    if (REF && fs.existsSync(path.join(REF, "builder/index.html"))) {
       const ref = http.createServer((q, s) => { let f = path.join(REF, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(REF)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
       await new Promise(r => ref.listen(0, r)); const RBASE = `http://localhost:${ref.address().port}/builder/`;
       const strip = x => { if (Array.isArray(x)) return x.map(strip); if (x && typeof x === "object") { const o = {}; for (const k of Object.keys(x)) if (!/^(created|modified|updated|built_at|generated_at|computed_at)$/.test(k)) o[k] = strip(x[k]); return o; } return x; };
@@ -414,7 +414,7 @@ distinct("ork")`);
       }
       for (const [, f] of exs) fs.rmSync(f);
       ref.close();
-    } else console.log("info H-same: no reference page at " + REF);
+    } else console.log("info H-same: skipped — " + (REF ? "no reference page at " + REF : "set REF_SITE=<folder of an earlier copy of the site> to compare with it"));
   }
   /* a hand check on files given by path (PAIRS="a.cof+b.cof;…", ONLY=PAIRS): open the first, merge the others, build, validate — nothing is copied */
   if (process.env.PAIRS && want("PAIRS")) for (const pr of process.env.PAIRS.split(";").filter(Boolean)) { const fsx = pr.split("+"); const tag = "pair-" + fsx.map(f => path.basename(f, ".cof").slice(0, 6)).join("+");
