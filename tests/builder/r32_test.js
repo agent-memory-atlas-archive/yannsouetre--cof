@@ -397,6 +397,7 @@ print(json.dumps(sorted("voice." + v for v in ((m.get("elements") or {}).get("vo
 
   /* ---------- D4: the random draw's pre-ticked « Adulte, sans âge précis » — said in « Construire le .cof ? » while it is the tool's default ---------- */
   { const SENT = "Ce personnage est déclaré adulte, sans âge précis, par le tirage aléatoire : en construisant, vous confirmez cette déclaration.";
+    const SENTX = "Ce personnage est déclaré adulte, sans âge précis, par le tirage aléatoire : en exportant, vous confirmez cette déclaration.";   /* r33 R3: the exports' wording */
     const draw = async more => { const q = await open({ q: "" }); await q.evaluate(() => { if (!welcomeIsOn()) welcomeOpen(0); welcomeGo("create"); }); await q.click("#welcome [data-whow=random]"); await q.click("#welcome [data-wstart]"); await q.waitForTimeout(150);
       await q.fill("[data-arnd=seed]", "4242"); if (more) await more(q); await q.click("#welcome [data-astart]"); await q.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 40000 }); await q.click("#welcome [data-afinish]"); await q.waitForFunction(() => !welcomeIsOn() && !document.getElementById("busy").classList.contains("on"), null, { timeout: 60000 }); await q.waitForTimeout(500); return q; };
     const confirmText = async q => { await q.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); go("build"); document.getElementById("btnBuild").click(); });
@@ -405,11 +406,12 @@ print(json.dumps(sorted("voice." + v for v in ((m.get("elements") or {}).get("vo
       const r = await q.evaluate(() => ({ h: (document.querySelector("#dlg.on h3") || {}).textContent || "", b: (document.querySelector("#dlg.on .dbody") || {}).textContent || "" })); if (r.h !== "Construire le .cof ?") r.diag = JSON.stringify({ native: (q.dialogs || []).slice(-2), errs: await q.evaluate(() => { try { return runChecks().filter(i => i.sev === "error").map(i => i.msg).slice(0, 3); } catch (e) { return ["runChecks threw " + e.message]; } }), busy: await q.evaluate(() => document.getElementById("busy").classList.contains("on")), dis: await q.evaluate(() => document.getElementById("btnBuild").disabled), welcome: await q.evaluate(() => welcomeIsOn()) }).slice(0, 700); await q.evaluate(() => { const c = document.querySelector('#dlg.on .dbtns button[data-v="false"]'); if (c) c.click(); }); await q.waitForTimeout(150); return r; };
     let q = await draw(); let r = await confirmText(q);
     check(r.h === "Construire le .cof ?" && r.b.includes(SENT), "D4: drawn with « Adulte, sans âge précis » left ticked → the confirmation says the draw declared it adult (« " + (r.b.includes(SENT) ? SENT.slice(0, 60) + "… »" : r.b.slice(0, 120)) + ")" + (r.diag ? " [dialog shown: « " + r.h + " » " + r.diag + "]" : ""));
-    /* r32-F M8: the other confirmations that build a .cof say it too (« Ouvrir dans le player ? », « Exporter le .cof ? »); PNG and SOUL.md do not */
-    for (const [kind, h3, want] of [["player", "Ouvrir dans le player ?", true], ["part", "Exporter le .cof ?", true], ["png", "Exporter la carte de personnage (PNG) ?", false], ["soul", "Exporter SOUL.md + IDENTITY.md ?", false]]) {
+    /* r32-F M8: the other confirmations that build a .cof say it too (« Ouvrir dans le player ? », « Exporter le .cof ? »);
+       r33 R3 (owner's decision): PNG and SOUL.md say it too, and the three exports (« Exporter le .cof ? », PNG, SOUL.md) with « en exportant » */
+    for (const [kind, h3, want] of [["player", "Ouvrir dans le player ?", SENT], ["part", "Exporter le .cof ?", SENTX], ["png", "Exporter la carte de personnage (PNG) ?", SENTX], ["soul", "Exporter SOUL.md + IDENTITY.md ?", SENTX]]) {
       await q.evaluate(k => { confirmWrite(k); }, kind);
       let got = null; for (let i = 0; i < 80 && !got; i++) { got = await q.evaluate(t3 => { const d = document.querySelector("#dlg.on"); if (!d) return null; const h = (d.querySelector("h3") || {}).textContent || ""; if (h !== t3) return null; const b = (d.querySelector(".dbody") || {}).textContent || ""; const c = [...d.querySelectorAll(".dbtns button")].find(x => !x.classList.contains("primary")); if (c) c.click(); return { h, b }; }, h3); if (!got) await q.waitForTimeout(250); }
-      check(!!got && got.b.includes(SENT) === want, `D4 (r32-F M8): « ${h3} » ${want ? "says" : "does not say"} the draw's adult declaration` + (got ? "" : " [dialog not seen]"));
+      check(!!got && got.b.includes(want) && !got.b.includes(want === SENT ? SENTX : SENT), `D4 (r32-F M8, r33 R3): « ${h3} » says the draw's adult declaration « …${want === SENT ? "en construisant" : "en exportant"}… »` + (got ? "" : " [dialog not seen]"));
       await q.waitForTimeout(300); }
     /* the age then changed in the advanced mode → no sentence */
     await q.evaluate(() => { setMode("advanced"); go("presets"); }); await q.waitForTimeout(200);
@@ -423,7 +425,11 @@ print(json.dumps(sorted("voice." + v for v in ((m.get("elements") or {}).get("vo
     check(r.h === "Construire le .cof ?" && !r.b.includes(SENT), "D4: an age typed in the draw → no sentence" + (r.h === "Construire le .cof ?" ? "" : " [dialog shown: « " + r.h + " » " + (r.diag || "") + "]"));
     await close(q);
     const six = await (async () => { const z = await open({ q: "?nowelcome" }); const v = await z.evaluate(s_ => ["en", "de", "es", "zh", "ja"].map(l => I18N[l][s_] || ""), SENT); await close(z); return v; })();
-    check(six.every(x => x && x !== SENT) && new Set(six).size === 5, "D4: the sentence in six languages"); }
+    check(six.every(x => x && x !== SENT) && new Set(six).size === 5, "D4: the sentence in six languages");
+    /* r33 R3: the exports' sentence in six languages, each its language's « construire » sentence with only the verb changed */
+    const sixX = await (async () => { const z = await open({ q: "?nowelcome" }); const v = await z.evaluate(s_ => ["en", "de", "es", "zh", "ja"].map(l => I18N[l][s_] || ""), SENTX); await close(z); return v; })();
+    const verb = [["by building", "by exporting"], ["Mit dem Bauen", "Mit dem Exportieren"], ["al construir", "al exportar"], ["构建即", "导出即"], ["構築すると", "書き出すと"]];
+    check(sixX.every((x, i) => x && x !== SENTX && six[i].replace(verb[i][0], verb[i][1]) === x), "D4 (r33 R3): « en exportant » in six languages, the construire sentence with only its verb changed " + JSON.stringify(sixX)); }
 
   check(!errors.length, "no page error" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
