@@ -111,7 +111,7 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
     /* lot 14 H17: the version line, last of the panel — the shared constant of tools/shared/cofai.js */
     { const src = fs.readFileSync(path.join(ROOT, "tools", "shared", "cofai.js"), "utf8"); const pb = (src.match(/pageBuild: "([^"]+)"/) || [])[1], vv = (src.match(/const COFAI = \{ version: "([^"]+)"/) || [])[1]; global.__VER = "Version : outils " + vv + " · page " + pb;
       const v = await p.evaluate(() => { const e = document.querySelector("#dlg [data-aiversion]"); const all = [...document.querySelectorAll("#dlg .aiset > *")]; return { txt: e && e.textContent, last: all[all.length - 1] === e, tag: COFAI.buildTag }; });
-      check(pb === "r32" && v.txt === global.__VER && v.txt === "Version : " + v.tag && v.last, "H17 builder: « " + v.txt + " », the last line of ⚙ Paramétrage, from the shared constant (COFAI.buildTag)"); }
+      check(pb === "r33" && v.txt === global.__VER && v.txt === "Version : " + v.tag && v.last, "H17 builder: « " + v.txt + " », the last line of ⚙ Paramétrage, from the shared constant (COFAI.buildTag)"); }
     await p.fill("#dlg [data-ai=key]", "sk-openai-setting"); await p.press("#dlg [data-ai=key]", "Tab"); await p.waitForTimeout(300);
     await p.evaluate(() => { const o = document.querySelector("#dlg [data-aimodeledit]"); if (o) o.click(); }); await p.waitForTimeout(80);
     await p.click("#dlg [data-aitest]"); await p.waitForFunction(() => document.querySelector("#dlg [data-aitestout]")?.dataset.ok === "0", null, { timeout: 8000 });
