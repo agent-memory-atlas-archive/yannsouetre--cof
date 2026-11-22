@@ -15,6 +15,7 @@ Thank you to the people who tried 1.2.3 in its first days and told us what went 
 - **The command line accepts any age.** `cof memory add --age`, `cof psyche add --since-age` / `--until-age` / `--age` and `cof import --age` refused ages above 200 (10 000 for the import), while the format has no upper limit. Any number of years, 0 or more, is accepted now.
 - **Card import, for host developers.** `cof import` of a card writes the real automatic tags at once (no provisional `imported-ccv3` label), and `cof import card.png --keep-png` without an age stops without writing anything and says how to give one, like the other import path.
 - A few sentences that stayed in French on a page in another language are translated, with a check that keeps it so.
+- **Rights in the builder.** A character marked « original » but linked to a work is now written « not original », as the other tools already read it; the Checks and the window before writing say so, and how to keep it original. Nothing is blocked.
 
 ## The player
 

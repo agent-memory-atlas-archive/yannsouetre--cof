@@ -296,12 +296,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(rg.some(x => /^Preset default : âge négatif \(-3\)/.test(x)), "A2: a preset's age below 0 refused too " + JSON.stringify(rg)); }
   { /* A3 (lot 15): « original » with a franchise (contradictory, hand-edited): the franchise stays in the form and in the rebuilt file, and step 7 says the two disagree */
     const f = path.join(WORK, "a3-ip.cof"); pack(f, (src, m) => { m.tags.ip = { original: true, franchise: "Star Trek", based_on: null }; }); await open(f);
-    const st = await page.evaluate(() => { const I = S.identities[S.defaultIdentity]; return { ip: I.ip, fr: I.franchise, line: runChecks().filter(i => i.code === "ip-conflict").map(i => i.sev + "|" + i.msg) }; });
-    check(st.ip === "original" && st.fr === "Star Trek" && st.line[0] === "minor|Droits : le personnage est déclaré original, mais une franchise est indiquée (« Star Trek ») — les deux se contredisent ; choisissez dans Identité.", "A3: the franchise kept in the form, the contradiction said under « À relire » " + JSON.stringify(st));
+    const st = await page.evaluate(() => { const I = S.identities[S.defaultIdentity]; return { ip: I.ip, fr: I.franchise, nm: I.name, line: runChecks().filter(i => i.code === "ip-conflict").map(i => i.sev + "|" + i.msg) }; });
+    check(st.ip === "original" && st.fr === "Star Trek" && st.line[0] === `major|« ${st.nm} » est déclaré original, mais une œuvre est indiquée (« Star Trek ») : le fichier sera donc déclaré « non original ». Pour le garder original, retirez l'œuvre dans Identité.`, "A3: the franchise kept in the form, the contradiction said (D13 = B, 22 Nov.: « major », the character named) " + JSON.stringify(st));
     await page.evaluate(() => { go("identity"); }); await page.waitForTimeout(200);
     check(await page.evaluate(() => { const x = document.querySelector("[data-i=franchise]"); return !!x && x.value === "Star Trek" && getComputedStyle(x).display !== "none"; }), "A3: the franchise field shown with its value, though « original » is ticked");
     const out = path.join(WORK, "a3-out.cof"); await build(out); const m = readMan(out);
-    check(m.tags.ip.original === true && m.tags.ip.franchise === "Star Trek", "A3: the rebuild keeps both fields as read (nothing erased) " + JSON.stringify(m.tags.ip)); }
+    check(m.tags.ip.original === false && m.tags.ip.franchise === "Star Trek", "A3: the rebuild keeps the work and writes « not original » (D13 = B, 22 Nov.; nothing erased) " + JSON.stringify(m.tags.ip)); }
   { /* E2 (lot 15): a given name that the displayed name no longer contains — the CLI's warning, mirrored at step 7 */
     await page.evaluate(() => { const I = S.identities[S.defaultIdentity]; I.given_name = "Pario"; I.name = "Clara Mercier"; });
     let g = await page.evaluate(() => runChecks().filter(i => i.code === "given-name").map(i => i.sev + "|" + i.msg));

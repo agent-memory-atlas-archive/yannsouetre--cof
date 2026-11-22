@@ -251,9 +251,14 @@ print("same",len(na))`;
       for (let i = 0; i < 100 && !r; i++) { await new Promise(z => setTimeout(z, 50)); const d = document.querySelector("#dlg.on"); if (d) { r = { h: d.querySelector("h3").textContent, b: d.querySelector(".dbody").textContent }; const c = d.querySelector('.dbtns button[data-v="false"]') || [...d.querySelectorAll(".dbtns button")].find(x => !x.classList.contains("primary")); if (c) c.click(); } }
       await pr; S._planOnly = null; return r; }, { kind, only });
     check(T.length === 1 && /^Fusion : la mention de licence \(Zorbland Chronicles\) vient de « /.test(T[0]), "R2: step 7 has the merge line " + JSON.stringify(T));
-    for (const [kind, h3, only, want] of [["cof", "Construire le .cof ?", null, true], ["player", "Ouvrir dans le player ?", null, true], ["part", "Exporter le .cof ?", ids, true], ["part", "Exporter le .cof ?", [ids[1]], false], ["part", "Exporter le .cof ?", [ids[0]], false], ["png", "Exporter la carte de personnage (PNG) ?", null, false], ["soul", "Exporter SOUL.md + IDENTITY.md ?", null, false]]) {
+    /* D13 = B (owner, 22 Nov.): in the windows, the licence consequence is now the rights paragraph (« « … » est déclaré original, mais
+       « … » est déclaré personnage d'une franchise / sous droits tiers. Le fichier sera donc déclaré « non original »… »), in place of the merge line it repeats; the
+       card exports (PNG, SOUL.md) carry the file's mark, so they say it too */
+    const nm1 = await p.evaluate(k => S.identities[k].name, ids[1]);
+    const RL = `mais « ${nm1} » est déclaré personnage d'une franchise / sous droits tiers. Le fichier sera donc déclaré « non original ».`;
+    for (const [kind, h3, only, want] of [["cof", "Construire le .cof ?", null, true], ["player", "Ouvrir dans le player ?", null, true], ["part", "Exporter le .cof ?", ids, true], ["part", "Exporter le .cof ?", [ids[1]], false], ["part", "Exporter le .cof ?", [ids[0]], false], ["png", "Exporter la carte de personnage (PNG) ?", null, true], ["soul", "Exporter SOUL.md + IDENTITY.md ?", null, true]]) {
       const r = await dlg(kind, only);
-      check(r && r.h === h3 && T.length === 1 && r.b.includes(T[0]) === want, `R2: « ${h3} »${only ? " (characters written: " + only.join(", ") + ")" : ""} ${want ? "says" : "does not say"} the merge line` + (r ? "" : " [no dialog]")); }
+      check(r && r.h === h3 && r.b.includes(RL) === want && !r.b.includes(T[0]), `R2: « ${h3} »${only ? " (characters written: " + only.join(", ") + ")" : ""} ${want ? "says" : "does not say"} the rights line (and never the merge line twice)` + (r ? "" : " [no dialog]")); }
     await close(p); }
 
   console.log(errors.length ? "page errors: " + JSON.stringify(errors.slice(0, 5)) : "no page error");

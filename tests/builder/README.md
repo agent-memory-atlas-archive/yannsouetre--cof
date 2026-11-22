@@ -283,3 +283,15 @@ node tests/builder/face_age_test.js [repo-root] [work-dir]
 variant, packed without validation) with the lines `cof validate` gives about it; the builder's Checks must give an error exactly when the
 CLI refuses (a backstage face, body, sheet or reference set of a human-shaped character without an age; said once for a face in a preset)
 and a « minor » line exactly when it warns (a picture in a `description`). Then « Construire » refused, an age given, the six languages.
+
+## « Original » with a work named (decision 13 = B, 22 Nov. 2026; hard rule on licensed characters)
+
+```
+node tests/builder/d13_rights_test.js [repo-root] [work-dir]
+```
+
+Example 01 (one character) and example 11 (two): a card that says « original » and names a work is written `original: false` with the work
+kept, the form unchanged, the built file reopened as licensed; the Checks line `ip-conflict` is « major », names the character and catches a
+non-default one; the window before writing has its rights paragraph (apart from the « reduced or removed » list) for the contradiction and
+for a licensed character written with an original one, in the .cof, player, part, PNG and SOUL windows, and none when every character is
+plainly licensed or all are original; several licensed characters are all named; « Annuler » writes nothing; English strings.
