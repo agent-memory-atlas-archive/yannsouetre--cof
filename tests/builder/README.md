@@ -308,3 +308,23 @@ preset, quoting the passage) against the Python verdict of `agesignals.describin
 languages; Construire not refused; the « Limiter la détection d'âge… » box (bottom of the Checks, unticked by default, remembered,
 applied at once; it does not touch the « adulte, sans âge précis » path); the creation by AI's note `ageDeclaredSignal`.
 The Python side: `cli/tests/test_d15_declared_age_signal.py`.
+
+## Every preset is « Adulte » or « Mineur » (lot 1 of 1.2.3.1, owner's decisions of 22 November)
+
+```
+COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/adult_minor_test.js [repo-root] [work-dir]
+```
+
+No change of the format: « Adulte » without an age is « Adulte, sans âge précis » (18, declared, `ageless_adult`), « Mineur » without
+an age writes nothing. The Presets step's control « Adulte | Mineur » (radio group, equal widths, arrow keys) on the row under « Hérite de
+| Style attendu »: « Adulte » by default on a new preset (untouched mark), « Mineur » and its line, a typed age decides and locks, emptied
+the author chooses, « + Ajouter un preset » shows its parent's state, « Mineur » on a child of an adult preset asks for an age, an image
+under 18 locks « Mineur » (no number shown), a text that suggests a minor keeps the default away and « Adulte » asks « Personnage mineur
+? ». The recall in « Construire le .cof ? », « Ouvrir dans le player ? », PNG and SOUL.md (sexual usage), none without intimate content,
+cleared once confirmed; an intimate variant in a « Mineur » preset refused (new words, no « âge inconnu »), a typed age under 18 wins.
+Three states built, valid with this CLI and the released 1.2.2 CLI, reopened alike (a loaded file never gets the default); a card
+import and a merge keep what they declare; the random draw keeps its D4 sentence. Mode guidé: the shape (« humain » / « non humain »,
+« Quelle forme a-t-il ? »), then the one card « Adulte ou mineur ? » (locks, the second line only for a shape that is not human, the
+default kept by « Valider » and recalled, the shape and the age independent, the minor-signal question → « Mineur », human and
+non-human write the same data). Mode simple: the control instead of the box. The player opens a « Mineur, sans âge » file and an
+« Adulte, sans âge » file as in 1.2.3 (gate, notes, « Illustrer »). The new strings in five other languages.
