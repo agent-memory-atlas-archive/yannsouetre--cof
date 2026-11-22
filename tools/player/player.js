@@ -1649,6 +1649,10 @@ function updateButtons() {
 }
 
 /* ================================================================ messages */
+const HOLD_RELEASE = ["user", "assistant", "image", "error"];   // F1: what ends the hold at the top (the notes about the demo or the settings do not)
+/* F1: where the note lines stand and whether the conversation is held at its top. opened: a fresh conversation (notes first, held at
+   the top); otherwise a resumed or restored one (the notes where it resumes, after what was resumed — seen without any action at the bottom) */
+function placeNotes(opened) { if (opened) { P.notesAt = 0; P.holdTop = true; P.holdN = P.msgs.length; } else { P.notesAt = P.msgs.length; P.holdTop = false; } }
 function fmt(s) { return esc(s).replace(/\*([^*\n]+)\*/g, "<em>$1</em>").replace(/\n/g, "<br>"); }
 function renderMsgs() {
   const box = $("#msgs");
@@ -1659,8 +1663,12 @@ function renderMsgs() {
   }
   const name = identityView(P.pid).name || M().name;
   const lastA = P.msgs.map(x => x.role).lastIndexOf("assistant");
-  const notes = notesHtml();   // E30: said once, at the start of the conversation
-  box.innerHTML = (notes ? `<div class="m info" id="convNotes" role="note">${notes}</div>` : "") + P.msgs.map((x, i) => {
+  const notes = notesHtml();   // E30: said once, at the start of the conversation (F1: of a resumed one, where it resumes)
+  const notesBlock = notes ? `<div class="m info" id="convNotes" role="note">${notes}</div>` : "", at = Math.min(Math.max(0, P.notesAt || 0), P.msgs.length);
+  /* F1 (review of lot 1): a conversation just opened is shown from its top — the note lines, then the greeting — and stays there until the
+     first message of the user or of the model after it (a long greeting no longer pushes the rule lines out of view); then, the bottom */
+  if (P.holdTop && (P.busy || P.msgs.some((x, i) => i >= (P.holdN || 0) && HOLD_RELEASE.includes(x.role)))) P.holdTop = false;
+  box.innerHTML = P.msgs.map((x, i) => (i === at ? notesBlock : "") + (() => {
     if (x.role === "user") return `<div class="m us"><span class="nm">${esc(t("you"))}</span><div class="tx">${fmt(x.content)}</div></div>`;
     if (x.role === "assistant") return `<div class="m cl${i === lastA && P.msgs.length > 1 ? " cur" : ""}"><span class="nm">${esc(x.speaker && P.cof ? speakerName(x.speaker) : name)}</span><div class="tx">${fmt(x.content)}${memHtml(x.mem)}</div></div>`;
     if (x.role === "image") return `<div class="m cl img"><span class="nm">${esc(name)}</span><figure><img src="${esc(x.src)}" alt="${esc(x.alt || "")}"><figcaption>${esc(x.caption || "")}</figcaption></figure></div>`;
@@ -1671,10 +1679,17 @@ function renderMsgs() {
     }
     if (x.role === "demo") return `<div class="m note demo" id="demoNote"><div class="tx">${esc(t("demoFirst"))} <button type="button" class="linkbtn" data-open-settings>${esc(t("demoLink"))}</button></div></div>`;
     return `<div class="m note"><div class="tx">${esc(x.content)}${x.settingsLink ? ` <button type="button" class="linkbtn" data-open-settings>${esc(t("toSettings"))}</button>` : ""}</div></div>`;
-  }).join("") + (P.busy ? `<div class="m cl typing"><span class="nm">${esc(P.busySpeaker ? speakerName(P.busySpeaker) : name)}</span><div class="tx">${esc(P.busyText || t("thinking", { name }))}</div></div>` : "");
+  })()).join("") + (at >= P.msgs.length ? notesBlock : "") + (P.busy ? `<div class="m cl typing"><span class="nm">${esc(P.busySpeaker ? speakerName(P.busySpeaker) : name)}</span><div class="tx">${esc(P.busyText || t("thinking", { name }))}</div></div>` : "");
   box.querySelectorAll("[data-open-settings]").forEach(b => b.onclick = () => $("#btnSettings").click());
   box.querySelectorAll("[data-retry]").forEach(b => b.onclick = retryReply);
+  if (P.holdTop) { box.scrollTop = 0; return; }
   box.scrollTop = box.scrollHeight;
+  /* F1: the layout settles after this render (the input bar and the column shown at opening) and a memory picture of the last reply loads
+     later and makes it taller — the bottom (and, in a resumed conversation, the note lines there) would slip out of view: kept at the
+     bottom, once the layout has settled, and while the reader has not scrolled away when a picture arrives */
+  { let sh = box.scrollHeight; const bottom = () => { box.scrollTop = box.scrollHeight; sh = box.scrollHeight; };
+    requestAnimationFrame(() => { if (!P.holdTop) bottom(); });
+    box.querySelectorAll("img").forEach(im => { if (!im.complete) im.addEventListener("load", () => { if (!P.holdTop && box.scrollTop + box.clientHeight >= sh - 8) bottom(); else sh = box.scrollHeight; }, { once: true }); }); }
   if (window.matchMedia("(max-width:900px)").matches && P.msgs.length > 1) { const last = box.lastElementChild; if (last && last.scrollIntoView && P.scrollOnRender) last.scrollIntoView({ block: "nearest" }); }
 }
 function landingHtml() {
@@ -1938,6 +1953,7 @@ async function startGroup(pids) {
     const gg = Array.isArray(d.group_only_greetings) ? d.group_only_greetings.find(x => typeof x === "string" && x.trim()) : null;
     if (gg) P.msgs.push({ role: "assistant", speaker: p, greeting: true, at: nowUTC(), content: gg.replace(/\{\{char\}\}/gi, speakerName(p)).replace(/\{\{user\}\}/gi, t("you")).trim() });
   }
+  placeNotes(true);
   fillSelectors(); await renderHeader(); renderNotices(); renderInputHint(); renderMsgs(); renderPanel(); updateButtons(); refreshExplicitToggle();
   return true;
 }
@@ -2450,6 +2466,7 @@ async function resumeFrom(pr, origin) {
   P.msgs = out; P.convId = CONV_ID.test(String(fm.conversation || "")) ? fm.conversation : newConvId();
   P.savedTurns = origin.own ? out.filter(x => x.role === "user").length : 0;
   P.msgs.push({ role: "note", content: t("resDone", { file: cleanLine(origin.name || "").slice(0, 80) || "—", n: out.length }) });
+  placeNotes(false);
   openDlg(); fillSelectors(); renderMsgs(); renderPanel(); updateButtons(); saveSession();
   if (P.group) renderSpkBar();
   return true;
@@ -2477,6 +2494,7 @@ async function selectPreset(pid, first) {
     const restored = restoreSession();
     if (restored) { P.msgs = restored; P.msgs.push({ role: "note", content: t("restored") }); }
     else { const { card } = await personalityText(pid); const g = greetingOf(pid, card); if (g) P.msgs.push({ role: "assistant", content: g, greeting: true, at: nowUTC() }); }   // shown; sent in the block (PA-13)
+    placeNotes(!restored);
   }
   await renderHeader(); renderNotices(); renderInputHint(); renderMsgs(); renderPanel(); updateButtons(); refreshExplicitToggle();
 }
@@ -3453,7 +3471,7 @@ async function goHome() {
   for (const u of P.urls.values()) URL.revokeObjectURL(u);
   P.urls.clear();
   Object.assign(P, { cof: null, arc: null, pid: null, iid: null, gate: null, msgs: [], lastSel: null, lastMedia: null, group: null, busy: false, abort: null, busyText: null,
-    explicitOn: false, savedTurns: 0, exportedTurns: 0, illuDoneFor: null, handleCnt: null, _secretN: 0, flags: { personal: false, keepSecrets: false, dangerous: false, explicit: false } });
+    explicitOn: false, savedTurns: 0, exportedTurns: 0, notesAt: 0, holdTop: false, illuDoneFor: null, handleCnt: null, _secretN: 0, flags: { personal: false, keepSecrets: false, dangerous: false, explicit: false } });
   P.epoch++; P.logMark = COFAI.log.entries().length;
   $("#charName").textContent = "COF Player"; $("#charSub").setAttribute("data-t", "tagline"); $("#charSub").textContent = t("tagline");
   { const ph = $("#portrait"); ph.innerHTML = ""; ph.textContent = "C"; ph.classList.remove("kit"); ph.removeAttribute("title"); const tag = $("#portraitTag"); if (tag) { tag.hidden = true; tag.textContent = ""; } }
