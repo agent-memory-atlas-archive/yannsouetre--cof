@@ -41,7 +41,7 @@ const cliSoul = (dir, flags) => { const out = path.join(WORK, "cli-soul"); fs.rm
 (async () => {
   await new Promise(r => server.listen(0, r)); const browser = await chromium.launch();
   const errors = [];
-  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, locale: "fr-FR" });   // the builder in French (J14: it follows the browser)
   page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => d.accept().catch(() => {}));
   await page.addInitScript(() => { window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });
   await page.goto(`http://localhost:${server.address().port}/builder/?nowelcome`); await page.waitForTimeout(700);

@@ -87,7 +87,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const srcMan = readMan(clara), lateMan = readMan(late);
   await new Promise(r => server.listen(0, r)); const URL = `http://localhost:${server.address().port}/builder/`;
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true, locale: "fr-FR" });   // the builder in French (J14: it follows the browser)
   const page = await ctx.newPage(); const errors = [];
   page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => d.accept().catch(() => {}));
   await page.addInitScript(() => { window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });
@@ -274,7 +274,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const miss = await page.evaluate(K => ["en", "de", "es", "zh", "ja"].flatMap(l => K.filter(k => !I18N[l] || typeof I18N[l][k] !== "string" || !I18N[l][k]).map(k => l + ":" + k)), KEYS);
   check(!miss.length, "every new string in en, de, es, zh, ja " + miss.slice(0, 5).join(" | "));
   const gd = await page.evaluate(() => ["fr", "en", "de", "es", "zh", "ja"].map(l => GUIDE[l][5].h.split("<li>").length - 1));
-  check(gd.every(n => n === 6), "the guide's Presets page has the two age bullets (life age, declared vs apparent) in the six languages " + gd.join(","));
+  check(gd.every(n => n === 7), /* 6 + the « delete a preset » bullet of D65 (lot 1 of 1.2.4) */ "the guide's Presets page has the two age bullets (life age, declared vs apparent) in the six languages " + gd.join(","));
   for (const l of ["en", "de", "ja"]) {
     await page.evaluate(x => { setLang(x); }, l); await presets(false);
     const txt = await line("en-12", "data-memfs");
