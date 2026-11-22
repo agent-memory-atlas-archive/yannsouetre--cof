@@ -6903,6 +6903,9 @@ const CAI=(function caiCore(){
     "chacune devient un souvenir personnel de":["each becomes a personal memory of", "jedes wird eine persönliche Erinnerung von", "cada una se convierte en un recuerdo personal de", "每段成为以下角色的个人记忆：", "それぞれ次のキャラクターの個人的な記憶になります："],
     "avec sa transcription (jamais extraite, exportée ni partagée sans le demander)":["with its transcript (never extracted, exported or shared unless asked)","mit seinem Protokoll (nie ohne Aufforderung extrahiert, exportiert oder geteilt)","con su transcripción (nunca extraída, exportada ni compartida sin pedirlo)","附逐字记录（除非您要求，绝不提取、导出或分享）","記録付き（求めない限り、抽出・書き出し・共有されません）"],
     "Ces conversations nomment aussi":["These conversations also name","Diese Gespräche nennen auch","Estas conversaciones también nombran a","这些对话还提到了","これらの会話には次の名前も出てきます"],
+    "chacune devient un souvenir personnel du personnage du même nom":["each becomes a personal memory of the character with the same name","jedes wird eine persönliche Erinnerung der gleichnamigen Figur","cada una se convierte en un recuerdo personal del personaje del mismo nombre","每段成为同名角色的个人记忆","それぞれ同じ名前のキャラクターの個人的な記憶になります"],
+    "conversation(s) sans personnage du même nom dans le fichier":["conversation(s) with no character of the same name in the file","Gespräch(e) ohne gleichnamige Figur in der Datei","conversación(es) sin personaje del mismo nombre en el archivo","段对话在文件中没有同名角色","件の会話はファイル内に同じ名前のキャラクターがいません"],
+    "rattachée(s) au personnage en cours":["attached to the current character","der aktuellen Figur zugeordnet","asociada(s) al personaje actual","已归入当前角色","現在のキャラクターに関連付けました"],
     "elles seront rattachées au personnage en cours.":["they will be attached to the current character.","sie werden der aktuellen Figur zugeordnet.","se asociarán al personaje actual.","它们将归入当前角色。","現在のキャラクターに関連付けられます。"],
     "conversation(s) sans indication de qui parle : auteurs déduits (salutation, puis alternance), à vérifier.":["conversation(s) without saying who speaks: speakers inferred (greeting first, then turns) — check them.","Gespräch(e) ohne Angabe, wer spricht: Sprecher erschlossen (Begrüßung, dann abwechselnd) — bitte prüfen.","conversación(es) sin indicar quién habla: hablantes deducidos (saludo y luego turnos), compruébelos.","段对话未标明说话者：已推断（先问候，再轮流），请核对。","件の会話は話者の記載がありません：推定しました（挨拶から交互）。確認してください。"],
     "Votre nom dans les conversations":["Your name in the conversations","Ihr Name in den Gesprächen","Su nombre en las conversaciones","您在对话中的名字","会話でのあなたの名前"],
@@ -6963,48 +6966,65 @@ const CAI=(function caiCore(){
   const {COMPOSITE,CAI_OPENED,PLAT,ACCOUNT,lenient,isMsgArray,decU8,J,cleanSpeaker,sniffObj,detectLang,contentPass,transcript,G,fill,parseFiles,repHtml,normCaiRaw,strings,cardContent,TR}=CAI;
   async function importChats(files,opt){opt=opt||{};const {rep,chats}=await parseFiles(files);
     if(!chats.length){await askChoice(t("Importer des conversations"),`<p>${t("Aucune conversation reconnue dans ces fichiers.")}</p>${repHtml(rep)}`,[{label:"OK",value:"ok",primary:true}]);return 0}
-    const iid=curId(),I=S.identities[iid]||{};const name=(I.name||"").trim()||chats.find(c=>c.character)?.character||t("Personnage");
-    {const fmv=Object.values(variants("personality")).map(v=>v&&v._raw&&v._raw.data&&v._raw.data.first_mes).find(x=>typeof x==="string"&&x.trim());if(fmv)CAI.fixSwap(chats,fmv,cleanSpeaker(name))}
+    /* D63 (lot 1 of 1.2.4, reported): with several characters in the file, each conversation goes to the character of the same
+       name — the conversation's character name against each character's name, compared without case, accents or repeated spaces
+       (« Élodie  Durand » = « elodie durand »); no near match (« Clara » is not « Clara Mercier »: a name only shared in part could
+       be the wrong one). Two characters of the same name: the current one if it is one of them, else the first. A conversation
+       whose name matches no character goes to the current character, and both windows say so. One character: all go to it. */
+    const nameKey=x=>String(x||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+    const cur=curId();const byName=new Map();
+    if(multiId())for(const k of [cur,...Object.keys(S.identities).filter(x=>x!==cur)]){const key=nameKey(S.identities[k].name);if(key&&!byName.has(key))byName.set(key,k)}
+    const tgt=chats.map(c=>{const k=byName.get(nameKey(c.character));return k||cur});
+    const groups=new Map();chats.forEach((c,i)=>{if(!groups.has(tgt[i]))groups.set(tgt[i],[]);groups.get(tgt[i]).push(c)});
+    const nameOf=iid=>(S.identities[iid]?.name||"").trim()||(groups.get(iid)||chats).find(c=>c.character)?.character||t("Personnage");
+    const name=nameOf(groups.size===1?[...groups.keys()][0]:cur);
+    for(const [gid,gc] of groups){const vs=Object.entries(variants("personality")).filter(([vid])=>!multiId()||ownerV("personality",vid)===gid).map(([,v])=>v);
+      const fmv=(vs.length?vs:Object.values(variants("personality"))).map(v=>v&&v._raw&&v._raw.data&&v._raw.data.first_mes).find(x=>typeof x==="string"&&x.trim());if(fmv)CAI.fixSwap(gc,fmv,cleanSpeaker(nameOf(gid)))}
     const fl=contentPass(chats.flatMap((c,k)=>c.messages.map((m,i)=>[`${t("conversation")} ${k+1}, ${t("message")} ${i+1}`,m.text])));
     const lang=detectLang(chats.flatMap(c=>c.messages.slice(0,400).map(m=>m.text)))||"en";const persona=chats.find(c=>c.persona)?.persona||"You";
-    const others=[...new Set(chats.map(c=>c.character).filter(x=>x&&x.toLowerCase()!==name.toLowerCase()))];const nmsg=chats.reduce((a,c)=>a+c.messages.length,0);const inferred=chats.filter(c=>c.src!=="platform").length;
+    const unmatched=multiId()?chats.filter((c,i)=>tgt[i]===cur&&nameKey(c.character)!==nameKey(S.identities[cur]?.name)):[];
+    const others=multiId()?[...new Set(unmatched.map(c=>c.character).filter(Boolean))]:[...new Set(chats.map(c=>c.character).filter(x=>x&&x.toLowerCase()!==name.toLowerCase()))];const nmsg=chats.reduce((a,c)=>a+c.messages.length,0);const inferred=chats.filter(c=>c.src!=="platform").length;
     const langOpts=["en","fr","de","es","zh","ja"].map(l=>`<option value="${l}" ${l===lang?"selected":""}>${LANG_NAMES[l]||l}</option>`).join("");
-    const html=`<p><b>${chats.length}</b> ${tp("conversation(s)",null,chats.length)}, <b>${nmsg}</b> ${t("messages")} — ${t("chacune devient un souvenir personnel de")} <b>${esc(name)}</b>, ${t("avec sa transcription (jamais extraite, exportée ni partagée sans le demander)")}.</p>
-      ${others.length?`<p class="hint">⚠ ${t("Ces conversations nomment aussi")} : ${esc(others.join(", "))} — ${t("elles seront rattachées au personnage en cours.")}</p>`:""}
+    const curName=esc(nameOf(cur));
+    const html=`${groups.size>1?`<p><b>${chats.length}</b> ${tp("conversation(s)",null,chats.length)}, <b>${nmsg}</b> ${t("messages")} — ${t("chacune devient un souvenir personnel du personnage du même nom")}, ${t("avec sa transcription (jamais extraite, exportée ni partagée sans le demander)")} :</p><ul data-caigroups>${[...groups].map(([gid,gc])=>`<li><b>${esc(nameOf(gid))}</b> : ${gc.length} ${tp("conversation(s)",null,gc.length)}</li>`).join("")}</ul>`
+        :`<p><b>${chats.length}</b> ${tp("conversation(s)",null,chats.length)}, <b>${nmsg}</b> ${t("messages")} — ${t("chacune devient un souvenir personnel de")} <b>${esc(name)}</b>, ${t("avec sa transcription (jamais extraite, exportée ni partagée sans le demander)")}.</p>`}
+      ${others.length?`<p class="hint" data-caiothers>⚠ ${t("Ces conversations nomment aussi")} : ${esc(others.join(", "))} — ${t("elles seront rattachées au personnage en cours.")}${multiId()?` (<b>${curName}</b>)`:""}</p>`:""}
       ${inferred?`<p class="hint">⚠ ${inferred} ${tp("conversation(s) sans indication de qui parle : auteurs déduits (salutation, puis alternance), à vérifier.",null,inferred)}</p>`:""}
       <div class="row"><div><label>${t("Votre nom dans les conversations")}</label><input type="text" id="cai_persona" value="${esc(persona)}"></div><div><label>${t("Langue des conversations")} <span class="hint">(${t("détectée")} : ${esc(lang)})</span></label><select id="cai_lang">${langOpts}</select></div></div>
       ${repHtml(rep)}`;
     let pers=persona,lg=lang,edited=false;const D=$("#dlg");const grab=()=>{const a=D.querySelector("#cai_persona"),b=D.querySelector("#cai_lang");if(a){pers=a.value.trim()||"You";edited=a.value.trim()!==persona}if(b)lg=b.value};
     D.addEventListener("input",grab);D.addEventListener("change",grab);const go_=await askChoice(t("Importer des conversations"),html,[{label:t("Annuler"),value:""},{label:t("Importer"),value:"go",primary:true}]);D.removeEventListener("input",grab);D.removeEventListener("change",grab);
-    if(go_!=="go")return 0;memSeqInit();const g=G(lg);let made=0,prev=null;const created=[];
-    const nameH=cleanSpeaker(name);
+    if(go_!=="go")return 0;memSeqInit();const g=G(lg);let made=0;const created=[];const madeBy=new Map();
+    for(const [gid,gchats] of groups){const gname=nameOf(gid),nameH=cleanSpeaker(gname);let prev=null;const mine=[];madeBy.set(gid,mine);
     /* RFC 0006 § 3.2: one period per platform (« Conversations on Character.AI »), each conversation a moment linked part-of it */
-    const per={};const byP={};for(const c of chats)(byP[c.platform]=byP[c.platform]||[]).push(c);
-    const own=k=>(S.memories[k].identity||S.defaultIdentity)===(multiId()?iid:S.defaultIdentity);
+    const per={};const byP={};for(const c of gchats)(byP[c.platform]=byP[c.platform]||[]).push(c);
+    const own=k=>(S.memories[k].identity||S.defaultIdentity)===(multiId()?gid:S.defaultIdentity);
     for(const [plat,grp] of Object.entries(byP)){const p=PLAT[plat]||plat;const gp=cleanSpeaker(edited?pers:(grp.find(c=>c.persona)||{}).persona||persona);
       const again=Object.keys(S.memories).find(k=>S.memories[k].kind==="period"&&own(k)&&(S.memories[k].node.tags||[]).includes(slug(plat))&&(S.memories[k].node.tags||[]).includes("imported"));
       if(again){per[plat]=again;continue}   /* a second import of the same platform joins its period (recounted below) */
       S.memSeq.ep=(S.memSeq.ep||0)+1;const pid="ep"+S.memSeq.ep;let label=fill(g[5],{p});if(Object.values(S.memories).some(m=>m.label===label))label+=` (${S.memSeq.ep})`;
-      S.memories[pid]={kind:"period",label,identity:multiId()?iid:undefined,media:[],node:{gist:{[lg]:""},nature:["experienced"],when:{},who:[{label:{[lg]:gp}}],origin:"lived",visibility:"personal",disclosure:"guarded",tags:[slug(plat),"imported"]}};per[plat]=pid;created.push(pid)}
-    for(const c of chats){S.memSeq.ev=(S.memSeq.ev||0)+1;const vid="ev"+S.memSeq.ev;const k=S.memSeq.ev;const who=cleanSpeaker(edited?pers:(c.persona||persona));
+      S.memories[pid]={kind:"period",label,identity:multiId()?gid:undefined,media:[],node:{gist:{[lg]:""},nature:["experienced"],when:{},who:[{label:{[lg]:gp}}],origin:"lived",visibility:"personal",disclosure:"guarded",tags:[slug(plat),"imported"]}};per[plat]=pid;created.push(pid);mine.push(pid)}
+    for(const c of gchats){S.memSeq.ev=(S.memSeq.ev||0)+1;const vid="ev"+S.memSeq.ev;const k=S.memSeq.ev;const who=cleanSpeaker(edited?pers:(c.persona||persona));
       for(const m of c.messages)if(m.user&&!m.note)m.speaker=who;const [f,l]=CAI.span(c.messages);const p=PLAT[c.platform]||c.platform;
-      const node={gist:{[lg]:fill(g[0],{c:name,p,m:c.messages.length,d:f?fill(g[1],{a:f.ts.toISOString().slice(0,10),b:l.ts.toISOString().slice(0,10)}):g[2]})},nature:["experienced"],
+      const node={gist:{[lg]:fill(g[0],{c:gname,p,m:c.messages.length,d:f?fill(g[1],{a:f.ts.toISOString().slice(0,10),b:l.ts.toISOString().slice(0,10)}):g[2]})},nature:["experienced"],
         when:c.dated&&f?{date:f.ts.toISOString().slice(0,10)}:{},
         who:[{label:{[lg]:who}}],fidelity:"clear",origin:"lived",visibility:"personal",disclosure:"guarded",tags:[slug(c.platform),"imported"],links:[{to:"memories/"+per[c.platform],type:"part-of"}]};
       if(prev&&!c.dated&&!prev.c.dated&&c.ordered&&prev.c.ordered&&c.group===prev.c.group)node.links.push({to:"memories/"+prev.vid,type:"after"});
       const media=[];transcript(c,nameH,who).forEach((txt,pi,all)=>{const fn=all.length===1?`chat-${k}.md`:`chat-${k}.part-${pi+1}.md`;const path=`elements/memories/${vid}/${fn}`;S.memFiles.set(path,new Blob([txt],{type:"text/markdown"}));
         media.push({id:`a-mem-${vid}-chat-${k}`+(all.length===1?"":`-part-${pi+1}`),path,mediaType:"text/markdown",language:lg,license:"LicenseRef-Personal",digitalSourceType:COMPOSITE})});
       (S.caiSources=S.caiSources||new Set()).add(`import:${c.platform}/${c.fmt}`);   /* RFC 0006 § 3.5 (hunt STU-4) */
-      const ti=CAI.chatTitle(c.messages);S.memories[vid]={kind:"moment",label:ti?fill(g[4],{n:k,t:ti}):fill(g[3],{n:k}),identity:multiId()?iid:undefined,media,node,_n:c.messages.length,_f:c.dated&&f?f.ts.toISOString().slice(0,10):null,_l:c.dated&&l?l.ts.toISOString().slice(0,10):null};created.push(vid);prev={c,vid};made++}
+      const ti=CAI.chatTitle(c.messages);S.memories[vid]={kind:"moment",label:ti?fill(g[4],{n:k,t:ti}):fill(g[3],{n:k}),identity:multiId()?gid:undefined,media,node,_n:c.messages.length,_f:c.dated&&f?f.ts.toISOString().slice(0,10):null,_l:c.dated&&l?l.ts.toISOString().slice(0,10):null};created.push(vid);mine.push(vid);prev={c,vid};made++}
     /* the period's gist and dates from all its moments (= cof import); moments read from a file (no counts) leave it as it was */
     for(const [plat,pid] of Object.entries(per)){const P=S.memories[pid];const ms=Object.values(S.memories).filter(m=>m.kind==="moment"&&(m.node.links||[]).some(x=>x.type==="part-of"&&x.to==="memories/"+pid));if(!ms.length||ms.some(m=>m._n===undefined))continue;
-      const p=PLAT[plat]||plat;const allD=ms.every(m=>m._f);const a=allD?ms.map(m=>m._f).sort()[0]:null,b=allD?ms.map(m=>m._l).sort().pop():null;const yrs=chats.filter(c=>c.platform===plat).map(c=>c.exportYear||0);
-      P.node.gist={[lg]:fill(ms.length>1?g[6]:g[7],{c:name,p,k:ms.length,m:ms.reduce((x,m)=>x+m._n,0),d:a?fill(g[1],{a,b}):g[2]})};
+      const p=PLAT[plat]||plat;const allD=ms.every(m=>m._f);const a=allD?ms.map(m=>m._f).sort()[0]:null,b=allD?ms.map(m=>m._l).sort().pop():null;const yrs=gchats.filter(c=>c.platform===plat).map(c=>c.exportYear||0);
+      P.node.gist={[lg]:fill(ms.length>1?g[6]:g[7],{c:gname,p,k:ms.length,m:ms.reduce((x,m)=>x+m._n,0),d:a?fill(g[1],{a,b}):g[2]})};
       const yb=Math.max(...yrs)||new Date().getUTCFullYear();P.node.when=allD?{from:{date:a},to:{date:b}}:(plat==="character.ai"?{from:{date:String(CAI_OPENED),approx:true},to:{date:String(Math.max(yb,CAI_OPENED)),approx:true},label:{[lg]:fill(g[8],{a:CAI_OPENED,b:Math.max(yb,CAI_OPENED)})}}:{})}
-    if(I&&!(I.name||"").trim()&&name){I.name=name;hdr()}
-    const tg=(I.tags||"").split(",").map(x=>x.trim()).filter(Boolean);const pl=[...new Set(chats.map(c=>"imported-"+slug(c.platform)))];for(const x of pl)if(!tg.includes(x))tg.push(x);if(I)I.tags=tg.join(", ");
-    renderMemories();const cf=["sexual","violence"].filter(k=>fl[k]).map(k=>`${k} (${fl[k]})`);
-    await askChoice(t("Conversations importées"),`<p>${made} ${tp("souvenir(s) personnel(s) créé(s)",null,made)} : ${esc(created.join(", "))}.</p>${cf.length?`<p class="hint">${t("Vos conversations mentionnent")} : ${esc(cf.join(", "))} — ${t("elles restent personnelles ; rien n'est écrit dans le contenu signalé du personnage.")}</p>`:""}<p class="hint">${t("Elles restent dans le fichier : avant de le partager, cochez « Retirer les souvenirs et les nœuds de psyché personnels » à l'étape Build.")}</p>`,[{label:"OK",value:"ok",primary:true}]);
+    const GI=S.identities[gid];if(GI&&!(GI.name||"").trim()&&gname&&gname!==t("Personnage")){GI.name=gname;hdr()}
+    if(GI){const tg=(GI.tags||"").split(",").map(x=>x.trim()).filter(Boolean);const pl=[...new Set(gchats.map(c=>"imported-"+slug(c.platform)))];for(const x of pl)if(!tg.includes(x))tg.push(x);GI.tags=tg.join(", ")}}
+    renderMemories();if(typeof renderIdentities==="function")try{renderIdentities()}catch(e){}const cf=["sexual","violence"].filter(k=>fl[k]).map(k=>`${k} (${fl[k]})`);
+    const where=multiId()?`<ul data-caiwhere>${[...madeBy].map(([gid,ids])=>`<li><b>${esc(nameOf(gid))}</b> : ${groups.get(gid).length} ${tp("conversation(s)",null,groups.get(gid).length)} — ${esc(ids.join(", "))}</li>`).join("")}</ul>`:"";
+    const lost=unmatched.length?`<p class="hint" data-caiunmatched>⚠ ${unmatched.length} ${tp("conversation(s) sans personnage du même nom dans le fichier",null,unmatched.length)}${others.length?` (${esc(others.join(", "))})`:""} — ${tp("rattachée(s) au personnage en cours",null,unmatched.length)} <b>${curName}</b>.</p>`:"";
+    await askChoice(t("Conversations importées"),`<p>${made} ${tp("souvenir(s) personnel(s) créé(s)",null,made)} : ${esc(created.join(", "))}.</p>${where}${lost}${cf.length?`<p class="hint">${t("Vos conversations mentionnent")} : ${esc(cf.join(", "))} — ${t("elles restent personnelles ; rien n'est écrit dans le contenu signalé du personnage.")}</p>`:""}<p class="hint">${t("Elles restent dans le fichier : avant de le partager, cochez « Retirer les souvenirs et les nœuds de psyché personnels » à l'étape Build.")}</p>`,[{label:"OK",value:"ok",primary:true}]);
     const cb=$("#b_mem_droppers");if(cb&&made)cb.checked=false;   /* the user just brought their own conversations in: kept by default (10 Nov.) */
     return made}
   window.caiImportChats=importChats;window.caiParseFiles=parseFiles;window.caiTranscript=transcript;window.caiDetectLang=detectLang;
