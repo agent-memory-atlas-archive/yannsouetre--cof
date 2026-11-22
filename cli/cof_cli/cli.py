@@ -89,16 +89,25 @@ def cmd_pack(a):
         from .selfdesc import write_self_description
         write_self_description(src, manifest)                     # COF.md: the container describes itself (never normative)
     out = Path(a.out) if a.out else src.with_suffix(".cof")
+    skipped: list[str] = []
     try:
-        pack(src, out)
+        pack(src, out, skipped=skipped)
     except ContainerError as e:
         print(f"ERROR  {e}", file=sys.stderr)
         return 1
+    _print_skipped(skipped)
     for w in rep.warnings:                                        # what touches a hard rule is said even when it does not stop the pack (1.2.3)
         if _HARD_WARN.search(w):
             print(f"WARN   {w}")
     print(f"written: {out} ({out.stat().st_size/1e6:.2f} MB)")
     return 0
+
+
+def _print_skipped(skipped: list[str]) -> None:
+    """H28 (1.2.4): what `cof pack` left out of the .cof, in one line with the counts (nothing is done without a word)."""
+    if skipped:
+        from .container import ignored_summary
+        print(f"NOTE   left out of the .cof: {ignored_summary(skipped)} — version-control and system files are never packed")
 
 
 # warnings of the validator that touch a hard rule without breaking it (real person without a valid consent, a lived memory of an
@@ -146,10 +155,20 @@ def cmd_diff(a):
     differ, and for every JSON member the flattened keys added, removed or changed. Exit 0 when identical, 1 otherwise.
     Made for the builder's round-trip promise of 1.2.2 (« open, edit, build: nothing else moves »)."""
     import io, zipfile
+    from .container import ignored_kind, ignored_summary
+    left_out: list[str] = []
     def members(p):
         p = Path(p)
-        if p.is_dir():
-            return {str(f.relative_to(p)).replace("\\", "/"): f.read_bytes() for f in sorted(p.rglob("*")) if f.is_file()}
+        if p.is_dir():                                            # a folder is compared as `cof pack` would pack it (H28)
+            out = {}
+            for f in sorted(p.rglob("*")):
+                if f.is_file():
+                    rel = str(f.relative_to(p)).replace("\\", "/")
+                    if ignored_kind(rel):
+                        left_out.append(rel)
+                    else:
+                        out[rel] = f.read_bytes()
+            return out
         with zipfile.ZipFile(p) as z:
             return {n: z.read(n) for n in z.namelist() if not n.endswith("/")}
     def flat(o, pre=""):
@@ -165,6 +184,8 @@ def cmd_diff(a):
             return out or {pre: []}
         return {pre: o}
     A, B = members(a.a), members(a.b); same = True
+    if left_out:
+        print(f"NOTE   left out of the comparison: {ignored_summary(left_out)} — version-control and system files (`cof pack` never packs them)")
     for n in sorted(set(A) - set(B)): print(f"- only in A: {n}"); same = False
     for n in sorted(set(B) - set(A)): print(f"+ only in B: {n}"); same = False
     for n in sorted(set(A) & set(B)):
@@ -992,8 +1013,10 @@ def _add_node(a, what: str, add, verb: str = "added ", mirror: bool = False):
             write_self_description(work, manifest)
         if is_file:
             out = Path(a.out) if a.out else src
-            pack(work, out)
+            skipped: list[str] = []
+            pack(work, out, skipped=skipped)
             print(f"{verb}{vid} → {out}")
+            _print_skipped(skipped)
         else:
             shutil.copytree(work, src, dirs_exist_ok=True)
             if mirror:                                                # what the edit removed leaves the folder too (memory unlist)

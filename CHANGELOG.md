@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`cof-cli` — `cof pack` leaves version control and system files out (H28, reported by the first user; privacy).** A character folder kept in git was packed with its whole history (`.git`, 290 to 300 entries in the trial) and `cof validate` answered OK. `cof pack` now leaves out, at any depth, `.git`, `.hg`, `.svn` (folder or file), `.gitignore`, `.gitattributes`, `.gitmodules`, `.hgignore`, `.DS_Store`, `Thumbs.db`, `desktop.ini` and `__MACOSX/`, and says it in one line (`NOTE   left out of the .cof: .git/ (293 files), .DS_Store (1 file) — version-control and system files are never packed`); `memory add`, `psyche add` and the other commands that repack a `.cof` do the same. `cof validate` warns on a folder that holds them and on a `.cof` that carries them (« a private history may travel with this file »), and an asset declared at such a path is an error; the executable-content check no longer reads a folder's `.git` (a hook named `.sh` refused the pack). `cof diff` on a folder, `cof import` of a folder (counted, never read) and the `rights/` folder copied by `cof extract` skip them too. Documented in `docs/IMPLEMENTING.md` § 7 « Versioning a character in git ». `cli/tests/test_h28_pack_ignores_vcs.py`.
+
 ## 1.2.3 — 2026-11-22 (the player, guided creation, hard rules in every tool)
 
 **Talk to a character, and keep what was lived; the psyche leaves with the card.** Tooling only, no change to the format: a 1.2.3 tool reads and writes exactly the files a 1.2.0 tool does.

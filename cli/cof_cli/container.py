@@ -77,10 +77,72 @@ def check_path(rel: str) -> None:
         raise ContainerError("'mimetype' is reserved for the packer")
 
 
-def iter_source_files(src: Path):
+# H28 (1.2.4): what `cof pack` never puts in a .cof — version-control data (a character kept in git would otherwise ship its
+# whole private history) and the debris operating systems leave in folders. Matched by name, at any depth; `.git` may be a
+# folder or a file (a submodule or a worktree). The list is documented in docs/IMPLEMENTING.md « Versioning a character ».
+IGNORED_VCS_DIRS = frozenset({".git", ".hg", ".svn"})
+IGNORED_VCS_FILES = frozenset({".gitignore", ".gitattributes", ".gitmodules", ".hgignore"})
+IGNORED_OS_FILES = frozenset({".DS_Store", "Thumbs.db", "desktop.ini"})
+IGNORED_OS_DIRS = frozenset({"__MACOSX"})
+
+
+def ignored_kind(rel: str) -> str | None:
+    """'vcs' or 'os' when the relative path `rel` (posix) is version-control data or OS debris that `cof pack` leaves out;
+    None for a file that belongs to the character."""
+    parts = PurePosixPath(rel).parts
+    if any(p in IGNORED_VCS_DIRS for p in parts):
+        return "vcs"
+    if any(p in IGNORED_OS_DIRS for p in parts[:-1]):
+        return "os"
+    if parts and parts[-1] in IGNORED_VCS_FILES:
+        return "vcs"
+    if parts and parts[-1] in IGNORED_OS_FILES:
+        return "os"
+    return None
+
+
+def ignored_summary(rels) -> str:
+    """One line saying what was left out: '.git/ (293 files), .DS_Store (2 files)' — grouped by the top ignored name."""
+    groups: dict[str, int] = {}
+    for rel in rels:
+        parts = PurePosixPath(rel).parts
+        key = next((p + "/" for p in parts[:-1] if p in IGNORED_VCS_DIRS or p in IGNORED_OS_DIRS), parts[-1] if parts else rel)
+        groups[key] = groups.get(key, 0) + 1
+    return ", ".join(f"{k} ({n} file{'s' if n > 1 else ''})" for k, n in sorted(groups.items()))
+
+
+def ignored_files(src: Path) -> list[str]:
+    """The relative paths under `src` that `cof pack` leaves out (version control, OS debris), sorted."""
+    out = []
+    for root, dirs, files in os.walk(src):
+        for name in files + [d for d in dirs if (Path(root) / d).is_symlink()]:
+            rel = (Path(root) / name).relative_to(src).as_posix()
+            if ignored_kind(rel):
+                out.append(rel)
+    return sorted(out)
+
+
+def iter_source_files(src: Path, skipped: list | None = None):
+    """Every file of a character folder that goes into the .cof, in a deterministic order. Version-control data and OS debris
+    (ignored_kind) are left out — never read, a symbolic link among them included; their paths are appended to `skipped`."""
     for root, dirs, files in os.walk(src):
         dirs.sort()
+        for dname in list(dirs):
+            drel = (Path(root) / dname).relative_to(src).as_posix()
+            if ignored_kind(drel + "/x"):                       # a whole ignored folder: counted, never walked into for packing
+                dirs.remove(dname)
+                if skipped is not None:
+                    dp = Path(root) / dname
+                    if dp.is_symlink():
+                        skipped.append(drel)
+                    else:
+                        skipped.extend((Path(r) / f).relative_to(src).as_posix() for r, _, fs in os.walk(dp) for f in fs)
         for name in sorted(files):
+            rel0 = (Path(root) / name).relative_to(src).as_posix()
+            if ignored_kind(rel0):
+                if skipped is not None:
+                    skipped.append(rel0)
+                continue
             p = Path(root) / name
             if p.is_symlink():
                 raise ContainerError(f"symbolic link forbidden: {p}")
@@ -112,7 +174,8 @@ def refresh_asset_index(src: Path, manifest: dict, strict: bool = True) -> list[
     return notes
 
 
-def pack(src: str | os.PathLike, dest: str | os.PathLike, *, refresh: bool = True, aligned: int = 0) -> Path:
+def pack(src: str | os.PathLike, dest: str | os.PathLike, *, refresh: bool = True, aligned: int = 0, skipped: list | None = None) -> Path:
+    """Folder → .cof. `skipped`, when given, receives the relative paths left out (version control, OS debris: H28)."""
     src, dest = Path(src), Path(dest)
     mpath = src / "manifest.json"
     if not mpath.is_file():
@@ -134,7 +197,7 @@ def pack(src: str | os.PathLike, dest: str | os.PathLike, *, refresh: bool = Tru
         if tp.is_file():
             z.write(tp, THUMBNAIL_PATH, compress_type=zipfile.ZIP_STORED)
         # 4) everything else, deterministic order
-        for rel, p in iter_source_files(src):
+        for rel, p in iter_source_files(src, skipped):
             if rel in ("manifest.json", THUMBNAIL_PATH):
                 continue
             check_path(rel)

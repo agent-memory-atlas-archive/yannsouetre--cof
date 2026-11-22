@@ -15,7 +15,7 @@ from jsonschema import Draft202012Validator
 
 from . import SPEC_VERSION, __version__
 from .completeness import compute as compute_completeness
-from .container import ContainerError, inspect, read_manifest, unpack, verify_hashes
+from .container import ContainerError, ignored_files, ignored_kind, ignored_summary, inspect, read_manifest, unpack, verify_hashes
 from .model import HUMAN_FORM, AGE_REQUIRED_KINDS, extends_cycle, garments, ADULT, implicit_resolved, AGELESS_KINDS, AGE_CATEGORIES, CATEGORIES, KINDS, MULTI_KINDS, _age_value, age_required, asset_index, default_preset_id, first, lowest_age, preset_age, preset_life_age, preset_variant_age, preset_age_override, preset_identity, preset_ids, region_conflicts, resolve_preset_slots, resolve_variant, resolved, single_kind_violations, by_kind, preset_alternatives, preset_primary_image, resolved_all, backstage, variant_owner, preset_owner, is_likeness, is_neutral, neutrality, effective_permissions, identity_rights, variant_asset_ids
 from .psyche import RISK_TAGS as PSYCHE_TAGS     # node risk → file-level tags.content (RFC 0004 § 3 septies); one table for the validator and the purges
 from .tokens import count as count_tokens, tokenizer_name
@@ -315,12 +315,20 @@ def _hard_rules_despite_schema(src: Path, rep: Report, newer: bool) -> None:
     rep.errors += [e for e in found if e not in rep.errors]
 
 
-def validate_dir(src: Path, rep: Report, *, recompute: bool = True, _schema: bool = True) -> dict:
+def validate_dir(src: Path, rep: Report, *, recompute: bool = True, _schema: bool = True, archive: bool = False) -> dict:
+    """`archive`: `src` is a .cof unpacked by validate_cof (what it holds travels with the file), not the author's folder."""
     _SRC_ROOT[:] = [src]
     mpath = src / "manifest.json"
     if not mpath.is_file():
         rep.errors.append("manifest.json not found")
         return {}
+    if _schema and (ign := ignored_files(src)):           # H28 (1.2.4): version control, OS debris
+        if archive:
+            rep.warnings.append(f"the archive carries version-control or system files: {ignored_summary(ign)} — a private history may travel "
+                                "with this file; `cof unpack` then `cof pack` makes a copy without them")
+        else:
+            rep.warnings.append(f"version-control or system files in the folder: {ignored_summary(ign)} — `cof pack` leaves them out "
+                                "(they never travel in a .cof)")
     _CONTENT.clear()
     try:
         manifest = strict_json(mpath.read_text("utf-8"))
@@ -330,6 +338,10 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True, _schema: boo
     if not isinstance(manifest, dict):
         rep.errors.append(f"manifest.json must hold a JSON object (found {type(manifest).__name__})")
         return {}
+    if _schema and isinstance(manifest.get("assets"), list):  # H28: a declared file `cof pack` would leave out
+        for a_ in manifest["assets"]:
+            if isinstance(a_, dict) and isinstance(a_.get("path"), str) and ignored_kind(a_["path"]):
+                rep.errors.append(f"asset {a_.get('id')!r}: path {a_['path']} is a version-control or system name that `cof pack` leaves out — rename the file")
     ver = str(manifest.get("cof", ""))
     if ver in ("0.2", "0.3", "0.4", "0.5"):
         rep.errors.append(f"manifest v{ver}: run `cof migrate` (format 1.x expected)")
@@ -801,6 +813,8 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True, _schema: boo
         if not pth.is_file():
             continue
         rel = pth.relative_to(src).as_posix()
+        if not archive and ignored_kind(rel):                # left out by `cof pack` (H28): not part of the character
+            continue
         if _is_pickle(pth):
             rep.errors.append(f"pickle file refused: {rel} — loading it runs code; convert to .safetensors (or numeric .npz)")
         elif pth.suffix.lower() in EXEC_EXT and declared == "none":
@@ -905,7 +919,7 @@ def validate_cof(cof: Path) -> Report:
         except ContainerError as e:
             rep.errors.append(str(e))
             return rep
-        validate_dir(folder, rep, recompute=False)
+        validate_dir(folder, rep, recompute=False, archive=True)
     sc = manifest.get("size_class") if isinstance(manifest, dict) else None
     limit = {"lite": 20_000_000, "standard": 100_000_000}.get(sc) if isinstance(sc, str) else None   # a list size_class: a schema error, no traceback (F4)
     if limit and st["compressed"] > limit:
