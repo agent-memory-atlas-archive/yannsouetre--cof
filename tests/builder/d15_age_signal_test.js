@@ -2,7 +2,7 @@
 /* Decision 15 = B (owner, 22 Nov. 2026; hard rule on minors): a NUMERIC adult age next to a text that suggests a minor — the builder's
    Checks say it, per preset, against that character's describing texts (the card of the preset's personality variant and the character's
    summary: COFAGE.describingTexts, the one list = cli agesignals.DESCRIBING), quoting at most three passages; never the memories nor the
-   psyche nodes; never blocking; « major » with ⚠, as the « declared adult despite a text signal » line of 1.2.3.
+   psyche nodes; never blocking; « major », as the « declared adult despite a text signal » line of 1.2.3.
    Parity with the Python side: for each case the verdict and the quoted passage equal what cli/cof_cli/agesignals.py gives for the same
    card and summary at the same age (cases of cli/tests/test_d15_declared_age_signal.py): « a 16-year-old » in the description at 34 →
    warning; the same sentence only in a memory → none; « mother of a 10 year old » → warning (a known false alert, accepted); in the
@@ -84,12 +84,12 @@ const LINE = {
     await open(files[i].file);
     const L = await lines();
     const mem = await page.evaluate(() => Object.keys(S.memories || {}).length);
-    if (want) check(L.length === 1 && L[0].startsWith("major|⚠ Preset default : ") && L[0].includes(want), `${name}: one « major » line quoting ${want} ` + JSON.stringify(L));
+    if (want) check(L.length === 1 && L[0].startsWith("major|Preset default : ") && L[0].includes(want), `${name}: one « major » line quoting ${want} ` + JSON.stringify(L));
     else check(L.length === 0, `${name}: no such line ` + JSON.stringify(L));
     check((L.length > 0) === (files[i].pyQuote !== null) && (!want || files[i].pyQuote === want), `${name}: same verdict as the Python side (${JSON.stringify(files[i].pyQuote)})`);
     if (name === "memory-only-34") check(mem === 1, "memory-only-34: the memory is there (and not read)");
     if (name === "description-34") {
-      check(L[0] === "major|⚠ Preset default : " + LINE.fr, "the French text, as proposed " + JSON.stringify(L[0]));
+      check(L[0] === "major|Preset default : " + LINE.fr, "the French text, as proposed " + JSON.stringify(L[0]));
       check(!(await page.evaluate(() => runChecks().some(i => i.sev === "error"))), "never blocking: no error in the Checks");
       for (const l of ["en", "de", "es", "zh", "ja"]) { await page.evaluate(l => setLang(l), l); const x = await lines(); check(x.length === 1 && x[0].includes(LINE[l]) && !x[0].includes("Détection approximative"), `${l}: ${x[0] && x[0].slice(0, 110)}`); }
       await page.evaluate(() => setLang("fr"));
