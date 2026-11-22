@@ -16,6 +16,7 @@ Thank you to the people who tried 1.2.3 in its first days and told us what went 
 - **Card import, for host developers.** `cof import` of a card writes the real automatic tags at once (no provisional `imported-ccv3` label), and `cof import card.png --keep-png` without an age stops without writing anything and says how to give one, like the other import path.
 - A few sentences that stayed in French on a page in another language are translated, with a check that keeps it so.
 - **Rights in the builder.** A character marked « original » but linked to a work is now written « not original », as the other tools already read it; the Checks and the window before writing say so, and how to keep it original; `cof validate` warns about it too. Nothing is blocked.
+- **A protection that 1.2.3 lacked (minors).** An imported conversation that the import flags as mentioning sexual content is no longer filed in the presets of a minor or of unknown age, nor resumed there in the player; adult presets are unchanged. A line says it, and the author can remove a wrong flag on the conversation. `cof validate` reports such a conversation listed in those presets as an error.
 
 ## The player
 
