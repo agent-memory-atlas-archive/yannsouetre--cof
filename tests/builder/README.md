@@ -272,3 +272,14 @@ Welcome step 2 with Manuel · Assisté · Aléatoire · D'après une source; the
 two-value declaration, the level picker); « Ma description » end to end; both level bounds (trim and notice, under and notice); « Riche »
 in stages with a stage cut by the model; « Une carte de personnage » (text kept, additions tagged, ceiling); « Aléatoire » sans IA
 (seed determinism, the sheet) and avec IA; six languages. The matrix: the creation paths × the three hard rules. Demo provider only.
+
+## A face without an age, in a preset or not (lot 1 of 1.2.3.1, the twin of cof-cli's P16 / P17)
+
+```
+node tests/builder/face_age_test.js [repo-root] [work-dir]
+```
+
+`make_face_age.py` writes the cases of `cli/tests/test_p16_p17_face_age.py` as `.cof` files (a copy of example 01 with one appearance
+variant, packed without validation) with the lines `cof validate` gives about it; the builder's Checks must give an error exactly when the
+CLI refuses (a backstage face, body, sheet or reference set of a human-shaped character without an age; said once for a face in a preset)
+and a « minor » line exactly when it warns (a picture in a `description`). Then « Construire » refused, an age given, the six languages.
