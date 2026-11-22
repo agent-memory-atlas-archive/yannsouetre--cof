@@ -2294,7 +2294,7 @@ function transcriptMd(lang) {
   fm.push(`presets: ${JSON.stringify(pids)}`, `user_persona: ${yamlS(you)}`, `messages: ${msgs.length}`, "speaker_source: platform", `dated: ${dated ? "true" : "false"}`);
   if (dated) fm.push(`first: ${ts[0]}`, `last: ${ts[ts.length - 1]}`, "timezone: UTC");
   if (typeof M().id === "string" && M().id) fm.push(`file: ${yamlS(M().id)}`);
-  fm.push(`language: ${LANG_TAG.test(lang) ? lang : "en"}`, "exported_by: cof-player 1.2.3", "---", "");
+  fm.push(`language: ${LANG_TAG.test(lang) ? lang : "en"}`, "exported_by: cof-player 1.2.3.1", "---", "");
   const blocks = msgs.map((x, i) => {
     const who = x.role === "user" ? you : trName(x.speaker || P.pid);
     const body = String(x.content).split(/\r\n|\r|\n/).map(l => l ? "> " + l : ">").join("\n");     // no line of a message can escape its quote

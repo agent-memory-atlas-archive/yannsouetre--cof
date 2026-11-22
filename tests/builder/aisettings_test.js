@@ -108,7 +108,7 @@ const pOther = async p => { if (await p.isVisible("#setModelSel")) { await p.sel
     await p.click("#dlg [data-ailogcopy]"); await p.waitForTimeout(150);
     const log = await p.evaluate(async () => { let c = ""; try { c = await navigator.clipboard.readText(); } catch (e) { } return { clip: c, last: window.__cofLastLog || "" }; });
     const L = log.clip || log.last;
-    check(/^COF builder 0\.15\.0 · outils 1\.2\.3 · page r\d+/.test(L) && /bad-key/.test(L) && /models/.test(L) && /HTTP 400/.test(L) && /HTTP 200/.test(L) && /generativelanguage\.googleapis\.com/.test(L), "builder: « Copier le journal technique » — the page version first, every call (status, kind, host)");
+    check(/^COF builder 0\.15\.0 · outils 1\.2\.3\.1 · page r\d+/.test(L) && /bad-key/.test(L) && /models/.test(L) && /HTTP 400/.test(L) && /HTTP 200/.test(L) && /generativelanguage\.googleapis\.com/.test(L), "builder: « Copier le journal technique » — the page version first, every call (status, kind, host)");
     if (L.includes(KEY.slice(0, 16)) || L.includes("AIza-wrong-key")) console.log(L);
     check(!L.includes(KEY) && !L.includes(KEY.slice(0, 16)) && !L.includes("AIza-wrong-key-123456".slice(0, 14)) && !/x-goog-api-key|Reply with the single word/.test(L) && (!log.clip || log.clip === log.last), "builder: the key typed in the settings (and the wrong one) appears nowhere in the copied text; no header, no prompt");
     await ctx.close();
@@ -162,7 +162,7 @@ const pOther = async p => { if (await p.isVisible("#setModelSel")) { await p.sel
     check(await p.inputValue("#setModel") === "gemini-2.5-pro", "player: « Utiliser » fills the field and the test passes");
     await p.click("#btnLogCopy"); await p.waitForTimeout(150);
     const L = await p.evaluate(async () => { let c = ""; try { c = await navigator.clipboard.readText(); } catch (e) { } return c || window.__cofLastLog || ""; });
-    check(/^COF player · outils 1\.2\.3 · page r\d+/.test(L) && /HTTP 200/.test(L) && !L.includes(KEY) && !L.includes(KEY.slice(0, 16)), "player: « Copier le journal technique » — the page version first; the key appears nowhere");
+    check(/^COF player · outils 1\.2\.3\.1 · page r\d+/.test(L) && /HTTP 200/.test(L) && !L.includes(KEY) && !L.includes(KEY.slice(0, 16)), "player: « Copier le journal technique » — the page version first; the key appears nowhere");
     await ctx.close();
   }
   /* S1 (r30): the coherence check's direct request (text + images) goes to the provider's address as COFAI resolves it — never to the

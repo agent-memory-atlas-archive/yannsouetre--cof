@@ -1,4 +1,4 @@
-# COF Player (1.2.3)
+# COF Player (1.2.3.1)
 
 [<img src="icon.svg" width="16" height="16" alt=""> Open the player](index.html) — a single HTML page where a character from a `.cof` talks with you **through your own AI provider and key**, and leaves with what it lived. No COF server: the page reads the file in your browser and calls only the provider you choose.
 

@@ -884,7 +884,7 @@
     if (s.provider !== "mock" && !/^https?:\/\/[^\/]/i.test(s.base || "")) throw new CofAIError(CODES.CONFIG, "no address for this provider: open the settings and type the service's address", { provider: s.provider, reason: "no-base" });
     return { provider: s.provider, base: s.base, key: s.key, model: s.modelId, p: s.p };
   }
-  const COFAI = { version: "1.2.3", pageBuild: "r33", providerText, providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, endpoint, test, image, errors, MAX_IMAGES, listModels, imageModelCheck, modelCheck, textModels, modelsAuto, modelsState, autoModels, modelProblem, replacementModel, log,
+  const COFAI = { version: "1.2.3.1", pageBuild: "r34", providerText, providers: PROVIDERS.map(p => Object.assign({}, p)), provider: byId, settings, complete, endpoint, test, image, errors, MAX_IMAGES, listModels, imageModelCheck, modelCheck, textModels, modelsAuto, modelsState, autoModels, modelProblem, replacementModel, log,
     parseJsonLoose, customUrlProblem, isLoopback, mock: { respond: null }, _fetch: null, _adapters: ADAPTERS, _normalise: normalise, _scrub: scrub };
   /* H17 (lot 14): the delivered pages' build, one place for the builder and the player (the owner bumps « r » at each delivery; at the release it goes) */
   COFAI.buildTag = "outils " + COFAI.version + (COFAI.pageBuild ? " · page " + COFAI.pageBuild : "");

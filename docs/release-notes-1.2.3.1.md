@@ -1,0 +1,44 @@
+# COF 1.2.3.1 — release notes (29 November 2026)
+
+**An update of 1.2.3: fixes and a calmer player.** Tools only, no change to the format — a 1.2.3.1 tool reads and writes exactly the files a 1.2.3 tool does, and `cof: "1.2"` stays what a file declares.
+
+▶ [Open the player](https://yannsouetre.github.io/cof/player/) · [Create a character](https://yannsouetre.github.io/cof/builder/) · [Changelog](https://github.com/yannsouetre/cof/blob/main/CHANGELOG.md)
+
+## Fixed, after your reports
+
+Thank you to the people who tried 1.2.3 in its first days and told us what went wrong.
+
+- **The builder opens in your language.** It opened in French for everyone. It now follows your browser's language (French, English, German, Spanish, Japanese or Chinese; English otherwise), and remembers a language you pick. The home pages open the builder and the player in the language of the page. The builder and the player share this choice: a language picked in one is the language of the other.
+- **Imported conversations go to the right character.** With several characters in a file, « Import conversations » attached every conversation to the current character. Each conversation now goes to the character of the same name; one that matches no character goes to the current one, and the page says so.
+- **Deleting a preset is easy to find**: a labelled « 🗑 Delete this preset » button, and a line explaining why a character's only preset cannot be deleted.
+- **`cof pack` no longer packs a `.git` folder.** A character kept in git was packed with its whole history. Version-control and system files (`.git`, `.hg`, `.svn`, `.DS_Store`, `Thumbs.db`…) are now left out, and the command says what it left out. `cof validate` warns about a file that still carries them.
+- **The command line accepts any age.** `cof memory add --age`, `cof psyche add --since-age` / `--until-age` / `--age` and `cof import --age` refused ages above 200 (10 000 for the import), while the format has no upper limit. Any number of years, 0 or more, is accepted now.
+- **Card import, for host developers.** `cof import` of a card writes the real automatic tags at once (no provisional `imported-ccv3` label), and `cof import card.png --keep-png` without an age stops without writing anything and says how to give one, like the other import path.
+- A few sentences that stayed in French on a page in another language are translated, with a check that keeps it so.
+
+## The player
+
+- **One conversation, one memory.** « Integrate as a memory » now keeps the conversation as one memory by default; the memories the model proposes are optional extras you can tick.
+- **A quieter screen.** The column « What she has in mind » is folded by default on a computer, leaving only a small handle on the edge; one click opens it. Your choice is remembered.
+- **Icons on the buttons**, a single « Illustrate » button under the input, and a « 🏠 Home » button that empties the page (it asks first if the conversation was neither exported nor integrated).
+- **Notes about a character are discreet**: a small line at the start of the conversation and a mark next to the character's name, instead of an orange frame above the input. Rule messages are still shown without any action, and the confirmation before talking to a real public person is unchanged.
+- The box « To talk, you need a model » no longer covers « Example: Clara Mercier » at a first visit; the demonstration is still one click away. In a greeting, « you » no longer takes a capital in the middle of a sentence. The header holds on one line on a computer, in the six languages.
+
+## The command line and the validator
+
+- `cof validate` now refuses a face, body, character sheet or reference set without an age when the character is human-shaped, even when no preset uses it (it was a warning); the builder says the same in its Checks. A picture stored in a `description` variant gets a warning. The published examples and the files of 1.2.3 are unaffected.
+- `cof extract` says which psyche nodes it leaves out (`--verbose` lists them).
+- `cli/README.md`, the PyPI page, is now in English; the French text is `cli/README.fr.md`.
+
+## Known issues
+
+- With two characters in one file, the player's header still takes two lines on a computer (each character's selector needs the room).
+- Everything listed under « Known limits » in the [1.2.3 notes](release-notes-1.2.3.md) still applies.
+
+## How to get it
+
+- **The pages**, nothing to install: the [player](https://yannsouetre.github.io/cof/player/), the [builder](https://yannsouetre.github.io/cof/builder/), the [explorer](https://yannsouetre.github.io/cof/viewer/) and the [import page](https://yannsouetre.github.io/cof/import/). Reload them once if your browser kept the old version.
+- **The command line**: `pip install --upgrade cof-cli` (version 1.2.3.1).
+- Files written with 1.2.3 open unchanged; nothing to convert.
+
+Full history: `CHANGELOG.md`. Feedback: GitHub issues.

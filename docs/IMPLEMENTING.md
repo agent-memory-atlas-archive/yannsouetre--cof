@@ -1,7 +1,7 @@
 # Implementing COF — Character Open File
 
-**Implementer's guide · format 1.2 · reference tools cof-cli 1.2.3 · November 2026**
-Audience: developers of companion and chat apps, image/video generators, TTS and voice-cloning services, game engines and VTubing tools, real-time avatar platforms, and agent runtimes. The normative text is `spec/SPEC.md` (English; French version `spec/SPEC.fr.md`, kept aligned section by section); this guide is the practical, English entry point. `spec/SPEC.md` still carries its 1.0 title: what 1.1 and 1.2 add (memories, cast fields, the psyche graph, people / places / objects) is specified by RFCs 0002 to 0005 and the 1.2 JSON Schemas — all listed in § 13. Version 1.2.3 changes the tools only, not the format (§ 8.1).
+**Implementer's guide · format 1.2 · reference tools cof-cli 1.2.3.1 · November 2026**
+Audience: developers of companion and chat apps, image/video generators, TTS and voice-cloning services, game engines and VTubing tools, real-time avatar platforms, and agent runtimes. The normative text is `spec/SPEC.md` (English; French version `spec/SPEC.fr.md`, kept aligned section by section); this guide is the practical, English entry point. `spec/SPEC.md` still carries its 1.0 title: what 1.1 and 1.2 add (memories, cast fields, the psyche graph, people / places / objects) is specified by RFCs 0002 to 0005 and the 1.2 JSON Schemas — all listed in § 13. Versions 1.2.3 and 1.2.3.1 change the tools only, not the format (§ 8.1).
 
 The key words MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED and MAY are to be read as in RFC 2119 / RFC 8174. This guide writes them only where `spec/SPEC.md` or an RFC states the rule, and names that section; what the reference tools do, or what this guide suggests, is written in plain words.
 

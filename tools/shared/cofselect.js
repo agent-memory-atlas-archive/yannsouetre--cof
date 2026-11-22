@@ -1123,7 +1123,7 @@
     return lines.map(l => l.split(PY_WS).filter(Boolean).join(" ")).join("\n");   // one line per item: no text of the file starts a line of its own
   }
 
-  return { version: "1.2.3", WEIGHTS, select, personUse, personStatus, personLine, renderCompact, nodePaths, parseJson, mulberry32, fold, tokens, shortClause,
+  return { version: "1.2.3.1", WEIGHTS, select, personUse, personStatus, personLine, renderCompact, nodePaths, parseJson, mulberry32, fold, tokens, shortClause,
     _internal: { resolveVariant, resolvePresetSlots, presetAge, presetLifeAge, presetAgeless, isAgelessAge, youngPreset, livedOutOfReach, presetOwner, effectivePermissions, consentScope, consentExpired,
       consentProblem, ownerRecord, consentDate, personStatus, personUse, personLine, clamp100, gistText, presetLanguage, timeline, defaultPresetId, ageValue, labelIn } };
 });

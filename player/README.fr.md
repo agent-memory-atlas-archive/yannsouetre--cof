@@ -1,4 +1,4 @@
-# COF Player (1.2.3)
+# COF Player (1.2.3.1)
 
 [<img src="icon.svg" width="16" height="16" alt=""> Ouvrir le player](index.html) — une seule page HTML où un personnage d'un `.cof` converse avec vous **par votre propre fournisseur d'IA et votre clé**, et repart avec ce qu'il a vécu. Aucun serveur COF : la page lit le fichier dans votre navigateur et n'appelle que le fournisseur que vous choisissez.
 

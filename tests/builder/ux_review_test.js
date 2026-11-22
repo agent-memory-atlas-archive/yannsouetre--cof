@@ -214,7 +214,7 @@ async function say(p, text) {
   // ---- UX-20 / UX-29 / UX-23: versions in the header, « Ouvrir dans le player ? » / « Ouvrir », the .charx row of the comparison
   for (const [lang, title, yes] of [["fr", "Ouvrir dans le player ?", "Ouvrir"], ["en", "Open in the player?", "Open"], ["de", "Im Player öffnen?", "Öffnen"], ["es", "¿Abrir en el player?", "Abrir"], ["zh", "在 player 中打开？", "打开"], ["ja", "player で開きますか？", "開く"]]) {
     const p = await page("/builder/?nowelcome", lang); await openBuilderCof(p, clara);
-    if (lang === "fr") check(/format 1\.2 · outils 1\.2\.3 · builder 0\.15\.0/.test(await p.textContent("header h1")), "UX-20: the header says format 1.2, tools 1.2.3, builder 0.15.0");
+    if (lang === "fr") check(/format 1\.2 · outils 1\.2\.3\.1 · builder 0\.15\.0/.test(await p.textContent("header h1")), "UX-20: the header says format 1.2, tools 1.2.3.1, builder 0.15.0");
     await p.evaluate(() => { go("build"); window.open = () => ({ close() {}, postMessage() {} }); }); await p.click("#btnToPlayer"); await p.waitForSelector("#dlg.on");
     const d = await p.evaluate(() => ({ h: document.querySelector("#dlg.on h3").textContent, b: document.querySelector("#dlg.on .dbtns .primary").textContent, btn: document.querySelector("#btnToPlayer").textContent }));
     check(d.h === title && d.b === yes && !/Ouvrir/.test(lang === "fr" ? "" : d.btn), `UX-29 (${lang}): « ${d.h} » / « ${d.b} », button « ${d.btn} »`);

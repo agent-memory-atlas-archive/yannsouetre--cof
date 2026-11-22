@@ -9,7 +9,8 @@ const { chromium } = require("playwright"); const fs = require("fs"), path = req
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", "..")); const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "og-"));
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".cof": "application/zip", ".woff2": "font/woff2" };
 const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "Content-Type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
-const VER = /explorer (\d+\.\d+\.\d+)/.exec(fs.readFileSync(path.join(ROOT, "viewer/index.html"), "utf8"))[1].replace(/\.\d+$/, "");   /* major.minor: the card outlives the patch */
+const { toolVersion, majorMinor } = require("./version.js");
+const VER = majorMinor(toolVersion(fs.readFileSync(path.join(ROOT, "viewer/index.html"), "utf8"), "explorer"));   /* major.minor: the card outlives the patch (three or four parts, 1.2.3.1) */
 const FONT = /src:url\((data:font\/woff2;base64,[^)]+)\)/.exec(fs.readFileSync(path.join(ROOT, "viewer/index.html"), "utf8"))[1];   /* COF Display, as the tools embed it */
 
 const card = (title, tagline, shot, shift = 0) => `<!doctype html><html><head><meta charset="utf-8"><style>
