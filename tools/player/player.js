@@ -3386,9 +3386,9 @@ function applyLang() {
 }
 const root = document.documentElement;
 const isDark = () => root.dataset.theme === "dark" || (!root.dataset.theme && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-function paintTheme() {                             // E34: « 🌙 Dark » as icon + word (the word alone is hidden on a phone, it stays the accessible name)
+function paintTheme() {                             // E34: « 🌙 Dark » as icon + word (lot 1, owner 22 Nov. 16:44: the header keeps its emoji) (the word alone is hidden on a phone, it stays the accessible name)
   const s = isDark() ? t("light") : t("dark"), i = s.indexOf(" ");
-  $("#btnTheme").innerHTML = i > 0 ? `<span class="ic" aria-hidden="true">${icoSvg(isDark() ? "light" : "dark")}</span> <span class="lbl">${esc(s.slice(i + 1))}</span>` : esc(s);
+  $("#btnTheme").innerHTML = i > 0 ? `<span class="ic" aria-hidden="true">${esc(s.slice(0, i))}</span> <span class="lbl">${esc(s.slice(i + 1))}</span>` : esc(s);
 }
 try { const th = localStorage.getItem("cof-theme"); if (th === "dark" || th === "light") root.dataset.theme = th; } catch (e) { }
 function setFold(f, chosen) {                         // chosen: the visitor's own click (remembered on a computer, never on a phone)

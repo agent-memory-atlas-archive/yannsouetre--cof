@@ -27,6 +27,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn{display:inline-block;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font:inherit;text-align:center}
 .btn:hover{border-color:var(--accent)}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.btn.small{padding:4px 9px;font-size:13px}
+.acts #btnIllustrate{padding-left:13px;padding-right:13px}   /* lot 1 (owner, 22 Nov. 16:44): « Illustrate » a little wider than its neighbours (4 px more each side) */
 .btn[disabled]{color:var(--muted);background:var(--chip);border-color:var(--line);cursor:not-allowed}.btn[disabled]:hover{border-color:var(--line)}   /* UX-14: readable when disabled (no opacity: 4.5:1 in both themes) */
 .hint{font-size:12.5px;color:var(--muted)}
 input[type=text],input[type=password],input[type=number],select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
@@ -246,19 +247,18 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
  .bar-top .tools{flex-wrap:wrap;overflow-x:visible}   /* icons only: nothing is pushed out of sight any more */
  .bar-top .tools .btn .lbl,.bar-top .themebtn .lbl,.acts .btn .lbl{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
  .bar-top .tools .btn,.bar-top .themebtn{font-size:0;padding:3px 6px}.bar-top .tools .btn .ic,.bar-top .themebtn .ic,.acts .btn .ic{font-size:15px}.bar-top .ico,.acts .ico{width:20px;height:20px}.acts .btn{min-width:42px;padding:6px 10px}
+ .bar-top .tools .btn .ic,.bar-top .themebtn .ic{line-height:1.3}   /* the header's emoji (owner, 22 Nov. 16:44): a line of their own height — the drawn icons' line-height:0 would flatten the button */
+ .acts #btnIllustrate{padding-left:14px;padding-right:14px}   /* « Illustrate » a little wider (owner, 22 Nov.) */
  .bar-top .tools .mstate{max-width:92px}.bar-top #selLang{max-width:80px}   /* E25: with « 🏠 », the phone's header still one row */
 }
 </style>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false"><defs>
-<!-- lot 1 (integration, owner's review of 22 Nov.): the player's icons, drawn — one style for all: a light grey rounded chip (its own background,
+<!-- lot 1 (integration, owner's review of 22 Nov.): the player's icons under the input, Send and the fold chevrons, drawn (the header keeps
+     its emoji: owner, 22 Nov. 16:44) — one style for all: a light grey rounded chip (its own background,
      so the same in both themes), a dark grey symbol in thick rounded strokes; « Illustrate » alone is coloured (a small landscape). -->
 <g id="ico-chip"><rect x="0.75" y="0.75" width="22.5" height="22.5" rx="6" fill="#e3e8e6" stroke="#c4ccc9" stroke-width="0.75"/></g>
-<symbol id="ico-home" viewBox="0 0 24 24"><use href="#ico-chip"/><g fill="none" stroke="#353d3b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 11.8 12 6l6.5 5.8"/><path d="M7.8 10.2V18h8.4v-7.8"/><path d="M10.8 18v-3.6h2.4V18"/></g></symbol>
-<symbol id="ico-open" viewBox="0 0 24 24"><use href="#ico-chip"/><g fill="none" stroke="#353d3b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 17.5V7.6c0-.5.4-.9.9-.9h3.3l1.6 1.7h5.3c.5 0 .9.4.9.9V11"/><path d="M5.5 17.5 7.7 11.2h11.1l-2.3 6.3z"/></g></symbol>
-<symbol id="ico-settings" viewBox="0 0 24 24"><use href="#ico-chip"/><g fill="#353d3b"><rect x="10.6" y="4.6" width="2.8" height="3.4" rx="0.8" transform="rotate(0 12 12)"/><rect x="10.6" y="4.6" width="2.8" height="3.4" rx="0.8" transform="rotate(45 12 12)"/><rect x="10.6" y="4.6" width="2.8" height="3.4" rx="0.8" transform="rotate(90 12 12)"/><rect x="10.6" y="4.6" width="2.8" height="3.4" rx="0.8" transform="rotate(135 12 12)"/><rect x="10.6" y="4.6" width="2.8" height="3.4" rx="0.8" transform="rotate(180 12 12)"/><rect x="10.6" y="4.6" width="2.8" height="3.4" rx="0.8" transform="rotate(225 12 12)"/><rect x="10.6" y="4.6" width="2.8" height="3.4" rx="0.8" transform="rotate(270 12 12)"/><rect x="10.6" y="4.6" width="2.8" height="3.4" rx="0.8" transform="rotate(315 12 12)"/><circle cx="12" cy="12" r="5.2"/></g><circle cx="12" cy="12" r="2.1" fill="#e3e8e6"/></symbol>
-<symbol id="ico-memory" viewBox="0 0 24 24"><use href="#ico-chip"/><g fill="none" stroke="#353d3b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6.3"/><path d="M12 8.3V12l2.6 1.7"/></g></symbol>
 <symbol id="ico-export" viewBox="0 0 24 24"><use href="#ico-chip"/><g fill="none" stroke="#353d3b" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V5.8"/><path d="M8.2 9.6 12 5.8l3.8 3.8"/><path d="M6.2 18.4h11.6"/></g></symbol>
 <symbol id="ico-resume" viewBox="0 0 24 24"><use href="#ico-chip"/><g fill="none" stroke="#353d3b" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.6v9.2"/><path d="M8.2 11 12 14.8l3.8-3.8"/><path d="M6.2 18.4h11.6"/></g></symbol>
 <symbol id="ico-restart" viewBox="0 0 24 24"><use href="#ico-chip"/><g fill="none" stroke="#353d3b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17.6 12.4a5.6 5.6 0 1 1-1.9-4.6"/><path d="M16.6 4.9v3.4h-3.4"/></g></symbol>
@@ -266,8 +266,6 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 <symbol id="ico-stop" viewBox="0 0 24 24"><use href="#ico-chip"/><rect x="7.6" y="7.6" width="8.8" height="8.8" rx="1.6" fill="#353d3b"/></symbol>
 <symbol id="ico-fold" viewBox="0 0 24 24"><use href="#ico-chip"/><g fill="none" stroke="#353d3b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m7.4 7.5 4.5 4.5-4.5 4.5"/><path d="m12.4 7.5 4.5 4.5-4.5 4.5"/></g></symbol>
 <symbol id="ico-unfold" viewBox="0 0 24 24"><use href="#ico-chip"/><g fill="none" stroke="#353d3b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m16.6 7.5-4.5 4.5 4.5 4.5"/><path d="m11.6 7.5-4.5 4.5 4.5 4.5"/></g></symbol>
-<symbol id="ico-light" viewBox="0 0 24 24"><use href="#ico-chip"/><g fill="none" stroke="#353d3b" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="3.1"/><path d="M12 5.3v1.4M12 17.3v1.4M5.3 12h1.4M17.3 12h1.4M7.3 7.3l1 1M15.7 15.7l1 1M7.3 16.7l1-1M15.7 8.3l1-1"/></g></symbol>
-<symbol id="ico-dark" viewBox="0 0 24 24"><use href="#ico-chip"/><path d="M15.9 15.6A6 6 0 0 1 9.2 6.3a6.2 6.2 0 1 0 6.7 9.3z" fill="none" stroke="#353d3b" stroke-width="2.1" stroke-linejoin="round"/></symbol>
 <symbol id="ico-illustrate" viewBox="0 0 24 24"><clipPath id="ico-ill-clip"><rect x="0.75" y="0.75" width="22.5" height="22.5" rx="6"/></clipPath><g clip-path="url(#ico-ill-clip)"><rect width="24" height="24" fill="#3aa6e6"/><circle cx="8" cy="7.8" r="2.7" fill="#ffc83a"/><path d="M-1 24 7.1 13.6c.4-.5 1-.5 1.4 0L16 24z" fill="#9bd66f"/><path d="M5.5 24 14 11c.4-.6 1.2-.6 1.6 0L25 24z" fill="#58b85a"/></g><rect x="0.75" y="0.75" width="22.5" height="22.5" rx="6" fill="none" stroke="#2a86c4" stroke-width="0.75"/></symbol>
 </defs></svg>
 <header class="night bar-top">
@@ -278,11 +276,11 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <div class="pre" id="idWrap" hidden><label for="selIdentity" data-t="character">CHARACTER</label><select id="selIdentity"></select></div>
   <div class="pre" id="preWrap" hidden data-tt="presetHelp"><label for="selPreset" data-t="presetLbl">PRESET</label><select id="selPreset"></select></div>
   <div class="tools">
-    <button class="btn" type="button" id="btnHome" hidden data-tt="homeTip"><span class="ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#ico-home"/></svg></span> <span class="lbl" data-t="home">Home</span></button>
-    <button class="btn" type="button" id="btnOpen"><span class="ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#ico-open"/></svg></span> <span class="lbl" data-t="open">Open a .cof</span></button>
+    <button class="btn" type="button" id="btnHome" hidden data-tt="homeTip"><span class="ic" aria-hidden="true">🏠</span> <span class="lbl" data-t="home">Home</span></button>
+    <button class="btn" type="button" id="btnOpen"><span class="ic" aria-hidden="true">📂</span> <span class="lbl" data-t="open">Open a .cof</span></button>
     <button class="mstate" type="button" id="modelState"></button>
-    <button class="btn" type="button" id="btnSettings"><span class="ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#ico-settings"/></svg></span> <span class="lbl" data-t="settings">Settings</span></button>
-    <button class="btn primary" type="button" id="btnLived" disabled><span class="ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#ico-memory"/></svg></span> <span class="lbl" data-t="saveLived">Integrate as a memory</span></button>
+    <button class="btn" type="button" id="btnSettings"><span class="ic" aria-hidden="true">⚙</span> <span class="lbl" data-t="settings">Settings</span></button>
+    <button class="btn primary" type="button" id="btnLived" disabled><span class="ic" aria-hidden="true">🕰️</span> <span class="lbl" data-t="saveLived">Integrate as a memory</span></button>
     <button class="themebtn" id="btnTheme" type="button">Theme</button>
     <select id="selLang" aria-label="Language" data-ta="langLbl" style="width:auto"></select>
   </div>

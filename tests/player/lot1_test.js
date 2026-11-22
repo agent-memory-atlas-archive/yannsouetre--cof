@@ -205,14 +205,15 @@ const newMems = (file) => { const r = spawnSync("python3", ["-c", NEWMEM, CLARA,
 
   // ==== E34: icons on the player's buttons (icon + word, accessible names kept), the bars at 1400, 1024 and 390 px ==========
   {
-    /* lot 1 (owner's review of 22 Nov.): drawn icons — each button's icon is a symbol of the page's sprite (tests/player/icons_test.js checks the drawings) */
-    const BTN = { btnOpen: ["#ico-open", "Open a .cof"], btnSettings: ["#ico-settings", "Settings"], btnLived: ["#ico-memory", "Integrate as a memory"], btnIllustrate: ["#ico-illustrate", "Illustrate"], btnExport: ["#ico-export", "Export the conversation"],
+    /* lot 1 (owner's review of 22 Nov.): the buttons under the input, Send and Fold carry drawn icons (a symbol of the page's sprite —
+       tests/player/icons_test.js checks the drawings); the header keeps its emoji (owner, 22 Nov. 16:44: « put them back ») */
+    const BTN = { btnOpen: ["📂", "Open a .cof"], btnSettings: ["⚙", "Settings"], btnLived: ["🕰️", "Integrate as a memory"], btnIllustrate: ["#ico-illustrate", "Illustrate"], btnExport: ["#ico-export", "Export the conversation"],
       btnResume: ["#ico-resume", "Resume a conversation"], btnRestart: ["#ico-restart", "Start over"], btnSend: ["#ico-send", "Send"], btnFold: ["#ico-fold", "Fold"] };
     for (const [w, h] of [[1400, 900], [1024, 768], [390, 844]]) {
       const page = await newPage({ vp: { width: w, height: h } }); await open(page); await say(page, "Hello Clara.");
       await page.click("#sideHandle");
       const got = await page.evaluate(ids => Object.fromEntries(ids.map(id => { const b = document.getElementById(id), ic = b.querySelector(".ic[aria-hidden=true]"), lb = b.querySelector(".lbl");
-        return [id, [ic && ic.querySelector("use") ? ic.querySelector("use").getAttribute("href") : "", lb ? lb.textContent : ""]]; })), Object.keys(BTN));
+        return [id, [ic && ic.querySelector("use") ? ic.querySelector("use").getAttribute("href") : ic ? ic.textContent : "", lb ? lb.textContent : ""]]; })), Object.keys(BTN));
       assert.deepStrictEqual(got, BTN, `${w}px: icon + word on each button`);
       for (const [id, [, word]] of Object.entries(BTN)) {
         if (id === "btnFold" && w <= 900) continue;   // the phone's open panel: below the conversation
@@ -235,8 +236,8 @@ const newMems = (file) => { const r = spawnSync("python3", ["-c", NEWMEM, CLARA,
     const page = await newPage();
     assert.ok(await page.$eval("#btnHome", b => b.hidden), "no « Home » on the empty page");
     await open(page);
-    const hb = await page.evaluate(() => { const b = document.querySelector("#btnHome"); return { shown: !b.hidden, ic: b.querySelector(".ic use").getAttribute("href"), lbl: b.querySelector(".lbl").textContent, first: b === document.querySelector(".tools").firstElementChild }; });
-    assert.deepStrictEqual(hb, { shown: true, ic: "#ico-home", lbl: "Home", first: true });
+    const hb = await page.evaluate(() => { const b = document.querySelector("#btnHome"); return { shown: !b.hidden, ic: b.querySelector(".ic").textContent, lbl: b.querySelector(".lbl").textContent, first: b === document.querySelector(".tools").firstElementChild }; });
+    assert.deepStrictEqual(hb, { shown: true, ic: "🏠", lbl: "Home", first: true });
     const empty = () => page.evaluate(() => ({ cof: !!window.__player.P.cof, land: !!document.querySelector("#land"), name: document.querySelector("#charName").textContent, home: document.querySelector("#btnHome").hidden,
       input: document.querySelector("#inputBar").hidden, handle: document.querySelector("#sideHandle").hidden, title: document.title, sess: Object.keys(sessionStorage).filter(k => k.startsWith("cof-player:")).length,
       confirm: document.querySelector("#dlgConfirm").classList.contains("on") }));

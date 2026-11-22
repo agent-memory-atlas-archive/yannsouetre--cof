@@ -1,6 +1,9 @@
 #!/usr/bin/env node
-/* Player — drawn icons instead of emoji (lot 1, the owner's review of 22 Nov.: « the icons are not clear »; emoji are drawn by the visitor's
-   system — on Windows the arrows of « Export » and « Resume » could not be told apart and « Start over » was white on light blue).
+/* Player — drawn icons instead of emoji under the input (lot 1, the owner's review of 22 Nov.: « the icons are not clear »; emoji are drawn by
+   the visitor's system — on Windows the arrows of « Export » and « Resume » could not be told apart and « Start over » was white on light
+   blue). The owner, 22 Nov. 16:44: « the new icons at the bottom are very good; put back the ones at the top »: the header (Home, Open a
+   .cof, Settings, Integrate as a memory, the theme) keeps the emoji of E34; Send and the fold / handle chevrons keep the drawn ones;
+   « Illustrate » is a little wider than its neighbours (4 px more padding each side, a few more on a phone).
    - every button icon is an inline SVG (`<use>` of a symbol of the page's own sprite, no file, no font), hidden from screen readers, with no
      emoji left in an icon;
    - one style: each symbol but « Illustrate » is the same light grey rounded chip with a dark grey symbol; « Illustrate » is coloured (blue
@@ -17,7 +20,8 @@ let ok = true;
 const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok = ok && !!cond; };
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
 const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
-const WANT = { btnHome: "home", btnOpen: "open", btnSettings: "settings", btnLived: "memory", btnIllustrate: "illustrate", btnExport: "export", btnResume: "resume", btnRestart: "restart", btnSend: "send", btnFold: "fold", sideHandle: "unfold" };
+const HEAD = { btnHome: "🏠", btnOpen: "📂", btnSettings: "⚙", btnLived: "🕰️" };   // the header: emoji, as before b563496 (18fabf3)
+const WANT = { btnIllustrate: "illustrate", btnExport: "export", btnResume: "resume", btnRestart: "restart", btnSend: "send", btnFold: "fold", sideHandle: "unfold" };
 const EMOJI = /[\u{1F300}-\u{1FAFF}☀-➿←-⇿■-◿]/u;
 
 (async () => {
@@ -32,7 +36,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}☀-➿←-⇿■-◿]/u;
     return { ctx, p };
   };
   const { ctx, p } = await open("dark");
-  const info = await p.evaluate(want => {
+  const info = await p.evaluate(([want, HEAD]) => {
     const out = {};
     for (const [id, name] of Object.entries(want)) { const b = document.getElementById(id); const ic = b && b.querySelector("[aria-hidden=true]"); const u = ic && ic.querySelector("svg use");
       out[id] = { href: u ? u.getAttribute("href") : null, text: ic ? ic.textContent.trim() : null, symbol: !!(u && document.querySelector(u.getAttribute("href"))) }; }
@@ -40,13 +44,18 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}☀-➿←-⇿■-◿]/u;
     const sym = id => document.getElementById("ico-" + id);
     const style = [...document.querySelectorAll("symbol[id^=ico-]")].map(s => ({ id: s.id, chip: !!s.querySelector(":scope > use[href='#ico-chip']"), strokes: [...new Set([...s.querySelectorAll("[stroke]")].map(e => e.getAttribute("stroke")))],
       fills: [...new Set([...s.querySelectorAll("[fill]")].map(e => e.getAttribute("fill")).filter(f => f !== "none"))], vb: s.getAttribute("viewBox") }));
-    return { out, theme: th ? th.getAttribute("href") : null, style, chip: (document.querySelector("#ico-chip rect") || {}).outerHTML || "", files: [...document.querySelectorAll("button img, button [src]")].length };
-  }, WANT);
+    const head = Object.fromEntries(Object.keys(HEAD).map(id => { const b = document.getElementById(id); const ic = b && b.querySelector(".ic[aria-hidden=true]"); return [id, ic ? [ic.textContent, !!ic.querySelector("svg")] : null]; }));
+    const thIc = document.querySelector("#btnTheme .ic[aria-hidden=true]");
+    const pad = id => { const b = document.getElementById(id); const c = getComputedStyle(b); return [parseFloat(c.paddingLeft), parseFloat(c.paddingRight), b.getBoundingClientRect().height]; };
+    return { head, thIc: thIc ? [thIc.textContent, !!thIc.querySelector("svg")] : null, pads: { ill: pad("btnIllustrate"), ex: pad("btnExport") }, out, theme: th ? th.getAttribute("href") : null, style, chip: (document.querySelector("#ico-chip rect") || {}).outerHTML || "", files: [...document.querySelectorAll("button img, button [src]")].length };
+  }, [WANT, HEAD]);
   for (const [id, name] of Object.entries(WANT)) { const o = info.out[id];
     check(o.href === "#ico-" + name && o.symbol && o.text === "" && !EMOJI.test(o.text || ""), `${id}: the drawn icon « ${name} » (${o.href}), hidden from screen readers, no emoji`); }
-  check(info.theme === "#ico-light" && info.files === 0, "the theme button (dark theme: « Light ») carries the drawn sun; no picture file in a button");
+  for (const [id, e] of Object.entries(HEAD)) check(info.head[id] && info.head[id][0] === e && !info.head[id][1], `${id}: the header keeps its emoji « ${e} » (no drawn icon)`);
+  check(info.theme === null && info.thIc && info.thIc[0] === "☀️" && !info.thIc[1] && info.files === 0, "the theme button keeps its emoji (dark theme: « ☀️ Light »); no picture file in a button " + JSON.stringify(info.thIc));
+  check(info.pads.ill[0] === info.pads.ex[0] + 4 && info.pads.ill[1] === info.pads.ex[1] + 4 && info.pads.ill[2] === info.pads.ex[2], "« Illustrate »: 4 px more padding each side than its neighbours, same height " + JSON.stringify(info.pads));
   const grey = info.style.filter(s => s.id !== "ico-illustrate");
-  check(grey.length >= 13 && grey.every(s => s.chip && s.vb === "0 0 24 24" && s.strokes.every(c => c === "#353d3b") && s.fills.every(c => c === "#353d3b" || c === "#e3e8e6")), "one style: every symbol but « Illustrate » sits on the same grey chip, drawn in the same dark grey (" + grey.map(s => s.id.slice(4)).join(", ") + ")");
+  check(grey.length >= 7 && grey.every(s => s.chip && s.vb === "0 0 24 24" && s.strokes.every(c => c === "#353d3b") && s.fills.every(c => c === "#353d3b" || c === "#e3e8e6")), "one style: every symbol but « Illustrate » sits on the same grey chip, drawn in the same dark grey (" + grey.map(s => s.id.slice(4)).join(", ") + ")");
   check(/rx="6"/.test(info.chip) && /fill="#e3e8e6"/.test(info.chip), "the chip: a light grey rounded square (" + info.chip + ")");
   { const il = info.style.find(s => s.id === "ico-illustrate"); check(il && !il.chip && il.fills.length >= 4, "« Illustrate » is the coloured one: " + (il ? il.fills.join(" ") : "missing")); }
 
@@ -68,11 +77,15 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}☀-➿←-⇿■-◿]/u;
     let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); d = d / a.length;   // mean difference (a sub-pixel shift of the button moves the edges a little)
     check(d <= 8, `${id}: the same chip and symbol in the dark and the light theme (mean difference ${d.toFixed(1)} of 255 inside the chip)`);
   }
-  check(await L.p.evaluate(() => document.querySelector("#btnTheme [aria-hidden=true] use").getAttribute("href")) === "#ico-dark", "light theme: the theme button carries the drawn moon (« Dark »)");
+  check(await L.p.evaluate(() => { const i = document.querySelector("#btnTheme .ic[aria-hidden=true]"); return i && i.textContent === "🌙" && !i.querySelector("svg"); }), "light theme: the theme button keeps its emoji (« 🌙 Dark »)");
+  check(await L.p.evaluate(() => !document.querySelector("#ico-home,#ico-open,#ico-settings,#ico-memory,#ico-light,#ico-dark")), "the unused header symbols are gone from the sprite");
   // Send ⇄ Stop
   await p.evaluate(() => { window.__player.P.busy = true; window.__player.P.abort = new AbortController(); window.__player.updateButtons && window.__player.updateButtons(); });
   const stop = await p.evaluate(() => document.querySelector("#sendIc use") && document.querySelector("#sendIc use").getAttribute("href"));
   if (stop !== null) check(stop === "#ico-stop" || stop === "#ico-send", "Send / Stop: a drawn icon either way (" + stop + ")");
+  { const M = await open("light", 390, 844);   // the phone: the header's emoji buttons keep their height (the drawn icons' line-height:0 flattened them)
+    const hs = await M.p.evaluate(() => ["btnHome", "btnOpen", "btnSettings", "btnLived", "btnTheme"].map(id => Math.round(document.getElementById(id).getBoundingClientRect().height)));
+    check(hs.every(h => h >= 26), "390 px: the header's emoji buttons are not flattened (heights " + hs.join(", ") + " px)"); await M.ctx.close(); }
   await L.ctx.close(); await ctx.close();
   check(errors.length === 0, "no page error" + (errors.length ? " — " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
