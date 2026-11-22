@@ -340,7 +340,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await pop.screenshot({ path: path.join(SHOTS, "player-from-builder-1400.png") });
   await p.close(); await p.ctx.close();
   /* file:// : said plainly, the download offered */
-  p = await (async () => { const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } }); const pg = await ctx.newPage(); pg.ctx = ctx; pg.dialogs = []; pg.on("pageerror", e => errors.push(e.message)); pg.on("dialog", d => d.accept().catch(() => { }));
+  p = await (async () => { /* French (J14: the builder follows the browser) */ const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, locale: "fr-FR" }); const pg = await ctx.newPage(); pg.ctx = ctx; pg.dialogs = []; pg.on("pageerror", e => errors.push(e.message)); pg.on("dialog", d => d.accept().catch(() => { }));
     await pg.goto("file://" + path.join(ROOT, "builder/index.html") + "?nowelcome"); return pg; })();
   await p.evaluate(() => { go("build"); $("#btnBuild").onclick = async () => { S._builtAt = Date.now(); S._lastBuilt = { name: "clara-mercier.cof", size: 1 }; }; }); await p.click("#btnToPlayer");
   const ft = await dlgText(p);

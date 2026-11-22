@@ -57,7 +57,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const src = readCof(claraO);
   await new Promise(r => server.listen(0, r)); const URL = `http://localhost:${server.address().port}/builder/`;
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true });
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true, locale: "fr-FR" });   // the builder in French (J14: it follows the browser)
   const page = await ctx.newPage(); const errors = [];
   page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => d.accept().catch(() => {}));
   await page.addInitScript(() => { window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });

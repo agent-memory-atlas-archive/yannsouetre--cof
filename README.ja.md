@@ -6,7 +6,7 @@
 
 <p align="center">
 <a href="https://yannsouetre.github.io/cof/viewer/"><img src="docs/img/btn-explore.png" alt=".cof を探索する" width="250"></a>&nbsp;&nbsp;&nbsp;
-<a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/btn-build.png" alt="ブラウザーで作成する" width="250"></a>&nbsp;&nbsp;&nbsp;
+<a href="https://yannsouetre.github.io/cof/builder/?lang=ja"><img src="docs/img/btn-build.png" alt="ブラウザーで作成する" width="250"></a>&nbsp;&nbsp;&nbsp;
 <a href="https://github.com/yannsouetre/ComfyUI-COF"><img src="docs/img/btn-comfyui.png" alt="ComfyUI ノード" width="250"></a>
 </p>
 <p align="center">
@@ -27,9 +27,9 @@
 
 COF は、AIキャラクターを定義するすべてをひとつにまとめるオープンなファイルフォーマット（`.cof`、ZIP コンテナ）です。人格、外見（写真、ベクターコード、説明）、声、3D の身体、モーション——**そして**、その権利、同意、来歴まで。同じファイルが、チャットアプリでも、画像・動画生成ツールでも、ゲームエンジンでも、Blender でも開け、エージェントの「魂」にもなります。
 
-> ステータス：**1.2.3、2026年11月22日リリース**——[player](https://yannsouetre.github.io/cof/player/)：ご自身の AI プロバイダーとキーで `.cof` のキャラクターと話し、体験したことをファイルに残せます。builder にはガイドモードと、AI の有無を問わないキャラクター作成の4つの方法が加わり、複数のキャラクターを1つのファイルにまとめる統合も再び使えるようになりました。絶対ルールはすべてのツールで同じように適用されます（[リリースノート](docs/release-notes-1.2.3.md)）。ツールのみの更新で、フォーマットは 1.2（2026年11月8日リリース）のままです——[AIキャラクターに内面が宿る](https://yannsouetre.github.io/cof/psyche/index.ja.html)。記憶と結びついた心理グラフ（RFC 0004）と、記憶と心理が共有する人・場所・モノ（RFC 0005）。1.0 と 1.1 のファイルはすべて有効なままで、1.x のどのツールでも読めます（[リリースノート](docs/release-notes-1.2.0.md)）。リファレンスツールは `cof-cli` 1.2.3（`pip install cof-cli`）、ビルダー 0.15.0、player 1.2.3、エクスプローラー 1.2.3、ComfyUI ノード 0.7.1。それ以前：ツール 1.2.2 は 2026 年 11 月 15 日 — ビルダーはモデル化しないものをすべて保持、タイル表示、エクスプローラーの年表に日付なしの帯、`cof-cli` のエージェントホスト（[リリースノート](docs/release-notes-1.2.2.md)）。1.1 は2026年10月30日——[記憶](https://yannsouetre.github.io/cof/memories/index.ja.html)（RFC 0002）、ジェンダー、関係、アーキタイプと役割（RFC 0003）、すべてのファイルに `COF.md`。ツール 1.1.1 は2026年11月2日——記憶グラフがひとつの人生をまるごと収めるように（[リリースノート](docs/release-notes-1.1.1.md)）。フォーマット 1.0 は2026年10月17日。ご意見は [issues](https://github.com/yannsouetre/cof/issues) へどうぞ。
+> ステータス：**1.2.3、2026年11月22日リリース**——[player](https://yannsouetre.github.io/cof/player/?lang=ja)：ご自身の AI プロバイダーとキーで `.cof` のキャラクターと話し、体験したことをファイルに残せます。builder にはガイドモードと、AI の有無を問わないキャラクター作成の4つの方法が加わり、複数のキャラクターを1つのファイルにまとめる統合も再び使えるようになりました。絶対ルールはすべてのツールで同じように適用されます（[リリースノート](docs/release-notes-1.2.3.md)）。ツールのみの更新で、フォーマットは 1.2（2026年11月8日リリース）のままです——[AIキャラクターに内面が宿る](https://yannsouetre.github.io/cof/psyche/index.ja.html)。記憶と結びついた心理グラフ（RFC 0004）と、記憶と心理が共有する人・場所・モノ（RFC 0005）。1.0 と 1.1 のファイルはすべて有効なままで、1.x のどのツールでも読めます（[リリースノート](docs/release-notes-1.2.0.md)）。リファレンスツールは `cof-cli` 1.2.3（`pip install cof-cli`）、ビルダー 0.15.0、player 1.2.3、エクスプローラー 1.2.3、ComfyUI ノード 0.7.1。それ以前：ツール 1.2.2 は 2026 年 11 月 15 日 — ビルダーはモデル化しないものをすべて保持、タイル表示、エクスプローラーの年表に日付なしの帯、`cof-cli` のエージェントホスト（[リリースノート](docs/release-notes-1.2.2.md)）。1.1 は2026年10月30日——[記憶](https://yannsouetre.github.io/cof/memories/index.ja.html)（RFC 0002）、ジェンダー、関係、アーキタイプと役割（RFC 0003）、すべてのファイルに `COF.md`。ツール 1.1.1 は2026年11月2日——記憶グラフがひとつの人生をまるごと収めるように（[リリースノート](docs/release-notes-1.1.1.md)）。フォーマット 1.0 は2026年10月17日。ご意見は [issues](https://github.com/yannsouetre/cof/issues) へどうぞ。
 
-> **Character.AI から来ましたか？**[キャラクターを保存 →](https://yannsouetre.github.io/cof/import/) CAI Tools または PersonaText のエクスポートをドロップし、3 つを確認して、`.cof` ファイルを 1 つダウンロード：キャラクターと、その記憶になった非公開の会話。そしてバックアップの先へ：外見、声、プリセット、画像や音のある記憶、グラフで描く心理 —— [builder](https://yannsouetre.github.io/cof/builder/) で加え、[explorer](https://yannsouetre.github.io/cof/viewer/character-ai/) で読めます。すべてブラウザ内で行われます。COF 1.2.1（2026年11月8日）で `cof import`、インポートページ、builder 0.14.1、explorer 1.2.1 が加わりました（[リリースノート](docs/release-notes-1.2.1.md)、[RFC 0006](rfcs/0006-platform-import.md)、2026年11月22日までコメント受付）。
+> **Character.AI から来ましたか？**[キャラクターを保存 →](https://yannsouetre.github.io/cof/import/) CAI Tools または PersonaText のエクスポートをドロップし、3 つを確認して、`.cof` ファイルを 1 つダウンロード：キャラクターと、その記憶になった非公開の会話。そしてバックアップの先へ：外見、声、プリセット、画像や音のある記憶、グラフで描く心理 —— [builder](https://yannsouetre.github.io/cof/builder/?lang=ja) で加え、[explorer](https://yannsouetre.github.io/cof/viewer/character-ai/) で読めます。すべてブラウザ内で行われます。COF 1.2.1（2026年11月8日）で `cof import`、インポートページ、builder 0.14.1、explorer 1.2.1 が加わりました（[リリースノート](docs/release-notes-1.2.1.md)、[RFC 0006](rfcs/0006-platform-import.md)、2026年11月22日までコメント受付）。
 
 ## なぜ COF なのか
 - PNG、WAV、VRM、LoRA、散らばったメモを**もう行き来しなくていい**。
@@ -84,19 +84,19 @@ COF は、AIキャラクターを定義するすべてをひとつにまとめ�
 
 <table>
 <tr>
-<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/"><img src="docs/img/cof-builder.jpg" alt="シンプルモードの COF ビルダー：Clara Mercier のカード、写真、声のサンプル"></a><br><b>ビルダー</b>——写真、カード、声のサンプルをドロップすれば <code>.cof</code> ができあがります。オフラインで、ブラウザーの中で。</td>
+<td width="50%"><a href="https://yannsouetre.github.io/cof/builder/?lang=ja"><img src="docs/img/cof-builder.jpg" alt="シンプルモードの COF ビルダー：Clara Mercier のカード、写真、声のサンプル"></a><br><b>ビルダー</b>——写真、カード、声のサンプルをドロップすれば <code>.cof</code> ができあがります。オフラインで、ブラウザーの中で。</td>
 <td width="50%"><a href="https://yannsouetre.github.io/cof/viewer/"><img src="docs/img/cof-explorer.jpg" alt="Clara Mercier のプリセットを言語、年齢、スタイルごとに表示している COF エクスプローラー"></a><br><b>エクスプローラー</b>——どんな <code>.cof</code> でも開けます。プリセット、外見、声、ポーズ、権利。読み取り専用です。</td>
 </tr>
 </table>
 
-**Player**（1.2.3）——ご自身の AI プロバイダーとキー（またはオフラインのデモ）で、`.cof` のキャラクターと話せます。ターンごとにキャラクターが思い浮かべていること（記憶、心理）を表示し、最後に体験したことを新しい `.cof` に書き込めます。すべてブラウザの中で行われ、COF のサーバーは経由しません：<https://yannsouetre.github.io/cof/player/>。builder は新しいキャラクターを**ガイド**、**シンプル**、**詳細**のいずれかのモードで始めるか、**ランダム**または**テキストまたはファイルから**（説明文、キャラクターカード）下書きを作れます。AI はあってもなくても使えます。「player で開く」でワンクリックで player に渡せます。
+**Player**（1.2.3）——ご自身の AI プロバイダーとキー（またはオフラインのデモ）で、`.cof` のキャラクターと話せます。ターンごとにキャラクターが思い浮かべていること（記憶、心理）を表示し、最後に体験したことを新しい `.cof` に書き込めます。すべてブラウザの中で行われ、COF のサーバーは経由しません：<https://yannsouetre.github.io/cof/player/?lang=ja>。builder は新しいキャラクターを**ガイド**、**シンプル**、**詳細**のいずれかのモードで始めるか、**ランダム**または**テキストまたはファイルから**（説明文、キャラクターカード）下書きを作れます。AI はあってもなくても使えます。「player で開く」でワンクリックで player に渡せます。
 
 ## クイックスタート
 **ファイルを探索する**——`.cof`（または Clara のサンプル）を開き、プリセット、外見、声、権利を見て回れます。
 <https://yannsouetre.github.io/cof/viewer/>
 
 **ブラウザーでファイルをつくる**——インストール不要、何もあなたのマシンの外へ出ません。
-<https://yannsouetre.github.io/cof/builder/>
+<https://yannsouetre.github.io/cof/builder/?lang=ja>
 
 **CLI で検証する**（Python）：
 ```bash
@@ -110,7 +110,7 @@ cof export clara.cof --format png -o clara.png     # → PNG card (chara + ccv3 
 
 **ComfyUI で使う**——[ComfyUI-COF](https://github.com/yannsouetre/ComfyUI-COF) ノードが、プリセットの画像、プロンプト、LoRA、声、ポーズ、モーションクリップを読み込みます。権利と年齢のルールも適用されます。
 
-**AI エージェントに書かせる**——COF はエージェントが作成することを前提に設計されています。お使いのエージェントに [`cof-author`](skills/cof-author/SKILL.md) スキルを渡し（または [`llms.txt`](llms.txt) を示し）、CLI を使えるようにしてください。エージェントは展開したフォルダーを編集し、パックし、検証し、`cof validate` が OK を返すまで繰り返します。看板サンプルの Clara Mercier（12のプリセット、2言語、タグ、エージェントスキル）は、Claude がこの方法で組み立て、更新しました。ブラインドテストでは、Codex と Google Antigravity がスキルだけを頼りにプリセットを2つ追加し、有効なファイルを生成しました。**これにはコマンドを実行できるエージェントが必要です**——お使いのコンピューターにインストールされたコーディングエージェント（Claude Code、Codex、Antigravity、Cursor……）か、シェルを備えたクラウドエージェントです。コードを実行できないチャットアシスタントでは `.cof` をつくれません。数分かかり、エージェントによっては何度もコマンドの承認を求められます。小さな変更なら、[ビルダー](https://yannsouetre.github.io/cof/builder/)のほうが早いことが多いでしょう。
+**AI エージェントに書かせる**——COF はエージェントが作成することを前提に設計されています。お使いのエージェントに [`cof-author`](skills/cof-author/SKILL.md) スキルを渡し（または [`llms.txt`](llms.txt) を示し）、CLI を使えるようにしてください。エージェントは展開したフォルダーを編集し、パックし、検証し、`cof validate` が OK を返すまで繰り返します。看板サンプルの Clara Mercier（12のプリセット、2言語、タグ、エージェントスキル）は、Claude がこの方法で組み立て、更新しました。ブラインドテストでは、Codex と Google Antigravity がスキルだけを頼りにプリセットを2つ追加し、有効なファイルを生成しました。**これにはコマンドを実行できるエージェントが必要です**——お使いのコンピューターにインストールされたコーディングエージェント（Claude Code、Codex、Antigravity、Cursor……）か、シェルを備えたクラウドエージェントです。コードを実行できないチャットアシスタントでは `.cof` をつくれません。数分かかり、エージェントによっては何度もコマンドの承認を求められます。小さな変更なら、[ビルダー](https://yannsouetre.github.io/cof/builder/?lang=ja)のほうが早いことが多いでしょう。
 
 ## オープンに、規律をもって
 COF は意図して柔軟につくられています。ほとんどすべてが任意で、未知のキーは読み書きを往復しても失われず、明示的な抜け道もあります——テクスチャなしの 3D ファイル（`self_contained: false`）、埋め込みではなくリンクで参照する LoRA の重み、独自の `x-` カテゴリ。この開かれた設計は、**中に入れるものへの規律**があってこそ成り立ちます。バリデーターは、安全でないもの、壊れているものをブロックし（未成年と性的コンテンツ、欠けたハッシュ、解決できない参照、宣言されていない実行ファイル……）、リスクのあるものに警告を出します（リンク切れになりうるリンク、テクスチャのない 3D、欠けた書き起こし……）。そしてすべての作者——人間、ツール、AI エージェント——は、公開前に [spec § 11.4](spec/SPEC.md) の整合性レビューを行います。年齢、アイデンティティ、スタイル、声、言語、権利、来歴です。
