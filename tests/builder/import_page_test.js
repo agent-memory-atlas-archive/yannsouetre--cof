@@ -86,6 +86,18 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     { // Q11 (lot 15): the sentence is also next to the field the page went to (not only in #dlNote, out of sight)
       const fe = await page.evaluate(() => { const p = document.querySelector("#fieldErr"); return p ? { txt: p.textContent, role: p.getAttribute("role"), inBox: !!p.closest("#ageBox") } : null; });
       check(fe && /avatar's age/.test(fe.txt) && fe.role === "alert" && fe.inBox, "Q11: the refusal written next to the age field " + JSON.stringify(fe)); }
+    { // M5 (review of lot 1): the rule of `cof import --age` — a finite number of years, 0 or more, no maximum; a refused value is said as such
+      // (quoted, or « ? » when the number field cannot read it: 1e400 overflows, the field reports badInput with no value)
+      for (const v of ["-3", "1e400"]) {
+        await page.fill("#age", v); await page.click("#dlMine"); await page.waitForTimeout(300);
+        const why = await page.textContent("#dlNote");
+        check([v, "?"].some(x => why === `The avatar's age must be a number of years, 0 or more (“${x}” refused) — or tick “Import without the avatar”.`) && !/Enter the avatar's age/.test(why), `M5: « ${v} » refused, the message says what is wrong (not that the age is missing): ${why}`); }
+      await page.fill("#age", "5000");
+      const old = await download(page, "#dlMine", "wren-5000.cof"); const om = JSON.parse(zread(old.out, "manifest.json"));
+      const ages = JSON.stringify(om).match(/"age":\{"value":(\d+)/g) || [];
+      check(ages.length > 0 && ages.every(x => /5000$/.test(x)), "M5: an avatar of 5 000 years is accepted (no cap at 200, as cof import --age) " + ages.join(" "));
+      const v = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "validate", old.out], { cwd: path.join(ROOT, "cli"), encoding: "utf8" });
+      check(v.status === 0, "M5: that file validates with cof validate " + (v.status ? v.stdout.slice(-300) : "")); }
     await page.fill("#age", "30");
     mine = await download(page, "#dlMine", "wren-mine.cof");
     check(mine.suggested === "Wren-Calloway.cof", "the private file is named after the character (" + mine.suggested + ")");
