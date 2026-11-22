@@ -1702,6 +1702,8 @@ W2 = {
 # r32-F M1 (hard rule 2): the licence mark (tags.ip, one per file) a merged file brought now covers the other characters — said, minor
 "Fusion : la mention de licence ({marque}) vient de « {personnage} » ; elle vaut pour tout le fichier, donc aussi pour les autres personnages.": ("Merge: the licence mark ({marque}) comes from “{personnage}”; it applies to the whole file, so to the other characters too.","Zusammenführung: Der Lizenzvermerk ({marque}) stammt von „{personnage}“; er gilt für die ganze Datei, also auch für die anderen Figuren.","Fusión: la mención de licencia ({marque}) viene de «{personnage}»; vale para todo el archivo, por tanto también para los demás personajes.","合并：许可标记（{marque}）来自“{personnage}”；它适用于整个文件，因此也适用于其他角色。","統合：ライセンス表記（{marque}）は「{personnage}」に由来します。ファイル全体に適用されるため、他のキャラクターにも適用されます。"),
 "non original": ("not original","kein Original","no original","非原创","オリジナルではない"),
+# P28 (lot 1 of 1.2.4): the last line of the AI generation's progress screen, which stayed in French in the five other languages
+"Rien n'est téléchargé : le brouillon s'ouvre dans le builder, sur l'étape 1 « Personnage(s) », avec une ligne vers les Contrôles.": ("Nothing is downloaded: the draft opens in the builder, at step 1 “Character(s)”, with a line leading to the Checks.","Es wird nichts heruntergeladen: Der Entwurf öffnet sich im Builder, bei Schritt 1 „Figur(en)“, mit einer Zeile, die zu den Prüfungen führt.","No se descarga nada: el borrador se abre en el builder, en el paso 1 «Personaje(s)», con una línea que lleva a los Controles.","不会下载任何内容：草稿会在 builder 中打开，位于第 1 步“角色”，并有一行通往“检查”。","何もダウンロードされません。下書きは builder の手順 1「キャラクター」で開き、「チェック」へ進む一行が表示されます。"),
 }
 
 
