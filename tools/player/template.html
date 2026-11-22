@@ -205,6 +205,14 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 @media (min-width:901px){
  body{height:100vh;display:flex;flex-direction:column}
  .main{flex:1}
+ /* lot 1 (integration): at 1400 px the header holds on one row in the six languages, every word kept — tighter gaps and paddings, the
+    provider line capped (its full text is in its tooltip) and the character's line allowed to shrink first */
+ header.bar-top{column-gap:10px}
+ .bar-top .who{flex-basis:200px}
+ .bar-top .tools{gap:4px}
+ .bar-top .tools .btn{padding:6px 9px}
+ .bar-top .themebtn{padding:5px 7px}
+ .bar-top .mstate{max-width:180px}
 }
 @media (max-width:900px){
  .main,.main.folded{grid-template-columns:1fr}

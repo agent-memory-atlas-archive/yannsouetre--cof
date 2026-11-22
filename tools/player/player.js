@@ -1597,7 +1597,7 @@ function renderModelState() {                       // always visible next to �
   const tested = !demo && COFAI.settings.tested();     // settings inherited from the builder or the explorer, not tested here: no mark
   b.classList.toggle("failed", failed); b.classList.toggle("ok", tested);
   b.textContent = demo ? t("stDemo") : `${failed ? "✗ " : tested ? "✓ " : ""}${short} · ${s.model || p.defaultModel || ""}${failed ? " · " + t("testRefused") : untested ? " · " + t("testNever") : ""}`;
-  b.title = demo ? t("stDemoTip") : t("stTip");
+  b.title = demo ? t("stDemoTip") : t("stTip") + "\n" + b.textContent;   // lot 1: the line is capped on a computer — its full text here
 }
 function renderInputHint() {
   renderModelState();
