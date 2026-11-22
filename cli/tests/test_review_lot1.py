@@ -2,9 +2,12 @@
 
 M2  a file the manifest references (a card, a memory node…) that sits under a name `cof pack` leaves out (H28) is an error at
     validation and before packing — never « OK » followed by a .cof that misses the file.
+M4  `cof validate` warns (never an error) when tags.ip.original is true and a work is named — the builder's D13 line in the
+    command line's words; `cof pack` prints the same note. What `cof merge` and `cof pack` write is unchanged (a later item).
 """
 import json
 import shutil
+import zipfile
 from pathlib import Path
 
 from cof_cli.cli import main
@@ -79,3 +82,47 @@ def test_m2_the_examples_are_unaffected(tmp_path):
             continue
         rep = _validate(_copy(ex, tmp_path, ex.name))
         assert not [e for e in rep.errors if "sits under a version-control or system name" in e], (ex.name, rep.errors)
+
+
+# ---- M4 ---------------------------------------------------------------------------------------------------------------------
+
+def _ip(tmp: Path, name: str, ip: dict) -> Path:
+    d = _copy(EX01, tmp, name)
+    mp = d / "manifest.json"
+    m = json.loads(mp.read_text("utf-8"))
+    m["tags"]["ip"] = ip
+    mp.write_text(json.dumps(m, ensure_ascii=False, indent=2), "utf-8")
+    return d
+
+
+M4_LINE = "tags.ip: declared original, but a work is named (« Star Trek ») — the tools read it as a licensed character, not original"
+
+
+def test_m4_validate_warns_never_an_error(tmp_path, capsys):
+    d = _ip(tmp_path, "ipc", {"original": True, "franchise": "Star Trek", "based_on": None})
+    rep = _validate(d)
+    assert not rep.errors, rep.errors
+    w = [x for x in rep.warnings if x.startswith(M4_LINE)]
+    assert len(w) == 1 and "set tags.ip.original to false, or remove the work" in w[0], rep.warnings
+    capsys.readouterr()
+    assert main(["validate", str(d)]) == 0
+    out = capsys.readouterr().out
+    assert ("WARN   " + M4_LINE) in out and "\nOK" in out
+
+
+def test_m4_based_on_counts_too_and_plain_cases_say_nothing(tmp_path):
+    assert [x for x in _validate(_ip(tmp_path, "b", {"original": True, "based_on": "  Dune "})).warnings if "declared original, but a work is named (« Dune »)" in x]
+    for name, ip in (("orig", {"original": True, "franchise": None, "based_on": None}), ("blank", {"original": True, "franchise": "   "}),
+                     ("lic", {"original": False, "franchise": "Star Trek"})):
+        assert not [x for x in _validate(_ip(tmp_path, name, ip)).warnings if "declared original, but a work is named" in x], name
+
+
+def test_m4_pack_prints_the_note_and_writes_the_same_mark(tmp_path, capsys):
+    d = _ip(tmp_path, "ipp", {"original": True, "franchise": "Star Trek", "based_on": None})
+    out = tmp_path / "ipp.cof"
+    capsys.readouterr()
+    assert main(["pack", str(d), "-o", str(out)]) == 0
+    said = capsys.readouterr().out
+    assert ("WARN   " + M4_LINE) in said, said
+    ip = json.loads(zipfile.ZipFile(out).read("manifest.json"))["tags"]["ip"]
+    assert ip["original"] is True and ip["franchise"] == "Star Trek", "what pack writes is unchanged (a later item)"

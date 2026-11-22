@@ -382,6 +382,12 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True, _schema: boo
         for where, rel in _ignored_refs(src, manifest):
             rep.errors.append(f"{where}: {rel} sits under a version-control or system name that `cof pack` leaves out — the packed .cof would "
                               "miss it; rename the folder or the file")
+    ip_ = (manifest.get("tags") or {}).get("ip") if isinstance(manifest.get("tags"), dict) else None
+    if isinstance(ip_, dict) and ip_.get("original") is True:  # M4 (review of lot 1): the builder's D13 line, in the command line's words
+        from .convert import ip_named
+        if work_ := ip_named(ip_):
+            rep.warnings.append(f"tags.ip: declared original, but a work is named (« {work_[:80]} ») — the tools read it as a licensed "
+                                "character, not original (the builder writes it « not original »); set tags.ip.original to false, or remove the work")
     ver = str(manifest.get("cof", ""))
     if ver in ("0.2", "0.3", "0.4", "0.5"):
         rep.errors.append(f"manifest v{ver}: run `cof migrate` (format 1.x expected)")
