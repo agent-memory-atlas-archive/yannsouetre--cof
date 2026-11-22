@@ -5,6 +5,8 @@
    CLI (read-only worktree, when present); reopened, the box is ticked and a rebuild keeps it; unticked, the age is unknown again.
    Refused, with the reason, on a minor signal: the card's text (« schoolgirl », « 15 ans »), a variant of the preset under 18
    (Clara's en-12). The box beside a variant's age writes the same marker on the variant. The six languages.
+   Lot 1 of 1.2.3.1 (owner, 22 Nov.): the box left the Presets step and Mode simple — the control « Adulte | Mineur » holds the same
+   declaration (« Adulte » without an age), a typed age locks it; the variant's box in the Elements step is unchanged.
    Usage: node tests/builder/ageless_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -53,7 +55,9 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     fs.writeFileSync(out, Buffer.from(b64, "base64"));
   };
   const manifestOf = f => JSON.parse(py(["-c", "import sys,zipfile;sys.stdout.write(zipfile.ZipFile(sys.argv[1]).read('manifest.json').decode())", f]).stdout);
-  const box = pid => `#presetList [data-ageless="p:${pid}"]`;
+  /* lot 1 of 1.2.3.1: the box left the Presets step and Mode simple — the control « Adulte | Mineur » holds the same declaration */
+  const box = pid => `#presetList [data-ageseg="p:${pid}"] [data-agecls="adult"]`, minorBtn = pid => `#presetList [data-ageseg="p:${pid}"] [data-agecls="minor"]`;
+  const isOn = (page, sel) => page.$eval(sel, el => el.getAttribute("aria-checked") === "true");
   const presetField = (page, pid) => page.$eval(`#presetList .variant[data-pid="${pid}"] [data-pk="age_override"]`, el => ({ value: el.value, ph: el.placeholder, disabled: el.disabled }));
 
   // 1. a dragon card without an age: declare, build, validate, reopen, rebuild, untick
@@ -61,13 +65,13 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await importCard(page, "Ember", "An ancient dragon who guards the northern pass.");
   const pid = await page.evaluate(() => Object.keys(S.presets)[0]);
   await page.evaluate(() => go("presets")); await page.waitForTimeout(300);
-  check(await page.$(box(pid)) !== null, "the box « Adulte, sans âge précis » is beside the preset's age");
-  check(/Adulte, sans âge précis/.test(await page.$eval(box(pid), el => el.parentElement.textContent)), "its label, in French");
+  check(await page.$(box(pid)) !== null && await isOn(page, minorBtn(pid)), "the control « Adulte | Mineur » is beside the preset's age; a card without an age opens « Mineur » (lot 1 of 1.2.3.1)");
+  check(await page.$eval(box(pid), el => el.textContent) === "Adulte" && /le fichier dit 18 ans au moins/.test(await page.$eval(`#presetList [data-ageseg="p:${pid}"]`, el => el.title)), "its label « Adulte », in French, the old box's help as its title");
   await page.click(box(pid)); await page.waitForTimeout(300);
   let st = await page.evaluate(pid => ({ ao: S.presets[pid].age_override, al: S.presets[pid]._ageless, life: lifeAge(pid), safety: presetAge(pid) }), pid);
   check(st.ao === 18 && st.al === true && st.safety === 18 && st.life === null, "ticked: safety age 18, no life age (no « now ») " + JSON.stringify(st));
   let f = await presetField(page, pid);
-  check(f.value === "" && f.ph === "adulte (âge non précisé)" && f.disabled, "the field reads « adulte (âge non précisé) », never 18 " + JSON.stringify(f));
+  check(f.value === "" && f.ph === "adulte (âge non précisé)" && !f.disabled, "the field reads « adulte (âge non précisé) », never 18 (still open: a typed age decides, lot 1 of 1.2.3.1) " + JSON.stringify(f));
   const out1 = path.join(WORK, "ember.cof"); await build(page, out1);
   let m = manifestOf(out1);
   check(JSON.stringify(m.presets[Object.keys(m.presets)[0]].age_override) === AGELESS, "built: age_override carries the ageless-adult marker " + JSON.stringify(m.presets));
@@ -79,13 +83,13 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await page.close(); page = await newPage();
   await openCof(page, out1); await page.evaluate(() => go("presets")); await page.waitForTimeout(300);
   const pid1 = await page.evaluate(() => Object.keys(S.presets)[0]);
-  check(await page.$eval(box(pid1), el => el.checked), "reopened: the box is ticked");
+  check(await isOn(page, box(pid1)), "reopened: « Adulte » is on");
   const out2 = path.join(WORK, "ember2.cof"); await build(page, out2);
   check(JSON.stringify(manifestOf(out2).presets[pid1].age_override) === AGELESS, "rebuilt untouched: the declaration stays");
-  await page.evaluate(() => go("presets")); await page.click(box(pid1)); await page.waitForTimeout(300);
-  check(await page.evaluate(pid => S.presets[pid].age_override === undefined && !S.presets[pid]._ageless, pid1), "unticked: the age is unknown again");
-  const langs = await page.evaluate(pid => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); renderPresets(); return document.querySelector(`#presetList [data-ageless="p:${pid}"]`).parentElement.textContent.trim(); }), pid1);
-  check(langs.length === 5 && langs.every(x => x && !/Adulte, sans/.test(x)) && new Set(langs).size === 5, "the label in five other languages: " + langs.join(" | "));
+  await page.evaluate(() => go("presets")); await page.click(minorBtn(pid1)); await page.waitForTimeout(300);
+  check(await page.evaluate(pid => S.presets[pid].age_override === undefined && !S.presets[pid]._ageless, pid1), "« Mineur »: no age written again (a minor's)");
+  const langs = await page.evaluate(pid => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); renderPresets(); return document.querySelector(`#presetList [data-ageseg="p:${pid}"] [data-agecls="adult"]`).textContent.trim(); }), pid1);
+  check(langs.join("|") === "Adult|Erwachsen|Adulto|成年|成人", "« Adulte » in five other languages: " + langs.join(" | "));
   await page.evaluate(() => { setLang("fr"); });
 
   // 2. a TEXT signal (best-effort detector) asks for a confirmation, never refuses (owner, 14 Nov.): « Annuler » leaves it unticked; « Confirmer : adulte » sets it, the Checks warn
@@ -96,7 +100,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await page.evaluate(() => go("presets")); await page.waitForTimeout(300);
     dialogs.length = 0;
     await page.click(box(p2)); await page.waitForTimeout(300);
-    st = await page.evaluate(p => ({ ao: S.presets[p].age_override, al: !!S.presets[p]._ageless, c: document.querySelector(`#presetList [data-ageless="p:${p}"]`).checked }), p2);
+    st = await page.evaluate(p => ({ ao: S.presets[p].age_override, al: !!S.presets[p]._ageless, c: document.querySelector(`#presetList [data-ageseg="p:${p}"] [data-agecls="adult"]`).getAttribute("aria-checked") === "true" }), p2);
     const q = await page.evaluate(() => document.querySelector("#dlg.on") ? document.querySelector("#dlg .dbody").innerText : "");
     check(st.ao === undefined && !st.al && !st.c && /pourrait être un mineur/.test(q) && /au mieux/.test(q) && (name !== "Lina" || /a 15 ans/.test(q)), `${name}: a confirmation asked, the passage quoted (best-effort), nothing set yet: ${q.slice(0, 120)}`);
     await page.click("#dlg.on .dbtns button:not(.primary)"); await page.waitForTimeout(200);
@@ -111,8 +115,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await openCof(page, CLARA); await page.evaluate(() => go("presets")); await page.waitForTimeout(400);
   const young = await page.evaluate(() => Object.keys(S.presets).find(p => presetAge(p) !== null && presetAge(p) < 18));
   dialogs.length = 0;
-  await page.evaluate(p => document.querySelector(`#presetList [data-ageless="p:${p}"]`).click(), young); await page.waitForTimeout(300);
-  check(young && !(await page.evaluate(p => !!S.presets[p]._ageless, young)) && dialogs.some(d => /montre 12 ans/.test(d) && /le plus bas/.test(d)), `${young}: refused, a variant shows 12: ${dialogs[0] || "(no dialog)"}`);
+  await page.evaluate(p => document.querySelector(`#presetList [data-ageseg="p:${p}"] [data-agecls="adult"]`).click(), young); await page.waitForTimeout(300);
+  check(young && !(await page.evaluate(p => !!S.presets[p]._ageless, young)) && await page.evaluate(p => { const d = document.querySelector(`#presetList .variant[data-pid="${p}"]`); return d.querySelector('[data-agecls="adult"]').disabled && /l'âge saisi décide|l'âge le plus bas l'emporte/.test(d.querySelector("[data-agelines]").textContent); }, young), `${young}: « Adulte » locked (its age 12 / a variant under 18 decides; lot 1 of 1.2.3.1: locked instead of refused after a click)`);
   const vid = await page.evaluate(() => { const [k] = Object.entries(S.elements.appearance.variants).find(([k, v]) => (v.kind === "face" || v.kind === "reference-set") && Number(v.age) >= 18) || []; return k; });
   /* L5 (15 Nov.): the VARIANT's box clicked for real, end to end — open its card, tick, build (the marker on the variant's age), untick */
   await page.evaluate(vid => { curCat = "appearance"; go("elements"); renderTabs(); renderPanel(); const P = document.getElementById("elPanel"); const card = P.querySelector(`.variant[data-vid="${vid}"]`);
@@ -143,13 +147,13 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await page.waitForTimeout(800);
   };
   const easyState = page => page.evaluate(() => { const vs = Object.values(S.elements.appearance?.variants || {}).filter(v => ["reference-set", "face", "body", "character-sheet"].includes(v.kind) && (v.images || []).length);
-    const cb = document.getElementById("e_ageless"), a = document.getElementById("e_age");
-    return { n: vs.length, box: !!cb && getComputedStyle(document.getElementById("e_ageBox")).visibility === "visible", on: !!(cb && cb.checked), label: cb ? cb.parentElement.textContent.trim() : "", ages: vs.map(v => [v.age, v.age_basis, !!v._ageless]), field: { v: a.value, ph: a.placeholder, dis: a.disabled } }; });
+    const cb = document.querySelector('#e_agelessSlot [data-agecls="adult"]'), a = document.getElementById("e_age");   /* lot 1 of 1.2.3.1: the control « Adulte | Mineur » instead of the box */
+    return { n: vs.length, box: !!cb && getComputedStyle(document.getElementById("e_ageBox")).visibility === "visible", on: !!(cb && cb.getAttribute("aria-checked") === "true"), label: cb ? cb.textContent.trim() : "", lock: !!document.querySelector("#e_agelessSlot [data-agecls]:disabled"), ages: vs.map(v => [v.age, v.age_basis, !!v._ageless]), field: { v: a.value, ph: a.placeholder, dis: a.disabled } }; });
   await page.close(); page = await newPage();
   await importCard(page, "Ember", "An ancient dragon who guards the northern pass.");
   await easyImage(page, "ember-face.png");
   let es = await easyState(page);
-  check(es.n >= 1 && es.box && !es.on && es.label === "Adulte, sans âge précis", "Mode simple: the box sits in « Âge apparent sur les photos » (" + JSON.stringify(es) + ")");
+  check(es.n >= 1 && es.box && !es.on && es.label === "Adulte", "Mode simple: the control sits in « Âge apparent sur les photos »; an imported card's photo is not given the default (« Mineur ») (" + JSON.stringify(es) + ")");
   await page.click("#e_build"); await page.waitForTimeout(300);
   // R4 (lot 15, changed on purpose): the message now sits in a banner (role=alert) headed « ✖ n point(s) à corriger… », and the field is scrolled into view
   const ebState = () => page.evaluate(() => { const b = document.querySelector("#e_log [data-ebanner]"), f = document.activeElement, r = f && f.getBoundingClientRect();
@@ -163,7 +167,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   let eb = await ebState();
   { const fe = await page.evaluate(() => { const p = document.querySelector("[data-efielderr]"); return p ? { t: p.textContent, inBox: !!p.closest("#e_ageBox") } : null; });
     check(fe && fe.inBox && /Indiquez l'âge apparent sur les photos/.test(fe.t), "E1: the age sentence under the age field " + JSON.stringify(fe)); }
-  check(eb.banner && eb.head === "✖ 1 point à corriger avant de construire." && eb.log === "Indiquez l'âge apparent sur les photos, ou cochez « Adulte, sans âge précis »." && eb.focus === "e_age" && eb.inView, "Mode simple, a photo without an age: « Construire » says it plainly (no variant id) in a banner, and the age field is scrolled into view and focused " + JSON.stringify(eb));
+  check(eb.banner && eb.head === "✖ 1 point à corriger avant de construire." && eb.log === "Indiquez l'âge apparent sur les photos, ou choisissez « Adulte »." && eb.focus === "e_age" && eb.inView, "Mode simple, a photo without an age: « Construire » says it plainly (no variant id) in a banner, and the age field is scrolled into view and focused " + JSON.stringify(eb));
   { const nm = await page.inputValue("#e_name"); await page.fill("#e_name", ""); await page.dispatchEvent("#e_name", "input"); await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await page.click("#e_build"); await page.waitForTimeout(300);
     const en = await ebState();
     check(en.banner && en.head === "✖ 2 points à corriger avant de construire." && /nom manquant/.test(en.log) && en.focus === "e_name" && en.inView, "R4: no name → the banner counts both points; the name field first, scrolled into view and focused " + JSON.stringify(en));
@@ -187,23 +191,23 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await page.evaluate(() => { setLang("fr"); setMode("easy"); }); dialogs.length = 0; }
   await page.evaluate(() => setLang("en")); await page.evaluate(() => setMode("easy")); await page.click("#e_build"); await page.waitForTimeout(200);
   eb = await ebState();
-  check(eb.head === "✖ 1 point to fix before building." && eb.log === "Give the apparent age in the photos, or tick “Adult, no specific age”.", "Mode simple (en): " + JSON.stringify(eb));
+  check(eb.head === "✖ 1 point to fix before building." && eb.log === "Give the apparent age in the photos, or choose “Adult”.", "Mode simple (en): " + JSON.stringify(eb));
   await page.evaluate(() => { setLang("fr"); setMode("easy"); });
-  dialogs.length = 0; await page.click("#e_ageless"); await page.waitForTimeout(300); es = await easyState(page);
-  check(es.on && es.field.dis && es.field.v === "" && es.field.ph === "adulte (âge non précisé)" && es.ages.every(([a, b, l]) => a === 18 && b === "declared" && l) && !dialogs.length,
+  dialogs.length = 0; await page.click('#e_agelessSlot [data-agecls="adult"]'); await page.waitForTimeout(300); es = await easyState(page);
+  check(es.on && !es.field.dis && es.field.v === "" && es.field.ph === "adulte (âge non précisé)" && es.ages.every(([a, b, l]) => a === 18 && b === "declared" && l) && !dialogs.length,
     "Mode simple, ticked: the photos' variants get the advanced mode's marker (18, declared, ageless); the field reads « adulte (âge non précisé) », never 18 (" + JSON.stringify(es) + ")");
   const out4 = path.join(WORK, "ember-easy.cof"); await page.evaluate(() => setMode("advanced")); await build(page, out4);
   const mv = Object.values(manifestOf(out4).elements.appearance.variants).filter(v => ["reference-set", "face", "body", "character-sheet"].includes(v.kind));
   check(mv.length >= 1 && mv.every(v => JSON.stringify(v.age) === AGELESS), "Mode simple: the built file carries the same age marker as the advanced mode " + JSON.stringify(mv.map(v => v.age)));
   let r4 = py(["-m", "cof_cli.cli", "validate", out4]); check(r4.status === 0, "Mode simple: cof validate OK" + (r4.status ? " — " + (r4.stdout + r4.stderr).slice(-300) : ""));
   fs.rmSync(out4, { force: true });
-  await page.evaluate(() => { setMode("easy"); }); await page.click("#e_ageless"); await page.waitForTimeout(300); es = await easyState(page);
-  check(!es.on && !es.field.dis && es.ages.every(([a, b, l]) => a === undefined && !l), "Mode simple, unticked: the age is unknown again (" + JSON.stringify(es) + ")");
+  await page.evaluate(() => { setMode("easy"); }); await page.click('#e_agelessSlot [data-agecls="minor"]'); await page.waitForTimeout(300); es = await easyState(page);
+  check(!es.on && !es.field.dis && es.ages.every(([a, b, l]) => a === undefined && !l), "Mode simple, « Mineur »: no age on the photos again (" + JSON.stringify(es) + ")");
   // refused on the card's text
   await page.close(); page = await newPage();
   await importCard(page, "Lily", "Lily is a schoolgirl, 15 ans, who loves drawing.");
   await easyImage(page, "lily-face.png");
-  dialogs.length = 0; await page.click("#e_ageless"); await page.waitForTimeout(300); es = await easyState(page);
+  dialogs.length = 0; await page.click('#e_agelessSlot [data-agecls="adult"]'); await page.waitForTimeout(300); es = await easyState(page);
   const qe = await page.evaluate(() => document.querySelector("#dlg.on") ? document.querySelector("#dlg .dbody").innerText : "");
   check(!es.on && es.ages.every(([a, b, l]) => !l) && /pourrait être un mineur/.test(qe), "Mode simple: a minor signal in the card's text asks for a confirmation (not set before it): " + qe.slice(0, 100));
   await page.click("#dlg.on .dbtns .primary"); await page.waitForTimeout(300); es = await easyState(page);
@@ -211,12 +215,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   // refused on a lower age elsewhere (Clara: a preset with en-12)
   await page.close(); page = await newPage();
   await openCof(page, CLARA); await page.evaluate(() => setMode("easy")); await page.waitForTimeout(300);
-  dialogs.length = 0; await page.click("#e_ageless"); await page.waitForTimeout(300); es = await easyState(page);
-  check(!es.on && dialogs.some(d => /12 ans/.test(d) && /le plus bas/.test(d)), "Mode simple: refused when a variant elsewhere is under 18 (Clara's en-12): " + (dialogs[0] || "(no dialog)"));
+  dialogs.length = 0; await page.evaluate(() => { const b = document.querySelector('#e_agelessSlot [data-agecls="adult"]'); if (b && !b.disabled) b.click(); }); await page.waitForTimeout(300); es = await easyState(page);
+  check(es.lock && !es.ages.some(([a, b, l]) => l), "Mode simple: Clara's photos carry their ages — the control locked (lot 1 of 1.2.3.1: a typed age decides), never « sans âge précis » " + JSON.stringify(es));
   // six languages: the box label
-  for (const [l, w] of Object.entries({ en: "Adult, no specific age", de: "Erwachsen, ohne genaues Alter", es: "Adulto, sin edad precisa", zh: "成年，无具体年龄", ja: "成人・年齢指定なし" })) {
+  for (const [l, w] of Object.entries({ en: "Adult", de: "Erwachsen", es: "Adulto", zh: "成年", ja: "成人" })) {
     await page.evaluate(l => { setLang(l); setMode("easy"); }, l).catch(() => {}); await page.waitForTimeout(150);
-    const lab = await page.evaluate(() => (document.getElementById("e_ageless") || {}).parentElement?.textContent.trim() || "");
+    const lab = await page.evaluate(() => (document.querySelector('#e_agelessSlot [data-agecls="adult"]') || {}).textContent?.trim() || "");
     check(lab === w, `Mode simple (${l}): « ${lab} »`);
   }
   await page.evaluate(() => { setLang("fr"); }).catch(() => {});

@@ -320,7 +320,7 @@ main>div,.row>div,.easy-main>div,.easy-icons>div{min-width:0}fieldset{min-width:
 <div id="importOrigin" class="origin-bar" role="region" aria-label="Origine" hidden></div>
 <section id="easy" style="display:none">
   <div class="easy-wrap">
-    <div class="easy-top"><div><label>Nom du personnage *</label><input type="text" id="e_name" placeholder="Clara Mercier"></div><div id="e_ageBox" style="visibility:hidden"><label>Âge apparent sur les photos *</label><input type="number" id="e_age" min="0" step="1" placeholder="34"><span id="e_agelessSlot"></span></div></div>
+    <div class="easy-top"><div><label>Nom du personnage *</label><input type="text" id="e_name" placeholder="Clara Mercier"></div><div id="e_ageBox" style="visibility:hidden"><label>Âge apparent sur les photos *</label><input type="number" id="e_age" min="0" step="1" placeholder="34"><div id="e_agelessSlot"></div></div></div>
     <div class="easy-main">
       <div>
         <div class="drop easy-drop" id="e_drop" tabindex="0" role="button"><div style="font-size:40px">⬇</div><div>Déposez ici vos fichiers : fiche de personnage (PNG/JSON/CHARX/MD/TXT), photo, échantillon de voix</div><div class="hint">ou cliquez pour choisir</div></div>
@@ -5684,10 +5684,10 @@ const EASY_CATS=[["personality","📝","Personnalité",true],["appearance","🖼
 function setMode(m){MODE=m;try{localStorage.setItem("cof-mode",m)}catch(e){}if(m!=="advanced")guideClose();$("#easy").style.display=m==="easy"?"block":"none";$("main").style.display=m==="easy"?"none":"";$("#btnMode").textContent=t("Passer au mode avancé");$("#btnMode").style.display=m==="easy"?"":"none";if(typeof openEmptySync==="function")setTimeout(openEmptySync,0);   /* F3 (lot 13): always up to the advanced mode, never down */if(typeof modeBtnWidth==="function")modeBtnWidth();if(m==="easy")renderEasy();else{renderIdentities();renderTabs();renderPanel()}guideSync()}
 function easyLoaded(cat){return Object.values(S.elements[cat]?.variants||{}).some(v=>(v.images||[]).length||(v.samples||[]).length||v.kind==="card"||(v.kind==="description"&&v.text))}
 function renderEasy(animate){const I=S.identities[S.defaultIdentity]||{};$("#e_name").value=I.name||"";const hasImg=easyLoaded("appearance")&&Object.values(S.elements.appearance?.variants||{}).some(v=>(v.images||[]).length);$("#e_ageBox").style.visibility=hasImg?"visible":"hidden";
-  const rv=Object.values(S.elements.appearance?.variants||{}).find(v=>EASY_AGE_KINDS.includes(v.kind)&&hasAge(v));const al=!!(rv&&rv._ageless&&Number(rv.age)===18);
-  $("#e_age").value=rv&&!al?rv.age:"";$("#e_age").disabled=al;$("#e_age").placeholder=al?t("adulte (âge non précisé)"):"34";
-  /* « Adulte, sans âge précis » in Mode simple (1.2.3): the same box, rules and storage as the advanced mode's variant box (v.age 18, declared, _ageless) */
-  $("#e_agelessSlot").innerHTML=`<label class="inline agelessbox" title="${esc(t("Pour un personnage adulte dont l'âge n'est pas donné (une créature sans âge, une IA, une carte importée) : le fichier dit 18 ans au moins, les outils affichent « adulte (âge non précisé) ». Un indice de minorité dans le texte demande votre confirmation ; refusé quand une image ou une déclinaison indique un âge de moins de 18 ans. Un âge plus bas ailleurs l'emporte toujours. Détection au mieux : vous restez responsable."))}"><input type="checkbox" id="e_ageless" ${al?"checked":""}> ${t("Adulte, sans âge précis")}</label>`;
+  if(hasImg)easyAgeDefault();const rv=Object.values(S.elements.appearance?.variants||{}).find(v=>EASY_AGE_KINDS.includes(v.kind)&&hasAge(v));const al=!!(rv&&rv._ageless&&Number(rv.age)===18);
+  $("#e_age").value=rv&&!al?rv.age:"";$("#e_age").disabled=false;
+  /* lot 1 (1.2.3.1): « Adulte | Mineur » instead of the box « Adulte, sans âge précis » (same rules and storage) */
+  easyAgePaint();
   $("#e_icons").innerHTML=EASY_CATS.map(([k,icon,lab,on])=>`<div class="easy-icon ${on?"":"off"} ${on&&easyLoaded(k)?"done":""} ${animate&&animate.has(k)?"pulse":""}" data-ecat="${k}"${on?"":` role="button" tabindex="0" title="${esc(t("Disponible en Mode avancé"))}"`}><span class="ico">${icon}<span class="tick">✓</span></span><span>${t(lab)}${on?"":`<small>${t("mode avancé")}</small>`}</span></div>`).join("");
   $("#e_icons").querySelectorAll(".easy-icon.off").forEach(el=>{el.onclick=()=>easyOffTile(el.dataset.ecat);el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();easyOffTile(el.dataset.ecat)}}});
   $("#e_files").innerHTML=filesTable(fileRows(),["name","path","format","media"]);bindFileTables($("#e_files"),()=>renderEasy());if(animate&&animate.size)blip()}
@@ -5712,7 +5712,35 @@ async function easyFiles(files){const before=new Set(EASY_CATS.filter(([k])=>eas
   const now=new Set(EASY_CATS.filter(([k])=>easyLoaded(k)).map(([k])=>k));renderEasy(new Set([...now].filter(k=>!before.has(k))))}
 $("#e_name").oninput=()=>{const I=S.identities[S.defaultIdentity]||S.identities[newIdentity()];I.name=$("#e_name").value;hdr()};
 const EASY_AGE_KINDS=["reference-set","face","body","character-sheet"];
-$("#e_age").oninput=()=>{const a=$("#e_age").value;for(const v of Object.values(S.elements.appearance?.variants||{}))if(EASY_AGE_KINDS.includes(v.kind)){delete v._ageless;if(a==="")delete v.age;else{v.age=Number(a);v.age_basis="apparent"}}};
+/* lot 1 (1.2.3.1): Mode simple's « Adulte | Mineur » — the same control and rules as the Presets step, on the photos' age (the storage of
+   the old box: v.age 18, declared, _ageless) and on the default preset. A new character's photos are « Adulte » by default (_ageNew on
+   the variants) while untouched, never on what a file or a card declares, never while a text of the character suggests a minor. */
+function easyAgeVs(){return Object.values(S.elements.appearance?.variants||{}).filter(v=>EASY_AGE_KINDS.includes(v.kind))}
+function easyAgeDefault(){const vs=easyAgeVs();const I=S.identities[S.defaultIdentity]||{};const q=agelessSignalQuote(S.defaultIdentity);
+  const off=!!S.loadedManifest||!!I._imported||!!q||!!S._easyAgeTouched;S._easySig=!S._easyAgeTouched&&q?q:null;
+  for(const v of vs){if(hasAge(v)&&!v._ageNew)continue;if(off){if(v._ageNew){delete v.age;delete v.age_basis;delete v._ageless;delete v._ageNew}}else if(!hasAge(v)){v.age=18;v.age_basis="declared";v._ageless=true;v._ageNew=true}}try{ageDefaultSync()}catch(e){}}
+function easyAgeState(){const vs=easyAgeVs();const nums=vs.filter(v=>hasAge(v)&&!(v._ageless&&Number(v.age)===18)).map(v=>Number(v.age));
+  if(nums.length){const n=Math.min(...nums);return {cls:n<ADULT?"minor":"adult",lock:"age",n}}
+  if(vs.some(v=>v._ageless&&Number(v.age)===18))return {cls:"adult",lock:null,def:vs.some(v=>v._ageNew)};
+  return {cls:"minor",lock:null,noage:true}}
+function easyAgeLines(st){const L=[];if(st.lock==="age")L.push(["agelock",t("l'âge saisi décide")]);if(st.def)L.push(["agedef",t("Choix par défaut : vérifiez-le.")]);
+  if(st.noage)L.push(["agenoage",t("Un mineur : indiquez l'âge apparent sur les photos.")]);if(st.noage&&S._easySig)L.push(["agesig",fill(t("Un texte du personnage évoque un mineur ({s}) : pas de choix « Adulte » par défaut."),{s:S._easySig})]);
+  if(st.lock==="age"&&st.n<ADULT&&ageNonHuman(S.defaultIdentity))L.push(["nhyoung",t(AGE_NH_YOUNG)]);return L.map(([k,s])=>`<p class="hint ageline" data-${k}>${esc(s)}</p>`).join("")}
+function easyAgePaint(){const slot=$("#e_agelessSlot");if(!slot)return;const st=easyAgeState();
+  slot.innerHTML=`<span class="hint" id="e_ageClsL">${t("Ce personnage est…")}</span> ${ageSegButtons("easy",st.cls,st.lock,"e_ageClsL")}<div data-agelines>${easyAgeLines(st)}</div>`;
+  const a=$("#e_age");if(a)a.placeholder=st.cls==="adult"&&!st.lock?t("adulte (âge non précisé)"):"34"}
+async function easyAgeSet(cls){const st=easyAgeState();const ps0=S.presets[S.defaultPreset]?presetAgeState(S.defaultPreset):null;if(st.lock||st.cls===cls&&!st.def&&!(ps0&&ps0.cls!==cls))return;const vs=easyAgeVs();const pid=S.defaultPreset,p=S.presets[pid];
+  if(cls==="adult"){   /* the old box's refusal: a lower age elsewhere (another variant, a preset); then the minor-signal question */
+    const others=[];for(const cat of AGE_CATS)for(const v of Object.values(S.elements[cat]?.variants||{}))if(!vs.includes(v)&&!AGELESS_KINDS.has(v.kind)&&hasAge(v)&&!v._ageless)others.push(Number(v.age));
+    for(const q of Object.values(S.presets||{}))if(q.age_override!==undefined&&!q._ageless&&!isNaN(Number(q.age_override)))others.push(Number(q.age_override));
+    const why=agelessRefusal(S.defaultIdentity,others.length?Math.min(...others):null);if(why){alert(ageFmt("« Adulte, sans âge précis » refusé : {why} — indiquez un âge explicite.",{why}));return}
+    const q=agelessSignalQuote(S.defaultIdentity);if(q){const r=await adultQuestion(q,{withAge:false});if(!r)return}
+    S._easyAgeTouched=true;for(const v of vs){v.age=18;v.age_basis="declared";v._ageless=true;delete v._ageNew;if(q)v._adultConfirmed=q}
+    if(p){const ps=presetAgeState(pid);ageTouched(pid);if(ps&&ps.cls==="minor"&&ps.noage&&!ps.inh){p.age_override=18;p._ageless=true;p._ageBasis="declared";if(q)p._adultConfirmed=q}}}
+  else{S._easyAgeTouched=true;for(const v of vs)if(v._ageless){delete v.age;delete v.age_basis;delete v._ageless;delete v._ageNew;delete v._adultConfirmed}
+    if(p){ageTouched(pid);if(p._ageless&&Number(p.age_override)===18&&!ageParent(pid)){delete p.age_override;delete p._ageless;delete p._ageBasis;delete p._adultConfirmed}}}
+  if(typeof markDirty==="function")markDirty();renderEasy();requestAnimationFrame(()=>$(`#e_agelessSlot [data-agecls="${cls}"]`)?.focus())}
+$("#e_age").oninput=()=>{const a=$("#e_age").value;S._easyAgeTouched=true;for(const v of Object.values(S.elements.appearance?.variants||{}))if(EASY_AGE_KINDS.includes(v.kind)){delete v._ageless;delete v._ageNew;if(a==="")delete v.age;else{v.age=Number(a);v.age_basis="apparent"}}if(S.presets[S.defaultPreset]){try{ageDefaultSync()}catch(e){}ageTouched(S.defaultPreset)}easyAgePaint()};   /* the photos' age first, then the preset's default follows it (a real age on the photos: theirs decides) */
 document.addEventListener("change",e=>{if(!e.target||e.target.id!=="e_ageless")return;const cb=e.target;const vs=Object.values(S.elements.appearance?.variants||{}).filter(v=>EASY_AGE_KINDS.includes(v.kind));
   if(cb.checked){   /* refused on any minor signal: a lower age elsewhere (another variant, a preset) or the character's text */
     const others=[];for(const cat of AGE_CATS)for(const v of Object.values(S.elements[cat]?.variants||{}))if(!vs.includes(v)&&!AGELESS_KINDS.has(v.kind)&&hasAge(v)&&!v._ageless)others.push(Number(v.age));
@@ -5727,12 +5755,12 @@ $("#e_drop").onclick=()=>$("#e_file").click();$("#e_drop").onkeydown=e=>{if(e.ke
 $("#e_drop").ondragover=e=>{e.preventDefault();$("#e_drop").classList.add("over")};$("#e_drop").ondragleave=()=>$("#e_drop").classList.remove("over");$("#e_drop").ondrop=e=>{e.preventDefault();$("#e_drop").classList.remove("over");easyFiles([...e.dataTransfer.files])};
 $("#e_build").onclick=async()=>{if(_building)return;buildLock(true);try{await imgProbeWait();const issues=runChecks();const errs=issues.filter(i=>i.sev==="error");if(errs.length){
     /* Mode simple: a photo without an age is said plainly, once, and the focus goes to the age field (Mode avancé keeps the precise message) */
-    const noAge=errs.some(i=>i.code==="age-missing"),msgs=[...(noAge?[t("Indiquez l'âge apparent sur les photos, ou cochez « Adulte, sans âge précis ».")]:[]),...errs.filter(i=>i.code!=="age-missing").map(i=>i.msg)];
+    const noAge=errs.some(i=>i.code==="age-missing"),msgs=[...(noAge?[t("Indiquez l'âge apparent sur les photos, ou choisissez « Adulte ».")]:[]),...errs.filter(i=>i.code!=="age-missing").map(i=>i.msg)];
     $("#e_log").innerHTML='<div class="err ebanner" role="alert" data-ebanner><b>✖ '+esc(tp("{e} point(s) à corriger avant de construire.",{e:msgs.length}))+'</b><br>'+msgs.map(esc).join("<br>")+"</div>";   /* R4 (lot 15): the banner shown, the field to fix scrolled into view and focused */
-    const noName=!((S.identities[S.defaultIdentity]||{}).name||"").trim();const tgt=noName?$("#e_name"):noAge?(()=>{const a=$("#e_age"),box=$("#e_ageBox");return a&&!a.disabled&&getComputedStyle(box).visibility==="visible"?a:($("#e_ageless")||box)})():null;
+    const noName=!((S.identities[S.defaultIdentity]||{}).name||"").trim();const tgt=noName?$("#e_name"):noAge?(()=>{const a=$("#e_age"),box=$("#e_ageBox");return a&&!a.disabled&&getComputedStyle(box).visibility==="visible"?a:($('#e_agelessSlot [data-agecls="adult"]')||box)})():null;
     document.querySelectorAll("[data-efielderr]").forEach(x=>x.remove());
     if(tgt){/* E1 (lot 15): the sentence is also written under the field the page goes to — the banner sits by the build button, below the fold */
-      const why=noName?(errs.find(i=>/nom manquant|name/i.test(i.msg))||{}).msg||t("nom manquant."):t("Indiquez l'âge apparent sur les photos, ou cochez « Adulte, sans âge précis ».");const fe=document.createElement("p");fe.className="err";fe.setAttribute("data-efielderr","");fe.setAttribute("role","alert");fe.textContent="✖ "+why;(tgt.closest("#e_ageBox")||tgt.parentElement).appendChild(fe);tgt.addEventListener(tgt.type==="checkbox"?"change":"input",()=>fe.remove(),{once:true});
+      const why=noName?(errs.find(i=>/nom manquant|name/i.test(i.msg))||{}).msg||t("nom manquant."):t("Indiquez l'âge apparent sur les photos, ou choisissez « Adulte ».");const fe=document.createElement("p");fe.className="err";fe.setAttribute("data-efielderr","");fe.setAttribute("role","alert");fe.textContent="✖ "+why;(tgt.closest("#e_ageBox")||tgt.parentElement).appendChild(fe);tgt.addEventListener(tgt.type==="checkbox"?"change":tgt.tagName==="BUTTON"?"click":"input",()=>fe.remove(),{once:true});
       tgt.scrollIntoView({block:"center",behavior:"auto"});tgt.focus({preventScroll:true})}else $("#e_log").scrollIntoView({block:"center"});return}document.querySelectorAll("[data-efielderr]").forEach(x=>x.remove());$("#e_log").textContent="…";try{const {manifest,blob}=await withBusy(t("COF en construction…"),BUILD_SUB(),()=>buildBlob({maxside:"1024",fmt:"jpeg"}));const _lb=S._lastBuilt;download(blob,slug(manifest.name)+".cof");if(S._lastBuilt!==_lb){openedArchiveRepaired();S._builtFp=stateFp()}busyDone(t("COF construit — téléchargement lancé"));$("#e_log").textContent=`${slug(manifest.name)}.cof — ${(blob.size/1e6).toFixed(2)} ${t("Mo")} — ${t("complétude")} ${manifest.completeness.score}/100`}catch(e){buildFailed(e,"#e_log")}}catch(e){buildFailed(e,"#e_log")}finally{buildLock(false)}};   /* R1 (r33) */
 // Le mode simple ne gère qu'un personnage, un preset et au plus un élément personnalité, apparence (photos) et voix.
 // Au-delà, elle afficherait des fichiers qu'elle ne sait pas relier entre eux et son champ « âge » écraserait les âges de toutes les représentations : on n'y passe pas.
