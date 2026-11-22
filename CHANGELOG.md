@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Builder — the interface follows the browser's language (J14, reported by the first user).** The builder (and `simple/`, which forwards to it) no longer opens in French for everyone: at a first visit it takes the browser's language among the six, with the rule of the player and the explorer (the choice stored in this browser, else the first two letters of `navigator.language` when they are one of `fr en de es zh ja`, else English). A language picked in the header or the welcome window, or given as `?lang=xx`, is stored (`cof-lang`, the key the player already reads) and wins over the browser's at the next visits; `?lang=xx` wins over everything for its visit. The five translated home pages (`tools/announce/build_home_pages.py`) and READMEs link to `builder/?lang=xx` and `player/?lang=xx`; the English ones carry no language, so the browser decides. New `tests/builder/lang_test.js`.
+
 ## 1.2.3 — 2026-11-22 (the player, guided creation, hard rules in every tool)
 
 **Talk to a character, and keep what was lived; the psyche leaves with the card.** Tooling only, no change to the format: a 1.2.3 tool reads and writes exactly the files a 1.2.0 tool does.

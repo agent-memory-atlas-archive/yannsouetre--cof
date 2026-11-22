@@ -69,12 +69,20 @@ LOCAL = {"compare/": "compare/index.{l}.html", "psyche/": "psyche/index.{l}.html
          "memories/": "memories/index.{l}.html", "memories/how-much.html": "memories/how-much.{l}.html"}
 
 
+# J14 (lot 1 of 1.2.4): the tools that read ?lang=xx (the builder stores it as the visitor's choice, the player uses it for the
+# visit) open in the page's language. The English page adds nothing: each tool then follows the browser's language. The
+# explorer and the import page do not read ?lang (they follow the browser and their own stored choice): their links stay bare.
+LANG_PARAM = ("builder/", "player/")
+
+
 def localize(out, lang):
     """Internal links to pages that exist in every language point at the same language."""
     if lang == "en":
         return out
     for a, b in LOCAL.items():
         out = out.replace(f'href="{a}"', f'href="{b.format(l=lang)}"')
+    for a in LANG_PARAM:
+        out = out.replace(f'href="{a}"', f'href="{a}?lang={lang}"')
     return out
 
 

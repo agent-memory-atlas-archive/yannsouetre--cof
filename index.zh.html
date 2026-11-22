@@ -138,11 +138,11 @@ a.card{display:block;color:inherit;text-decoration:none}a.card:hover{border-colo
 <main>
 <div class="prose">
 <p class="lede">一种开放文件格式，把定义一个 AI 角色的一切打包在一起——性格、外貌、声音、3D、动作、智能体技能、记忆和心理——<b>并内置其权利与同意</b>。同一个文件可以在聊天应用、图像生成器、ComfyUI、游戏引擎或智能体中打开。</p>
-<p class="status"><b>当前版本：1.2.3</b>，2026年11月22日——<a href="player/">player</a>：用你自己的 AI 与 <code>.cof</code> 中的角色对话，并保存经历；builder 可借助你的 AI 起草角色，提供简易模式和高级模式（<a href="https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.3.md">发布说明</a>）。此前：1.2.2，11月15日——Builder保留它未建模的一切内容，<code>cof-cli</code> 支持智能体宿主；1.2.1，11月8日——Character.AI 导入；1.2，11月8日——心理；1.1，10月30日——记忆；1.0，10月17日。每个 1.x 文件都保持有效，并可由每个 1.x 工具读取。</p>
+<p class="status"><b>当前版本：1.2.3</b>，2026年11月22日——<a href="player/?lang=zh">player</a>：用你自己的 AI 与 <code>.cof</code> 中的角色对话，并保存经历；builder 可借助你的 AI 起草角色，提供简易模式和高级模式（<a href="https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.3.md">发布说明</a>）。此前：1.2.2，11月15日——Builder保留它未建模的一切内容，<code>cof-cli</code> 支持智能体宿主；1.2.1，11月8日——Character.AI 导入；1.2，11月8日——心理；1.1，10月30日——记忆；1.0，10月17日。每个 1.x 文件都保持有效，并可由每个 1.x 工具读取。</p>
 <div class="cta">
   <a class="pri" href="viewer/">查看一个 .cof →</a>
-  <a href="player/">与角色对话</a>
-  <a href="builder/">在浏览器中构建一个</a>
+  <a href="player/?lang=zh">与角色对话</a>
+  <a href="builder/?lang=zh">在浏览器中构建一个</a>
   <a href="https://github.com/yannsouetre/ComfyUI-COF">ComfyUI 节点</a>
   <a href="https://github.com/yannsouetre/cof">GitHub 上的源代码</a>
 </div>
@@ -172,7 +172,7 @@ a.card{display:block;color:inherit;text-decoration:none}a.card:hover{border-colo
 <div class="sec flip"><figure><img src="docs/img/cof-cast.jpg" alt="Clara Mercier 和 Martien，同一文件中的两个角色，各有自己的权利" loading="lazy"></figure><p>一组角色一起流转，每个角色都保留自己的外貌、声音、预设和权利。</p></div>
 <h2 id="tools">制作一次，随处使用。</h2>
 <div class="sec wide"><figure><img src="docs/img/cof-tools.png" alt="用Builder、AI 智能体或导入来创建；在浏览器、ComfyUI、聊天应用和智能体中使用" loading="lazy"></figure><p>用Builder、AI 智能体或导入来创建；在浏览器、ComfyUI、聊天应用和智能体宿主中使用。<code>cof validate</code> 检查年龄、权利、哈希值和脚本。</p></div>
-<div class="shots"><a class="card" href="builder/"><img src="docs/img/cof-builder.jpg" alt="载入了 Clara Mercier 的 COF Builder" loading="lazy"><p class="t">Builder</p><p>放入照片、一张卡片和一段声音样本，得到一个 <code>.cof</code>。离线，在你的浏览器中运行。</p></a><a class="card" href="player/"><img src="docs/img/cof-player.jpg" alt="COF player：Clara Mercier 在回答，侧栏显示她心里在想什么" loading="lazy"><p class="t">Player</p><p>用你自己的 AI 密钥（或离线演示）与 <code>.cof</code> 中的角色对话；把经历保存到一个新的 <code>.cof</code>。在你的浏览器中运行。</p></a><a class="card" href="viewer/"><img src="docs/img/cof-explorer.jpg" alt="显示 Clara Mercier 预设的 COF 浏览器" loading="lazy"><p class="t">浏览器</p><p>打开任意 <code>.cof</code>：预设、外貌、声音、姿势、记忆、心理、权利。只读。</p></a></div>
+<div class="shots"><a class="card" href="builder/?lang=zh"><img src="docs/img/cof-builder.jpg" alt="载入了 Clara Mercier 的 COF Builder" loading="lazy"><p class="t">Builder</p><p>放入照片、一张卡片和一段声音样本，得到一个 <code>.cof</code>。离线，在你的浏览器中运行。</p></a><a class="card" href="player/?lang=zh"><img src="docs/img/cof-player.jpg" alt="COF player：Clara Mercier 在回答，侧栏显示她心里在想什么" loading="lazy"><p class="t">Player</p><p>用你自己的 AI 密钥（或离线演示）与 <code>.cof</code> 中的角色对话；把经历保存到一个新的 <code>.cof</code>。在你的浏览器中运行。</p></a><a class="card" href="viewer/"><img src="docs/img/cof-explorer.jpg" alt="显示 Clara Mercier 预设的 COF 浏览器" loading="lazy"><p class="t">浏览器</p><p>打开任意 <code>.cof</code>：预设、外貌、声音、姿势、记忆、心理、权利。只读。</p></a></div>
 
 <h2 id="character-ai">从 Character.AI 过来？</h2>
 <div class="box prose"><p>放入你的 CAI Tools 或 PersonaText 导出文件，检查三项内容，下载一个 <code>.cof</code>：你的角色，以及作为其记忆的对话，保持私密。然后让它不止是一份备份——加上外貌、声音、预设和心理。一切都在你的浏览器中完成。<a href="import/">保存你的角色 →</a></p></div>
