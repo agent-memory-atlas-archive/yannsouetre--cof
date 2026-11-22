@@ -84,6 +84,7 @@ IGNORED_VCS_DIRS = frozenset({".git", ".hg", ".svn"})
 IGNORED_VCS_FILES = frozenset({".gitignore", ".gitattributes", ".gitmodules", ".hgignore"})
 IGNORED_OS_FILES = frozenset({".DS_Store", "Thumbs.db", "desktop.ini"})
 IGNORED_OS_DIRS = frozenset({"__MACOSX"})
+APPLEDOUBLE = "._"      # N3 (review of lot 1): macOS AppleDouble files (« ._photo.png », a copy's resource fork on a non-Mac disk)
 
 
 def ignored_kind(rel: str) -> str | None:
@@ -96,7 +97,7 @@ def ignored_kind(rel: str) -> str | None:
         return "os"
     if parts and parts[-1] in IGNORED_VCS_FILES:
         return "vcs"
-    if parts and parts[-1] in IGNORED_OS_FILES:
+    if parts and (parts[-1] in IGNORED_OS_FILES or (parts[-1].startswith(APPLEDOUBLE) and len(parts[-1]) > 2)):
         return "os"
     return None
 
@@ -107,6 +108,9 @@ def ignored_summary(rels) -> str:
     for rel in rels:
         parts = PurePosixPath(rel).parts
         key = next((p + "/" for p in parts[:-1] if p in IGNORED_VCS_DIRS or p in IGNORED_OS_DIRS), parts[-1] if parts else rel)
+        if key.startswith(APPLEDOUBLE) and not key.endswith("/"):
+            key = APPLEDOUBLE + "*"                                   # AppleDouble files counted together
+
         groups[key] = groups.get(key, 0) + 1
     return ", ".join(f"{k} ({n} file{'s' if n > 1 else ''})" for k, n in sorted(groups.items()))
 

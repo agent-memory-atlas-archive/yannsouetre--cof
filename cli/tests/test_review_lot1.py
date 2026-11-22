@@ -4,6 +4,7 @@ M2  a file the manifest references (a card, a memory node…) that sits under a 
     validation and before packing — never « OK » followed by a .cof that misses the file.
 M4  `cof validate` warns (never an error) when tags.ip.original is true and a work is named — the builder's D13 line in the
     command line's words; `cof pack` prints the same note. What `cof merge` and `cof pack` write is unchanged (a later item).
+N3  macOS AppleDouble files (« ._photo.png ») are among the names `cof pack` leaves out, counted together in its line.
 """
 import json
 import shutil
@@ -11,6 +12,7 @@ import zipfile
 from pathlib import Path
 
 from cof_cli.cli import main
+from cof_cli.container import ignored_kind
 from cof_cli.validate import Report, validate_dir
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -126,3 +128,28 @@ def test_m4_pack_prints_the_note_and_writes_the_same_mark(tmp_path, capsys):
     assert ("WARN   " + M4_LINE) in said, said
     ip = json.loads(zipfile.ZipFile(out).read("manifest.json"))["tags"]["ip"]
     assert ip["original"] is True and ip["franchise"] == "Star Trek", "what pack writes is unchanged (a later item)"
+
+
+# ---- N3 ---------------------------------------------------------------------------------------------------------------------
+
+def test_n3_appledouble_names():
+    assert ignored_kind("._manifest.json") == "os" and ignored_kind("elements/personality/p1/._card.json") == "os"
+    for keep in ("._", "a._b.png", "x/._/y.png", "images/face.png", "manifest.json"):
+        assert ignored_kind(keep) is None, keep
+
+
+def test_n3_pack_leaves_appledouble_out_and_says_it(tmp_path, capsys):
+    d = _copy(EX01, tmp_path, "mac")
+    (d / "._manifest.json").write_bytes(b"\0\5\26\7\0\2\0\0Mac OS X")
+    (d / "elements" / "personality" / "p1" / "._card.json").write_bytes(b"\0\5\26\7")
+    out = tmp_path / "mac.cof"
+    capsys.readouterr()
+    assert main(["pack", str(d), "-o", str(out)]) == 0
+    said = capsys.readouterr().out
+    names = zipfile.ZipFile(out).namelist()
+    assert not [n for n in names if n.split("/")[-1].startswith("._")], names
+    line = [x for x in said.splitlines() if x.startswith("NOTE   left out of the .cof:")]
+    assert len(line) == 1 and "._* (2 files)" in line[0], said
+    rep = _validate(d)
+    assert [w for w in rep.warnings if "version-control or system files in the folder: ._* (2 files)" in w], rep.warnings
+    assert "AppleDouble" in (ROOT / "docs" / "IMPLEMENTING.md").read_text("utf-8")
