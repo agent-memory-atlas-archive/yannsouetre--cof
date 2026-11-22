@@ -27,6 +27,7 @@ from pathlib import Path, PurePosixPath
 
 from . import __version__
 from .convert import PNG_SIG, card_to_cof_dir, png_build, png_chunks, read_card_from_png, strip_card_payloads
+from .memories import SEXUAL_MENTION_TAG
 
 COMPOSITE = "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia"
 SPLIT_BYTES = 1_000_000                       # RFC 0006 § 3.3: a chat above 1 MB is split into parts
@@ -1549,6 +1550,10 @@ def write_character(pl: Plan, opts: Options, rep: Report) -> Path:
                 node["who"] = [{"label": {lang: persona}}]
                 node.update({"fidelity": "clear", "origin": "lived", "visibility": "personal", "disclosure": "guarded",
                              "tags": [_slug(ch.platform), "imported"]})
+                # hard rule 1 (1.2.3.1): the keyword pass flags this conversation (its messages; its source file when kept) — the
+                # flag is written on the node, never `explicit`; cof import then keeps it out of a minor or unknown-age preset
+                if content_pass([("", x.text) for x in ch.messages] + ([("", ch.raw.decode("utf-8", "replace"))] if opts.keep_source and ch.raw else []))["sexual"]:
+                    node["tags"].append(SEXUAL_MENTION_TAG)
                 links = [{"to": f"memories/{pid_of[ch.platform]}", "type": "part-of"}]
                 # § 3.2: `after` only between consecutive undated chats of one export that gives their order
                 if prev is not None and not ch.dated and not prev.dated and ch.ordered and prev.ordered and ch.group_key == prev.group_key:

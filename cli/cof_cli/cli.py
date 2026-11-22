@@ -362,6 +362,8 @@ def cmd_import(a):
     age_warn = {pl.dest: _age_signal_warning(a, pl.age, describing_texts(pl.card)) for pl in plans}   # D15: the one list (agesignals.DESCRIBING)
     for d in dests:
         _declare_public(a, d)
+        flagged = _keep_flagged_from_young(d)        # hard rule 1 (1.2.3.1): after every age declaration (--adult comes after the write)
+        rep.alerts += flagged
         r = Report()
         manifest = validate_dir(d, r, recompute=True)
         if age_warn.get(d):
@@ -396,6 +398,21 @@ def cmd_import(a):
         if emb:
             print(f"  CHECK  {d.name}: {emb}")
     return worst
+
+
+def _keep_flagged_from_young(d: Path) -> list[str]:
+    """Hard rule 1 (1.2.3.1): the conversations the import flagged as mentioning sexual content (memories.SEXUAL_MENTION_TAG) are
+    taken out of the memory lists of the presets of a minor or of unknown age of folder `d` (edited in place); one line per
+    character says how many and how to correct a wrong flag. Used by `cof import` and `cof merge`."""
+    from .memories import load_nodes
+    from .ops import flagged_young_line, unlist_flagged_from_young
+    mp = d / "manifest.json"
+    m = json.loads(mp.read_text("utf-8"))
+    pairs = unlist_flagged_from_young(m, load_nodes(d, m))
+    if not pairs:
+        return []
+    mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    return flagged_young_line(m, pairs)
 
 
 def _embodiment_check(manifest: dict | None) -> str | None:
@@ -970,6 +987,7 @@ def cmd_merge(a):
         work = Path(td) / "out"                                   # built and checked here; the user's -o is written only after the checks (F1)
         notes: list[str] = []
         merge_dirs(dirs, work, notes)
+        notes += _keep_flagged_from_young(work)                  # hard rule 1 (1.2.3.1): a merged young preset never lists a flagged conversation
         rep = Report(); validate_dir(work, rep, recompute=True)
         if _refuse_hard(rep, work, "merge", a.json):
             return 1
@@ -1426,6 +1444,10 @@ def cmd_extract(a):
         if gone:
             print("WARN   hard rule 1: explicit memories unlisted from a preset under 18 or of unknown age: "
                   + ", ".join(f"{v} from {p}" for p, v in gone) + " (never: no flag keeps them)")
+        from .ops import unlist_flagged_from_young_dir
+        fl = unlist_flagged_from_young_dir(out)           # hard rule 1, whatever the flags (1.2.3.1)
+        for line in fl:
+            print(f"WARN   hard rule 1: {line}")
         young = unlist_lived_from_young(out)              # hard rule 1, whatever the flags (1.2.3)
         if young:
             print("WARN   lived memories lived with an adult preset, unlisted from a preset under 18 or of unknown age: "

@@ -690,6 +690,60 @@ def unlist_explicit_from_minors(dst: Path) -> list[tuple[str, str]]:
     return pairs
 
 
+def flagged_young_listings(m: dict, nodes: dict) -> list[tuple[str, str]]:
+    """(preset, memory) pairs where a preset of a minor or of unknown age (convert.minor_reason, as the explicit memories) lists a
+    conversation the import flagged as mentioning sexual content (memories.SEXUAL_MENTION_TAG) — hard rule 1, 1.2.3.1."""
+    from .convert import minor_reason
+    from .memories import mentions_sexual, preset_memories
+    out = []
+    for pid in m.get("presets") or {}:
+        if minor_reason(m, pid):
+            out += [(pid, v) for v in preset_memories(m, pid) if mentions_sexual(nodes.get(v))]
+    return out
+
+
+def unlist_flagged_from_young(m: dict, nodes: dict) -> list[tuple[str, str]]:
+    """Take every flagged conversation (flagged_young_listings) out of the memory lists of the presets of a minor or of unknown
+    age; the manifest is edited in place, the memory stays in the file for the adult presets (and for the author, who can remove
+    a wrong flag). Used by `cof import`, `cof merge` and `cof extract`. Returns the (preset, memory) pairs."""
+    pairs = flagged_young_listings(m, nodes)
+    for pid, vid in pairs:
+        unlist_memory(m, vid, pid)
+    return pairs
+
+
+def flagged_young_line(m: dict, pairs: list[tuple[str, str]]) -> list[str]:
+    """One line per character: how many flagged conversations its young presets do not list, and how to correct a wrong flag."""
+    from .memories import SEXUAL_MENTION_TAG
+    by: dict[str, set] = {}
+    for pid, vid in pairs:
+        by.setdefault(preset_owner(m, pid) or "", set()).add(vid)
+    out = []
+    for iid, vids in by.items():
+        name = (((m.get("identities") or {}).get(iid) or {}).get("name") or m.get("name") or iid or "?")
+        out.append(f"{len(vids)} conversation(s) mentioning sexual content are not listed in the minor or unknown-age presets of “{name}”. "
+                   f"If the flag is wrong, remove it on the conversation concerned: the tag {SEXUAL_MENTION_TAG} in its memory.json "
+                   f"({', '.join(sorted(vids)[:5])}{'…' if len(vids) > 5 else ''}), then list it again in the preset's slots.memories.")
+    return out
+
+
+def unlist_flagged_from_young_dir(dst: Path) -> list[str]:
+    """`cof extract`: unlist_flagged_from_young on the folder `dst`; a flagged conversation no preset lists any more is removed
+    whole with its transcript (as the explicit memories, unlist_explicit_from_minors). Returns the lines to print."""
+    from .memories import load_nodes, preset_memories
+    mp = dst / "manifest.json"
+    m = json.loads(mp.read_text("utf-8"))
+    pairs = unlist_flagged_from_young(m, load_nodes(dst, m))
+    if not pairs:
+        return []
+    listed = {v for p in (m.get("presets") or {}) for v in preset_memories(m, p)}
+    gone = sorted({v for _, v in pairs} - listed)
+    if gone:
+        _drop_memory_variants(dst, m, gone)
+    mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    return flagged_young_line(m, pairs)
+
+
 def unlist_lived_from_young(dst: Path) -> list[tuple[str, str]]:
     """Unlist every lived memory a young preset must never see (1.2.3); a memory no preset lists any more is removed whole.
     Used by `cof extract` (always: hard rule 1) and `cof memory unlist --lived-young`. Returns the (preset, memory) pairs."""

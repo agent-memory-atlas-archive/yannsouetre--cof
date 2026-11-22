@@ -224,6 +224,20 @@ F.agelessFace = (() => {
   return d;
 })();
 
+// hard rule 1 (1.2.3.1): conversations the import flagged as mentioning sexual content (tag mentions:sexual) — ev2 (canon) and ev3
+// (personal), listed by every preset, ev2 by `unk` (no age); never selected in en-12 (12) nor in `unk`, nor with minorScene; the
+// adult default keeps them
+F.flagged = (() => {
+  const d = lightCopy("flagged");
+  editNode(d, "memories", "ev2", { tags: ["sillytavern", "imported", "mentions:sexual"] });
+  editNode(d, "memories", "ev3", { tags: ["imported", "mentions:sexual"], visibility: "personal" });
+  editManifest(d, m => {
+    for (const p of Object.values(m.presets)) { const sl = p.slots = p.slots || {}; sl.memories = [...new Set((sl.memories || []).concat(["ev2", "ev3"]))]; }
+    m.presets.unk = { identity: "id1", label: "no age", slots: { memories: ["ev2", "ep1"] } };   // ev3 / ev4 show her at 29: a known age
+  });
+  return d;
+})();
+
 // ---- cases -------------------------------------------------------------------------------------------------------
 const cases = [];
 const add = (file, o) => cases.push(Object.assign({ file, preset: null, context: "", focus: [], now: null, budget: 12, unit: "items", temperature: 0, seed: null,
@@ -269,6 +283,8 @@ for (const preset of ["default", "en-12", "fr-12", "en-65", "unk"]) for (const n
 for (const personal of [false, true]) { add("livedHeir", { preset: "default", budget: 40, personal }); add("livedHeir", { preset: "default", context: CONTEXT, budget: 8, temperature: 5, seed: 21, personal }); }
 for (const f of ["agelessBare", "agelessFace"]) for (const preset of ["default", "en-12"]) for (const now of [null, 29, "2026-11-12"]) add(f, { preset, now, context: CONTEXT, budget: 40, unknown_age_minor: true });
 for (const unknown_age_minor of [false, true]) add("unknownAge", { preset: "default", budget: 40, unknown_age_minor });
+for (const preset of ["default", "en-12", "unk"]) for (const minor_scene of [false, true]) for (const personal of [false, true]) for (const unknown_age_minor of [false, true])
+  add("flagged", { preset, context: CONTEXT, budget: 40, minor_scene, personal, unknown_age_minor });
 add("cast", { budget: 1000, unit: "tokens" }); add("cast", { budget: 20, unit: "tokens" });
 for (const preset of ["default", "en-65"]) { add("loader", { preset, context: "grandmother house electric sheep wedding", budget: 40 }); add("loader", { preset, budget: 300, unit: "tokens" }); }
 for (const preset of ["default", "fr", "m1-default"]) for (const context of ["", "Martien Lyon", "souvenir"]) {
@@ -295,7 +311,8 @@ for c in spec["cases"]:
     try:
         r = select(d, m, c["preset"], context=c["context"], focus=c["focus"], now=c["now"], budget=c["budget"], budget_unit=c["unit"],
                    temperature=c["temperature"], seed=c["seed"], personal=c["personal"], keep_secrets=c["keep_secrets"], host_acts=c["host_acts"],
-                   allow_explicit=c["allow_explicit"], period_cap=c["period_cap"], today=spec["today"], unknown_age_minor=c.get("unknown_age_minor", False))
+                   allow_explicit=c["allow_explicit"], period_cap=c["period_cap"], today=spec["today"], unknown_age_minor=c.get("unknown_age_minor", False),
+                   minor_scene=c.get("minor_scene", False))
     except Exception as e:
         r = {"error": str(e)}
     out.append(r)
@@ -318,7 +335,7 @@ function runJs(c) {
   try {
     return COFSELECT.select(loadCof(F[c.file]), { preset: c.preset, context: c.context, focus: c.focus, now: c.now, budget: c.budget, budgetUnit: c.unit,
       temperature: c.temperature, seed: c.seed, personal: c.personal, keepSecrets: c.keep_secrets, hostActs: c.host_acts, allowExplicit: c.allow_explicit,
-      periodCap: c.period_cap, today: TODAY, unknownAgeMinor: !!c.unknown_age_minor });
+      periodCap: c.period_cap, today: TODAY, unknownAgeMinor: !!c.unknown_age_minor, minorScene: !!c.minor_scene });
   } catch (e) { return { error: e.message }; }
 }
 function compare(py, js, label) {
@@ -374,6 +391,20 @@ console.log(`ok   ${n} cases identical in Python and JavaScript (${sel} selected
   assert.ok(!c.memories.includes("x1") && c.excluded["memories/x1"] === "explicit", JSON.stringify(c.memories));
   console.log("ok   R6: a real person's explicit memory needs the scope `intimate` (left out without it, selected with it), both sides");
   console.log("ok   r31-C: `explicit: nudity` (or only the variant's nudity) needs `nudity` or `intimate` — selected with `nudity`, left out with neither, both sides");
+}
+
+// hard rule 1 (1.2.3.1), the expected verdicts: a flagged conversation is never selected in a minor's preset, an unknown-age one or a
+// scene with a minor; the adult preset keeps it
+{
+  const r = (preset, o) => COFSELECT.select(loadCof(F.flagged), Object.assign({ preset, context: CONTEXT, budget: 40, personal: true, today: TODAY }, o || {}));
+  const ad = r("default");
+  assert.ok(ad.memories.includes("ev2") && ad.memories.includes("ev3"), "adult preset: the flagged conversations stay selectable " + JSON.stringify(ad.memories));
+  for (const [p, o] of [["en-12"], ["unk"], ["unk", { unknownAgeMinor: true }], ["default", { minorScene: true }]]) {
+    const x = r(p, o), ids = p === "unk" ? ["ev2"] : ["ev2", "ev3"];
+    assert.ok(ids.every(v => !x.memories.includes(v) && x.excluded["memories/" + v] === "inappropriate-minor"),
+      `${p} ${JSON.stringify(o || {})}: flagged left out ` + JSON.stringify([x.memories, x.excluded]));
+  }
+  console.log("ok   1.2.3.1: a conversation flagged « mentions sexual content » is left out of a minor's preset, an unknown-age one and a scene with a minor (inappropriate-minor), kept in an adult preset — both sides");
 }
 
 // the worked example of § 7 quater, in JavaScript alone

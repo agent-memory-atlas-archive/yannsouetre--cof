@@ -14,6 +14,18 @@ from .model import asset_index, first, resolve_preset_slots, resolve_variant, re
 
 FIDELITY_WEIGHT = {"vivid": 1.0, "clear": 0.7, "faded": 0.4, "fragment": 0.15}     # RFC 0002 § 4.2, normative table
 
+# Hard rule 1 (1.2.3.1): an imported conversation that the import's keyword pass flags as mentioning sexual content carries this
+# tag on its node (`tags`, a free slug: no format change). It is never `explicit` (a transcript shows nobody), but no preset of a
+# minor or of unknown age lists it, no reader selects it there and the player does not resume it there. The author removes the tag
+# when the flag is wrong. The builder (SEXUAL_MENTION_TAG), the player and tools/shared/cofselect.js read the same slug.
+SEXUAL_MENTION_TAG = "mentions:sexual"
+
+
+def mentions_sexual(node) -> bool:
+    """Whether a memory node carries the import's « mentions sexual content » flag (SEXUAL_MENTION_TAG)."""
+    tags = node.get("tags") if isinstance(node, dict) else None
+    return isinstance(tags, list) and SEXUAL_MENTION_TAG in tags
+
 
 def load_nodes(src: Path, manifest: dict) -> dict[str, dict]:
     """variant id → node (memory.json content) for every memory variant whose file is readable."""

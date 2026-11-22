@@ -1616,6 +1616,18 @@ def _memory_rules(manifest: dict, src: Path, rep: "Report") -> None:
     if len(young) > 20:
         rep.warnings.append(f"memories: {len(young) - 20} more lived memories of an adult present listed in a minor preset — fix them all: cof memory unlist <file> --lived-young")
 
+    # hard rule 1 (1.2.3.1): a conversation the import flagged as mentioning sexual content (memories.SEXUAL_MENTION_TAG) listed by a
+    # preset of a minor or of unknown age — the class of an explicit memory there (a nude element in a preset under 18, or in a
+    # preset with no known age, is an error: _age_rules); `cof import`, `cof merge`, `cof extract` and the builder never write it
+    from .ops import flagged_young_listings
+    from .memories import SEXUAL_MENTION_TAG
+    for pid_, vid_ in flagged_young_listings(manifest, nodes)[:20]:
+        a_, l_ = preset_age(manifest, pid_), preset_life_age(manifest, pid_)
+        why_ = (f"a preset under {ADULT} (age {min(x for x in (a_, l_) if x is not None):g})" if any(x is not None and x < ADULT for x in (a_, l_))
+                else "a preset of unknown age (treated as a minor's)")
+        rep.errors.append(f"presets.{pid_}: lists memories.{vid_}, a conversation flagged as mentioning sexual content (tag {SEXUAL_MENTION_TAG}), "
+                          f"in {why_} — hard rule 1: unlist it (cof memory unlist <file> {vid_} --preset {pid_}), or remove the tag if the flag is wrong")
+
     # timeline (RFC 0002 § 4.3, § 6.1): an `after` link against the dates; ages and dates implying different birth years
     def _pts(vid_):
         n_ = nodes.get(vid_) or {}

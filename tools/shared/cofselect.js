@@ -10,7 +10,7 @@
  * cof_cli.memories.load_nodes / psyche.load_nodes build them (COFSELECT.nodePaths(manifest) lists the files to read).
  *
  *   COFSELECT.select(cof, {preset, context, focus, now, budget, budgetUnit, temperature, seed, personal, keepSecrets,
- *                          hostActs, allowExplicit, weights, periodCap, today}) → the same object as selection.select
+ *                          hostActs, allowExplicit, weights, periodCap, today, unknownAgeMinor, minorScene}) → the same object as selection.select
  *   COFSELECT.renderCompact(cof, result, opts) → a compact text for a conversation turn (the player), see below
  *
  * Dependency-free; UMD (window.COFSELECT in a page, module.exports in Node).
@@ -28,6 +28,11 @@
   const PSYCHE_FEATURES = ["base", "focus", "lexical", "link"];
   const DEFAULT_SALIENCE = 50, DEFAULT_STRENGTH = 50, HALF_LIFE = 10.0, UNKNOWN_RECENCY = 0.5, FORCED_NEIGHBOUR = 0.5;
   const LINK_TYPES = ["because", "about", "part-of", "supports", "conflicts"];
+  // hard rule 1 (1.2.3.1): the tag an imported conversation carries when the import's keyword pass flags it as mentioning sexual
+  // content (memories.SEXUAL_MENTION_TAG); never selected in a preset of a minor or of unknown age
+  const SEXUAL_MENTION_TAG = "mentions:sexual";
+  const mentionsSexual = node => isObjTags(node) && node.tags.includes(SEXUAL_MENTION_TAG);
+  function isObjTags(node) { return node !== null && typeof node === "object" && !Array.isArray(node) && Array.isArray(node.tags); }
   const PERIOD_CAP = 2, TOKEN_OVERHEAD = 8, DEFAULT_BUDGET = 12, MIN_TOKEN_LEN = 3, ADULT = 18;
   const MAX_TEXT = 2000, MAX_CANDIDATES = 5000;   // code points read per text, candidates per category (selection.py, PA-15)
   const STOPWORDS = new Set(("the and for with you your yours about what that this these those tell from have has had are was were will would " +
@@ -741,7 +746,7 @@
   function select(cof, opts) {
     const o = Object.assign({ preset: null, context: "", focus: [], now: null, budget: DEFAULT_BUDGET, budgetUnit: "items", temperature: 0.0,
       seed: null, personal: false, keepSecrets: false, hostActs: true, allowExplicit: false, weights: null, periodCap: PERIOD_CAP, today: null,
-      unknownAgeMinor: false }, opts || {});
+      unknownAgeMinor: false, minorScene: false }, opts || {});
     const manifest = cof.manifest;
     const W = Object.assign({}, WEIGHTS, o.weights || {});
     const pid = o.preset || defaultPresetId(manifest);
@@ -796,6 +801,9 @@
       if (get(node, "visibility") === "personal" && !o.personal) { excluded.set(key, "personal"); continue; }
       if (get(node, "disclosure") === "secret" && !o.keepSecrets) { excluded.set(key, "secret"); continue; }
       if (cat === "memories") {
+        // hard rule 1 (1.2.3.1): a conversation the import flagged as mentioning sexual content, never in a preset of a minor or of
+        // unknown age (as an explicit memory), nor in a scene with one (minorScene: a group conversation, the host's choice)
+        if (mentionsSexual(node) && (!adult || o.minorScene === true)) { excluded.set(key, "inappropriate-minor"); continue; }
         if (T(get(node, "explicit")) || get(rv, "nudity") === true) {
           if (!(adult && get(perms, "allowSexualUsage") === true && o.allowExplicit)) { excluded.set(key, "explicit"); continue; }
           // r31 R6 (hard rule 2), as the validator (SPEC § 9.2): `explicit: intimate` needs the scope `intimate`; `explicit: nudity`
@@ -982,7 +990,7 @@
     }
     return { preset: pid, now: nw, budget: { value: o.budget, unit: o.budgetUnit, used, over }, temperature: o.temperature,
       seed: o.temperature > 0 ? seed : null, weights: W, period_cap: o.periodCap,
-      filters: { personal: !!o.personal, keep_secrets: !!o.keepSecrets, host_acts: !!o.hostActs, allow_explicit: !!o.allowExplicit, unknown_age_minor: o.unknownAgeMinor === true, safety_age: safetyAge },
+      filters: { personal: !!o.personal, keep_secrets: !!o.keepSecrets, host_acts: !!o.hostActs, allow_explicit: !!o.allowExplicit, unknown_age_minor: o.unknownAgeMinor === true, minor_scene: o.minorScene === true, safety_age: safetyAge },
       selected, psyche: ps, memories: ms, ranking, excluded: exc, warnings, person };
   }
 
@@ -1123,7 +1131,7 @@
     return lines.map(l => l.split(PY_WS).filter(Boolean).join(" ")).join("\n");   // one line per item: no text of the file starts a line of its own
   }
 
-  return { version: "1.2.3.1", WEIGHTS, select, personUse, personStatus, personLine, renderCompact, nodePaths, parseJson, mulberry32, fold, tokens, shortClause,
+  return { version: "1.2.3.1", WEIGHTS, SEXUAL_MENTION_TAG, mentionsSexual, select, personUse, personStatus, personLine, renderCompact, nodePaths, parseJson, mulberry32, fold, tokens, shortClause,
     _internal: { resolveVariant, resolvePresetSlots, presetAge, presetLifeAge, presetAgeless, isAgelessAge, youngPreset, livedOutOfReach, presetOwner, effectivePermissions, consentScope, consentExpired,
       consentProblem, ownerRecord, consentDate, personStatus, personUse, personLine, clamp100, gistText, presetLanguage, timeline, defaultPresetId, ageValue, labelIn } };
 });

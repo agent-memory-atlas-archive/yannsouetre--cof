@@ -21,6 +21,7 @@ from pathlib import Path
 from .memories import FIDELITY_WEIGHT, _age, birth_years, node_point, timeline
 from .memories import gist_text as memory_gist_text
 from .memories import load_nodes as load_memory_nodes
+from .memories import mentions_sexual
 from .model import (ADULT, default_preset_id, effective_permissions, preset_age, preset_life_age, preset_owner,
                     resolve_preset_slots, resolve_variant)
 from .psyche import KIND_ORDER, conflicts_of, gist_text
@@ -626,7 +627,8 @@ def _q(x: float) -> float:
 def select(src: Path, manifest: dict, preset: str | None = None, *, context: str = "", focus=(), now=None,
            budget: int = DEFAULT_BUDGET, budget_unit: str = "items", temperature: float = 0.0, seed: int | None = None,
            personal: bool = False, keep_secrets: bool = False, host_acts: bool = True, allow_explicit: bool = False,
-           weights: dict | None = None, period_cap: int = PERIOD_CAP, today: str | None = None, unknown_age_minor: bool = False) -> dict:
+           weights: dict | None = None, period_cap: int = PERIOD_CAP, today: str | None = None, unknown_age_minor: bool = False,
+           minor_scene: bool = False) -> dict:
     """Run § 7 quater on one preset. Returns a dict: `preset`, `now`, `budget`, `temperature`, `seed`, `selected` (items in
     output order, psyche then memories, each with `score`, `features`, `reason`, `cost`), `psyche` and `memories` (ids in
     output order), `excluded` (id → reason), `warnings`, `used` (items or tokens spent)."""
@@ -696,6 +698,10 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
         if node.get("disclosure") == "secret" and not keep_secrets:
             excluded[key] = "secret"; continue
         if cat == "memories":
+            # hard rule 1 (1.2.3.1): a conversation the import flagged as mentioning sexual content, never in a preset of a minor or of
+            # unknown age (as an explicit memory), nor in a scene with one (minor_scene: a group conversation, the host's choice)
+            if mentions_sexual(node) and (not adult or minor_scene):
+                excluded[key] = "inappropriate-minor"; continue
             if node.get("explicit") or rv.get("nudity") is True:
                 if not (adult and perms.get("allowSexualUsage") is True and allow_explicit):
                     excluded[key] = "explicit"; continue          # hard rule: never for a minor or unknown-age preset
@@ -895,7 +901,7 @@ def select(src: Path, manifest: dict, preset: str | None = None, *, context: str
     return {"preset": pid, "now": nw.as_dict(), "budget": {"value": budget, "unit": budget_unit, "used": used, "over": over},
             "temperature": temperature, "seed": seed if temperature > 0 else None, "weights": W, "period_cap": period_cap,
             "filters": {"personal": personal, "keep_secrets": keep_secrets, "host_acts": host_acts, "allow_explicit": allow_explicit,
-                        "unknown_age_minor": unknown_age_minor, "safety_age": safety_age},
+                        "unknown_age_minor": unknown_age_minor, "minor_scene": minor_scene, "safety_age": safety_age},
             "selected": selected, "psyche": ps, "memories": ms, "ranking": ranking,
             "excluded": dict(sorted(excluded.items())), "warnings": warnings, "person": person}
 

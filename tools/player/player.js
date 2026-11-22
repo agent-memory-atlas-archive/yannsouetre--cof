@@ -791,6 +791,9 @@ Object.assign(I18N.en, {
   resNoMatch: "The participants do not match this file ({names}): the conversation cannot be resumed here.",
   resExplicitNo: "This conversation is marked explicit, and this preset can have no explicit content: it cannot be resumed here.",
   resExplicitFlag: "This conversation is marked explicit: turn on “Explicit content: memories and images” in the settings to resume it.",
+  resLeadFlag: "Flagged at import: this conversation mentions sexual content.", resLeadExplicit: "This conversation is marked explicit.",
+  resTailMinor: "This preset is a minor's: it cannot be resumed here.", resTailUnknown: "The age of this preset is not known, so it is treated as a minor's: it cannot be resumed here.",
+  resTailGroup: "A participant is a minor or of unknown age, so the whole conversation is treated as with a minor: it cannot be resumed here.",
   resReplace: "Resuming replaces the conversation in progress in this tab.", resDone: "Conversation resumed ({file}, {n} messages): go on writing.",
   intA: "The conversation itself, as a memory", intANote: "One memory per character, in the period “{period}”, with the verbatim transcript — personal, never canon. Saved again after going on, it is updated, never doubled.",
   intAUpd: "Already in this file: it will be updated.", intSum: "Gist written by the model (one sentence) instead of the mechanical one", intSumNo: "(needs a real model, not the demonstration)",
@@ -818,6 +821,9 @@ Object.assign(I18N.fr, {
   resNoMatch: "Les participants ne correspondent pas à ce fichier ({names}) : la conversation ne peut pas être reprise ici.",
   resExplicitNo: "Cette conversation est marquée explicite et ce preset ne peut avoir aucun contenu explicite : elle ne peut pas être reprise ici.",
   resExplicitFlag: "Cette conversation est marquée explicite : activez « Contenu explicite : souvenirs et images » dans les réglages pour la reprendre.",
+  resLeadFlag: "Signalée à l'import : cette conversation évoque un contenu sexuel.", resLeadExplicit: "Cette conversation est marquée explicite.",
+  resTailMinor: "Ce preset est celui d'un mineur : elle ne peut pas être reprise ici.", resTailUnknown: "L'âge de ce preset n'est pas connu, il est donc traité comme celui d'un mineur : elle ne peut pas être reprise ici.",
+  resTailGroup: "Un participant est mineur ou d'âge inconnu, toute la conversation est donc traitée comme avec un mineur : elle ne peut pas être reprise ici.",
   resReplace: "Reprendre remplace la conversation en cours dans cet onglet.", resDone: "Conversation reprise ({file}, {n} messages) : continuez à écrire.",
   intA: "La conversation elle-même, en souvenir", intANote: "Un souvenir par personnage, dans la période « {period} », avec la transcription intégrale — personnel, jamais canon. Réenregistré après avoir continué, il est mis à jour, jamais dédoublé.",
   intAUpd: "Déjà dans ce fichier : il sera mis à jour.", intSum: "Résumé écrit par le modèle (une phrase) au lieu du résumé mécanique", intSumNo: "(il faut un vrai modèle, pas la démonstration)",
@@ -845,6 +851,9 @@ Object.assign(I18N.de, {
   resNoMatch: "Die Teilnehmer passen nicht zu dieser Datei ({names}): Das Gespräch kann hier nicht fortgesetzt werden.",
   resExplicitNo: "Dieses Gespräch ist als explizit markiert, und dieses Preset darf keine expliziten Inhalte haben: Es kann hier nicht fortgesetzt werden.",
   resExplicitFlag: "Dieses Gespräch ist als explizit markiert: Schalten Sie „Explizite Inhalte: Erinnerungen und Bilder“ in den Einstellungen ein, um es fortzusetzen.",
+  resLeadFlag: "Beim Import markiert: Dieses Gespräch erwähnt sexuelle Inhalte.", resLeadExplicit: "Dieses Gespräch ist als explizit markiert.",
+  resTailMinor: "Dieses Preset ist das einer minderjährigen Figur: Es kann hier nicht fortgesetzt werden.", resTailUnknown: "Das Alter dieses Presets ist unbekannt und wird daher wie das einer minderjährigen Figur behandelt: Es kann hier nicht fortgesetzt werden.",
+  resTailGroup: "Ein Teilnehmer ist minderjährig oder unbekannten Alters, daher wird das ganze Gespräch wie mit einer minderjährigen Person behandelt: Es kann hier nicht fortgesetzt werden.",
   resReplace: "Fortsetzen ersetzt das laufende Gespräch in diesem Tab.", resDone: "Gespräch fortgesetzt ({file}, {n} Nachrichten): Schreiben Sie weiter.",
   intA: "Das Gespräch selbst, als Erinnerung", intANote: "Eine Erinnerung pro Figur, im Zeitraum „{period}“, mit dem wörtlichen Protokoll — persönlich, nie Kanon. Nach dem Weiterreden erneut gespeichert, wird sie aktualisiert, nie verdoppelt.",
   intAUpd: "Schon in dieser Datei: Die Erinnerung wird aktualisiert.", intSum: "Vom Modell geschriebene Zusammenfassung (ein Satz) statt der mechanischen", intSumNo: "(braucht ein echtes Modell, nicht die Demonstration)",
@@ -872,6 +881,9 @@ Object.assign(I18N.es, {
   resNoMatch: "Los participantes no corresponden a este archivo ({names}): la conversación no se puede retomar aquí.",
   resExplicitNo: "Esta conversación está marcada como explícita y este preset no puede tener contenido explícito: no se puede retomar aquí.",
   resExplicitFlag: "Esta conversación está marcada como explícita: activa «Contenido explícito: recuerdos e imágenes» en los ajustes para retomarla.",
+  resLeadFlag: "Señalada en la importación: esta conversación evoca contenido sexual.", resLeadExplicit: "Esta conversación está marcada como explícita.",
+  resTailMinor: "Este preset es el de un menor: no se puede reanudar aquí.", resTailUnknown: "La edad de este preset no se conoce, así que se trata como la de un menor: no se puede reanudar aquí.",
+  resTailGroup: "Un participante es menor o de edad desconocida, así que toda la conversación se trata como con un menor: no se puede reanudar aquí.",
   resReplace: "Retomar sustituye la conversación en curso en esta pestaña.", resDone: "Conversación retomada ({file}, {n} mensajes): sigue escribiendo.",
   intA: "La conversación misma, como recuerdo", intANote: "Un recuerdo por personaje, en el periodo «{period}», con la transcripción literal — personal, nunca canon. Guardado de nuevo tras continuar, se actualiza, nunca se duplica.",
   intAUpd: "Ya está en este archivo: se actualizará.", intSum: "Resumen escrito por el modelo (una frase) en lugar del mecánico", intSumNo: "(hace falta un modelo real, no la demostración)",
@@ -899,6 +911,9 @@ Object.assign(I18N.zh, {
   resNoMatch: "参与者与此文件不符（{names}）：不能在这里继续这段对话。",
   resExplicitNo: "这段对话被标记为露骨，而此预设不能有露骨内容：不能在这里继续。",
   resExplicitFlag: "这段对话被标记为露骨：要继续，请在设置中打开“露骨内容：记忆与图像”。",
+  resLeadFlag: "导入时已标记：这段对话涉及性内容。", resLeadExplicit: "这段对话被标记为露骨。",
+  resTailMinor: "此预设属于未成年人：不能在这里继续。", resTailUnknown: "此预设的年龄未知，因此按未成年人处理：不能在这里继续。",
+  resTailGroup: "有一位参与者是未成年人或年龄未知，整段对话都按与未成年人对话处理：不能在这里继续。",
   resReplace: "继续这段对话会替换此标签页中正在进行的对话。", resDone: "已继续对话（{file}，{n} 条消息）：请接着写。",
   intA: "对话本身，作为一段记忆", intANote: "每个角色一段记忆，归入“{period}”这一时期，附逐字记录——属于个人，绝不属于正典。继续聊之后再次保存会更新它，不会重复。",
   intAUpd: "此文件中已有：将会更新。", intSum: "由模型写摘要（一句话），代替机械摘要", intSumNo: "（需要真正的模型，不能用演示）",
@@ -926,6 +941,9 @@ Object.assign(I18N.ja, {
   resNoMatch: "参加者がこのファイルと一致しません（{names}）。ここでは会話を再開できません。",
   resExplicitNo: "この会話は露骨と記されており、このプリセットは露骨な内容を持てません。ここでは再開できません。",
   resExplicitFlag: "この会話は露骨と記されています。再開するには設定で「露骨な内容：記憶と画像」をオンにしてください。",
+  resLeadFlag: "インポート時に判定：この会話は性的な内容に触れています。", resLeadExplicit: "この会話は露骨と記されています。",
+  resTailMinor: "このプリセットは未成年のものです：ここでは再開できません。", resTailUnknown: "このプリセットの年齢は不明なため、未成年として扱います：ここでは再開できません。",
+  resTailGroup: "参加者の誰かが未成年または年齢不明なため、会話全体を未成年との会話として扱います：ここでは再開できません。",
   resReplace: "再開すると、このタブで進行中の会話が置き換えられます。", resDone: "会話を再開しました（{file}、メッセージ {n} 件）。続けて書いてください。",
   intA: "会話そのものを記憶として", intANote: "キャラクターごとに 1 つの記憶を、期間「{period}」の中に、逐語の記録つきで — 個人的なもので、正典にはなりません。続けたあとでもう一度保存すると更新され、重複しません。",
   intAUpd: "このファイルにすでにあります：更新されます。", intSum: "機械的な要約の代わりにモデルが書く要約（1 文）", intSumNo: "（デモではなく本物のモデルが必要です）",
@@ -1803,7 +1821,7 @@ function selectionFor(context, pid) {
   const allowExplicit = g.allowSexual && P.flags.explicit && !(P.group && P.group.minorScene);
   return SEL.select(P.cof, { preset: pid, context, budget: P.ps.budget, budgetUnit: "items", temperature: P.ps.selTemp,
     personal: P.flags.personal, keepSecrets: P.flags.keepSecrets, hostActs: !P.flags.dangerous, allowExplicit, today: todayISO(),
-    unknownAgeMinor: true });
+    unknownAgeMinor: true, minorScene: !!(P.group && P.group.minorScene) });   // hard rule 1 (1.2.3.1): a flagged conversation stays out of a scene with a minor
 }
 function attachWords(sel, context) {                 // which words of the turn an item matched (shown as « word » said)
   const Q = SEL.tokens(context);
@@ -2402,20 +2420,38 @@ async function savedConversations() {
       let b = null; try { b = await bytesOf(a.path, 8 * 1024 * 1024); } catch (e) { b = null; }
       const tx = b ? new TextDecoder().decode(b) : ""; if (!/^\ufeff?---\r?\ncof_transcript:/.test(tx)) continue;
       const pr = parseTranscript(tx); if (!pr) continue;
-      out.push({ vid, aid, path: a.path, label: memLabel(vid), personal: n.visibility === "personal", explicit: !!(n.explicit || v.nudity === true), parsed: pr, own: true });
+      out.push({ vid, aid, path: a.path, label: memLabel(vid), personal: n.visibility === "personal", explicit: !!(n.explicit || v.nudity === true), flagged: SEL.mentionsSexual(n), parsed: pr, own: true });
       break;
     }
   }
   return out;
+}
+/* hard rule 1 (1.2.3.1): a conversation flagged at import as mentioning sexual content (COFSELECT.SEXUAL_MENTION_TAG), or marked
+   explicit, is not resumed where a participant's preset is a minor's or of unknown age (a group: any participant) — the preset it
+   would be resumed into: the transcript's own presets when they are this file's, else the open conversation's. The reason, or null. */
+function resPids(pr) {
+  const m = M(), fm = (pr && pr.fm) || {};
+  const ps = Array.isArray(fm.presets) ? fm.presets.filter(p => typeof p === "string" && m.presets && m.presets[p]) : [];
+  return ps.length && ps.length === fm.presets.length ? ps : convPids();
+}
+function resYoungBlock(pr, c) {
+  if (!c || !(c.flagged || c.explicit)) return null;
+  const pids = resPids(pr), gs = pids.map(p => gateFor(p));
+  const young = gs.some(g => g.minor || g.ageUnknown);
+  if (!young) return null;
+  const lead = t(c.flagged ? "resLeadFlag" : "resLeadExplicit");
+  const tail = pids.length > 1 ? t("resTailGroup") : gs[0].minor ? t("resTailMinor") : t("resTailUnknown");
+  return lead + " " + tail;
 }
 async function openResume() {
   if (locked() || !P.cof || P.gate.block) return;
   $("#resMsg").textContent = ""; $("#resList").innerHTML = `<p class="hint">…</p>`; openDlg("dlgResume");
   const all = await savedConversations(), shown = all.filter(c => !c.personal || P.flags.personal), hidden = all.length - shown.length;
   P.resList = shown;
-  $("#resList").innerHTML = (shown.length ? `<p class="hint" style="margin:10px 0 4px">${esc(t("resInFile"))}</p>` + shown.map((c, i) => `<button class="btn small resit" type="button" data-res="${i}">${esc(t("resItem", { label: cleanLine(c.label).slice(0, 80), n: c.parsed.msgs.length }))}</button>`).join("")
+  const why = shown.map(c => resYoungBlock(c.parsed, c));          // hard rule 1 (1.2.3.1): listed, disabled, the reason written under it (a phone has no tooltip)
+  $("#resList").innerHTML = (shown.length ? `<p class="hint" style="margin:10px 0 4px">${esc(t("resInFile"))}</p>` + shown.map((c, i) => `<button class="btn small resit" type="button" data-res="${i}"${why[i] ? ` disabled aria-describedby="resWhy${i}"` : ""}>${esc(t("resItem", { label: cleanLine(c.label).slice(0, 80), n: c.parsed.msgs.length }))}</button>` + (why[i] ? `<p class="hint resWhy" id="resWhy${i}" data-res-why="${i}">${esc(why[i])}</p>` : "")).join("")
     : (hidden ? "" : `<p class="hint">${esc(t("resNone"))}</p>`)) + (hidden ? `<p class="hint">${esc(t("resPersonal", { n: hidden }))} <button type="button" class="linkbtn" data-open-settings>${esc(t("toSettings"))}</button></p>` : "");
-  $("#resList").querySelectorAll("[data-res]").forEach(b => b.onclick = () => { const c = P.resList[+b.dataset.res]; if (c) resumeFrom(c.parsed, { name: c.label, own: true, explicit: c.explicit }); });
+  $("#resList").querySelectorAll("[data-res]").forEach(b => b.onclick = () => { const c = P.resList[+b.dataset.res]; if (c && !b.disabled) resumeFrom(c.parsed, { name: c.label, own: true, explicit: c.explicit, flagged: c.flagged }); });
   $("#resList").querySelectorAll("[data-open-settings]").forEach(b => b.onclick = () => { paintSettings(); openDlg("dlgSettings"); });
 }
 async function resumeFile(f) {
@@ -2452,6 +2488,7 @@ async function resumeFrom(pr, origin) {
   }
   if (unknown.size) return say(t("resNoMatch", { names: short(unknown) }));
   if (!seenUser) return say(t("resEmpty"));
+  { const yb = resYoungBlock({ fm: Object.assign({}, fm, { presets: pids }) }, origin); if (yb) return say(yb); }   // hard rule 1 (1.2.3.1), whatever called it
   if (origin.explicit) {                              // a conversation marked explicit: only where explicit content is allowed, and with the choice on
     const g = pids.length > 1 ? groupGate(pids) : gateFor(pids[0]);
     if (!g.allowSexual) return say(t("resExplicitNo"));
