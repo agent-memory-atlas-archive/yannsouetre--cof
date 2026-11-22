@@ -29,7 +29,9 @@ function fixture(name, edit) {
   edit(m);
   fs.writeFileSync(mp, JSON.stringify(m, null, 1));
   const out = path.join(WORK, name + ".cof");
-  const r = spawnSync("python3", ["-m", "cof_cli.cli", "pack", d, "-o", out, "--force"], { cwd: path.join(ROOT, "cli"), encoding: "utf-8" });
+  /* packed without validation (cof_cli.container.pack, what `cof pack --force` did): the fixture breaks rules on purpose, and since P16 (lot 1)
+     its backstage reference sets without an age are a hard-rule error that `--force` no longer overrides */
+  const r = spawnSync("python3", ["-c", "import sys; from cof_cli.container import pack; pack(sys.argv[1], sys.argv[2])", d, out], { cwd: path.join(ROOT, "cli"), encoding: "utf-8" });
   assert.strictEqual(r.status, 0, name + ": " + r.stdout + r.stderr);
   fs.rmSync(d, { recursive: true, force: true });
   return out;

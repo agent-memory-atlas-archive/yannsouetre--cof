@@ -175,7 +175,7 @@ const AUTHOR = "the author's own .cof (personal use stays possible); every expor
 const BUILDER_OUT = ["btnBuild", "btnToPlayer", "btnExportPng", "btnExportSoul", "btnChars", "btnPresetsTags"];
 const BUILDER_NOT_OUT = { btnManifest: "shows the manifest on the page, writes nothing" };
 const PLAYER_OUT = ["btnSend", "btnIllustrate", "btnExpMd", "btnExpJsonl", "btnLived", "btnGrpStart"];
-const PLAYER_NOT_OUT = { btnOpen: "opens a file", btnSettings: "settings", btnTheme: "theme", btnFold: "folds the panel", btnRestart: "starts over (asks first)",
+const PLAYER_NOT_OUT = { btnHome: "empties the page and returns to the empty start (E25, lot 1; asks first when the conversation was neither exported nor integrated): writes and sends nothing", btnOpen: "opens a file", btnSettings: "settings", btnTheme: "theme", btnFold: "folds the panel", btnRestart: "starts over (asks first)",
   btnResume: "resumes a conversation (input)", btnResFile: "reads a transcript (input)", btnShowKey: "shows the key field", btnSetTest: "tests the provider (a fixed ping, no character content)",
   btnSuDemo: "setup: demo provider", btnSuGo: "setup: save the provider", btnSuMore: "setup: more providers", btnSuTest: "setup: tests the provider (a fixed ping)",
   btnExport: "opens the export dialog (btnExpMd, btnExpJsonl write)", btnDownload: "the write of btnLived (covered there)",
@@ -259,7 +259,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
       window.open = () => { setTimeout(() => window.postMessage({ type: "cof-player-ready" }, location.origin), 50); return window; };   // « Ouvrir dans le player »: the page itself plays the player tab; the posted bytes are captured
       window.close = () => {};
     });
-    await page.goto(`${BASE}/builder/?nowelcome`); await page.waitForTimeout(700);
+    await page.goto(`${BASE}/builder/?nowelcome&lang=fr`); await page.waitForTimeout(700);   // J14 (lot 1): the builder follows the browser's language — the French messages are asked for
     return page;
   };
   {

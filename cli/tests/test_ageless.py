@@ -14,7 +14,7 @@ from cof_cli.model import preset_age, preset_ageless, preset_life_age
 from cof_cli.selection import young_preset
 
 ROOT = Path(__file__).resolve().parents[2]
-CLI_122 = Path("/home/claude/cof-work/cof-psyche/cli")
+CLI_122 = Path(os.environ.get("COF_REL_CLI") or "/home/claude/cof-work/cof-psyche/cli")   # COF_REL_CLI: where the released 1.2.2 CLI is
 AGELESS = {"value": 18, "unit": "years", "basis": "declared", "ageless_adult": True}
 
 

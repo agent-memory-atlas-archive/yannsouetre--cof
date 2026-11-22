@@ -164,7 +164,7 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
   {
     const ctx = await ctxOf(browser, () => { try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("cof-player-lang", "fr"); localStorage.setItem("cof-lang", "fr"); } } catch (e) { } });
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push("player: " + e.message)); p.on("dialog", d => d.dismiss().catch(() => { }));
-    await p.goto(BASE + "player/"); await p.waitForSelector("#dlgSetup.on", { timeout: 5000 }); await p.waitForTimeout(200);
+    await p.goto(BASE + "player/"); await p.click("#landExample"); await p.waitForSelector("#dlgSetup.on", { timeout: 15000 });   /* P7 (lot 1): the box comes with the first character opened, no longer over the empty page */ await p.waitForTimeout(200);
     check(models(ctx) === 0, "player, fresh profile: the setup dialog, no request before a key");
     check(await p.evaluate(() => t("keyLock")) === "Votre clé reste dans votre navigateur, jamais dans le fichier. Elle n'est envoyée qu'à votre fournisseur ; décochée, elle est oubliée à la fermeture de l'onglet.", "lot 11c (C12): the player's sentence under the key is the builder's");
     const ks = pre => p.textContent("#" + pre + "KeyState");
@@ -218,7 +218,8 @@ const models = c => c.calls.filter(x => /models/.test(x)).length;
     await c2.addInitScript(o => { try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("cof-player-lang", "fr"); localStorage.setItem("cof-lang", "fr"); localStorage.setItem("cof-ai-settings", JSON.stringify({ v: 2, provider: "gemini", temperature: 0.8, remember: true, providers: { gemini: { key: o.k } } })); if (!o.on) localStorage.setItem("cof-ai-automodels", "0"); } } catch (e) { } }, { k: G_OK, on });
     const p = await c2.newPage(); p.on("pageerror", e => errors.push("player: " + e.message)); p.on("dialog", d => d.dismiss().catch(() => { }));
     await p.goto(BASE + "player/"); await p.waitForTimeout(900);
-    if (on) check(models(c2) === 1, "player: a stored key → the list asked once at opening (" + models(c2) + ")");
+    await p.click("#landExample"); await p.waitForSelector("#dlgSetup.on", { timeout: 15000 }).catch(() => { }); await p.waitForTimeout(900);   /* P7 (lot 1): the setup box, and the list it asks for, come with the first character opened */
+    if (on) check(models(c2) === 1, "player: a stored key → the list asked once when the setup box opens with the first character (" + models(c2) + ")");
     else check(models(c2) === 0, "player: the setting off → no request at opening (" + models(c2) + ")");
     await c2.close();
   }

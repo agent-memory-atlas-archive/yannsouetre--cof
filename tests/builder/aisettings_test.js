@@ -131,7 +131,7 @@ const pOther = async p => { if (await p.isVisible("#setModelSel")) { await p.sel
   {
     const ctx = await ctxOf();
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.dismiss().catch(() => {}));
-    await p.goto(BASE + "player/"); await p.waitForSelector("#dlgSetup.on", { timeout: 4000 });
+    await p.goto(BASE + "player/"); await p.click("#landExample"); await p.waitForSelector("#dlgSetup.on", { timeout: 15000 });   /* P7 (lot 1): the box comes with the first character opened, no longer over the empty page */
     await p.evaluate(STUB, KEY);
     await p.evaluate(() => COFAI.autoModels.set(false));   /* lot 10: today's flow (list after a test); the automatic list: automodels_test.js */
     await p.click("#btnSuMore"); await p.waitForSelector("#dlgSettings.on");

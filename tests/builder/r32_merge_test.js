@@ -15,7 +15,7 @@ const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
 const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(require("os").tmpdir(), "cof-r32merge-")));
 const OWN_WORK = !process.argv[3];
 process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
-const CLI_122 = "/home/claude/cof-work/cof-psyche/cli";
+const CLI_122 = process.env.COF_REL_CLI || "/home/claude/cof-work/cof-psyche/cli";   /* COF_REL_CLI: as guided_test.js */
 let ok = true;
 const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok = ok && !!cond; };
 const py = (args, cwd) => spawnSync(process.env.PYTHON || "python3", args, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });

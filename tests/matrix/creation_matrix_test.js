@@ -42,7 +42,7 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
     await ctx.addInitScript(() => { try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.clear(); localStorage.setItem("cof-lang", "fr"); } } catch (e) { } window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () { }; });
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => { }));
-    await p.goto(BASE + "/builder/"); await p.waitForTimeout(300); p.ctx = ctx;
+    await p.goto(BASE + "/builder/?lang=fr"); await p.waitForTimeout(300); p.ctx = ctx;   // J14 (lot 1): the builder follows the browser's language — French asked for
     await p.evaluate(() => { COFAI.settings.save(COFAI.settings.load()); _aiTouched = true; window.__calls = []; COFAI.mock.respond = o => { const m = (o.messages[0] || {}).content || ""; const st = (m.match(/^STEP: (\w+)/m) || [])[1]; if (!st) return null; window.__calls.push(st); const x = window.__extra ? window.__extra(st, o) : undefined; return x !== undefined ? x : COFDRAFT.mockRespond(o); }; });
     return p;
   }
@@ -241,7 +241,7 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
     await close(p); }
 
   /* ===== « Guidé » (15 Nov.): the manual step-by-step mode × the hard rules ===== */
-  const gOpen = async () => { const p = await open(); await p.goto(BASE + "/builder/?guide"); await p.waitForTimeout(300); return p; };
+  const gOpen = async () => { const p = await open(); await p.goto(BASE + "/builder/?guide&lang=fr"); await p.waitForTimeout(300); return p; };
   const gAns = async (p, id, v) => { await p.fill("#gq_" + id, v); await p.click("#welcome [data-gok]"); await p.waitForTimeout(60); };
   const gPick = async (p, v) => { await p.click(`#welcome .gcur [data-gch="${v}"]`); await p.waitForTimeout(60); };
   const gNext = async p => { await p.click("#welcome [data-gnext]"); await p.waitForTimeout(60); };

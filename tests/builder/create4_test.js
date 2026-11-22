@@ -20,7 +20,7 @@ const fs = require("fs"), path = require("path"), http = require("http"), os = r
 const { chromium } = require("playwright");
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
 /* lot 15: the 1.2.2 CLI used below (cwd: its folder) — its version checked once */
-{ const R122 = "/home/claude/cof-work/cof-psyche/cli"; if (fs.existsSync(path.join(R122, "cof_cli"))) { const vv = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "--version"], { encoding: "utf8", cwd: R122 }); if (!/^cof-cli 1\.2\.2\b/.test((vv.stdout || "").trim())) { console.log("FAIL the released CLI in " + R122 + " is not 1.2.2: " + (vv.stdout + vv.stderr).trim()); process.exit(1); } else console.log("ok   the released CLI is " + vv.stdout.trim()); } }
+{ const R122 = process.env.COF_REL_CLI || "/home/claude/cof-work/cof-psyche/cli";   /* COF_REL_CLI: where the released 1.2.2 CLI is, as guided_test.js */ if (fs.existsSync(path.join(R122, "cof_cli"))) { const vv = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "--version"], { encoding: "utf8", cwd: R122 }); if (!/^cof-cli 1\.2\.2\b/.test((vv.stdout || "").trim())) { console.log("FAIL the released CLI in " + R122 + " is not 1.2.2: " + (vv.stdout + vv.stderr).trim()); process.exit(1); } else console.log("ok   the released CLI is " + vv.stdout.trim()); } }
 const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-create4-")));
 const OWN_WORK = !process.argv[3];
 process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
@@ -253,7 +253,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(r.age && r.age.value === 40 && /— 40 years/.test(r.ask) && r.faces === 1, "R2: card, « adulte » + 40 → age 40 (the model's 55 ignored); R4: the card's picture is the portrait (no kit figure)");
     const pic = await r.p.evaluate(() => { const a = S.assets.find(x => x.role !== "environment" && /image\/png/.test(x.mediaType || "")); return a ? { path: a.path, kit: (a.labels || []).includes("placeholder") } : null; });
     await r.p.click("#welcome [data-afinish]"); await r.p.waitForTimeout(400); const out = path.join(WORK, "card-picture.cof"); await build(r.p, out);
-    const m = JSON.parse(fs.readFileSync(path.join(unpack(out), "manifest.json"), "utf8")); const v122 = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "validate", out], { encoding: "utf8", cwd: "/home/claude/cof-work/cof-psyche/cli" });
+    const m = JSON.parse(fs.readFileSync(path.join(unpack(out), "manifest.json"), "utf8")); const v122 = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "validate", out], { encoding: "utf8", cwd: process.env.COF_REL_CLI || "/home/claude/cof-work/cof-psyche/cli" });
     const face = Object.values(m.elements.appearance.variants).find(v => v.kind === "face" && (v.images || []).length);
     check(!!pic && !pic.kit && !!face && face.age && face.age.value === 40 && validate(out).status === 0 && v122.status === 0, "R4: the built file has the card's picture as its portrait (age 40), validates with this CLI and with the 1.2.2 CLI" + (v122.status ? " — " + (v122.stdout + v122.stderr).slice(-200) : ""));
     await close(r.p); }

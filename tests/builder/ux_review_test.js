@@ -205,6 +205,7 @@ async function say(p, text) {
     await say(p, "Bonjour Wren, comment vas-tu ?");
     const why = await p.evaluate(() => [...document.querySelectorAll("#panel .why")].map(e => e.textContent).join(" | "));
     check(/souvenirs ou nœuds personnels laissés de côté/.test(why) && /Paramétrage pour les inclure/.test(why), `UX-28: ${why}`);
+    if (await p.isVisible("#sideHandle")) { await p.click("#sideHandle"); await p.waitForTimeout(200); }   /* E33 (lot 1): the panel is folded by default on a computer — unfolded first */
     await p.click("#panel [data-open-settings]"); await p.waitForTimeout(200);
     check(await p.isVisible("#dlgSettings"), "UX-28: the link opens the settings");
     await p.context().close();
