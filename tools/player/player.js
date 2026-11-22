@@ -21,7 +21,7 @@ const I18N = { en: {
   "colonSep": ": ",
   // </ux-13nov>
   demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", revUp: "the view grows stronger: strength {from} → {to} (+{d} out of 100)", revDown: "the view weakens: strength {from} → {to} (−{d} out of 100)", revSame: "same strength ({from} out of 100), new wording", agelessAdult: "adult (age not stated)", ageYears: "{n}", fictional: "fictional", licensedBy: "licensed character: {w}", minorTag: "minor", kitTag: "stand-in image", kitTitle: "Stand-in image from the COF kit (CC0): this character has no picture of its own.", 
-  tagline: "Talk with a character file", character: "Character", presetLbl: "Preset", open: "Open a .cof", settings: "⚙ Settings", saveLived: "Save what was lived",
+  tagline: "Talk with a character file", character: "Character", presetLbl: "Preset", open: "Open a .cof", settings: "Settings", saveLived: "Save what was lived",
   dark: "🌙 Dark", light: "☀️ Light", send: "Send", stop: "Stop", illustrate: "Illustrate", illuDone: "Scene illustrated ✓", mmHasImages: "🖼 has pictures — show them",  illuAgain: "Illustrate again",  exportMd: "Export (.md)", restart: "Start over", fold: "Fold", unfold: "Unfold",
   footer: "COF Player — part of the Character Open File project. Your conversation stays in this browser tab; messages go only to the provider you choose.",
   builderLink: "Builder", explorerLink: "Explorer",
@@ -121,7 +121,7 @@ const I18N = { en: {
   "colonSep": " : ",
   // </ux-13nov>
   demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", revUp: "le point de vue se renforce : force {from} → {to} (+{d} sur 100)", revDown: "le point de vue s'affaiblit : force {from} → {to} (−{d} sur 100)", revSame: "même force ({from} sur 100), nouvelle formulation", agelessAdult: "adulte (âge non précisé)", ageYears: "{n} ans", fictional: "personnage fictif", licensedBy: "personnage sous licence : {w}", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
-  tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Paramétrage", saveLived: "Enregistrer le vécu",
+  tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "Paramétrage", saveLived: "Enregistrer le vécu",
   dark: "🌙 Sombre", light: "☀️ Clair", send: "Envoyer", stop: "Arrêter", illustrate: "Illustrer", illuDone: "Scène illustrée ✓", mmHasImages: "🖼 a des images — les montrer",  illuAgain: "Illustrer à nouveau",  exportMd: "Exporter (.md)", restart: "Recommencer", fold: "Replier", unfold: "Déplier",
   footer: "COF Player — un outil du projet Character Open File. La conversation reste dans cet onglet ; les messages ne partent que chez le fournisseur que vous choisissez.",
   builderLink: "Builder", explorerLink: "Explorateur",
@@ -221,7 +221,7 @@ const I18N = { en: {
   "colonSep": ": ",
   // </ux-13nov>
   demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", revUp: "die Sicht wird stärker: Stärke {from} → {to} (+{d} von 100)", revDown: "die Sicht wird schwächer: Stärke {from} → {to} (−{d} von 100)", revSame: "gleiche Stärke ({from} von 100), neue Formulierung", agelessAdult: "erwachsen (Alter nicht angegeben)", ageYears: "{n} Jahre", fictional: "fiktive Figur", licensedBy: "lizenzierte Figur: {w}", minorTag: "minderjährig", kitTag: "Platzhalterbild", kitTitle: "Platzhalterbild aus dem COF-Kit (CC0): diese Figur hat kein eigenes Bild.", 
-  tagline: "Mit einer Figurendatei sprechen", character: "Figur", presetLbl: "Preset", open: ".cof öffnen", settings: "⚙ Einstellungen", saveLived: "Erlebtes speichern",
+  tagline: "Mit einer Figurendatei sprechen", character: "Figur", presetLbl: "Preset", open: ".cof öffnen", settings: "Einstellungen", saveLived: "Erlebtes speichern",
   dark: "🌙 Dunkel", light: "☀️ Hell", send: "Senden", stop: "Stopp", illustrate: "Illustrieren", illuDone: "Szene illustriert ✓", mmHasImages: "🖼 hat Bilder — zeigen",  illuAgain: "Erneut illustrieren",  exportMd: "Exportieren (.md)", restart: "Neu beginnen", fold: "Einklappen", unfold: "Ausklappen",
   footer: "COF Player — Teil des Projekts Character Open File. Das Gespräch bleibt in diesem Tab; Nachrichten gehen nur an den Anbieter Ihrer Wahl.", builderLink: "Builder", explorerLink: "Explorer",
   landTitle: ".cof-Datei hier ablegen", landText: "Der Player lässt eine Figur aus einer COF-Datei mit Ihnen sprechen — über Ihren eigenen KI-Anbieter und Schlüssel. In jeder Runde wählt er, was die Figur im Kopf hat (Erinnerungen und Psyche), und am Ende kann er das Erlebte in eine neue .cof schreiben. Nichts läuft über einen COF-Server.",
@@ -312,7 +312,7 @@ const I18N = { en: {
   "colonSep": ": ",
   // </ux-13nov>
   demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", revUp: "el punto de vista se refuerza: fuerza {from} → {to} (+{d} sobre 100)", revDown: "el punto de vista se debilita: fuerza {from} → {to} (−{d} sobre 100)", revSame: "misma fuerza ({from} sobre 100), nueva formulación", agelessAdult: "adulto (edad no indicada)", ageYears: "{n} años", fictional: "personaje ficticio", licensedBy: "personaje bajo licencia: {w}", minorTag: "menor", kitTag: "imagen provisional", kitTitle: "Imagen provisional del kit COF (CC0): este personaje no tiene imagen propia.", 
-  tagline: "Conversar con un archivo de personaje", character: "Personaje", presetLbl: "Preset", open: "Abrir un .cof", settings: "⚙ Ajustes", saveLived: "Guardar lo vivido",
+  tagline: "Conversar con un archivo de personaje", character: "Personaje", presetLbl: "Preset", open: "Abrir un .cof", settings: "Ajustes", saveLived: "Guardar lo vivido",
   dark: "🌙 Oscuro", light: "☀️ Claro", send: "Enviar", stop: "Detener", illustrate: "Ilustrar", illuDone: "Escena ilustrada ✓", mmHasImages: "🖼 tiene imágenes — mostrarlas",  illuAgain: "Ilustrar de nuevo",  exportMd: "Exportar (.md)", restart: "Empezar de nuevo", fold: "Plegar", unfold: "Desplegar",
   footer: "COF Player — parte del proyecto Character Open File. La conversación se queda en esta pestaña; los mensajes solo van al proveedor que elijas.", builderLink: "Builder", explorerLink: "Explorador",
   landTitle: "Suelta aquí un archivo .cof", landText: "El player hace conversar contigo a un personaje de un archivo COF, con tu propio proveedor de IA y tu clave. En cada turno elige lo que el personaje tiene en mente — recuerdos y psique — y al final puede escribir lo vivido en un nuevo .cof. Nada pasa por un servidor COF.",
@@ -403,7 +403,7 @@ const I18N = { en: {
   "colonSep": "：",
   // </ux-13nov>
   demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", revUp: "这一看法增强：强度 {from} → {to}（+{d}，满分 100）", revDown: "这一看法减弱：强度 {from} → {to}（−{d}，满分 100）", revSame: "强度不变（{from}/100），措辞更新", agelessAdult: "成年（未注明年龄）", ageYears: "{n} 岁", fictional: "虚构角色", licensedBy: "授权角色：{w}", minorTag: "未成年", kitTag: "占位图", kitTitle: "来自 COF 素材包的占位图（CC0）：此角色没有自己的图片。", 
-  tagline: "与角色文件对话", character: "角色", presetLbl: "预设", open: "打开 .cof", settings: "⚙ 设置", saveLived: "保存经历",
+  tagline: "与角色文件对话", character: "角色", presetLbl: "预设", open: "打开 .cof", settings: "设置", saveLived: "保存经历",
   dark: "🌙 深色", light: "☀️ 浅色", send: "发送", stop: "停止", illustrate: "生成插图", illuDone: "场景已生成插图 ✓", mmHasImages: "🖼 有图片 — 显示",  illuAgain: "再次生成插图",  exportMd: "导出 (.md)", restart: "重新开始", fold: "收起", unfold: "展开",
   footer: "COF Player — Character Open File 项目的一部分。对话只保存在此标签页中；消息只发送给你选择的服务商。", builderLink: "Builder", explorerLink: "查看器",
   landTitle: "将 .cof 文件拖放到这里", landText: "Player 让 COF 文件中的角色与你对话，使用你自己的 AI 服务商和密钥。每一轮它都会选择角色此刻想到的内容（记忆与心理），结束时还能把角色的经历写入新的 .cof。不经过任何 COF 服务器。",
@@ -494,7 +494,7 @@ const I18N = { en: {
   "colonSep": "：",
   // </ux-13nov>
   demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", revUp: "見方が強まります：強さ {from} → {to}（+{d}／100）", revDown: "見方が弱まります：強さ {from} → {to}（−{d}／100）", revSame: "強さは同じ（{from}／100）、表現を更新", agelessAdult: "成人（年齢未記載）", ageYears: "{n} 歳", fictional: "架空のキャラクター", licensedBy: "ライセンスキャラクター：{w}", minorTag: "未成年", kitTag: "仮の画像", kitTitle: "COF キットの仮の画像（CC0）：このキャラクターには自分の画像がありません。", 
-  tagline: "キャラクターファイルと話す", character: "キャラクター", presetLbl: "プリセット", open: ".cof を開く", settings: "⚙ 設定", saveLived: "体験を保存",
+  tagline: "キャラクターファイルと話す", character: "キャラクター", presetLbl: "プリセット", open: ".cof を開く", settings: "設定", saveLived: "体験を保存",
   dark: "🌙 ダーク", light: "☀️ ライト", send: "送信", stop: "停止", illustrate: "挿絵を作る", illuDone: "場面の挿絵を作成しました ✓", mmHasImages: "🖼 画像あり — 表示する",  illuAgain: "もう一度挿絵を作る",  exportMd: "書き出し (.md)", restart: "最初から", fold: "たたむ", unfold: "ひらく",
   footer: "COF Player — Character Open File プロジェクトの一部。会話はこのタブの中にだけ残り、メッセージはあなたが選んだプロバイダーにだけ送られます。", builderLink: "Builder", explorerLink: "エクスプローラー",
   landTitle: ".cof ファイルをここにドロップ", landText: "Player は COF ファイルのキャラクターと、あなた自身の AI プロバイダーとキーで会話させます。各ターンでキャラクターが思い浮かべること（記憶と心理）を選び、最後にその体験を新しい .cof に書き込めます。COF のサーバーは一切通りません。",
@@ -779,7 +779,7 @@ Object.assign(I18N.ja, {
 });
 /* owner's review of 13 Nov. (6): export a conversation and resume one; « Intégrer en souvenir »; one conversation mode */
 Object.assign(I18N.en, {
-  saveLived: "Integrate as a memory", livedTitle: "Integrate as a memory", livedSub: "Two parts: tick what goes into the file. Nothing is written before you confirm.",
+  saveLived: "Integrate as a memory", livedTitle: "Integrate as a memory", livedSub: "The conversation is kept as one memory. The memories proposed below are optional extras: they are unticked — tick only those you want. Nothing is written before you confirm.",
   exportConv: "Export the conversation", expTitle: "Export the conversation", expSub: "The whole conversation, in one of two formats. It is your personal data: do not share it as is.",
   expMd: "COF transcript (.md)", expMdNote: "The layout a .cof keeps conversations in (RFC 0006): readable as is; “Resume a conversation” reads it back.",
   expJsonl: "JSONL (SillyTavern type)", expJsonlNote: "SillyTavern's chat layout, one line per message. Written from its documented fields; not checked against every SillyTavern version.",
@@ -794,7 +794,7 @@ Object.assign(I18N.en, {
   resReplace: "Resuming replaces the conversation in progress in this tab.", resDone: "Conversation resumed ({file}, {n} messages): go on writing.",
   intA: "The conversation itself, as a memory", intANote: "One memory per character, in the period “{period}”, with the verbatim transcript — personal, never canon. Saved again after going on, it is updated, never doubled.",
   intAUpd: "Already in this file: it will be updated.", intSum: "Gist written by the model (one sentence) instead of the mechanical one", intSumNo: "(needs a real model, not the demonstration)",
-  intB: "What the character keeps from it (memories proposed by the model)", intBusy: "The model writes the gist…",
+  intB: "Optional: what the character keeps from it (memories proposed by the model)", intBusy: "The model writes the gist…",
   sumConv: "{name}: the conversation ({n} messages) as a memory in “{period}” ({state}), with its transcript.", sumConvUpd: "{name}: the memory of this conversation is updated ({n} messages), with its transcript.",
   stNew: "new period", stOld: "existing period", sumShared: "The transcript is stored with each character's memory (a file holding personal content belongs to one character only).",
   sumNotA: "Not written: the character's secrets, the unticked proposals, the illustrations, your key and your settings.",
@@ -802,11 +802,11 @@ Object.assign(I18N.en, {
   cfRestartLived: "What was lived here has not been integrated: use “Integrate as a memory” first, or it will be lost.",
   rule4: "These memories are about you: they are marked “personal” and stay out of every export and extract unless asked.",
   modeLbl: "Mode", mode_transparent: "Transparent", mode_immersive: "Immersive", mode_custom: "Custom",
-  modeHint: "Transparent: the panel “what the character has in mind” open and memories in pictures shown. Immersive: the panel folded and memories in pictures inner (seen by the character only).",
+  modeHint: "Transparent: memories in pictures shown to you. Immersive: memories in pictures inner (seen by the character only). The panel “what the character has in mind” folds on its own, in either mode: its handle on the edge opens it.",
   modeNoImg: "This model does not read images: in Immersive mode, memories in pictures stay off.",
 });
 Object.assign(I18N.fr, {
-  saveLived: "Intégrer en souvenir", livedTitle: "Intégrer en souvenir", livedSub: "Deux parties : cochez ce qui entre dans le fichier. Rien n'est écrit avant votre confirmation.",
+  saveLived: "Intégrer en souvenir", livedTitle: "Intégrer en souvenir", livedSub: "La conversation est gardée en un seul souvenir. Les souvenirs proposés plus bas sont des ajouts facultatifs : ils sont décochés — cochez seulement ceux que vous voulez. Rien n'est écrit avant votre confirmation.",
   exportConv: "Exporter la conversation", expTitle: "Exporter la conversation", expSub: "Toute la conversation, dans l'un des deux formats. Ce sont vos données personnelles : ne les partagez pas telles quelles.",
   expMd: "Transcription COF (.md)", expMdNote: "La mise en page dans laquelle un .cof garde les conversations (RFC 0006) : lisible telle quelle ; « Reprendre une conversation » la relit.",
   expJsonl: "JSONL (type SillyTavern)", expJsonlNote: "Le format de conversation de SillyTavern, une ligne par message. Écrit d'après ses champs documentés ; non vérifié avec toutes les versions de SillyTavern.",
@@ -821,7 +821,7 @@ Object.assign(I18N.fr, {
   resReplace: "Reprendre remplace la conversation en cours dans cet onglet.", resDone: "Conversation reprise ({file}, {n} messages) : continuez à écrire.",
   intA: "La conversation elle-même, en souvenir", intANote: "Un souvenir par personnage, dans la période « {period} », avec la transcription intégrale — personnel, jamais canon. Réenregistré après avoir continué, il est mis à jour, jamais dédoublé.",
   intAUpd: "Déjà dans ce fichier : il sera mis à jour.", intSum: "Résumé écrit par le modèle (une phrase) au lieu du résumé mécanique", intSumNo: "(il faut un vrai modèle, pas la démonstration)",
-  intB: "Ce que le personnage en garde (souvenirs proposés par le modèle)", intBusy: "Le modèle écrit le résumé…",
+  intB: "Facultatif : ce que le personnage en garde (souvenirs proposés par le modèle)", intBusy: "Le modèle écrit le résumé…",
   sumConv: "{name} : la conversation ({n} messages) en souvenir dans « {period} » ({state}), avec sa transcription.", sumConvUpd: "{name} : le souvenir de cette conversation est mis à jour ({n} messages), avec sa transcription.",
   stNew: "nouvelle période", stOld: "période existante", sumShared: "La transcription est enregistrée avec le souvenir de chaque personnage (un fichier au contenu personnel n'appartient qu'à un seul personnage).",
   sumNotA: "Ne sont pas écrits : les secrets du personnage, les propositions décochées, les illustrations, votre clé et vos réglages.",
@@ -829,11 +829,11 @@ Object.assign(I18N.fr, {
   cfRestartLived: "Ce qui a été vécu ici n'est pas intégré : faites d'abord « Intégrer en souvenir », sinon ce sera perdu.",
   rule4: "Ces souvenirs vous concernent : ils sont marqués « personnels » et restent hors de tout export et de toute extraction, sauf demande.",
   modeLbl: "Mode", mode_transparent: "Transparent", mode_immersive: "Immersif", mode_custom: "Personnalisé",
-  modeHint: "Transparent : le panneau « ce que le personnage a en tête » ouvert et les souvenirs en images montrés. Immersif : le panneau replié et les souvenirs en images intérieurs (vus par le personnage seul).",
+  modeHint: "Transparent : les souvenirs en images vous sont montrés. Immersif : les souvenirs en images sont intérieurs (vus par le personnage seul). Le panneau « ce que le personnage a en tête » se replie à part, dans les deux modes : sa poignée, sur le bord, le rouvre.",
   modeNoImg: "Ce modèle ne lit pas les images : en mode Immersif, les souvenirs en images restent désactivés.",
 });
 Object.assign(I18N.de, {
-  saveLived: "Als Erinnerung aufnehmen", livedTitle: "Als Erinnerung aufnehmen", livedSub: "Zwei Teile: Haken Sie an, was in die Datei kommt. Nichts wird vor Ihrer Bestätigung geschrieben.",
+  saveLived: "Als Erinnerung aufnehmen", livedTitle: "Als Erinnerung aufnehmen", livedSub: "Das Gespräch wird als eine einzige Erinnerung aufbewahrt. Die unten vorgeschlagenen Erinnerungen sind freiwillige Ergänzungen: Sie sind nicht angehakt — haken Sie nur die an, die Sie möchten. Nichts wird vor Ihrer Bestätigung geschrieben.",
   exportConv: "Gespräch exportieren", expTitle: "Gespräch exportieren", expSub: "Das ganze Gespräch, in einem von zwei Formaten. Es sind Ihre persönlichen Daten: Teilen Sie sie nicht so, wie sie sind.",
   expMd: "COF-Protokoll (.md)", expMdNote: "Das Layout, in dem eine .cof Gespräche aufbewahrt (RFC 0006): so lesbar; „Gespräch fortsetzen“ liest es wieder ein.",
   expJsonl: "JSONL (Typ SillyTavern)", expJsonlNote: "Das Chat-Format von SillyTavern, eine Zeile pro Nachricht. Nach seinen dokumentierten Feldern geschrieben; nicht mit jeder SillyTavern-Version geprüft.",
@@ -848,7 +848,7 @@ Object.assign(I18N.de, {
   resReplace: "Fortsetzen ersetzt das laufende Gespräch in diesem Tab.", resDone: "Gespräch fortgesetzt ({file}, {n} Nachrichten): Schreiben Sie weiter.",
   intA: "Das Gespräch selbst, als Erinnerung", intANote: "Eine Erinnerung pro Figur, im Zeitraum „{period}“, mit dem wörtlichen Protokoll — persönlich, nie Kanon. Nach dem Weiterreden erneut gespeichert, wird sie aktualisiert, nie verdoppelt.",
   intAUpd: "Schon in dieser Datei: Die Erinnerung wird aktualisiert.", intSum: "Vom Modell geschriebene Zusammenfassung (ein Satz) statt der mechanischen", intSumNo: "(braucht ein echtes Modell, nicht die Demonstration)",
-  intB: "Was die Figur davon behält (vom Modell vorgeschlagene Erinnerungen)", intBusy: "Das Modell schreibt die Zusammenfassung…",
+  intB: "Freiwillig: was die Figur davon behält (vom Modell vorgeschlagene Erinnerungen)", intBusy: "Das Modell schreibt die Zusammenfassung…",
   sumConv: "{name}: das Gespräch ({n} Nachrichten) als Erinnerung in „{period}“ ({state}), mit seinem Protokoll.", sumConvUpd: "{name}: die Erinnerung an dieses Gespräch wird aktualisiert ({n} Nachrichten), mit seinem Protokoll.",
   stNew: "neuer Zeitraum", stOld: "bestehender Zeitraum", sumShared: "Das Protokoll wird mit der Erinnerung jeder Figur gespeichert (eine Datei mit persönlichem Inhalt gehört nur einer Figur).",
   sumNotA: "Nicht geschrieben: die Geheimnisse der Figur, die abgewählten Vorschläge, die Illustrationen, Ihr Schlüssel und Ihre Einstellungen.",
@@ -856,11 +856,11 @@ Object.assign(I18N.de, {
   cfRestartLived: "Was hier erlebt wurde, ist nicht aufgenommen: Nutzen Sie zuerst „Als Erinnerung aufnehmen“, sonst geht es verloren.",
   rule4: "Diese Erinnerungen betreffen Sie; sie sind als „persönlich“ markiert und bleiben aus jedem Export und jeder Extraktion heraus, außer auf Wunsch.",
   modeLbl: "Modus", mode_transparent: "Transparent", mode_immersive: "Immersiv", mode_custom: "Angepasst",
-  modeHint: "Transparent: die Leiste „was die Figur im Kopf hat“ offen und Erinnerungen in Bildern gezeigt. Immersiv: die Leiste eingeklappt und Erinnerungen in Bildern innerlich (nur von der Figur gesehen).",
+  modeHint: "Transparent: Erinnerungen in Bildern werden Ihnen gezeigt. Immersiv: Erinnerungen in Bildern innerlich (nur von der Figur gesehen). Die Leiste „was die Figur im Kopf hat“ wird unabhängig davon eingeklappt, in beiden Modi: Ihr Griff am Rand öffnet sie.",
   modeNoImg: "Dieses Modell liest keine Bilder: Im Modus Immersiv bleiben Erinnerungen in Bildern aus.",
 });
 Object.assign(I18N.es, {
-  saveLived: "Integrar como recuerdo", livedTitle: "Integrar como recuerdo", livedSub: "Dos partes: marca lo que entra en el archivo. No se escribe nada antes de que confirmes.",
+  saveLived: "Integrar como recuerdo", livedTitle: "Integrar como recuerdo", livedSub: "La conversación se guarda como un solo recuerdo. Los recuerdos propuestos más abajo son añadidos opcionales: están desmarcados — marca solo los que quieras. No se escribe nada antes de que confirmes.",
   exportConv: "Exportar la conversación", expTitle: "Exportar la conversación", expSub: "Toda la conversación, en uno de dos formatos. Son tus datos personales: no los compartas tal cual.",
   expMd: "Transcripción COF (.md)", expMdNote: "El formato en que un .cof guarda las conversaciones (RFC 0006): legible tal cual; «Retomar una conversación» la vuelve a leer.",
   expJsonl: "JSONL (tipo SillyTavern)", expJsonlNote: "El formato de chat de SillyTavern, una línea por mensaje. Escrito según sus campos documentados; no comprobado con todas las versiones de SillyTavern.",
@@ -875,7 +875,7 @@ Object.assign(I18N.es, {
   resReplace: "Retomar sustituye la conversación en curso en esta pestaña.", resDone: "Conversación retomada ({file}, {n} mensajes): sigue escribiendo.",
   intA: "La conversación misma, como recuerdo", intANote: "Un recuerdo por personaje, en el periodo «{period}», con la transcripción literal — personal, nunca canon. Guardado de nuevo tras continuar, se actualiza, nunca se duplica.",
   intAUpd: "Ya está en este archivo: se actualizará.", intSum: "Resumen escrito por el modelo (una frase) en lugar del mecánico", intSumNo: "(hace falta un modelo real, no la demostración)",
-  intB: "Lo que el personaje guarda de ella (recuerdos propuestos por el modelo)", intBusy: "El modelo escribe el resumen…",
+  intB: "Opcional: lo que el personaje guarda de ella (recuerdos propuestos por el modelo)", intBusy: "El modelo escribe el resumen…",
   sumConv: "{name}: la conversación ({n} mensajes) como recuerdo en «{period}» ({state}), con su transcripción.", sumConvUpd: "{name}: el recuerdo de esta conversación se actualiza ({n} mensajes), con su transcripción.",
   stNew: "periodo nuevo", stOld: "periodo existente", sumShared: "La transcripción se guarda con el recuerdo de cada personaje (un archivo con contenido personal pertenece a un solo personaje).",
   sumNotA: "No se escribe: los secretos del personaje, las propuestas desmarcadas, las ilustraciones, tu clave y tus ajustes.",
@@ -883,11 +883,11 @@ Object.assign(I18N.es, {
   cfRestartLived: "Lo vivido aquí no está integrado: usa primero «Integrar como recuerdo», o se perderá.",
   rule4: "Estos recuerdos te conciernen: están marcados como «personales» y quedan fuera de toda exportación y extracción, salvo que se pida.",
   modeLbl: "Modo", mode_transparent: "Transparente", mode_immersive: "Inmersivo", mode_custom: "Personalizado",
-  modeHint: "Transparente: el panel «lo que el personaje tiene en mente» abierto y los recuerdos en imágenes mostrados. Inmersivo: el panel plegado y los recuerdos en imágenes interiores (solo los ve el personaje).",
+  modeHint: "Transparente: los recuerdos en imágenes se te muestran. Inmersivo: los recuerdos en imágenes son interiores (solo los ve el personaje). El panel «lo que el personaje tiene en mente» se pliega aparte, en ambos modos: su asa, en el borde, lo vuelve a abrir.",
   modeNoImg: "Este modelo no lee imágenes: en modo Inmersivo, los recuerdos en imágenes quedan desactivados.",
 });
 Object.assign(I18N.zh, {
-  saveLived: "纳入记忆", livedTitle: "纳入记忆", livedSub: "分两部分：勾选要写入文件的内容。你确认之前不会写入任何内容。",
+  saveLived: "纳入记忆", livedTitle: "纳入记忆", livedSub: "这段对话会保存为一段记忆。下方提议的记忆是可选的补充：默认不勾选——只勾选你想要的。你确认之前不会写入任何内容。",
   exportConv: "导出对话", expTitle: "导出对话", expSub: "整段对话，可选两种格式之一。这是你的个人数据：请不要原样分享。",
   expMd: "COF 记录（.md）", expMdNote: ".cof 保存对话所用的格式（RFC 0006）：可直接阅读；“继续对话”可以重新读入。",
   expJsonl: "JSONL（SillyTavern 类型）", expJsonlNote: "SillyTavern 的聊天格式，每条消息一行。按其公开的字段写成；未在所有 SillyTavern 版本上验证。",
@@ -902,7 +902,7 @@ Object.assign(I18N.zh, {
   resReplace: "继续这段对话会替换此标签页中正在进行的对话。", resDone: "已继续对话（{file}，{n} 条消息）：请接着写。",
   intA: "对话本身，作为一段记忆", intANote: "每个角色一段记忆，归入“{period}”这一时期，附逐字记录——属于个人，绝不属于正典。继续聊之后再次保存会更新它，不会重复。",
   intAUpd: "此文件中已有：将会更新。", intSum: "由模型写摘要（一句话），代替机械摘要", intSumNo: "（需要真正的模型，不能用演示）",
-  intB: "角色从中记住的内容（模型提议的记忆）", intBusy: "模型正在写摘要…",
+  intB: "可选：角色从中记住的内容（模型提议的记忆）", intBusy: "模型正在写摘要…",
   sumConv: "{name}：这段对话（{n} 条消息）作为记忆归入“{period}”（{state}），附记录。", sumConvUpd: "{name}：这段对话的记忆将更新（{n} 条消息），附记录。",
   stNew: "新时期", stOld: "已有时期", sumShared: "记录随每个角色的记忆分别保存（含个人内容的文件只能属于一个角色）。",
   sumNotA: "不写入：角色的秘密、未勾选的提议、插图、你的密钥和设置。",
@@ -910,11 +910,11 @@ Object.assign(I18N.zh, {
   cfRestartLived: "这里经历的内容尚未纳入：请先使用“纳入记忆”，否则会丢失。",
   rule4: "这些记忆与你有关：它们被标记为“个人”，除非特别要求，不会出现在任何导出或提取中。",
   modeLbl: "模式", mode_transparent: "透明", mode_immersive: "沉浸", mode_custom: "自定义",
-  modeHint: "透明：打开“角色心中所想”面板，并显示记忆中的图像。沉浸：收起面板，记忆中的图像为“心中”（只有角色看到）。",
+  modeHint: "透明：向你显示记忆中的图像。沉浸：记忆中的图像为“心中”（只有角色看到）。“角色心中所想”面板的收起与模式无关：边缘的把手可以重新打开它。",
   modeNoImg: "此模型不读取图像：在沉浸模式下，记忆中的图像保持关闭。",
 });
 Object.assign(I18N.ja, {
-  saveLived: "記憶に取り込む", livedTitle: "記憶に取り込む", livedSub: "2 つの部分：ファイルに入れるものにチェックしてください。確認するまで何も書き込まれません。",
+  saveLived: "記憶に取り込む", livedTitle: "記憶に取り込む", livedSub: "この会話はひとつの記憶として残ります。下に提案される記憶は任意の追加分で、チェックは外れています — 残したいものだけにチェックしてください。確認するまで何も書き込まれません。",
   exportConv: "会話をエクスポート", expTitle: "会話をエクスポート", expSub: "会話全体を、2 つの形式のどちらかで。あなたの個人データです。そのまま共有しないでください。",
   expMd: "COF 記録（.md）", expMdNote: ".cof が会話を保存する形式（RFC 0006）：そのまま読めます。「会話を再開」で読み戻せます。",
   expJsonl: "JSONL（SillyTavern 形式）", expJsonlNote: "SillyTavern のチャット形式で、1 メッセージ 1 行。公開されているフィールドに従って書きます。すべての SillyTavern のバージョンでは確認していません。",
@@ -929,7 +929,7 @@ Object.assign(I18N.ja, {
   resReplace: "再開すると、このタブで進行中の会話が置き換えられます。", resDone: "会話を再開しました（{file}、メッセージ {n} 件）。続けて書いてください。",
   intA: "会話そのものを記憶として", intANote: "キャラクターごとに 1 つの記憶を、期間「{period}」の中に、逐語の記録つきで — 個人的なもので、正典にはなりません。続けたあとでもう一度保存すると更新され、重複しません。",
   intAUpd: "このファイルにすでにあります：更新されます。", intSum: "機械的な要約の代わりにモデルが書く要約（1 文）", intSumNo: "（デモではなく本物のモデルが必要です）",
-  intB: "キャラクターがそこから残すもの（モデルが提案する記憶）", intBusy: "モデルが要約を書いています…",
+  intB: "任意：キャラクターがそこから残すもの（モデルが提案する記憶）", intBusy: "モデルが要約を書いています…",
   sumConv: "{name}：この会話（メッセージ {n} 件）を「{period}」（{state}）の記憶として、記録つきで。", sumConvUpd: "{name}：この会話の記憶を更新します（メッセージ {n} 件）、記録つき。",
   stNew: "新しい期間", stOld: "既存の期間", sumShared: "記録はキャラクターごとの記憶と一緒に保存されます（個人的な内容のファイルは 1 人のキャラクターだけのものです）。",
   sumNotA: "書き込まれないもの：キャラクターの秘密、チェックを外した提案、イラスト、あなたのキーと設定。",
@@ -937,7 +937,7 @@ Object.assign(I18N.ja, {
   cfRestartLived: "ここで経験したことはまだ取り込まれていません。先に「記憶に取り込む」を使わないと失われます。",
   rule4: "これらの記憶はあなたに関するものです：「個人的」と記され、求めない限りどのエクスポートや抽出にも含まれません。",
   modeLbl: "モード", mode_transparent: "透明", mode_immersive: "没入", mode_custom: "カスタム",
-  modeHint: "透明：パネル「キャラクターの頭の中」を開き、記憶の画像を表示。没入：パネルを畳み、記憶の画像は「心の中」（キャラクターだけが見る）。",
+  modeHint: "透明：記憶の画像をあなたに表示。没入：記憶の画像は「心の中」（キャラクターだけが見る）。パネル「キャラクターの頭の中」はモードと関係なく畳めます：端のつまみで開きます。",
   modeNoImg: "このモデルは画像を読みません。没入モードでは記憶の画像はオフのままです。",
 });
 /* real persons, three statuses (decision of 13 Nov. 2026): a public figure declared by the author plays after a confirmation */
@@ -1015,6 +1015,28 @@ Object.assign(I18N.de, {"amOkList": "Modellliste von {p} gelesen — {n} Modell(
 Object.assign(I18N.es, {"amOkList": "Lista de modelos leída en {p} — {n} modelo(s)", "amPick": "— elegir un modelo —", "amCur": "(actual)", "amOther": "Otro nombre…", "err_bad-setting": "Solicitud rechazada por el proveedor: este modelo no acepta un ajuste enviado.", "amRun": "Comprobando los modelos con {p}…", "amOk": "✓ Clave reconocida por {p} — {n} modelo(s)", "amBad": "✗ Clave rechazada por {p}", "amNone": "Lista de modelos no disponible: el nombre del modelo sigue siendo editable.", "amModel": "Modelo:", "amDefault": "(por defecto)", "amEdit": "cambiar", "amListed": "✓ figura en la lista de {p}", "amUse": "Usar {id}", "amSetting": "Comprobar los modelos con el proveedor en cuanto se introduce la clave", "imgNotListedSome": "Este modelo no figura en la lista de su proveedor; modelos de imágenes disponibles: {l}", "imgNotListed": "Este modelo no figura en la lista de su proveedor.", "benchShow": "Mostrar el banco de pruebas (pruebas reales con su clave)", "imgReset": "restablecer el modelo de imágenes predeterminado ({id})", "imgSame": "Este nombre es el del modelo de texto: probablemente no sabe dibujar.", "imageModelHint": "No es el modelo de la conversación: solo sirve para dibujar las ilustraciones. Distinto del modelo de texto: deje el valor propuesto si no está seguro.", "imgModelRefused": "El modelo para las imágenes fue rechazado: compruebe «Modelo para las imágenes» en ⚙ Ajustes, o vuelva al modelo de imágenes predeterminado ({def}).", "usageLine": "Esta conversación consumió {r} solicitud(es) · {i} tokens enviados · {o} recibidos · {k} imagen(es).", "usageThink": "(de los cuales {z} de razonamiento)", "usagePrice": "El precio depende de su proveedor.", "kindUnknown": "Tipo «{type}» desconocido para este player: leído como un personaje.", "modelsNote": "Los nombres de modelo cambian: si la prueba de conexión es rechazada, corrija este campo.", "modelMigrated": "El nombre de modelo predeterminado ha cambiado: «{a}» se sustituye por «{b}».", "useModel": "Usar {id}", "testOk": "Conexión correcta", "testRefused": "Conexión rechazada", "testNever": "sin probar", "testPrev": "Resultado de la última prueba de estos ajustes.", "modelSpaces": "Un nombre de modelo no tiene espacios, por ejemplo {ex}", "modelEmpty": "el campo está vacío", "modelReset": "restablecer el modelo predeterminado", "modelResetHint": "Haga clic en «restablecer el modelo predeterminado» bajo el campo Modelo, o corrija el nombre.", "modelNotListed": "La clave es válida, pero este modelo no está en la lista del proveedor.", "modelListed": "Sugerencias: la lista de modelos del proveedor ({n}).", "testFailHint": "Compruebe primero el campo «Modelo» (un nombre exacto, sin espacios) y luego la clave. El registro técnico ayuda a entender lo que respondió el proveedor.", "logCopy": "Copiar el registro técnico", "logCopied": "Registro copiado: péguelo en su mensaje.", "logCopyFail": "La copia ha fallado: seleccione el texto a mano.", "imageModel": "Modelo para las imágenes (ilustraciones, opcional)", "cfg_model-spaces": "un nombre de modelo no tiene espacios: corrija el campo «Modelo» en ⚙ Ajustes."});
 Object.assign(I18N.zh, {"amOkList": "已从 {p} 读取模型列表 — {n} 个模型", "amPick": "— 选择模型 —", "amCur": "（当前）", "amOther": "其他名称…", "err_bad-setting": "请求被服务商拒绝：此模型不接受发送的某项设置。", "amRun": "正在向 {p} 核对模型…", "amOk": "✓ {p} 已识别密钥 — {n} 个模型", "amBad": "✗ {p} 拒绝了密钥", "amNone": "无法获取模型列表：模型名称仍可修改。", "amModel": "模型：", "amDefault": "（默认）", "amEdit": "修改", "amListed": "✓ 在 {p} 的列表中", "amUse": "使用 {id}", "amSetting": "输入密钥后立即向服务商核对模型", "imgNotListedSome": "此模型不在你的服务商列表中；其提供的图像模型：{l}", "imgNotListed": "此模型不在你的服务商列表中。", "benchShow": "显示测试台（使用你的密钥进行真实测试）", "imgReset": "恢复默认图像模型（{id}）", "imgSame": "这是文本模型的名称：它很可能不会绘图。", "imageModelHint": "这不是对话所用的模型：它只用于绘制插图。与文本模型不同：如不确定，请保留建议值。", "imgModelRefused": "图像模型被拒绝：请在 ⚙ 设置中检查“图像模型”，或改回默认图像模型（{def}）。", "usageLine": "本次对话消耗：{r} 次请求 · 发送 {i} 个令牌 · 接收 {o} 个 · {k} 张图像。", "usageThink": "（其中 {z} 为思考）", "usagePrice": "价格取决于你的服务商。", "kindUnknown": "此播放器不认识类型“{type}”：按角色读取。", "modelsNote": "模型名称会变化：如果连接测试被拒绝，请更正此字段。", "modelMigrated": "默认模型名称已更改：“{a}”已替换为“{b}”。", "useModel": "使用 {id}", "testOk": "连接成功", "testRefused": "连接被拒绝", "testNever": "未测试", "testPrev": "这些设置上次测试的结果。", "modelSpaces": "模型名称不含空格，例如 {ex}", "modelEmpty": "该字段为空", "modelReset": "恢复默认模型", "modelResetHint": "点击“模型”字段下方的“恢复默认模型”，或更正名称。", "modelNotListed": "密钥有效，但该模型不在服务商的列表中。", "modelListed": "建议：服务商的模型列表（{n}）。", "testFailHint": "请先检查“模型”字段（准确的名称，不含空格），再检查密钥。技术日志有助于了解服务商的回复。", "logCopy": "复制技术日志", "logCopied": "日志已复制：请粘贴到你的消息中。", "logCopyFail": "复制失败：请手动选择文本。", "imageModel": "图像模型（插图，可选）", "cfg_model-spaces": "模型名称不含空格：请在 ⚙ 设置中更正“模型”字段。"});
 Object.assign(I18N.ja, {"amOkList": "{p} からモデル一覧を読み込みました — {n} 件", "amPick": "— モデルを選択 —", "amCur": "（現在）", "amOther": "別の名前…", "err_bad-setting": "プロバイダーがリクエストを拒否しました：送信した設定の一つをこのモデルは受け付けません。", "amRun": "{p} にモデルを確認しています…", "amOk": "✓ {p} がキーを認識しました — モデル {n} 件", "amBad": "✗ {p} がキーを拒否しました", "amNone": "モデル一覧を取得できません。モデル名は変更できます。", "amModel": "モデル：", "amDefault": "（既定）", "amEdit": "変更", "amListed": "✓ {p} の一覧にあります", "amUse": "{id} を使う", "amSetting": "キーを入力したらすぐにプロバイダーでモデルを確認する", "imgNotListedSome": "このモデルはプロバイダーの一覧にありません。提供されている画像モデル：{l}", "imgNotListed": "このモデルはプロバイダーの一覧にありません。", "benchShow": "テストベンチを表示（あなたのキーで実際に試す）", "imgReset": "既定の画像モデルに戻す（{id}）", "imgSame": "これはテキストモデルの名前です。おそらく絵は描けません。", "imageModelHint": "会話のモデルではありません。イラストを描くためだけに使います。テキストモデルとは別です。わからなければ提案された値のままにしてください。", "imgModelRefused": "画像用モデルが拒否されました。⚙ 設定の「画像用モデル」を確認するか、既定の画像モデル（{def}）に戻してください。", "usageLine": "この会話の消費：リクエスト {r} 件 · 送信トークン {i} · 受信 {o} · 画像 {k} 枚。", "usageThink": "（うち思考 {z}）", "usagePrice": "料金はプロバイダーによって異なります。", "kindUnknown": "このプレーヤーが知らない種類「{type}」：キャラクターとして読み込みます。", "modelsNote": "モデル名は変わります。接続テストが拒否されたら、この欄を直してください。", "modelMigrated": "既定のモデル名が変わりました。「{a}」は「{b}」に置き換えられます。", "useModel": "{id} を使う", "testOk": "接続に成功しました", "testRefused": "接続が拒否されました", "testNever": "未テスト", "testPrev": "この設定の前回のテスト結果です。", "modelSpaces": "モデル名に空白は入りません。例：{ex}", "modelEmpty": "欄が空です", "modelReset": "既定のモデルに戻す", "modelResetHint": "「モデル」欄の下の「既定のモデルに戻す」を押すか、名前を直してください。", "modelNotListed": "キーは有効ですが、このモデルはプロバイダーの一覧にありません。", "modelListed": "候補：プロバイダーのモデル一覧（{n}）。", "testFailHint": "まず「モデル」欄（正確な名前、空白なし）を、次にキーを確認してください。技術ログでプロバイダーの応答がわかります。", "logCopy": "技術ログをコピー", "logCopied": "ログをコピーしました。メッセージに貼り付けてください。", "logCopyFail": "コピーできませんでした。手動で選択してください。", "imageModel": "画像用モデル（イラスト、任意）", "cfg_model-spaces": "モデル名に空白は入りません。⚙ 設定の「モデル」欄を直してください。"});
+/* lot 1 of 1.2.4 (owner, 21 Nov.): E33 — the panel folded by default, independent of the mode, reopened by a handle on the edge */
+Object.assign(I18N.en, { handleAria: "Open the panel “{name}”: {p} psyche node(s) and {m} memory(ies) picked for this turn", handleAriaNone: "Open the panel “{name}”" });
+Object.assign(I18N.fr, { handleAria: "Ouvrir le panneau « {name} » : {p} nœud(s) de psyché et {m} souvenir(s) retenus pour ce tour", handleAriaNone: "Ouvrir le panneau « {name} »" });
+Object.assign(I18N.de, { handleAria: "Leiste „{name}“ öffnen: {p} Psyche-Knoten und {m} Erinnerung(en) für diesen Zug gewählt", handleAriaNone: "Leiste „{name}“ öffnen" });
+Object.assign(I18N.es, { handleAria: "Abrir el panel «{name}»: {p} nodo(s) de psique y {m} recuerdo(s) elegidos para este turno", handleAriaNone: "Abrir el panel «{name}»" });
+Object.assign(I18N.zh, { handleAria: "打开“{name}”面板：本轮选出 {p} 个心理节点和 {m} 段记忆", handleAriaNone: "打开“{name}”面板" });
+Object.assign(I18N.ja, { handleAria: "パネル「{name}」を開く：このターンに選ばれた心理ノード {p} 件と記憶 {m} 件", handleAriaNone: "パネル「{name}」を開く" });
+/* lot 1 of 1.2.4 (owner, 21 Nov.): E25 — « 🏠 Home » empties the page (character, conversation); the builder's word in each language */
+Object.assign(I18N.en, { home: "Home", homeTip: "Back to the empty page: close the character and its conversation", cfHome: "This conversation has been neither exported nor integrated as a memory: going home erases it from this tab, with the character.", cfHomeYes: "Erase and go home" });
+Object.assign(I18N.fr, { home: "Accueil", homeTip: "Revenir à la page vide : fermer le personnage et sa conversation", cfHome: "Cette conversation n'a été ni exportée ni intégrée en souvenir : revenir à l'accueil l'efface de cet onglet, avec le personnage.", cfHomeYes: "Effacer et revenir à l'accueil" });
+Object.assign(I18N.de, { home: "Start", homeTip: "Zurück zur leeren Seite: die Figur und ihr Gespräch schließen", cfHome: "Dieses Gespräch wurde weder exportiert noch als Erinnerung aufgenommen: Die Rückkehr zum Start löscht es aus diesem Tab, mit der Figur.", cfHomeYes: "Löschen und zum Start" });
+Object.assign(I18N.es, { home: "Inicio", homeTip: "Volver a la página vacía: cerrar el personaje y su conversación", cfHome: "Esta conversación no se ha exportado ni integrado como recuerdo: volver al inicio la borra de esta pestaña, junto con el personaje.", cfHomeYes: "Borrar y volver al inicio" });
+Object.assign(I18N.zh, { home: "首页", homeTip: "回到空白页面：关闭角色及其对话", cfHome: "这段对话既未导出，也未纳入记忆：回到首页会把它连同角色一起从此标签页中删除。", cfHomeYes: "删除并回到首页" });
+Object.assign(I18N.ja, { home: "ホーム", homeTip: "空のページに戻る：キャラクターとその会話を閉じます", cfHome: "この会話は書き出しも記憶への取り込みもされていません：ホームに戻ると、キャラクターごとこのタブから消えます。", cfHomeYes: "消してホームに戻る" });
+/* lot 1 of 1.2.4 (owner, 21 Nov.): E30 — the notes about a character (information and rules) said once, discreetly, at the start of the
+   conversation, and readable again behind a small mark next to its name (no more frame in the input bar) */
+Object.assign(I18N.en, { notesMark: "About {name}: {n} note(s)", notesTitle: "About this character" });
+Object.assign(I18N.fr, { notesMark: "À propos de {name} : {n} remarque(s)", notesTitle: "À propos de ce personnage" });
+Object.assign(I18N.de, { notesMark: "Über {name}: {n} Hinweis(e)", notesTitle: "Über diese Figur" });
+Object.assign(I18N.es, { notesMark: "Sobre {name}: {n} nota(s)", notesTitle: "Sobre este personaje" });
+Object.assign(I18N.zh, { notesMark: "关于{name}：{n} 条说明", notesTitle: "关于这个角色" });
+Object.assign(I18N.ja, { notesMark: "{name} について：注記 {n} 件", notesTitle: "このキャラクターについて" });
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
@@ -1369,7 +1391,18 @@ function greetingOf(pid, card) {
   const m = M(), pr = (m.presets[pid] || {}).prompts || {}, lang = presetLang(pid), name = identityView(pid).name || m.name || "";
   let g = textIn(pr.greeting, lang);
   if (!g && card) { const d = isObj(card.data) ? card.data : card; if (typeof d.first_mes === "string") g = d.first_mes; }
-  return String(g || "").replace(/\{\{char\}\}/gi, name).replace(/\{\{user\}\}/gi, t("you")).trim();
+  return userIn(String(g || "").replace(/\{\{char\}\}/gi, name)).trim();
+}
+/* P22 (lot 1 of 1.2.4): {{user}} becomes the interface's « you » with a capital only at the start of a sentence (« En voyant entrer vous »,
+   « Vous entrez… »); German keeps « Sie », the polite form, always capitalised; Chinese and Japanese have no case */
+function userIn(text) {
+  const w = t("you");
+  return text.replace(/\{\{user\}\}/gi, (m, at, all) => {
+    const pre = all.slice(0, at).replace(/[ \t\u00a0"'«»“”‘’*_(\[—–-]+$/u, "");
+    const start = pre === "" || /[.!?…\n]$/.test(pre);
+    if (LANG === "de") return w;
+    return start ? w.charAt(0).toLocaleUpperCase(LANG) + w.slice(1) : w.charAt(0).toLocaleLowerCase(LANG) + w.slice(1);
+  });
 }
 
 /* ================================================================ hard rules (never overridable) and warnings */
@@ -1387,7 +1420,7 @@ function gateFor(pid) {
   const holder = ids0 ? (typeof owner === "string" && isObj(ids0[owner]) ? ids0[owner] : null) : m;
   const fictUnreadable = isObj(holder) && typeof holder.fictional !== "boolean";
   if (pv === "refused") g.block = consentText(pwhy, name, isObj(rec) && isObj(rec.consent) ? rec.consent : {}, fictUnreadable);
-  else if (pv === "warn") { g.publicWarn = true; g.notes.push({ pub: true, text: t("realPublicNote", { name }) }); }
+  else if (pv === "warn") { g.publicWarn = true; g.notes.push({ pub: true, rule: true, text: t("realPublicNote", { name }) }); }
   else if (st === "public") g.notes.push({ ok: true, text: t("realPublicOk", { name }) });
   else if (g.real) g.notes.push({ ok: true, text: t("realOk") });
   g.likeness = use("images")[0] !== "refused";                    // the person's own images shown (PA-05): a public figure's with the banner
@@ -1405,8 +1438,8 @@ function gateFor(pid) {
   g.ageUnknown = g.age === null;
   g.adult = g.age !== null && g.age >= 18;
   g.allowSexual = g.adult && perms.allowSexualUsage === true && intimateOk;
-  if (g.minor) g.notes.unshift({ text: t("minorNote", { name, age: t("ageYears", { n: Math.floor(g.age) }) }) });
-  else if (g.ageUnknown) g.notes.unshift({ text: t("ageUnknown") });
+  if (g.minor) g.notes.unshift({ rule: true, text: t("minorNote", { name, age: t("ageYears", { n: Math.floor(g.age) }) }) });
+  else if (g.ageUnknown) g.notes.unshift({ rule: true, text: t("ageUnknown") });
   return g;
 }
 
@@ -1529,13 +1562,29 @@ function kitPortrait(pid) {
   if (cls === "human") key = g.age !== null && g.age >= 60 ? "human-elder" : "human-" + ({ female: "feminine", male: "masculine" }[iv.gender] || "androgynous");
   return KIT_PORTRAITS[key] || KIT_PORTRAITS.other || null;
 }
-function renderNotices() {
-  const n = $("#notices");
-  if (!P.cof || P.gate.block) { n.innerHTML = ""; return; }
+/* E30 (lot 1 of 1.2.4): the notes (information, and the rule messages — real public person, minor or unknown-age preset) are said once, as
+   small lines at the start of the conversation (notesHtml, first block of renderMsgs: shown without any action), and stay readable behind
+   the mark next to the character's name (#noteMark → #notesPop, whose list is #notices). The confirmation before talking to a real public
+   person (publicAck) is unchanged. */
+function noteItems() {
+  if (!P.cof || !P.gate || P.gate.block) return [];
   const kn = kindNotice();
-  n.innerHTML = P.gate.notes.map(x => `<div class="notice${x.ok ? " ok" : ""}${x.pub ? " public" : ""}"${x.pub ? ' role="note" data-public' : ""}>${esc(x.text)}</div>`).join("")
-    + (kn ? `<div class="notice" data-kind-unknown>${esc(kn)}</div>` : "");
+  return P.gate.notes.map(x => ({ text: x.text, ok: !!x.ok, pub: !!x.pub, rule: !!(x.rule || x.pub) })).concat(kn ? [{ text: kn, kind: true }] : []);
 }
+function notesHtml() {
+  return noteItems().map(x => `<p class="nl${x.rule ? " rule" : ""}${x.ok ? " ok" : ""}"${x.pub ? " data-public" : ""}${x.rule ? " data-rule" : ""}${x.kind ? " data-kind-unknown" : ""}><span class="nli" aria-hidden="true">${x.rule ? "⚠" : "ⓘ"}</span> ${esc(x.text)}</p>`).join("");
+}
+function renderNotices() {
+  const items = noteItems(), mk = $("#noteMark");
+  $("#notices").innerHTML = notesHtml();
+  mk.hidden = !items.length; mk.classList.toggle("rule", items.some(x => x.rule));
+  $("#noteMarkIc").textContent = items.some(x => x.rule) ? "⚠" : "ⓘ";
+  const name = P.cof ? (P.group ? P.group.members.map(speakerName).join(", ") : identityView(P.pid).name || M().name || "") : "";
+  mk.setAttribute("aria-label", t("notesMark", { name, n: items.length })); mk.title = t("notesMark", { name, n: items.length });
+  $("#notesTitle").textContent = t("notesTitle");
+  if (!items.length) showNotes(false);
+}
+function showNotes(on) { $("#notesPop").hidden = !on; $("#noteMark").setAttribute("aria-expanded", String(!!on)); }
 const provName = x => x.id === "mock" ? t("demo") : x.id === "local" ? t("localLbl") : x.id === "custom" ? t("customLbl") : x.label;   // Demo, local and custom in the interface language
 function providerLabel() { const s = COFAI.settings.load(); if (s.provider === "mock") return t("demo"); if (s.provider === "local") return t("localLbl"); if (s.provider === "custom") return t("customLbl"); return (COFAI.provider(s.provider) || {}).label || s.provider; }   // UX-04: Demo and local in the interface language
 function renderModelState() {                       // always visible next to ⚙: the provider and model in use, or « Demonstration »
@@ -1569,19 +1618,23 @@ function illuOff() {                                 // why Illustrate is off fo
 const locked = () => P.busy || P.livedBusy;
 function updateButtons() {
   const on = !!P.cof && !P.gate.block;
-  $("#inputBar").hidden = !on; $("#side").hidden = !on; $("#main").classList.toggle("solo", !on);
+  $("#inputBar").hidden = !on; $("#side").hidden = !on; $("#sideHandle").hidden = !on; $("#main").classList.toggle("solo", !on);
   $("#inp").disabled = !on || P.busy;
   $("#btnSend").disabled = !on || (P.busy && !P.abort) || P.livedBusy;
-  $("#btnSend").textContent = P.busy && P.abort ? t("stop") : t("send");
+  { const stop = P.busy && P.abort; $("#sendLbl").textContent = stop ? t("stop") : t("send"); $("#sendIc").textContent = stop ? "■" : "➤"; }   // E34: icon + word
   const talked = P.msgs.some(x => x.role === "user");
   $("#btnLived").disabled = !on || !talked || locked();
-  $("#livedCnt").textContent = String(P.msgs.filter(x => x.role === "user").length);
   const off = illuOff();
   $("#btnIllustrate").disabled = !on || locked() || !!off; $("#btnIllustrate").title = off || "";
+  /* lot 1 of 1.2.4 (E32): the one « Illustrate » button, under the input — « Illustrate again » once the current reply is illustrated (lot 7);
+     off, its reason is said in a line under the buttons (readable on a phone: never a tooltip alone) */
+  $("#illuLbl").textContent = t(on && P.illuDoneFor === illuKey() ? "illuAgain" : "illustrate");
+  $("#illuOff").textContent = on && off ? off : ""; $("#illuOff").hidden = !(on && off);
   $("#btnExport").disabled = !on || !convMessages().length || locked();
   $("#btnResume").disabled = !on || locked();
   $("#btnRestart").disabled = !on || (!talked && !P.busy) || P.livedBusy;   // « start over » also stops a reply in flight
   for (const id of ["#selPreset", "#selIdentity", "#btnOpen"]) $(id).disabled = locked();   // no switch while a request is in flight (PA-09)
+  $("#btnHome").hidden = !P.cof; $("#btnHome").disabled = !!P.livedBusy;   // E25: shown once a file is open (« Home » from the empty page would do nothing)
   renderSpkBar();
 }
 
@@ -1596,7 +1649,8 @@ function renderMsgs() {
   }
   const name = identityView(P.pid).name || M().name;
   const lastA = P.msgs.map(x => x.role).lastIndexOf("assistant");
-  box.innerHTML = P.msgs.map((x, i) => {
+  const notes = notesHtml();   // E30: said once, at the start of the conversation
+  box.innerHTML = (notes ? `<div class="m info" id="convNotes" role="note">${notes}</div>` : "") + P.msgs.map((x, i) => {
     if (x.role === "user") return `<div class="m us"><span class="nm">${esc(t("you"))}</span><div class="tx">${fmt(x.content)}</div></div>`;
     if (x.role === "assistant") return `<div class="m cl${i === lastA && P.msgs.length > 1 ? " cur" : ""}"><span class="nm">${esc(x.speaker && P.cof ? speakerName(x.speaker) : name)}</span><div class="tx">${fmt(x.content)}${memHtml(x.mem)}</div></div>`;
     if (x.role === "image") return `<div class="m cl img"><span class="nm">${esc(name)}</span><figure><img src="${esc(x.src)}" alt="${esc(x.alt || "")}"><figcaption>${esc(x.caption || "")}</figcaption></figure></div>`;
@@ -1643,6 +1697,7 @@ function errHtml(e) { const x = errParts(e); return `${esc(x.content)}${x.detail
 function renderSideHead() {
   $("#sideTitle").textContent = P.cof ? t("panel" + pronounKey(P.group ? P.group.tab : P.pid)) : t("panelN");
   $("#sideSub").textContent = t("panelSub", { t: String(P.ps.selTemp) });
+  paintHandle();
 }
 function chipsFor(s) {
   const c = [];
@@ -1674,18 +1729,19 @@ function whyLeft(left) {
 function renderPanel() {
   renderSideHead();
   const box = $("#panel");
-  if (!P.cof || P.gate.block) { box.innerHTML = ""; $("#illuWrap").innerHTML = ""; return; }
+  if (!P.cof || P.gate.block) { box.innerHTML = ""; $("#illuWrap").innerHTML = ""; P.handleCnt = null; paintHandle(); return; }
   if (P.group) { P.lastSel = P.group.sels[P.group.tab] || null; P.lastMedia = P.group.media[P.group.tab] || null; }   // a tab per participant
   const tabs = groupTabsHtml();
   const bindTabs = () => box.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { P.group.tab = b.dataset.tab; renderPanel(); });
   const sel = P.lastSel;
-  if (!sel) { box.innerHTML = `${tabs}<p class="hint">${esc(t("panelEmpty"))}</p>`; bindTabs(); renderIllu(); return; }
+  if (!sel) { box.innerHTML = `${tabs}<p class="hint">${esc(t("panelEmpty"))}</p>`; bindTabs(); P.handleCnt = null; paintHandle(); renderIllu(); return; }
   const isSecret = s => ((s.category === "memories" ? P.cof.memories : P.cof.psyche)[s.id] || {}).disclosure === "secret";
   const shown = sel.selected.filter(s => !isSecret(s));
   const secretN = sel.selected.filter(isSecret).length + Object.values(sel.excluded).filter(r => r === "secret").length;
   const core = shown.filter(s => s.category === "psyche" && s.forced);
   const psy = shown.filter(s => s.category === "psyche" && !s.forced);
   const mem = shown.filter(s => s.category === "memories");
+  P.handleCnt = { p: core.length + psy.length, m: mem.length }; paintHandle();
   const left = {};
   for (const r of Object.values(sel.excluded)) { const k = r.split(":")[0]; left[k] = (left[k] || 0) + 1; }
   const leftTxt = Object.entries(left).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${t("x_" + k)} ${n}`).join(" · ");
@@ -1701,24 +1757,16 @@ function renderPanel() {
   box.querySelectorAll("[data-mmopen]").forEach(b => b.onclick = () => { $("#btnSettings").click(); setTimeout(() => { const m = $("#setMemMedia"); if (m) { m.scrollIntoView({ block: "center" }); m.focus(); } }, 50); });
   renderIllu(secretN);
 }
-/* lot 7 (owner's real session): once the current reply is illustrated, the card says so and offers « Illustrer à nouveau »; a new reply
-   brings its new scene text and the plain button back */
+/* lot 7 (owner's real session): once the current reply is illustrated, « Illustrer à nouveau »; a new reply brings the plain button back.
+   Lot 1 of 1.2.4 (E32): the panel's card « Illustrate the scene » is gone — one button only, under the input (updateButtons); the
+   bottom of the panel keeps the secrets' count */
 const illuKey = () => P.msgs.filter(x => x.role === "assistant").length;
 async function renderIllu(secretN) {
   if (secretN === undefined) secretN = P._secretN; else P._secretN = secretN;
   const w = $("#illuWrap");
   if (!P.cof || P.gate.block) { w.innerHTML = ""; return; }
-  const off = illuOff();
-  const refs = off ? [] : referenceImages(P.pid);
   const sec = secretN ? `<div class="sec" id="secBox"><span aria-hidden="true" style="font-size:18px">🔒</span><span><b>${esc(t("secrets", { n: secretN }))}</b> <span class="hint">${esc(P.flags.keepSecrets ? t("secretsOn") : t("secretsOff"))}</span></span></div>` : "";
-  if (off) { w.innerHTML = `${sec}<div class="illu" id="illuOff"><b style="font-size:13.5px">${esc(t("illuTitle"))}</b><p class="scene">${esc(off)}</p></div>`; return; }
-  w.innerHTML = `${sec}<div class="illu"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div class="refs" id="refs"></div>
-    <div style="min-width:0;flex:1 1 160px"><b style="font-size:13.5px">${esc(t("illuTitle"))}</b><p class="scene" id="sceneTxt">${esc(sceneLine())}</p>${P.illuDoneFor === illuKey() ? `<p class="hint illudone" id="illuDone">${esc(t("illuDone"))}</p>` : ""}
-    <button class="btn small ${P.illuDoneFor === illuKey() ? "" : "primary"}" type="button" id="btnIllu2">${esc(t(P.illuDoneFor === illuKey() ? "illuAgain" : "illustrate"))}</button></div></div></div>`;
-  $("#btnIllu2").onclick = illustrate; $("#btnIllu2").disabled = locked();
-  const rb = $("#refs");
-  if (!refs.length) { rb.innerHTML = `<span class="hint">${esc(t("illuNoRef"))}</span>`; return; }
-  for (const r of refs) { const u = await urlOfAsset(r.a); if (!u) continue; const f = document.createElement("figure"); f.innerHTML = `<img alt=""><figcaption>${esc(t(r.role))}</figcaption>`; f.querySelector("img").src = u; rb.appendChild(f); }
+  w.innerHTML = sec;
 }
 
 /* ================================================================ one turn */
@@ -1826,11 +1874,11 @@ function groupGate(members) {
     if (x.age !== null) minAge = Math.min(minAge, x.age);
     x.notes.forEach((n, i) => {                       // each participant's notes, named; its own minor / unknown-age line becomes the group's line below
       if ((x.minor || x.ageUnknown) && i === 0) return;
-      const txt = `${nm}${t("colonSep")}${n.text}`; if (!seen.has(txt)) { seen.add(txt); g.notes.push({ ok: n.ok, pub: n.pub, text: txt }); }
+      const txt = `${nm}${t("colonSep")}${n.text}`; if (!seen.has(txt)) { seen.add(txt); g.notes.push({ ok: n.ok, pub: n.pub, rule: n.rule, text: txt }); }
     });
   }
   g.age = g.ageUnknown ? null : (isFinite(minAge) ? minAge : null);
-  if (young.length) { g.allowSexual = false; g.notes.unshift({ text: t("grpMinor", { names: young.join(", ") }) }); }
+  if (young.length) { g.allowSexual = false; g.notes.unshift({ rule: true, text: t("grpMinor", { names: young.join(", ") }) }); }
   return g;
 }
 function groupDefaultPreset(iid) {
@@ -2273,6 +2321,7 @@ function exportConv(fmt) {
   if (!P.cof || !convMessages().length) return;
   if (fmt === "jsonl") download(new Blob([chatJsonl()], { type: "application/x-ndjson" }), convFileBase() + ".chat.jsonl");
   else download(new Blob([transcriptMd()], { type: "text/markdown" }), convFileBase() + ".transcript.md");
+  P.exportedTurns = P.msgs.filter(x => x.role === "user").length;   // E25: « Home » does not ask about turns already exported
   openDlg();
 }
 /* reading back: bounded, tolerant of line endings and a BOM, never trusted */
@@ -2411,7 +2460,7 @@ async function publicAck(g, pids) {
 }
 async function selectPreset(pid, first) {
   leaveGroup();
-  P.pid = pid; P.gate = gateFor(pid); P.lastSel = null; P.epoch++; P.explicitOn = false; P.savedTurns = 0; P.convId = newConvId();
+  P.pid = pid; P.gate = gateFor(pid); P.lastSel = null; P.epoch++; P.explicitOn = false; P.savedTurns = 0; P.exportedTurns = 0; P.convId = newConvId();
   P.msgs = [];
   if (!P.gate.block && P.gate.publicWarn && !(await publicAck(P.gate, [pid]))) { P.gate.block = t("publicDeclined"); P.gate.declined = true; }
   if (!P.gate.block) {
@@ -2830,7 +2879,7 @@ function normaliseProposals(j, nodes, memIds, pidArg) {
       places: (Array.isArray(x.places) ? x.places : []).filter(s => typeof s === "string" && s.trim()).map(s => s.trim().slice(0, 120)).slice(0, 1),
       salience: Math.round(num(x.salience, 0, 100, 50)), felt, pleasure: num((x.felt_then || {}).pleasure, -1, 1, 0.2), arousal: num((x.felt_then || {}).arousal, -1, 1, 0.3),
       about: typeof x.about === "string" && P.cof.memories[x.about] && (!memIds || memIds.includes(x.about)) ? x.about : null,
-      sensitive: x.sensitive === true, dup, restates: x.restates === true, on: !(x.sensitive === true) && !dup && x.restates !== true });   /* lot 11 (A8): a proposal that only retells an existing memory is unticked */
+      sensitive: x.sensitive === true, dup, restates: x.restates === true, on: false });   /* lot 1 of 1.2.4 (E29): one conversation = one memory by default — every proposed memory is an optional extra, unticked (a sensitive, duplicate or retold one keeps its reason shown) */
   }
   const byId = Object.fromEntries(nodes.map(x => [x.id, x]));
   for (const x of (Array.isArray(j && j.revisions) ? j.revisions.slice(0, 3) : [])) {
@@ -3265,27 +3314,29 @@ async function rebuildZip(arc, replaced, newFiles) {
 const isPhone = () => window.matchMedia("(max-width:900px)").matches;
 const visionOk = () => (COFAI.provider(COFAI.settings.load().provider) || {}).vision === true;
 const modeMedia = mode => mode === "immersive" ? (visionOk() ? "inner" : "off") : "shown";
+/* lot 1 of 1.2.4 (E33): the mode governs the memory pictures only; folding the panel is a display preference of its own (setFold) */
 function currentMode() {
-  const folded = $("#main").classList.contains("folded");
-  if (P.ps.memMedia === "shown" && (isPhone() || !folded)) return "transparent";
-  if (P.ps.memMedia === modeMedia("immersive") && folded) return "immersive";
+  if (P.ps.memMedia === "shown") return "transparent";
+  if (P.ps.memMedia === modeMedia("immersive")) return "immersive";
   return "custom";
 }
 function paintMode() {
   const cur = currentMode(), note = cur === "immersive" && !visionOk() ? t("modeNoImg") : "";
   for (const id of ["#selMode", "#setMode"]) $(id).value = cur;
   $("#modeNote").textContent = note; $("#setModeNote").textContent = note; $("#setMemMedia").value = P.ps.memMedia;
-  P.ps.mode = cur; if (!isPhone()) P.ps.fold = $("#main").classList.contains("folded"); savePs();
+  P.ps.mode = cur; savePs();
   document.body.classList.toggle("immersive", cur === "immersive");
 }
 function applyMode(mode) {
   if (mode !== "transparent" && mode !== "immersive") { paintMode(); return; }
-  P.ps.memMedia = modeMedia(mode); setFold(mode === "immersive" || isPhone()); paintMode();
+  P.ps.memMedia = modeMedia(mode); paintMode();
 }
 function initMode() {
   const m = P.ps.mode;
-  if (m === "custom") setFold(isPhone() || P.ps.fold === true);
-  else applyMode(m === "immersive" ? "immersive" : "transparent");
+  // E33: folded by default on a computer (a visitor's own choice, `panelFolded`, is remembered; the 1.2.3 `fold` key was written at
+  // every opening, not chosen, so it is not read); always folded at first on a phone, as before
+  setFold(isPhone() || P.ps.panelFolded !== false);
+  if (m !== "custom") applyMode(m === "immersive" ? "immersive" : "transparent");
   paintMode();
 }
 
@@ -3295,7 +3346,10 @@ async function loadFile(f) {
   const box = $("#msgs");
   box.innerHTML = `<div class="m note"><div class="tx">${esc(t("loading"))}</div></div>`;
   try { await openCof(await f.arrayBuffer(), f.name || "file.cof"); }
-  catch (e) { P.cof = null; renderMsgs(); updateButtons(); alert(t("errFile") + " : " + (e.message || e)); }
+  catch (e) { P.cof = null; renderMsgs(); updateButtons(); alert(t("errFile") + " : " + (e.message || e)); return; }
+  /* P7 (lot 1 of 1.2.4): the box « To talk, you need a model » no longer opens by itself on the empty page, where it covered « Example:
+     Clara Mercier »; it comes when the visitor opens a character to talk with (its « Try the demonstration » is one click away) */
+  if (P.cof && P.gate && !P.gate.block && needSetup() && !document.querySelector(".dlg.on")) openSetup();
 }
 async function loadExample() {
   /* N10 (r32B): opened from a folder (file://) the browser refuses the fetch — plain words instead of « Failed to fetch » */
@@ -3315,10 +3369,24 @@ function applyLang() {
 }
 const root = document.documentElement;
 const isDark = () => root.dataset.theme === "dark" || (!root.dataset.theme && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-function paintTheme() { $("#btnTheme").textContent = isDark() ? t("light") : t("dark"); }
+function paintTheme() {                             // E34: « 🌙 Dark » as icon + word (the word alone is hidden on a phone, it stays the accessible name)
+  const s = isDark() ? t("light") : t("dark"), i = s.indexOf(" ");
+  $("#btnTheme").innerHTML = i > 0 ? `<span class="ic" aria-hidden="true">${esc(s.slice(0, i))}</span> <span class="lbl">${esc(s.slice(i + 1))}</span>` : esc(s);
+}
 try { const th = localStorage.getItem("cof-theme"); if (th === "dark" || th === "light") root.dataset.theme = th; } catch (e) { }
-function setFold(f) { $("#main").classList.toggle("folded", f); $("#btnFold").setAttribute("aria-expanded", String(!f)); setFoldLabel(); }
-function setFoldLabel() { $("#btnFold").textContent = $("#main").classList.contains("folded") ? t("unfold") : t("fold"); }
+function setFold(f, chosen) {                         // chosen: the visitor's own click (remembered on a computer, never on a phone)
+  $("#main").classList.toggle("folded", f); $("#btnFold").setAttribute("aria-expanded", String(!f)); $("#sideHandle").setAttribute("aria-expanded", String(!f)); setFoldLabel();
+  if (chosen && !isPhone()) { P.ps.panelFolded = !!f; savePs(); }
+}
+function setFoldLabel() { $("#btnFold .lbl").textContent = t("fold"); paintHandle(); }
+/* E33: the handle left on the edge when the panel is folded — the panel's name and what was picked this turn (« psyche + memories ») */
+function paintHandle() {
+  const h = $("#sideHandle"); if (!h) return;
+  const name = $("#sideTitle").textContent, c = P.handleCnt;
+  $("#handleName").textContent = name; $("#handleCnt").textContent = c ? `${c.p} + ${c.m}` : ""; $("#handleCnt").hidden = !c;
+  const lbl = c ? t("handleAria", { name, p: c.p, m: c.m }) : t("handleAriaNone", { name });
+  h.setAttribute("aria-label", lbl); h.title = lbl;
+}
 
 $("#btnTheme").onclick = () => { root.dataset.theme = isDark() ? "light" : "dark"; try { localStorage.setItem("cof-theme", root.dataset.theme); } catch (e) { } paintTheme(); };
 $("#selLang").onchange = e => { LANG = langOf(e.target.value); try { localStorage.setItem("cof-lang", LANG); } catch (x) { } applyLang(); };
@@ -3356,9 +3424,35 @@ $("#btnRestart").onclick = async () => {               // also stops a reply or 
   await selectPreset(P.pid);
   if (!P.msgs.length) { P.msgs.push({ role: "note", content: t("restartNote") }); renderMsgs(); }   // never a blank page (UX-15)
 };
+/* E25 (lot 1 of 1.2.4): « 🏠 Home » — back to the initial empty page: the character and its conversation leave this tab (the session copy
+   too, or reopening the file would bring the conversation back). Asked first when turns would be lost that were neither exported nor
+   integrated as a memory. */
+function unsavedTurns() { const n = P.msgs.filter(x => x.role === "user").length; return n > Math.max(P.savedTurns || 0, P.exportedTurns || 0); }
+async function goHome() {
+  if (!P.cof || P.livedBusy) return;
+  if (unsavedTurns() && !(await confirmBox(t("cfHome"), t("cfHomeYes")))) return;
+  if (P.abort) P.abort.abort();
+  try { const k = sessKey(); if (k) sessionStorage.removeItem(k); } catch (e) { }
+  for (const u of P.urls.values()) URL.revokeObjectURL(u);
+  P.urls.clear();
+  Object.assign(P, { cof: null, arc: null, pid: null, iid: null, gate: null, msgs: [], lastSel: null, lastMedia: null, group: null, busy: false, abort: null, busyText: null,
+    explicitOn: false, savedTurns: 0, exportedTurns: 0, illuDoneFor: null, handleCnt: null, _secretN: 0, flags: { personal: false, keepSecrets: false, dangerous: false, explicit: false } });
+  P.epoch++; P.logMark = COFAI.log.entries().length;
+  $("#charName").textContent = "COF Player"; $("#charSub").setAttribute("data-t", "tagline"); $("#charSub").textContent = t("tagline");
+  { const ph = $("#portrait"); ph.innerHTML = ""; ph.textContent = "C"; ph.classList.remove("kit"); ph.removeAttribute("title"); const tag = $("#portraitTag"); if (tag) { tag.hidden = true; tag.textContent = ""; } }
+  $("#idWrap").hidden = true; $("#preWrap").hidden = true; $("#selIdentity").innerHTML = ""; $("#selPreset").innerHTML = ""; $("#inp").value = "";
+  document.title = "COF Player";
+  renderNotices(); renderInputHint(); renderMsgs(); renderPanel(); updateButtons(); refreshExplicitToggle();
+  const o = $("#landOpen"); if (o) o.focus();
+}
+$("#btnHome").onclick = goHome;
 $("#btnSettings").onclick = () => { paintSettings(); openDlg("dlgSettings"); };
 $("#btnLived").onclick = openLived;
-$("#btnFold").onclick = () => { setFold(!$("#main").classList.contains("folded")); paintMode(); };
+$("#noteMark").onclick = e => { e.stopPropagation(); showNotes($("#notesPop").hidden); };   // E30: the mark opens and closes the notes
+document.addEventListener("click", e => { const p = $("#notesPop"); if (!p.hidden && !p.contains(e.target)) showNotes(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#notesPop").hidden && !document.querySelector(".dlg.on")) { showNotes(false); $("#noteMark").focus(); } });
+$("#btnFold").onclick = () => { setFold(true, true); $("#sideHandle").focus(); };
+$("#sideHandle").onclick = () => { setFold(false, true); $("#btnFold").focus(); };
 $("#selMode").onchange = e => applyMode(e.target.value);
 $("#setMode").onchange = e => applyMode(e.target.value);
 document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => { openDlg(); renderInputHint(); }));
@@ -3374,13 +3468,13 @@ document.addEventListener("dragleave", e => { const l = $("#land"); if (l && !e.
 ["drop", "dragend"].forEach(ev => document.addEventListener(ev, () => { const l = $("#land"); if (l) l.classList.remove("drag"); }, true));   /* Y2 (r32): a drop refused (a dialog open, locked) or a drag that ends kept the highlight */
 document.addEventListener("drop", e => { e.preventDefault(); if (locked() || document.querySelector(".dlg.on")) return; const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadFile(f); });
 bindSettings(); bindSetup();
-initMode();                                                                 // the panel open on a computer, folded on a phone (Transparent by default)
+initMode();                                                                 // the panel folded (E33: a computer too, unless the visitor opened it), Transparent by default
 applyLang();
 /* handed over by the builder (COF 1.2.3): the builder's « Open in the player » opens ../player/#from-builder and posts the built
    file once this page says it is ready. Same origin only (both pages of one site, or one local server); never from file://. */
 (function fromBuilder() {
   const src = (/(^|[#&])from-(builder|explorer)\b/.exec(location.hash.slice(1)) || [])[2];
-  if (!src) { if (needSetup()) openSetup(); return; }   // opened directly: without a usable model, the setup dialog comes first
+  if (!src) return;   // opened directly: the setup dialog comes with the first character opened (P7, lot 1 of 1.2.4: no longer over the empty page)
   const lostKey = src === "explorer" ? "fromExplorerLost" : "fromBuilderLost", waitKey = src === "explorer" ? "fromExplorer" : "fromBuilder";
   try { COFAI.settings.keepOnly(COFAI.settings.load().provider); } catch (x) { }   // BC-07: of the keys copied from the opener's tab, only the one in use stays
   { const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};        // the AI settings come with the file (decision B, 13 Nov.)
@@ -3394,7 +3488,6 @@ applyLang();
     P.inherited = false; renderInputHint();
     if (box) box.innerHTML = `<div class="m note" id="fromBuilderLost"><div class="tx">${esc(t(lostKey))}</div></div>` + landingHtml();
     bindLanding();
-    if (needSetup()) openSetup();
     return;
   }
   let got = false, n = 0;
@@ -3406,9 +3499,9 @@ applyLang();
     got = true;
     try { window.opener.postMessage({ type: "cof-player-got" }, location.origin); } catch (x) { }
     clearHash();
-    loadFile(new File([d.bytes], String(d.name || "character.cof").replace(/[\\/]/g, "_").slice(0, 120))).then(() => { if (needSetup()) openSetup(); });
+    loadFile(new File([d.bytes], String(d.name || "character.cof").replace(/[\\/]/g, "_").slice(0, 120)));   // loadFile opens the setup dialog when no model is usable (P7)
   });
-  const ping = () => { if (got) return; if (n++ > 120) { clearHash(); if (!P.cof && box) { box.innerHTML = `<div class="m note" id="fromBuilderLost"><div class="tx">${esc(t(lostKey))}</div></div>` + landingHtml(); bindLanding(); } if (needSetup()) openSetup(); return; } try { window.opener.postMessage({ type: "cof-player-ready" }, location.origin); } catch (x) { } setTimeout(ping, 500); };
+  const ping = () => { if (got) return; if (n++ > 120) { clearHash(); if (!P.cof && box) { box.innerHTML = `<div class="m note" id="fromBuilderLost"><div class="tx">${esc(t(lostKey))}</div></div>` + landingHtml(); bindLanding(); } return; } try { window.opener.postMessage({ type: "cof-player-ready" }, location.origin); } catch (x) { } setTimeout(ping, 500); };
   ping();
 })();
 /* ================================================================ L8 (owner, 15 Nov.): player/?bench — a live test bench
@@ -3539,6 +3632,6 @@ async function benchZip() {   // stored entries only: the files are already comp
   download(new Blob([...parts, ...central, new Uint8Array(eocd.buffer)], { type: "application/zip" }), "cof-player-bench-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".zip");
 }
 window.__bench = { get busy() { return BENCH.busy; }, get done() { return BENCH.done; }, get turns() { return BENCH.turns; }, get steps() { return BENCH.steps; }, get files() { return BENCH.files; }, report: () => benchReport() };
-window.__player = { proposeLived, itemHtml, memMediaItems, renderPanel, P, participantKind, kindNotice, CONTEXT_BLOCKS, openCof, writeLived, transcriptMd, chatJsonl, parseTranscript, parseJsonl, resumeFrom, convExisting, savedConversations, prepareConv, selectionFor, buildSystem, gateFor, labelOne, intimateHint, mdEsc, boundary: () => BOUNDARY,
+window.__player = { greetingOf, userIn, proposeLived, itemHtml, memMediaItems, renderPanel, P, participantKind, kindNotice, CONTEXT_BLOCKS, openCof, writeLived, transcriptMd, chatJsonl, parseTranscript, parseJsonl, resumeFrom, convExisting, savedConversations, prepareConv, selectionFor, buildSystem, gateFor, labelOne, intimateHint, mdEsc, boundary: () => BOUNDARY,
   memMediaBlock, memMediaItems, nudeAssets, primaryImage, referenceImages, turnMedia, evokedMedia, applyMode, currentMode, startGroup, I18N };   // tests
 if (BENCH_ON) benchMount();   // L8: player/?bench

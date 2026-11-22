@@ -137,6 +137,7 @@ const server = http.createServer((q, r) => {
     await page.click("#btnLived");
     await page.waitForFunction(() => !window.__player.P.livedBusy && !/Reading the conversation/.test(document.querySelector("#livedList").textContent), null, { timeout: 15000 });
     if (!opts.a) await page.uncheck("#intAOn"); if (!opts.b) await page.uncheck("#intBOn");
+    if (opts.b) for (const cb of await page.$$("#livedList .mem:not(.rev):not(.sens) input[type=checkbox]")) await cb.check();   // lot 1 of 1.2.4 (E29): proposals unticked by default, the user ticks them
     const sum = await page.textContent("#livedSum");
     const out = await dl(page, () => page.click("#btnDownload"), opts.name);
     await page.waitForFunction(() => /Saved/.test(document.querySelector("#livedDone").textContent));
@@ -161,7 +162,7 @@ const server = http.createServer((q, r) => {
   await page.evaluate(() => { const t0 = Date.parse("2026-11-12T20:00:00Z"); let i = 0; for (const x of window.__player.P.msgs) if (x.at) x.at = new Date(t0 + 60000 * i++).toISOString().replace(/\.\d+Z$/, "Z"); });
   const conv = await page.evaluate(() => ({ id: window.__player.P.convId, msgs: window.__player.P.msgs.filter(x => (x.role === "user" || x.role === "assistant")).map(x => ({ role: x.role, content: x.content, at: x.at })) }));
   assert.ok(/^cofp-[0-9a-f]{16}$/.test(conv.id) && conv.msgs.every(x => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(x.at)), "every message has its UTC time");
-  assert.strictEqual(await page.textContent("#btnExport"), "Export the conversation");
+  assert.strictEqual(await page.textContent("#btnExport .lbl"), "Export the conversation");   // lot 1 of 1.2.4 (E34): the word beside its icon
   await page.click("#btnExport"); assert.ok(await page.isVisible("#dlgExport"));
   const md = await dl(page, () => page.click("#btnExpMd"));
   assert.ok(/^clara-mercier-\d{4}-\d{2}-\d{2}\.transcript\.md$/.test(md.name), md.name);
@@ -426,24 +427,24 @@ print(json.dumps([f, len(c.messages), c.character, c.dated, [m.is_user for m in 
   {
     const pg = await newPage(); await open(pg, CLARA);
     const st = () => pg.evaluate(() => ({ mode: window.__player.currentMode(), sel: document.querySelector("#selMode").value, folded: document.querySelector("#main").classList.contains("folded"), mm: window.__player.P.ps.memMedia, note: document.querySelector("#modeNote").textContent }));
-    assert.deepStrictEqual(await st(), { mode: "transparent", sel: "transparent", folded: false, mm: "shown", note: "" }, "default on a computer: Transparent");
+    assert.deepStrictEqual(await st(), { mode: "transparent", sel: "transparent", folded: true, mm: "shown", note: "" }, "lot 1 of 1.2.4 (E33): default on a computer: Transparent, the panel folded");
+    await pg.click("#sideHandle"); assert.strictEqual((await st()).folded, false, "E33: the handle opens the panel");
     await pg.selectOption("#selMode", "immersive");
-    { const s = await st(); assert.ok(s.mode === "immersive" && s.folded && s.mm === "off" && /does not read images/.test(s.note), JSON.stringify(s)); }
+    { const s = await st(); assert.ok(s.mode === "immersive" && !s.folded && s.mm === "off" && /does not read images/.test(s.note), JSON.stringify(s)); }   // E33: the mode no longer folds the panel
     await pg.evaluate(() => { COFAI.settings.save({ provider: "gemini" }); COFAI.settings.save(Object.assign(COFAI.settings.load(), { key: "k" }), { remember: false }); window.__player.applyMode("immersive"); });
     { const s = await st(); assert.ok(s.mode === "immersive" && s.mm === "inner" && !s.note, JSON.stringify(s)); }
     await pg.evaluate(() => { COFAI.settings.save({ provider: "mock" }); });
     await pg.selectOption("#selMode", "transparent"); assert.strictEqual((await st()).folded, false);
-    await pg.click("#btnFold"); { const s = await st(); assert.ok(s.mode === "custom" && s.sel === "custom", JSON.stringify(s)); }
-    await pg.click("#btnSettings"); assert.strictEqual(await pg.inputValue("#setMode"), "custom");
-    await pg.selectOption("#setMemMedia", "inner"); assert.strictEqual(await pg.inputValue("#setMode"), "custom", "folded + inner with a model that reads no images: neither mode");
-    await pg.selectOption("#setMode", "transparent"); assert.ok(await pg.inputValue("#setMemMedia") === "shown" && !(await st()).folded);
-    await pg.click("#dlgSettings [data-close].btn");
-    await pg.selectOption("#selMode", "immersive"); await pg.reload(); await pg.waitForTimeout(300);
+    await pg.click("#btnFold"); { const s = await st(); assert.ok(s.mode === "transparent" && s.sel === "transparent" && s.folded, JSON.stringify(s)); }   // E33: folding no longer changes the mode
+    await pg.click("#btnSettings"); assert.strictEqual(await pg.inputValue("#setMode"), "transparent");
+    await pg.selectOption("#setMemMedia", "inner"); assert.strictEqual(await pg.inputValue("#setMode"), "custom", "inner with a model that reads no images: neither mode");
+    await pg.selectOption("#setMode", "transparent"); assert.ok(await pg.inputValue("#setMemMedia") === "shown" && (await st()).folded, "E33: the mode leaves the fold as it is");
+    await pg.selectOption("#setMode", "immersive"); await pg.click("#dlgSettings [data-close].btn"); await pg.reload(); await pg.waitForTimeout(300);
     { const s = await st(); assert.ok(s.mode === "immersive" && s.folded, "remembered in this browser: " + JSON.stringify(s)); }
-    await open(pg, CLARA); await pg.selectOption("#selMode", "transparent");
-    ok("mode: Transparent by default (panel open, memories in pictures shown); Immersive folds the panel and makes them inner — off, with the reason, when the model reads no images; one setting changed alone shows « Custom »; in the bar and in ⚙; remembered");
+    await open(pg, CLARA); await pg.click("#btnSettings"); await pg.selectOption("#setMode", "transparent"); await pg.click("#dlgSettings [data-close].btn");
+    ok("mode: Transparent by default (memories in pictures shown), the panel folded (E33); Immersive makes them inner — off, with the reason, when the model reads no images — and no longer folds the panel, nor does the fold change the mode; one setting changed alone shows « Custom »; in the open panel and in ⚙; remembered");
     if (SHOTS) {
-      const s = await newPage({ lang: "fr", scheme: "dark", dsf: 2 }); await open(s, CLARA); await say(s, "Parle-moi du Martien.");
+      const s = await newPage({ lang: "fr", scheme: "dark", dsf: 2 }); await open(s, CLARA); await say(s, "Parle-moi du Martien."); await s.click("#sideHandle");
       await s.selectOption("#selMode", "transparent"); await shot(s, "player3-mode-transparent-fr-dark.png");
       await s.selectOption("#selMode", "immersive"); await shot(s, "player3-mode-immersive-fr-dark.png");
       assert.ok(await s.$eval(".pmark svg circle", e => !!e), "the player's own mark");
@@ -459,7 +460,7 @@ print(json.dumps([f, len(c.messages), c.character, c.dated, [m.is_user for m in 
       await shot(ph, `player3-390-${name}.png`);
       if (sel) { await ph.keyboard.press("Escape"); await ph.waitForTimeout(150); }
     }
-    await ph.selectOption("#selMode", "immersive"); assert.strictEqual(await ph.evaluate(() => window.__player.currentMode()), "immersive");
+    await ph.click("#sideHandle"); await ph.selectOption("#selMode", "immersive"); assert.strictEqual(await ph.evaluate(() => window.__player.currentMode()), "immersive");
     await ph.context().close();
     ok("390 px: Transparent with the panel folded; the export, integration and resume dialogs without horizontal scroll; the switch works");
   }

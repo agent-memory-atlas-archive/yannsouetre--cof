@@ -37,7 +37,7 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .night{background:var(--night);background-image:radial-gradient(1200px 400px at 75% -20%,rgba(76,194,168,.18),transparent 60%),radial-gradient(700px 300px at 5% 120%,rgba(169,138,232,.14),transparent 60%);border-bottom:1px solid #1d2826;color:#dfe7e4}
 .themebtn{background:none;border:1px solid rgba(255,255,255,.2);color:var(--mint);border-radius:8px;padding:5px 9px;font:500 12px var(--mono);cursor:pointer}
 .bar-top{padding:10px clamp(12px,3vw,24px);display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
-.who{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 220px}
+.who{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 238px}
 .who .ph{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--mint);flex:none;background:#1b2a28;display:grid;place-items:center;font:700 18px var(--display);color:var(--mint);overflow:hidden}
 .who .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .who .ph.kit{border-style:dashed;position:relative}.who .ph.kit::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
@@ -46,15 +46,15 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .who small{display:block;color:#a9b8b3;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar-top select{font-family:var(--body);width:auto;max-width:100%;background:#0d1312;color:#eef3f1;border:1px solid #2f3d3a;padding:6px 8px;font-size:13.5px;min-width:0}
 .pre{display:flex;align-items:center;gap:6px;font-size:12px;color:#a9b8b3;font-family:var(--mono);letter-spacing:.04em;min-width:0;max-width:100%}
-.pre select{max-width:min(260px,60vw)}
+.pre select{max-width:min(205px,60vw)}
 .bar-top .btn{background:transparent;color:#eef3f1;border-color:#3a4a47;padding:6px 12px;font-size:13.5px}
 .bar-top .btn:hover{border-color:var(--teal)}
 .bar-top .btn.primary{background:var(--teal);border-color:var(--teal);color:#05201b;font-weight:600}
 .bar-top .btn[disabled]{background:transparent;color:#a9b8b3;border-color:#2c3a37}.bar-top .btn.primary[disabled]{background:#16302b;border-color:#2a4a43;color:#b9d9d0}
 .cnt{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:99px;background:#05201b;color:var(--mint);font-size:11.5px;margin-left:6px;padding:0 5px}
-.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:auto}
+.tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto}
 .main{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:0;min-height:0}
-.main.folded{grid-template-columns:minmax(0,1fr) 150px}.main.solo{grid-template-columns:1fr}
+.main.folded{grid-template-columns:minmax(0,1fr) auto}.main.solo{grid-template-columns:1fr}
 .chat{display:flex;flex-direction:column;min-width:0;min-height:0}
 .msgs{padding:18px clamp(12px,3vw,28px);display:flex;flex-direction:column;gap:14px;flex:1;min-height:0;overflow:auto}
 .m{max-width:min(720px,92%);display:flex;flex-direction:column;gap:4px}
@@ -76,8 +76,10 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .input textarea{min-height:46px;max-height:140px;flex:1;min-width:0}
 .input .hint{margin:6px 0 0}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.btn .ic{display:inline-block;min-width:1.1em;text-align:center}   /* E34 (lot 1 of 1.2.4): an icon before the word, as the builder's « 🏠 Accueil », « ⚙ Paramétrage » */
+.btn .lbl{white-space:nowrap}
 .side{border-left:1px solid var(--line);background:var(--panel);min-height:0;padding:14px 16px 12px;display:flex;flex-direction:column;min-width:0}
-#sideBody{display:flex;flex-direction:column;min-height:0;flex:1}.sscroll{overflow:auto;flex:1;min-height:0;padding-right:2px}.illuwrap{border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+#sideBody{display:flex;flex-direction:column;min-height:0;flex:1}.sscroll{overflow:auto;flex:1;min-height:0;padding-right:2px}.illuwrap{border-top:1px solid var(--line);padding-top:10px;margin-top:6px}.illuwrap:empty{display:none}
 .side h2{margin:0;font:700 17px var(--display)}
 .side .sub{margin:2px 0 12px}
 .side details{border-top:1px solid var(--line);padding:10px 0}
@@ -112,13 +114,23 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .intpart{border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px;margin:8px 0}.intpart>.tog{margin:0}.intpart .hint{margin:4px 0}
 .expopt{margin:8px 0}.expopt .hint{margin:4px 0 0}.resit{display:block;width:100%;text-align:left;margin:4px 0;white-space:normal;overflow-wrap:anywhere}
 .pmark{display:inline-flex;align-items:center;color:var(--mint);flex:none}.pmark svg{width:20px;height:20px}
-.main.folded #sideBody,.main.folded .side .sub{display:none}
-.main.folded #sideTitle,.main.folded #modeNote,.main.folded .modebar label{display:none}   /* the folded panel is a slim rail: « Déplier » and the mode selector only (owner's reviewer, 13 Nov.) */
-.main.folded .side-head{justify-content:flex-end}.main.folded .side-head>div{display:none}.main.folded .modebar{flex-direction:column;align-items:stretch}.main.folded .modebar select{width:100%}
+/* E33 (lot 1 of 1.2.4): folded means folded — the panel is gone, a small labelled handle stays on the edge (one click reopens it) */
+.main.folded .side{display:none}
+.handle{display:none;align-self:start;margin-top:14px;align-items:center;gap:8px;writing-mode:vertical-rl;padding:12px 7px;border:1px solid var(--line);border-right:0;border-radius:10px 0 0 10px;background:var(--panel);color:var(--ink);font:600 12.5px var(--body);cursor:pointer;max-height:calc(100vh - 160px);overflow:hidden}
+.handle:hover{border-color:var(--accent)}.handle .hic{color:var(--accent)}.handle .hcnt{font:500 11.5px var(--mono);color:var(--muted);white-space:nowrap}
+.main.folded .handle{display:flex}
 body.immersive .msgs .mm{display:none}   /* Immersif: the memory images already shown in the conversation are hidden; they come back in Transparent */
 .notice{border-radius:10px;padding:8px 12px;font-size:13px;margin:0 0 6px;overflow-wrap:anywhere;border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));background:color-mix(in srgb,var(--warn) 8%,var(--panel))}
 .notice.ok{border-color:color-mix(in srgb,var(--ok) 40%,var(--line));background:color-mix(in srgb,var(--ok) 8%,var(--panel))}
 .notice.public{font-weight:600;border-width:2px;border-color:var(--warn);position:sticky;top:0;z-index:2}
+/* E30 (lot 1 of 1.2.4): notes said once, small and sober, at the start of the conversation; again behind the mark next to the name */
+.bar-top{position:relative}.nmrow{display:flex;align-items:center;gap:6px;min-width:0}
+.notemark{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid rgba(191,238,226,.5);background:transparent;color:var(--mint);font:600 12px/1 var(--body);cursor:pointer;display:inline-grid;place-items:center;padding:0}
+.notemark.rule{border-color:#e0a54a;color:#ffd08a}.notemark:hover{border-color:var(--teal)}
+.notespop{position:absolute;left:clamp(12px,3vw,24px);top:calc(100% - 4px);z-index:30;width:min(520px,calc(100vw - 24px));background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:13px}
+.notespop>b{display:block;font:700 13.5px var(--display);margin-bottom:4px}
+.nl{margin:4px 0 0;font-size:12.5px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}.nl .nli{display:inline-block;width:1.1em}.nl.rule{color:var(--ink)}.nl.rule .nli{color:var(--warn)}
+.m.info{align-self:stretch;max-width:min(720px,100%);gap:0;padding:0 2px}.m.info .nl:first-child{margin-top:0}
 .refuse{align-self:center;max-width:min(620px,100%);overflow-wrap:anywhere;border:2px solid var(--err);border-radius:14px;padding:16px 18px;background:var(--panel)}
 .refuse h3{margin:0 0 6px;font:700 18px var(--display);color:var(--err)}
 .land{align-self:center;max-width:640px;margin:auto;text-align:center;padding:28px 18px;border:2px dashed var(--line);border-radius:16px;background:var(--panel)}
@@ -196,6 +208,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 }
 @media (max-width:900px){
  .main,.main.folded{grid-template-columns:1fr}
+ .main.folded .handle{writing-mode:horizontal-tb;margin:0;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 14px;max-height:none}
  .side{border-left:0;border-top:1px solid var(--line);display:block}
  .msgs{overflow:visible}
  #sideBody{display:block}.sscroll{overflow:visible}
@@ -213,6 +226,11 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
  .bar-top .tools{gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%}.bar-top .tools::-webkit-scrollbar{display:none}
  .bar-top .who{flex:0 1 auto;min-width:0}.bar-top #charName{font-size:16px}.bar-top #preWrap,.bar-top #idWrap{flex:1 1 40%;min-width:0}.bar-top .pre select{max-width:100%;width:100%}
  .bar-top .tools .btn,.bar-top .tools .mstate,.bar-top .themebtn,.bar-top #selLang{padding:3px 8px;font-size:12px;min-height:0;flex:0 0 auto;line-height:1.3}
+ /* E34: on a phone the header and the buttons under the input are icons only — the word stays the accessible name (visually hidden) */
+ .bar-top .tools{flex-wrap:wrap;overflow-x:visible}   /* icons only: nothing is pushed out of sight any more */
+ .bar-top .tools .btn .lbl,.bar-top .themebtn .lbl,.acts .btn .lbl{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+ .bar-top .tools .btn,.bar-top .themebtn{font-size:0;padding:3px 6px}.bar-top .tools .btn .ic,.bar-top .themebtn .ic,.acts .btn .ic{font-size:15px}.acts .btn{min-width:42px;padding:6px 10px}
+ .bar-top .tools .mstate{max-width:92px}.bar-top #selLang{max-width:80px}   /* E25: with « 🏠 », the phone's header still one row */
 }
 </style>
 </head>
@@ -220,18 +238,20 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 <header class="night bar-top">
   <div class="who">
     <div class="phwrap"><div class="ph" id="portrait" aria-hidden="true">C</div><span class="phtag" id="portraitTag" hidden></span></div>
-    <span class="pmark" title="COF Player"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="10" r="3.2"/><path d="M2.5 20.5c0-3.3 2.4-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><path d="M13.5 3.5h7a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 1-1.5 1.5h-3.2l-2.6 2.3V11h-1.2a1.5 1.5 0 0 1-1.5-1.5V5a1.5 1.5 0 0 1 1.5-1.5z"/></svg></span><div style="min-width:0"><b id="charName">COF Player</b><small id="charSub" data-t="tagline">Talk with a character file</small></div>
+    <span class="pmark" title="COF Player"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="10" r="3.2"/><path d="M2.5 20.5c0-3.3 2.4-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><path d="M13.5 3.5h7a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 1-1.5 1.5h-3.2l-2.6 2.3V11h-1.2a1.5 1.5 0 0 1-1.5-1.5V5a1.5 1.5 0 0 1 1.5-1.5z"/></svg></span><div style="min-width:0"><div class="nmrow"><b id="charName">COF Player</b><button class="notemark" type="button" id="noteMark" aria-expanded="false" aria-controls="notesPop" hidden><span id="noteMarkIc" aria-hidden="true">ⓘ</span></button></div><small id="charSub" data-t="tagline">Talk with a character file</small></div>
   </div>
   <div class="pre" id="idWrap" hidden><label for="selIdentity" data-t="character">CHARACTER</label><select id="selIdentity"></select></div>
   <div class="pre" id="preWrap" hidden data-tt="presetHelp"><label for="selPreset" data-t="presetLbl">PRESET</label><select id="selPreset"></select></div>
   <div class="tools">
-    <button class="btn" type="button" id="btnOpen" data-t="open">Open a .cof</button>
+    <button class="btn" type="button" id="btnHome" hidden data-tt="homeTip"><span class="ic" aria-hidden="true">🏠</span> <span class="lbl" data-t="home">Home</span></button>
+    <button class="btn" type="button" id="btnOpen"><span class="ic" aria-hidden="true">📂</span> <span class="lbl" data-t="open">Open a .cof</span></button>
     <button class="mstate" type="button" id="modelState"></button>
-    <button class="btn" type="button" id="btnSettings" data-t="settings">⚙ Settings</button>
-    <button class="btn primary" type="button" id="btnLived" disabled><span data-t="saveLived">Integrate as a memory</span><span class="cnt" id="livedCnt">0</span></button>
+    <button class="btn" type="button" id="btnSettings"><span class="ic" aria-hidden="true">⚙</span> <span class="lbl" data-t="settings">Settings</span></button>
+    <button class="btn primary" type="button" id="btnLived" disabled><span class="ic" aria-hidden="true">🕰️</span> <span class="lbl" data-t="saveLived">Integrate as a memory</span></button>
     <button class="themebtn" id="btnTheme" type="button">Theme</button>
     <select id="selLang" aria-label="Language" data-ta="langLbl" style="width:auto"></select>
   </div>
+  <div class="notespop" id="notesPop" role="region" aria-labelledby="notesTitle" hidden><b id="notesTitle">About this character</b><div id="notices"></div></div>
   <input type="file" id="fileOpen" accept=".cof,application/vnd.cof.character+zip,application/zip" hidden>
 </header>
 
@@ -239,23 +259,24 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <section class="chat" aria-label="Conversation" data-ta="conversation">
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="input" id="inputBar">
-      <div id="notices"></div>
       <div class="spkbar" id="spkBar" role="group" hidden></div>
-      <div class="row"><textarea id="inp" rows="1" aria-label="Message" data-ta="message" disabled></textarea><button class="btn primary" type="button" id="btnSend" disabled data-t="send">Send</button></div>
+      <div class="row"><textarea id="inp" rows="1" aria-label="Message" data-ta="message" disabled></textarea><button class="btn primary" type="button" id="btnSend" disabled><span class="ic" id="sendIc" aria-hidden="true">➤</span> <span class="lbl" id="sendLbl">Send</span></button></div>
       <div class="acts">
-        <button class="btn small" type="button" id="btnIllustrate" disabled data-t="illustrate">Illustrate</button>
-        <button class="btn small" type="button" id="btnExport" disabled data-t="exportConv">Export the conversation</button>
-        <button class="btn small" type="button" id="btnResume" disabled data-t="resume">Resume a conversation</button>
-        <button class="btn small" type="button" id="btnRestart" disabled data-t="restart">Start over</button>
+        <button class="btn small" type="button" id="btnIllustrate" disabled><span class="ic" aria-hidden="true">🖼</span> <span class="lbl" id="illuLbl">Illustrate</span></button>
+        <button class="btn small" type="button" id="btnExport" disabled><span class="ic" aria-hidden="true">📤</span> <span class="lbl" data-t="exportConv">Export the conversation</span></button>
+        <button class="btn small" type="button" id="btnResume" disabled><span class="ic" aria-hidden="true">📥</span> <span class="lbl" data-t="resume">Resume a conversation</span></button>
+        <button class="btn small" type="button" id="btnRestart" disabled><span class="ic" aria-hidden="true">🔄</span> <span class="lbl" data-t="restart">Start over</span></button>
       </div>
+      <p class="hint" id="illuOff" role="status" hidden></p>
       <p class="hint" id="inputHint"></p>
     </div>
   </section>
   <aside class="side" id="side" aria-labelledby="sideTitle">
-    <div class="side-head"><div><h2 id="sideTitle">What she has in mind</h2><p class="hint sub" id="sideSub"></p></div><button class="btn small" type="button" id="btnFold" aria-expanded="true" data-t="fold">Fold</button></div>
+    <div class="side-head"><div><h2 id="sideTitle">What she has in mind</h2><p class="hint sub" id="sideSub"></p></div><button class="btn small" type="button" id="btnFold" aria-expanded="true" aria-controls="side"><span class="ic" aria-hidden="true">⇥</span> <span class="lbl" data-t="fold">Fold</span></button></div>
     <div class="modebar"><label for="selMode" data-t="modeLbl">Mode</label><select id="selMode"><option value="transparent" data-t="mode_transparent">Transparent</option><option value="immersive" data-t="mode_immersive">Immersive</option><option value="custom" data-t="mode_custom" disabled>Custom</option></select><span class="hint" id="modeNote"></span></div>
     <div id="sideBody"><div class="sscroll" id="panel"></div><div class="illuwrap" id="illuWrap"></div></div>
   </aside>
+  <button class="handle" type="button" id="sideHandle" aria-controls="side" aria-expanded="false" hidden><span class="hic" aria-hidden="true">⇤</span><span id="handleName">What she has in mind</span><span class="hcnt" id="handleCnt" hidden></span></button>
 </div>
 <footer class="foot"><span data-t="footer">COF Player — part of the Character Open File project. Your conversation stays in this browser tab; messages go only to the provider you choose.</span> · <a href="../builder/" data-t="builderLink">Builder</a> · <a href="../viewer/" data-t="explorerLink">Explorer</a></footer>
 

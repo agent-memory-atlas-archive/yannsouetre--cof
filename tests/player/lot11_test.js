@@ -55,7 +55,7 @@ const server = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICo
     await page.ctx.close(); }
 
   /* ---- lot 12: E3 the setting's new label and confirmation, E5 the key sentence after its checkbox ---- */
-  { const page = await newPage(false); await page.waitForSelector("#dlgSetup.on", { timeout: 5000 });
+  { const page = await newPage(false); await open(page, CLARA); await page.waitForSelector("#dlgSetup.on", { timeout: 5000 });   // P7 (lot 1 of 1.2.4): the box comes with the character, not over the empty page
     const r = await page.evaluate(() => ({ lab: t("togExplicit"), cf: t("cf_explicit"), opt: t("illuIntimateOptIn"),
       order: [["#setRemember", "#lockBox [data-t=keyLock]"], ["#suRemember", "#suRememberRow [data-t=keyLock]"]].map(([a, b]) => { const x = document.querySelector(a), y = document.querySelector(b); return !!x && !!y && !!(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING); }) }));
     assert.ok(r.lab === "Contenu explicite : souvenirs et images (preset adulte dont les droits le permettent)" && /^Le contenu explicite \(souvenirs intimes, et images de scènes intimes avec « Illustrer »\)/.test(r.cf) && /« Contenu explicite : souvenirs et images »/.test(r.opt), JSON.stringify(r));
@@ -65,7 +65,7 @@ const server = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICo
     await page.ctx.close(); }
 
   /* ---- A5: the first-run box ---- */
-  { const page = await newPage(false); await page.waitForSelector("#dlgSetup.on", { timeout: 5000 });
+  { const page = await newPage(false); await open(page, CLARA); await page.waitForSelector("#dlgSetup.on", { timeout: 5000 });   // P7 (lot 1 of 1.2.4): the box comes with the character, not over the empty page
     await page.evaluate(() => { COFAI._fetch = async (url, init) => ({ ok: true, status: 200, text: async () => JSON.stringify(/models\?/.test(url) ? { models: [{ name: "models/gemini-3.8-flash" }] } : { candidates: [{ content: { parts: [{ text: "OK" }] }, finishReason: "STOP" }], modelVersion: "gemini-3.8-flash" }) }); COFAI.autoModels.set(false); });
     await page.click("#suChips [data-p=gemini]"); await page.fill("#suKey", "AIzaSy-A5-0001");
     assert.ok(await page.isVisible("#suDemoBox")); ok("A5: before any test, « Essayer en démonstration » is offered");
@@ -82,8 +82,8 @@ const server = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICo
     await page.click("#btnLived"); await page.waitForSelector("#livedList .mem", { timeout: 15000 });
     const props = await page.evaluate(() => [...document.querySelectorAll("#livedList .mem:not(.rev)")].map(el => ({ on: el.querySelector("input[type=checkbox]").checked, text: el.querySelector("textarea").value, why: (el.querySelector("[data-restates]") || {}).textContent || "" })));
     const re = props.find(x => /premier atelier/.test(x.text)), nw = props.find(x => /vernis/.test(x.text));
-    assert.ok(re && !re.on && re.why === "redit un souvenir existant — décoché" && nw && nw.on, JSON.stringify(props));
-    ok("A8: a proposal that only retells an existing memory is unticked, « redit un souvenir existant — décoché »; a new one stays ticked");
+    assert.ok(re && !re.on && re.why === "redit un souvenir existant — décoché" && nw && !nw.on, JSON.stringify(props));
+    ok("A8: a proposal that only retells an existing memory is unticked, « redit un souvenir existant — décoché »; a new one is unticked too since lot 1 of 1.2.4 (E29: optional extras)");
     const sysL = await page.evaluate(() => window.__sys.find(x => /propose what THIS character lived/.test(x)) || "");
     assert.ok(/"restates": true/.test(sysL)); ok("A8: the proposal instruction asks the model to mark a retold memory (\"restates\")");
     { const c = await page.evaluate(() => ({ note: document.querySelector("#intANote").textContent, sum: document.querySelector("#livedSum").textContent })); const nm = (c.note.match(/« ([^»]+) »/) || [])[1] || "";
