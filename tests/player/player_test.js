@@ -347,7 +347,7 @@ print(json.dumps(out))
   await open(page, F.clara);
   for (const [lang, word] of [["fr", "Envoyer"], ["de", "Senden"], ["es", "Enviar"], ["zh", "发送"], ["ja", "送信"], ["en", "Send"]]) {
     await page.selectOption("#selLang", lang);
-    assert.strictEqual((await page.textContent("#btnSend")).trim(), word, lang);
+    assert.strictEqual((await page.textContent("#btnSend .lbl")).trim(), word, lang);   // lot 1 of 1.2.4 (E34): the word beside its icon
     assert.strictEqual(await page.evaluate(() => document.documentElement.lang), lang);
   }
   ok("six languages (fr, en, de, es, zh, ja)");

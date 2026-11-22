@@ -9,6 +9,7 @@
  *   E33  the right column folded by default on a computer (a visitor's choice remembered), really folded (a labelled handle with
  *        the counts, no strip), independent of the mode; memory pictures still follow the mode; phone unchanged.
  *   E32  one « Illustrate » button, under the input, with a picture icon; « Illustrate again »; the reason when off, in words.
+ *   E34  an icon before the word on each main button (the builder's style), accessible names kept; no bad wrap at 1400 / 1024 / 390.
  * The example file is read from viewer/samples (never written); saved files go to the work dir.
  */
 "use strict";
@@ -195,6 +196,32 @@ const newMems = (file) => { const r = spawnSync("python3", ["-c", NEWMEM, CLARA,
     assert.ok(r.dis && /minor/.test(r.txt) && r.shown, JSON.stringify(r));
     ok(`E32: off for a minor preset, the reason is a visible line under the buttons on a phone (« ${r.txt} »), not a tooltip alone`);
     await ph.ctx.close();
+  }
+
+  // ==== E34: icons on the player's buttons (icon + word, accessible names kept), the bars at 1400, 1024 and 390 px ==========
+  {
+    const BTN = { btnOpen: ["📂", "Open a .cof"], btnSettings: ["⚙", "Settings"], btnLived: ["🕰️", "Integrate as a memory"], btnIllustrate: ["🖼", "Illustrate"], btnExport: ["📤", "Export the conversation"],
+      btnResume: ["📥", "Resume a conversation"], btnRestart: ["🔄", "Start over"], btnSend: ["➤", "Send"], btnFold: ["⇥", "Fold"] };
+    for (const [w, h] of [[1400, 900], [1024, 768], [390, 844]]) {
+      const page = await newPage({ vp: { width: w, height: h } }); await open(page); await say(page, "Hello Clara.");
+      await page.click("#sideHandle");
+      const got = await page.evaluate(ids => Object.fromEntries(ids.map(id => { const b = document.getElementById(id), ic = b.querySelector(".ic[aria-hidden=true]"), lb = b.querySelector(".lbl");
+        return [id, [ic ? ic.textContent : "", lb ? lb.textContent : ""]]; })), Object.keys(BTN));
+      assert.deepStrictEqual(got, BTN, `${w}px: icon + word on each button`);
+      for (const [id, [, word]] of Object.entries(BTN)) {
+        if (id === "btnFold" && w <= 900) continue;   // the phone's open panel: below the conversation
+        assert.strictEqual(await page.getByRole("button", { name: word, exact: true }).count(), 1, `${w}px: the accessible name « ${word} » (icon not read)`);
+      }
+      const lay = await page.evaluate(() => { const row = el => { const ks = [...el.children].filter(c => c.getClientRects().length && getComputedStyle(c).position !== "absolute"); const cy = ks.map(k => { const r = k.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b); return cy.length ? 1 + cy.filter((y, i) => i && y - cy[i - 1] > 12).length : 0; };   // rows by vertical centre
+        const tools = document.querySelector(".tools"), acts = document.querySelector(".acts");
+        return { tools: row(tools), acts: row(acts), toolsOver: tools.scrollWidth > tools.clientWidth + 1, page: document.documentElement.scrollWidth <= innerWidth,
+          lblShown: getComputedStyle(document.querySelector("#btnExport .lbl")).position !== "absolute" }; });
+      assert.ok(lay.tools === 1 && lay.acts === 1 && !lay.toolsOver && lay.page, `${w}px: the header buttons and the buttons under the input each on one line, nothing pushed out of sight: ` + JSON.stringify(lay));
+      assert.strictEqual(lay.lblShown, w > 600, `${w}px: words shown on a computer, icons only on a phone`);
+      if (w === 390) await page.screenshot({ path: path.join(WORK, "e34-390.png") });
+      await page.ctx.close();
+    }
+    ok("E34: each main button has its icon before the word (📂 Open a .cof, ⚙ Settings, 🕰️ Integrate as a memory, 🖼 Illustrate, 📤 Export, 📥 Resume, 🔄 Start over, ➤ Send, ⇥ Fold), accessible names unchanged; one line each at 1400 and 1024 px; at 390 px icons only, the word still the accessible name");
   }
 
   assert.deepStrictEqual(errors, [], "page errors: " + errors.join("\n"));

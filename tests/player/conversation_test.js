@@ -162,7 +162,7 @@ const server = http.createServer((q, r) => {
   await page.evaluate(() => { const t0 = Date.parse("2026-11-12T20:00:00Z"); let i = 0; for (const x of window.__player.P.msgs) if (x.at) x.at = new Date(t0 + 60000 * i++).toISOString().replace(/\.\d+Z$/, "Z"); });
   const conv = await page.evaluate(() => ({ id: window.__player.P.convId, msgs: window.__player.P.msgs.filter(x => (x.role === "user" || x.role === "assistant")).map(x => ({ role: x.role, content: x.content, at: x.at })) }));
   assert.ok(/^cofp-[0-9a-f]{16}$/.test(conv.id) && conv.msgs.every(x => /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(x.at)), "every message has its UTC time");
-  assert.strictEqual(await page.textContent("#btnExport"), "Export the conversation");
+  assert.strictEqual(await page.textContent("#btnExport .lbl"), "Export the conversation");   // lot 1 of 1.2.4 (E34): the word beside its icon
   await page.click("#btnExport"); assert.ok(await page.isVisible("#dlgExport"));
   const md = await dl(page, () => page.click("#btnExpMd"));
   assert.ok(/^clara-mercier-\d{4}-\d{2}-\d{2}\.transcript\.md$/.test(md.name), md.name);

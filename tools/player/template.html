@@ -76,6 +76,8 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .input textarea{min-height:46px;max-height:140px;flex:1;min-width:0}
 .input .hint{margin:6px 0 0}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.btn .ic{display:inline-block;min-width:1.1em;text-align:center}   /* E34 (lot 1 of 1.2.4): an icon before the word, as the builder's « 🏠 Accueil », « ⚙ Paramétrage » */
+.btn .lbl{white-space:nowrap}
 .side{border-left:1px solid var(--line);background:var(--panel);min-height:0;padding:14px 16px 12px;display:flex;flex-direction:column;min-width:0}
 #sideBody{display:flex;flex-direction:column;min-height:0;flex:1}.sscroll{overflow:auto;flex:1;min-height:0;padding-right:2px}.illuwrap{border-top:1px solid var(--line);padding-top:10px;margin-top:6px}.illuwrap:empty{display:none}
 .side h2{margin:0;font:700 17px var(--display)}
@@ -216,6 +218,10 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
  .bar-top .tools{gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%}.bar-top .tools::-webkit-scrollbar{display:none}
  .bar-top .who{flex:0 1 auto;min-width:0}.bar-top #charName{font-size:16px}.bar-top #preWrap,.bar-top #idWrap{flex:1 1 40%;min-width:0}.bar-top .pre select{max-width:100%;width:100%}
  .bar-top .tools .btn,.bar-top .tools .mstate,.bar-top .themebtn,.bar-top #selLang{padding:3px 8px;font-size:12px;min-height:0;flex:0 0 auto;line-height:1.3}
+ /* E34: on a phone the header and the buttons under the input are icons only — the word stays the accessible name (visually hidden) */
+ .bar-top .tools{flex-wrap:wrap;overflow-x:visible}   /* icons only: nothing is pushed out of sight any more */
+ .bar-top .tools .btn .lbl,.bar-top .themebtn .lbl,.acts .btn .lbl{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+ .bar-top .tools .btn .ic,.acts .btn .ic{font-size:15px}.acts .btn{min-width:42px;padding:6px 10px}
 }
 </style>
 </head>
@@ -228,10 +234,10 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <div class="pre" id="idWrap" hidden><label for="selIdentity" data-t="character">CHARACTER</label><select id="selIdentity"></select></div>
   <div class="pre" id="preWrap" hidden data-tt="presetHelp"><label for="selPreset" data-t="presetLbl">PRESET</label><select id="selPreset"></select></div>
   <div class="tools">
-    <button class="btn" type="button" id="btnOpen" data-t="open">Open a .cof</button>
+    <button class="btn" type="button" id="btnOpen"><span class="ic" aria-hidden="true">📂</span> <span class="lbl" data-t="open">Open a .cof</span></button>
     <button class="mstate" type="button" id="modelState"></button>
-    <button class="btn" type="button" id="btnSettings" data-t="settings">⚙ Settings</button>
-    <button class="btn primary" type="button" id="btnLived" disabled><span data-t="saveLived">Integrate as a memory</span></button>
+    <button class="btn" type="button" id="btnSettings"><span class="ic" aria-hidden="true">⚙</span> <span class="lbl" data-t="settings">Settings</span></button>
+    <button class="btn primary" type="button" id="btnLived" disabled><span class="ic" aria-hidden="true">🕰️</span> <span class="lbl" data-t="saveLived">Integrate as a memory</span></button>
     <button class="themebtn" id="btnTheme" type="button">Theme</button>
     <select id="selLang" aria-label="Language" data-ta="langLbl" style="width:auto"></select>
   </div>
@@ -244,19 +250,19 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <div class="input" id="inputBar">
       <div id="notices"></div>
       <div class="spkbar" id="spkBar" role="group" hidden></div>
-      <div class="row"><textarea id="inp" rows="1" aria-label="Message" data-ta="message" disabled></textarea><button class="btn primary" type="button" id="btnSend" disabled data-t="send">Send</button></div>
+      <div class="row"><textarea id="inp" rows="1" aria-label="Message" data-ta="message" disabled></textarea><button class="btn primary" type="button" id="btnSend" disabled><span class="ic" id="sendIc" aria-hidden="true">➤</span> <span class="lbl" id="sendLbl">Send</span></button></div>
       <div class="acts">
-        <button class="btn small" type="button" id="btnIllustrate" disabled><span class="ic" aria-hidden="true">🖼</span> <span id="illuLbl">Illustrate</span></button>
-        <button class="btn small" type="button" id="btnExport" disabled data-t="exportConv">Export the conversation</button>
-        <button class="btn small" type="button" id="btnResume" disabled data-t="resume">Resume a conversation</button>
-        <button class="btn small" type="button" id="btnRestart" disabled data-t="restart">Start over</button>
+        <button class="btn small" type="button" id="btnIllustrate" disabled><span class="ic" aria-hidden="true">🖼</span> <span class="lbl" id="illuLbl">Illustrate</span></button>
+        <button class="btn small" type="button" id="btnExport" disabled><span class="ic" aria-hidden="true">📤</span> <span class="lbl" data-t="exportConv">Export the conversation</span></button>
+        <button class="btn small" type="button" id="btnResume" disabled><span class="ic" aria-hidden="true">📥</span> <span class="lbl" data-t="resume">Resume a conversation</span></button>
+        <button class="btn small" type="button" id="btnRestart" disabled><span class="ic" aria-hidden="true">🔄</span> <span class="lbl" data-t="restart">Start over</span></button>
       </div>
       <p class="hint" id="illuOff" role="status" hidden></p>
       <p class="hint" id="inputHint"></p>
     </div>
   </section>
   <aside class="side" id="side" aria-labelledby="sideTitle">
-    <div class="side-head"><div><h2 id="sideTitle">What she has in mind</h2><p class="hint sub" id="sideSub"></p></div><button class="btn small" type="button" id="btnFold" aria-expanded="true" data-t="fold">Fold</button></div>
+    <div class="side-head"><div><h2 id="sideTitle">What she has in mind</h2><p class="hint sub" id="sideSub"></p></div><button class="btn small" type="button" id="btnFold" aria-expanded="true" aria-controls="side"><span class="ic" aria-hidden="true">⇥</span> <span class="lbl" data-t="fold">Fold</span></button></div>
     <div class="modebar"><label for="selMode" data-t="modeLbl">Mode</label><select id="selMode"><option value="transparent" data-t="mode_transparent">Transparent</option><option value="immersive" data-t="mode_immersive">Immersive</option><option value="custom" data-t="mode_custom" disabled>Custom</option></select><span class="hint" id="modeNote"></span></div>
     <div id="sideBody"><div class="sscroll" id="panel"></div><div class="illuwrap" id="illuWrap"></div></div>
   </aside>

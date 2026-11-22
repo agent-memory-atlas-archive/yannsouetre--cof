@@ -21,7 +21,7 @@ const I18N = { en: {
   "colonSep": ": ",
   // </ux-13nov>
   demo: "Demo (offline, no key)", localLbl: "Local model (Ollama, LM Studio…)", revUp: "the view grows stronger: strength {from} → {to} (+{d} out of 100)", revDown: "the view weakens: strength {from} → {to} (−{d} out of 100)", revSame: "same strength ({from} out of 100), new wording", agelessAdult: "adult (age not stated)", ageYears: "{n}", fictional: "fictional", licensedBy: "licensed character: {w}", minorTag: "minor", kitTag: "stand-in image", kitTitle: "Stand-in image from the COF kit (CC0): this character has no picture of its own.", 
-  tagline: "Talk with a character file", character: "Character", presetLbl: "Preset", open: "Open a .cof", settings: "⚙ Settings", saveLived: "Save what was lived",
+  tagline: "Talk with a character file", character: "Character", presetLbl: "Preset", open: "Open a .cof", settings: "Settings", saveLived: "Save what was lived",
   dark: "🌙 Dark", light: "☀️ Light", send: "Send", stop: "Stop", illustrate: "Illustrate", illuDone: "Scene illustrated ✓", mmHasImages: "🖼 has pictures — show them",  illuAgain: "Illustrate again",  exportMd: "Export (.md)", restart: "Start over", fold: "Fold", unfold: "Unfold",
   footer: "COF Player — part of the Character Open File project. Your conversation stays in this browser tab; messages go only to the provider you choose.",
   builderLink: "Builder", explorerLink: "Explorer",
@@ -121,7 +121,7 @@ const I18N = { en: {
   "colonSep": " : ",
   // </ux-13nov>
   demo: "Démo (hors ligne, sans clé)", localLbl: "Modèle local (Ollama, LM Studio…)", revUp: "le point de vue se renforce : force {from} → {to} (+{d} sur 100)", revDown: "le point de vue s'affaiblit : force {from} → {to} (−{d} sur 100)", revSame: "même force ({from} sur 100), nouvelle formulation", agelessAdult: "adulte (âge non précisé)", ageYears: "{n} ans", fictional: "personnage fictif", licensedBy: "personnage sous licence : {w}", minorTag: "mineur", kitTag: "image d'attente", kitTitle: "Image d'attente du kit COF (CC0) : ce personnage n'a pas d'image à lui.", 
-  tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "⚙ Paramétrage", saveLived: "Enregistrer le vécu",
+  tagline: "Converser avec un fichier de personnage", character: "Personnage", presetLbl: "Preset", open: "Ouvrir un .cof", settings: "Paramétrage", saveLived: "Enregistrer le vécu",
   dark: "🌙 Sombre", light: "☀️ Clair", send: "Envoyer", stop: "Arrêter", illustrate: "Illustrer", illuDone: "Scène illustrée ✓", mmHasImages: "🖼 a des images — les montrer",  illuAgain: "Illustrer à nouveau",  exportMd: "Exporter (.md)", restart: "Recommencer", fold: "Replier", unfold: "Déplier",
   footer: "COF Player — un outil du projet Character Open File. La conversation reste dans cet onglet ; les messages ne partent que chez le fournisseur que vous choisissez.",
   builderLink: "Builder", explorerLink: "Explorateur",
@@ -221,7 +221,7 @@ const I18N = { en: {
   "colonSep": ": ",
   // </ux-13nov>
   demo: "Demo (offline, ohne Schlüssel)", localLbl: "Lokales Modell (Ollama, LM Studio…)", revUp: "die Sicht wird stärker: Stärke {from} → {to} (+{d} von 100)", revDown: "die Sicht wird schwächer: Stärke {from} → {to} (−{d} von 100)", revSame: "gleiche Stärke ({from} von 100), neue Formulierung", agelessAdult: "erwachsen (Alter nicht angegeben)", ageYears: "{n} Jahre", fictional: "fiktive Figur", licensedBy: "lizenzierte Figur: {w}", minorTag: "minderjährig", kitTag: "Platzhalterbild", kitTitle: "Platzhalterbild aus dem COF-Kit (CC0): diese Figur hat kein eigenes Bild.", 
-  tagline: "Mit einer Figurendatei sprechen", character: "Figur", presetLbl: "Preset", open: ".cof öffnen", settings: "⚙ Einstellungen", saveLived: "Erlebtes speichern",
+  tagline: "Mit einer Figurendatei sprechen", character: "Figur", presetLbl: "Preset", open: ".cof öffnen", settings: "Einstellungen", saveLived: "Erlebtes speichern",
   dark: "🌙 Dunkel", light: "☀️ Hell", send: "Senden", stop: "Stopp", illustrate: "Illustrieren", illuDone: "Szene illustriert ✓", mmHasImages: "🖼 hat Bilder — zeigen",  illuAgain: "Erneut illustrieren",  exportMd: "Exportieren (.md)", restart: "Neu beginnen", fold: "Einklappen", unfold: "Ausklappen",
   footer: "COF Player — Teil des Projekts Character Open File. Das Gespräch bleibt in diesem Tab; Nachrichten gehen nur an den Anbieter Ihrer Wahl.", builderLink: "Builder", explorerLink: "Explorer",
   landTitle: ".cof-Datei hier ablegen", landText: "Der Player lässt eine Figur aus einer COF-Datei mit Ihnen sprechen — über Ihren eigenen KI-Anbieter und Schlüssel. In jeder Runde wählt er, was die Figur im Kopf hat (Erinnerungen und Psyche), und am Ende kann er das Erlebte in eine neue .cof schreiben. Nichts läuft über einen COF-Server.",
@@ -312,7 +312,7 @@ const I18N = { en: {
   "colonSep": ": ",
   // </ux-13nov>
   demo: "Demo (sin conexión, sin clave)", localLbl: "Modelo local (Ollama, LM Studio…)", revUp: "el punto de vista se refuerza: fuerza {from} → {to} (+{d} sobre 100)", revDown: "el punto de vista se debilita: fuerza {from} → {to} (−{d} sobre 100)", revSame: "misma fuerza ({from} sobre 100), nueva formulación", agelessAdult: "adulto (edad no indicada)", ageYears: "{n} años", fictional: "personaje ficticio", licensedBy: "personaje bajo licencia: {w}", minorTag: "menor", kitTag: "imagen provisional", kitTitle: "Imagen provisional del kit COF (CC0): este personaje no tiene imagen propia.", 
-  tagline: "Conversar con un archivo de personaje", character: "Personaje", presetLbl: "Preset", open: "Abrir un .cof", settings: "⚙ Ajustes", saveLived: "Guardar lo vivido",
+  tagline: "Conversar con un archivo de personaje", character: "Personaje", presetLbl: "Preset", open: "Abrir un .cof", settings: "Ajustes", saveLived: "Guardar lo vivido",
   dark: "🌙 Oscuro", light: "☀️ Claro", send: "Enviar", stop: "Detener", illustrate: "Ilustrar", illuDone: "Escena ilustrada ✓", mmHasImages: "🖼 tiene imágenes — mostrarlas",  illuAgain: "Ilustrar de nuevo",  exportMd: "Exportar (.md)", restart: "Empezar de nuevo", fold: "Plegar", unfold: "Desplegar",
   footer: "COF Player — parte del proyecto Character Open File. La conversación se queda en esta pestaña; los mensajes solo van al proveedor que elijas.", builderLink: "Builder", explorerLink: "Explorador",
   landTitle: "Suelta aquí un archivo .cof", landText: "El player hace conversar contigo a un personaje de un archivo COF, con tu propio proveedor de IA y tu clave. En cada turno elige lo que el personaje tiene en mente — recuerdos y psique — y al final puede escribir lo vivido en un nuevo .cof. Nada pasa por un servidor COF.",
@@ -403,7 +403,7 @@ const I18N = { en: {
   "colonSep": "：",
   // </ux-13nov>
   demo: "演示（离线，无需密钥）", localLbl: "本地模型（Ollama、LM Studio…）", revUp: "这一看法增强：强度 {from} → {to}（+{d}，满分 100）", revDown: "这一看法减弱：强度 {from} → {to}（−{d}，满分 100）", revSame: "强度不变（{from}/100），措辞更新", agelessAdult: "成年（未注明年龄）", ageYears: "{n} 岁", fictional: "虚构角色", licensedBy: "授权角色：{w}", minorTag: "未成年", kitTag: "占位图", kitTitle: "来自 COF 素材包的占位图（CC0）：此角色没有自己的图片。", 
-  tagline: "与角色文件对话", character: "角色", presetLbl: "预设", open: "打开 .cof", settings: "⚙ 设置", saveLived: "保存经历",
+  tagline: "与角色文件对话", character: "角色", presetLbl: "预设", open: "打开 .cof", settings: "设置", saveLived: "保存经历",
   dark: "🌙 深色", light: "☀️ 浅色", send: "发送", stop: "停止", illustrate: "生成插图", illuDone: "场景已生成插图 ✓", mmHasImages: "🖼 有图片 — 显示",  illuAgain: "再次生成插图",  exportMd: "导出 (.md)", restart: "重新开始", fold: "收起", unfold: "展开",
   footer: "COF Player — Character Open File 项目的一部分。对话只保存在此标签页中；消息只发送给你选择的服务商。", builderLink: "Builder", explorerLink: "查看器",
   landTitle: "将 .cof 文件拖放到这里", landText: "Player 让 COF 文件中的角色与你对话，使用你自己的 AI 服务商和密钥。每一轮它都会选择角色此刻想到的内容（记忆与心理），结束时还能把角色的经历写入新的 .cof。不经过任何 COF 服务器。",
@@ -494,7 +494,7 @@ const I18N = { en: {
   "colonSep": "：",
   // </ux-13nov>
   demo: "デモ（オフライン、キー不要）", localLbl: "ローカルモデル（Ollama、LM Studio…）", revUp: "見方が強まります：強さ {from} → {to}（+{d}／100）", revDown: "見方が弱まります：強さ {from} → {to}（−{d}／100）", revSame: "強さは同じ（{from}／100）、表現を更新", agelessAdult: "成人（年齢未記載）", ageYears: "{n} 歳", fictional: "架空のキャラクター", licensedBy: "ライセンスキャラクター：{w}", minorTag: "未成年", kitTag: "仮の画像", kitTitle: "COF キットの仮の画像（CC0）：このキャラクターには自分の画像がありません。", 
-  tagline: "キャラクターファイルと話す", character: "キャラクター", presetLbl: "プリセット", open: ".cof を開く", settings: "⚙ 設定", saveLived: "体験を保存",
+  tagline: "キャラクターファイルと話す", character: "キャラクター", presetLbl: "プリセット", open: ".cof を開く", settings: "設定", saveLived: "体験を保存",
   dark: "🌙 ダーク", light: "☀️ ライト", send: "送信", stop: "停止", illustrate: "挿絵を作る", illuDone: "場面の挿絵を作成しました ✓", mmHasImages: "🖼 画像あり — 表示する",  illuAgain: "もう一度挿絵を作る",  exportMd: "書き出し (.md)", restart: "最初から", fold: "たたむ", unfold: "ひらく",
   footer: "COF Player — Character Open File プロジェクトの一部。会話はこのタブの中にだけ残り、メッセージはあなたが選んだプロバイダーにだけ送られます。", builderLink: "Builder", explorerLink: "エクスプローラー",
   landTitle: ".cof ファイルをここにドロップ", landText: "Player は COF ファイルのキャラクターと、あなた自身の AI プロバイダーとキーで会話させます。各ターンでキャラクターが思い浮かべること（記憶と心理）を選び、最後にその体験を新しい .cof に書き込めます。COF のサーバーは一切通りません。",
@@ -1579,7 +1579,7 @@ function updateButtons() {
   $("#inputBar").hidden = !on; $("#side").hidden = !on; $("#sideHandle").hidden = !on; $("#main").classList.toggle("solo", !on);
   $("#inp").disabled = !on || P.busy;
   $("#btnSend").disabled = !on || (P.busy && !P.abort) || P.livedBusy;
-  $("#btnSend").textContent = P.busy && P.abort ? t("stop") : t("send");
+  { const stop = P.busy && P.abort; $("#sendLbl").textContent = stop ? t("stop") : t("send"); $("#sendIc").textContent = stop ? "■" : "➤"; }   // E34: icon + word
   const talked = P.msgs.some(x => x.role === "user");
   $("#btnLived").disabled = !on || !talked || locked();
   const off = illuOff();
@@ -3321,13 +3321,16 @@ function applyLang() {
 }
 const root = document.documentElement;
 const isDark = () => root.dataset.theme === "dark" || (!root.dataset.theme && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-function paintTheme() { $("#btnTheme").textContent = isDark() ? t("light") : t("dark"); }
+function paintTheme() {                             // E34: « 🌙 Dark » as icon + word (the word alone is hidden on a phone, it stays the accessible name)
+  const s = isDark() ? t("light") : t("dark"), i = s.indexOf(" ");
+  $("#btnTheme").innerHTML = i > 0 ? `<span class="ic" aria-hidden="true">${esc(s.slice(0, i))}</span> <span class="lbl">${esc(s.slice(i + 1))}</span>` : esc(s);
+}
 try { const th = localStorage.getItem("cof-theme"); if (th === "dark" || th === "light") root.dataset.theme = th; } catch (e) { }
 function setFold(f, chosen) {                         // chosen: the visitor's own click (remembered on a computer, never on a phone)
   $("#main").classList.toggle("folded", f); $("#btnFold").setAttribute("aria-expanded", String(!f)); $("#sideHandle").setAttribute("aria-expanded", String(!f)); setFoldLabel();
   if (chosen && !isPhone()) { P.ps.panelFolded = !!f; savePs(); }
 }
-function setFoldLabel() { $("#btnFold").textContent = t("fold"); paintHandle(); }
+function setFoldLabel() { $("#btnFold .lbl").textContent = t("fold"); paintHandle(); }
 /* E33: the handle left on the edge when the panel is folded — the panel's name and what was picked this turn (« psyche + memories ») */
 function paintHandle() {
   const h = $("#sideHandle"); if (!h) return;
