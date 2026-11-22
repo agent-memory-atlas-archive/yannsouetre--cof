@@ -3,6 +3,10 @@
    M3  the rights sentences (D13): every placeholder filled in one pass, the names and the work typed by the user wrapped in first-strong
        isolates (U+2068 … U+2069) — with the reviewer's hostile name and work, the sentence reads in order, the template's own placeholders
        are all filled, nothing is injected (no element, no script), in the Checks and in the window before writing.
+   N5  « Importer des conversations » (D63 routing): conversations the keyword pass flags « sexual » filed with a character whose preset of
+       unknown age (or a minor's) will hold them — one line in the window before importing; none for an adult character, none for an
+       unflagged conversation, none when that preset keeps its own memory list. The facts: the moment is the character's, personal, never
+       marked explicit; the young preset holds it; its transcript is a text medium (never a memory medium sent with a memory).
    Usage: node tests/builder/review_lot1_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
 const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -71,6 +75,38 @@ const contained = s => { let d = 0; for (const ch of s) { if (ch === FSI) d++; e
   check(w.rights && w.rights[0] === `“${iso("Ana {n2} ‮X")}” is declared original, but “${iso(n2)}” is declared a character from a franchise / third-party rights. The file will therefore be declared “not original”. To keep it original, remove “${iso(n2)}” (the “delete” button of its card, step 1 · Character(s)).`, "M3 en: the same, in English " + JSON.stringify(w.rights));
   await page.evaluate(() => setLang("fr"));
   check(await page.evaluate(() => !window.__xss && !document.getElementById("inj")), "M3 (b): nothing injected");
+
+  /* ---------- N5: flagged conversations filed with a character that has a minor or unknown-age preset ---------- */
+  {
+    const stChat = (who, lines, day) => [JSON.stringify({ chat_metadata: { integrity: "00000000-0000-4000-8000-000000000000" }, user_name: "unused", character_name: "unused" })]
+      .concat(lines.map((x, i) => JSON.stringify({ name: i % 2 ? "Sam" : who, is_user: !!(i % 2), is_system: false, send_date: `2026-11-${day}T18:0${i}:00.000Z`, mes: x, extra: {} }))).join("\n") + "\n";
+    /* « sex » as the keyword pass reads it, in an innocent sentence (a kitten at the vet) */
+    const flagged = who => stChat(who, ["The vet says we cannot tell the kitten's sex yet.", "Then we wait.", "We wait, and we name it later."], "06");
+    const plain = who => stChat(who, ["The orchard needs pruning before the frost.", "Can I help?", "Bring the ladder, then."], "07");
+    await page.goto(URL0.replace("?nowelcome", "?lang=en&nowelcome")); await page.waitForTimeout(800);
+    await page.evaluate(() => { if (typeof welcomeClose === "function") try { welcomeClose(true); } catch (e) {} if (MODE !== "advanced") setMode("advanced"); });
+    const ids = await page.evaluate(() => { const a = S.defaultIdentity; S.identities[a].name = "Wren Calloway"; const b = newIdentity({ name: "Lina Brook" }); freshPreset(b); renderIdentities();
+      for (const [p, pr] of Object.entries(S.presets)) if (ownerP(p) === a) pr.age_override = 30;   /* Wren: 30; Lina: no age (unknown) */
+      go("memories"); return { a, b, pa: Object.keys(S.presets).filter(p => ownerP(p) === a), pb: Object.keys(S.presets).filter(p => ownerP(p) === b) }; });
+    const primary = async () => { await page.waitForSelector("#dlg.on .dbtns .primary", { timeout: 15000 }); const r = await page.evaluate(() => ({ text: document.querySelector("#dlg .dbody").innerText, young: [...document.querySelectorAll("#dlg .dbody [data-caiyoung]")].map(x => x.textContent) })); await page.click("#dlg.on .dbtns .primary"); await page.waitForTimeout(200); return r; };
+    const importChats = async files => { const pr = page.evaluate(f => caiImportChats(f.map(([n, x]) => new File([x], n, { type: "application/jsonl" }))), files); const a = await primary(); await primary(); await pr; return a; };
+    check(ids.pb.length >= 1 && await page.evaluate(p => presetAge(p) === null || presetAge(p) === undefined, ids.pb[0]), "N5 setup: Lina Brook's preset has no age (unknown), Wren Calloway's is 30");
+    let r = await importChats([["lina.jsonl", flagged("Lina Brook")]]);
+    check(r.young.length === 1 && r.young[0] === `⚠ ${iso("Lina Brook")} has a preset of a minor or of unknown age that will remember conversations mentioning sexual content: check its memories at the Presets step.`, "N5: the line, in the window before importing, names the character " + JSON.stringify(r.young));
+    const facts = await page.evaluate(({ b, pb }) => { const mom = Object.entries(S.memories).filter(([, m]) => m.kind === "moment" && m.identity === b);
+      return mom.map(([k, m]) => ({ k, personal: m.node.visibility === "personal", explicit: m.node.explicit, held: memHeld(pb[0]).includes(k), media: m.media.map(x => x.mediaType) })); }, ids);
+    check(facts.length === 1 && facts[0].personal && facts[0].explicit === undefined && facts[0].held && facts[0].media.every(x => x === "text/markdown"), "N5 facts: Lina's moment is personal, never marked explicit, held by her unknown-age preset, its transcript a text medium " + JSON.stringify(facts));
+    r = await importChats([["wren.jsonl", flagged("Wren Calloway")]]);
+    check(r.young.length === 0, "N5: a flagged conversation for an adult character — no line");
+    r = await importChats([["lina2.jsonl", plain("Lina Brook")]]);
+    check(r.young.length === 0, "N5: an unflagged conversation for Lina — no line");
+    await page.evaluate(p => { S.memPresets[p] = []; }, ids.pb[0]);
+    r = await importChats([["lina3.jsonl", flagged("Lina Brook")]]);
+    check(r.young.length === 0, "N5: Lina's preset keeps its own memory list (the new ones not added) — no line");
+    await page.evaluate(p => { delete S.memPresets[p]; S.presets[p].age_override = 12; }, ids.pb[0]);
+    r = await importChats([["lina4.jsonl", flagged("Lina Brook")]]);
+    check(r.young.length === 1, "N5: a minor's preset (12) — the line too");
+  }
 
   check(errors.length === 0, "no page error " + errors.slice(0, 3).join(" | "));
   await browser.close(); server.close();
