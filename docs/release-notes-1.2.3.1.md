@@ -20,7 +20,8 @@ Thank you to the people who tried 1.2.3 in its first days and told us what went 
 
 - **One conversation, one memory.** « Integrate as a memory » now keeps the conversation as one memory by default; the memories the model proposes are optional extras you can tick.
 - **A quieter screen.** The column « What she has in mind » is folded by default on a computer, leaving only a small handle on the edge; one click opens it. Your choice is remembered.
-- **Icons on the buttons**, a single « Illustrate » button under the input, and a « 🏠 Home » button that empties the page (it asks first if the conversation was neither exported nor integrated).
+- **The mode under the input**: « Transparent | Immersive » sits next to the buttons (memories in pictures shown to you, or kept for the character); a « ? » explains it.
+- **Clear icons on the buttons**, drawn in one style (they no longer depend on your system's emoji), a single « Illustrate » button under the input, and a « 🏠 Home » button that empties the page (it asks first if the conversation was neither exported nor integrated).
 - **Notes about a character are discreet**: a small line at the start of the conversation and a mark next to the character's name, instead of an orange frame above the input. Rule messages are still shown without any action, and the confirmation before talking to a real public person is unchanged.
 - The box « To talk, you need a model » no longer covers « Example: Clara Mercier » at a first visit; the demonstration is still one click away. In a greeting, « you » no longer takes a capital in the middle of a sentence. The header holds on one line on a computer, in the six languages.
 

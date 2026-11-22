@@ -155,8 +155,8 @@ const newMems = (file) => { const r = spawnSync("python3", ["-c", NEWMEM, CLARA,
     assert.ok(s.folded && s.handle && s.mode === "immersive" && s.mm === "off" && s.imm, "Immersive (Demo reads no images: pictures off): " + JSON.stringify(s));
     await page.click("#sideHandle"); s = await st();
     assert.ok(!s.folded && s.mode === "immersive" && s.imm, "open panel, still Immersive: " + JSON.stringify(s));
-    await page.selectOption("#selMode", "transparent"); s = await st();
-    assert.ok(!s.folded && s.mode === "transparent" && s.mm === "shown" && !s.imm, "Transparent from the open panel's header, the panel stays open: " + JSON.stringify(s));
+    await page.click("#modeSeg [data-mode=transparent]"); s = await st();
+    assert.ok(!s.folded && s.mode === "transparent" && s.mm === "shown" && !s.imm, "Transparent from the choice under the input (E35), the panel stays open: " + JSON.stringify(s));
     ok("E33: the mode no longer folds or unfolds the panel, and the fold no longer changes the mode; the memory pictures follow the mode (Transparent: shown; Immersive: inner, off with the Demo)");
     // the visitor's choice survives a reload, both ways
     await page.reload(); await page.waitForTimeout(300); await open(page); s = await st();
@@ -218,7 +218,7 @@ const newMems = (file) => { const r = spawnSync("python3", ["-c", NEWMEM, CLARA,
         if (id === "btnFold" && w <= 900) continue;   // the phone's open panel: below the conversation
         assert.strictEqual(await page.getByRole("button", { name: word, exact: true }).count(), 1, `${w}px: the accessible name « ${word} » (icon not read)`);
       }
-      const lay = await page.evaluate(() => { const row = el => { const ks = [...el.children].filter(c => c.getClientRects().length && getComputedStyle(c).position !== "absolute"); const cy = ks.map(k => { const r = k.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b); return cy.length ? 1 + cy.filter((y, i) => i && y - cy[i - 1] > 12).length : 0; };   // rows by vertical centre
+      const lay = await page.evaluate(() => { const row = el => { const ks = [...el.children].filter(c => c.getClientRects().length && getComputedStyle(c).position !== "absolute" && c.id !== "modeSeg");   /* E35 (lot 1): the mode choice may take its own line where the row is short */ const cy = ks.map(k => { const r = k.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b); return cy.length ? 1 + cy.filter((y, i) => i && y - cy[i - 1] > 12).length : 0; };   // rows by vertical centre
         const tools = document.querySelector(".tools"), acts = document.querySelector(".acts");
         return { tools: row(tools), acts: row(acts), toolsOver: tools.scrollWidth > tools.clientWidth + 1, page: document.documentElement.scrollWidth <= innerWidth,
           lblShown: getComputedStyle(document.querySelector("#btnExport .lbl")).position !== "absolute" }; });

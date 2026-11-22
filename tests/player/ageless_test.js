@@ -106,13 +106,13 @@ const server = http.createServer((q, r) => {
   {
     const pg = await newPage("fr-FR"); await open(pg, F.ageless);
     await pg.evaluate(() => { document.querySelector("#msgs").insertAdjacentHTML("beforeend", '<div class="m cl"><div class="mm"><figure class="mmf">x</figure></div></div>'); });
-    await pg.click("#sideHandle"); await pg.selectOption("#selMode", "immersive"); await pg.click("#btnFold"); await pg.waitForTimeout(300);
+    await pg.click("#sideHandle"); await pg.click("#modeSeg [data-mode=immersive]"); await pg.click("#btnFold"); await pg.waitForTimeout(300);
     const r = await pg.evaluate(() => { const vis = el => !!el && getComputedStyle(el).display !== "none" && el.offsetParent !== null;
-      return { folded: document.querySelector("#main").classList.contains("folded"), handle: vis(document.querySelector("#sideHandle")), side: vis(document.querySelector("#side")), mode: vis(document.querySelector("#selMode")),
+      return { folded: document.querySelector("#main").classList.contains("folded"), handle: vis(document.querySelector("#sideHandle")), side: vis(document.querySelector("#side")), mode: vis(document.querySelector("#modeSeg")),
         mm: vis(document.querySelector("#msgs .mm")) }; });
-    assert.ok(r.folded && r.handle && !r.side && !r.mode && !r.mm, JSON.stringify(r));
-    ok("Immersif, folded (lot 1 of 1.2.4, E33: no more rail — the panel is gone, its handle stays on the edge; the mode selector is in ⚙ and in the open panel); memory images shown in the conversation are hidden");
-    await pg.click("#sideHandle"); await pg.selectOption("#selMode", "transparent"); await pg.waitForTimeout(300);
+    assert.ok(r.folded && r.handle && !r.side && r.mode && !r.mm, JSON.stringify(r));   // E35 (lot 1): the mode choice is under the input, visible with the panel folded
+    ok("Immersif, folded (lot 1 of 1.2.4, E33: no more rail — the panel is gone, its handle stays on the edge; the mode choice is under the input and in ⚙); memory images shown in the conversation are hidden");
+    await pg.click("#sideHandle"); await pg.click("#modeSeg [data-mode=transparent]"); await pg.waitForTimeout(300);
     assert.ok(await pg.evaluate(() => getComputedStyle(document.querySelector("#msgs .mm")).display !== "none"));
     ok("Transparent: they come back");
     await pg.context().close();

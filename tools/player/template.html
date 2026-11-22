@@ -76,6 +76,13 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .input textarea{min-height:46px;max-height:140px;flex:1;min-width:0}
 .input .hint{margin:6px 0 0}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+/* lot 1 (E35, owner's review of 22 Nov.): the dialogue's mode chosen under the input — two positions, the buttons' style; « Custom » is no
+   position: when the settings match neither mode, neither is pressed and the hint says so */
+.modeseg{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:999px;overflow:hidden;font-size:12.5px;background:transparent}
+.modeseg button{background:transparent;color:var(--ink);border:0;padding:4px 11px;font:inherit;cursor:pointer;min-height:0}.modeseg button+button{border-left:1px solid var(--line)}
+.modeseg button[aria-checked=true]{background:var(--accent);color:var(--accent-ink);font-weight:600}.modeseg .modeinfo{padding:4px 9px;color:var(--muted);font-weight:700}
+@media (max-width:1200px){.acts .modeseg{order:9}}   /* where the row is short (a phone, or the panel open on a small screen) the choice goes last, on its own line if needed: the buttons keep theirs */
+.modeseg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 .btn .ic{display:inline-block;min-width:1.1em;text-align:center}   /* E34 (lot 1 of 1.2.4): an icon before the word, as the builder's « 🏠 Accueil », « ⚙ Paramétrage » */
 .ic,.hic{display:inline-flex;align-items:center;vertical-align:middle;line-height:0}.ico{width:18px;height:18px;display:block;flex:none}.btn.small .ico{width:17px;height:17px}.handle .hic .ico{width:20px;height:20px}   /* lot 1 (owner's review): drawn icons (#ico-* in the sprite above), the same chip in both themes */
 .btn .lbl{white-space:nowrap}
@@ -293,15 +300,16 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
         <button class="btn small" type="button" id="btnIllustrate" disabled><span class="ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#ico-illustrate"/></svg></span> <span class="lbl" id="illuLbl">Illustrate</span></button>
         <button class="btn small" type="button" id="btnExport" disabled><span class="ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#ico-export"/></svg></span> <span class="lbl" data-t="exportConv">Export the conversation</span></button>
         <button class="btn small" type="button" id="btnResume" disabled><span class="ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#ico-resume"/></svg></span> <span class="lbl" data-t="resume">Resume a conversation</span></button>
+        <span class="modeseg" id="modeSeg" role="radiogroup" aria-labelledby="modeSegLbl"><span class="vh" id="modeSegLbl" data-t="modeLbl">Mode</span><button type="button" role="radio" aria-checked="false" data-mode="transparent" data-t="mode_transparent">Transparent</button><button type="button" role="radio" aria-checked="false" data-mode="immersive" data-t="mode_immersive">Immersive</button><button type="button" class="modeinfo" id="modeInfo" aria-expanded="false" aria-controls="modeHintLine" data-ta="modeInfo" data-tt="modeInfo">?</button></span>
         <button class="btn small" type="button" id="btnRestart" disabled><span class="ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#ico-restart"/></svg></span> <span class="lbl" data-t="restart">Start over</span></button>
       </div>
+      <p class="hint" id="modeHintLine" role="status" hidden></p>
       <p class="hint" id="illuOff" role="status" hidden></p>
       <p class="hint" id="inputHint"></p>
     </div>
   </section>
   <aside class="side" id="side" aria-labelledby="sideTitle">
     <div class="side-head"><div><h2 id="sideTitle">What she has in mind</h2><p class="hint sub" id="sideSub"></p></div><button class="btn small" type="button" id="btnFold" aria-expanded="true" aria-controls="side"><span class="ic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#ico-fold"/></svg></span> <span class="lbl" data-t="fold">Fold</span></button></div>
-    <div class="modebar"><label for="selMode" data-t="modeLbl">Mode</label><select id="selMode"><option value="transparent" data-t="mode_transparent">Transparent</option><option value="immersive" data-t="mode_immersive">Immersive</option><option value="custom" data-t="mode_custom" disabled>Custom</option></select><span class="hint" id="modeNote"></span></div>
     <div id="sideBody"><div class="sscroll" id="panel"></div><div class="illuwrap" id="illuWrap"></div></div>
   </aside>
   <button class="handle" type="button" id="sideHandle" aria-controls="side" aria-expanded="false" hidden><span class="hic" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><use href="#ico-unfold"/></svg></span><span id="handleName">What she has in mind</span><span class="hcnt" id="handleCnt" hidden></span></button>

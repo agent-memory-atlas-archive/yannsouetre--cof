@@ -1037,6 +1037,13 @@ Object.assign(I18N.de, { notesMark: "Über {name}: {n} Hinweis(e)", notesTitle: 
 Object.assign(I18N.es, { notesMark: "Sobre {name}: {n} nota(s)", notesTitle: "Sobre este personaje" });
 Object.assign(I18N.zh, { notesMark: "关于{name}：{n} 条说明", notesTitle: "关于这个角色" });
 Object.assign(I18N.ja, { notesMark: "{name} について：注記 {n} 件", notesTitle: "このキャラクターについて" });
+/* E35 (lot 1): the mode chosen under the input — « Custom » said when the settings match neither mode; the « ? » that opens the explanation */
+Object.assign(I18N.en, { modeCustomHint: "Custom: your settings match neither mode.", modeInfo: "What the two modes do" });
+Object.assign(I18N.fr, { modeCustomHint: "Personnalisé : vos réglages ne correspondent à aucun des deux modes.", modeInfo: "Ce que font les deux modes" });
+Object.assign(I18N.de, { modeCustomHint: "Angepasst: Ihre Einstellungen entsprechen keinem der beiden Modi.", modeInfo: "Was die beiden Modi bewirken" });
+Object.assign(I18N.es, { modeCustomHint: "Personalizado: tus ajustes no corresponden a ninguno de los dos modos.", modeInfo: "Qué hacen los dos modos" });
+Object.assign(I18N.zh, { modeCustomHint: "自定义：你的设置不对应任何一种模式。", modeInfo: "两种模式的作用" });
+Object.assign(I18N.ja, { modeCustomHint: "カスタム：設定がどちらのモードにも当てはまりません。", modeInfo: "2 つのモードの違い" });
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
@@ -3325,8 +3332,12 @@ function currentMode() {
 }
 function paintMode() {
   const cur = currentMode(), note = cur === "immersive" && !visionOk() ? t("modeNoImg") : "";
-  for (const id of ["#selMode", "#setMode"]) $(id).value = cur;
-  $("#modeNote").textContent = note; $("#setModeNote").textContent = note; $("#setMemMedia").value = P.ps.memMedia;
+  $("#setMode").value = cur;
+  /* E35 (lot 1): the two-position choice under the input — neither pressed when the settings match neither mode (« Custom ») */
+  document.querySelectorAll("#modeSeg [data-mode]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.mode === cur)));
+  { const h = $("#modeHintLine"), open = $("#modeInfo").getAttribute("aria-expanded") === "true", custom = cur === "custom";
+    h.textContent = [custom ? t("modeCustomHint") : "", note, open ? t("modeHint") : ""].filter(Boolean).join(" "); h.hidden = !h.textContent; }
+  $("#setModeNote").textContent = note; $("#setMemMedia").value = P.ps.memMedia;
   P.ps.mode = cur; savePs();
   document.body.classList.toggle("immersive", cur === "immersive");
 }
@@ -3459,7 +3470,8 @@ document.addEventListener("click", e => { const p = $("#notesPop"); if (!p.hidde
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#notesPop").hidden && !document.querySelector(".dlg.on")) { showNotes(false); $("#noteMark").focus(); } });
 $("#btnFold").onclick = () => { setFold(true, true); $("#sideHandle").focus(); };
 $("#sideHandle").onclick = () => { setFold(false, true); $("#btnFold").focus(); };
-$("#selMode").onchange = e => applyMode(e.target.value);
+document.querySelectorAll("#modeSeg [data-mode]").forEach(b => { b.onclick = () => applyMode(b.dataset.mode); });   // E35 (lot 1): under the input
+$("#modeInfo").onclick = () => { const b = $("#modeInfo"); b.setAttribute("aria-expanded", String(b.getAttribute("aria-expanded") !== "true")); paintMode(); };   // the explanation, readable on a phone
 $("#setMode").onchange = e => applyMode(e.target.value);
 document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => { openDlg(); renderInputHint(); }));
 document.querySelectorAll(".dlg").forEach(d => d.addEventListener("click", e => { if (e.target === d && d.id !== "dlgConfirm") { openDlg(); renderInputHint(); } }));
