@@ -634,6 +634,28 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True, _schema: boo
         rep.errors.append(f"unknown default_preset: {dp}")
     for cat, vid in backstage(manifest):
         rep.warnings.append(f"elements.{cat}.{vid} is backstage: referenced by no preset (kept, never applied nor offered) — offer it in a preset, or delete it if it is a leftover")
+        # P16 (1.2.4, hard rule 1): SPEC § 2.2 « `age` … **Required** on `face`, `body`, `character-sheet`, `reference-set` when the
+        # identity's morphology is human-shaped » — every such variant, in a preset or not (the per-preset check below covers the others)
+        rv = resolve_variant(manifest, cat, vid) or {}
+        if cat == "appearance" and rv.get("kind") in AGE_REQUIRED_KINDS and _age_value(rv.get("age")) is None:
+            owner = variant_owner(manifest, cat, vid)
+            rec = (manifest.get("identities") or {}).get(owner) if owner else None
+            cls = (((rec if isinstance(rec, dict) else manifest).get("morphology") or {}).get("class")) or "human"
+            if cls in HUMAN_FORM:
+                rep.errors.append(f"appearance.{vid} ({rv['kind']}, backstage) must declare an age (basis 'apparent' if the canonical age is unknown) — "
+                                  f"required on every {rv['kind']} of a human-shaped character, in a preset or not (SPEC § 2.2)")
+
+    # P17 (1.2.4): a `description` variant is text, exempt from the age rule (SPEC § 2.2) — a picture filed there escapes it. The
+    # specification has no MUST against it: a warning, so the author files the picture where its age is carried
+    for vid, v in ((elements.get("appearance") or {}).get("variants", {}) or {}).items():
+        rv = resolve_variant(manifest, "appearance", vid) or {}
+        imgs = [i for i in (rv.get("images") or []) if isinstance(i, str)] if isinstance(rv.get("images"), list) else []
+        if rv.get("kind") == "description" and imgs:
+            heads = [i for i in imgs if (A.get(i) or {}).get("subject") in ("head", "body")]
+            rep.warnings.append(f"appearance.{vid} (description) holds {len(imgs)} image(s) ({', '.join(imgs[:3])}{'…' if len(imgs) > 3 else ''})"
+                                + (f", {len(heads)} showing a head or a body" if heads else "")
+                                + " — a description is text, exempt from the age rule: a picture of the character belongs in a face, body, "
+                                  "character-sheet or reference-set variant, which carries an age (readers treat this one as of unknown age)")
 
     # intimate variants: age mandatory and ≥ 18, wherever they are (even outside any preset)
     for vid, v in ((elements.get("appearance") or {}).get("variants", {}) or {}).items():
