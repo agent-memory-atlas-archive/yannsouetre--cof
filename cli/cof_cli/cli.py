@@ -1057,8 +1057,8 @@ def cmd_memory_add(a):
     gists = _gists(a)
     if gists is None:
         return 2
-    if a.age is not None and not (math.isfinite(a.age) and 0 <= a.age <= 200):
-        print("ERROR  --age must be a number of years between 0 and 200", file=sys.stderr); return 2
+    if a.age is not None and not (math.isfinite(a.age) and a.age >= 0):     # the format's age has no upper bound (H32, 1.2.4)
+        print("ERROR  --age must be a number of years, 0 or more", file=sys.stderr); return 2
     return _add_node(a, "Memory", lambda work: (lambda where: memory_add(
         work, identity=a.identity, kind=a.kind, gists=gists, label=a.label, age=a.age, date=a.date, approx=a.approx, where=a.where,
         who=a.who, tags=a.tag, personal=a.personal, origin=a.origin, disclosure=a.disclosure, fidelity=a.fidelity, salience=a.salience,
@@ -1164,8 +1164,8 @@ def cmd_psyche_add(a):
     if gists is None:
         return 2
     for opt, val in (("--since-age", a.since_age), ("--until-age", a.until_age)):
-        if val is not None and not (math.isfinite(val) and 0 <= val <= 200):
-            print(f"ERROR  {opt} must be a number of years between 0 and 200", file=sys.stderr); return 2
+        if val is not None and not (math.isfinite(val) and val >= 0):        # no upper bound, as the format's age (H32, 1.2.4)
+            print(f"ERROR  {opt} must be a number of years, 0 or more", file=sys.stderr); return 2
     return _add_node(a, "Psyche node", lambda work: psyche_add(
         work, identity=a.identity, kind=a.kind, gists=gists, label=a.label, strength=a.strength, stability=a.stability, since_age=a.since_age,
         since_date=a.since_date, approx=a.approx, links=a.link, about=a.about, lie=a.lie, tags=a.tag, risk=a.risk, origin=a.origin,
