@@ -1266,13 +1266,14 @@ def test_extract_preset_of_a_cast_relabels_the_departed(tmp_path):
 
 
 def test_memory_add_cli_is_atomic_and_rejects_odd_ages(tmp_path):
-    """A refused `cof memory add` on a folder leaves it untouched; nan / infinite / absurd ages are refused before anything is written."""
+    """A refused `cof memory add` on a folder leaves it untouched; nan / infinite / negative ages are refused (no upper bound: H32, 1.2.4) before anything is written."""
     from cof_cli.cli import main
     d = tmp_path / "c"; shutil.copytree(EXAMPLE, d)
     before = sorted(str(p.relative_to(d)) for p in d.rglob("*"))
     assert main(["memory", "add", str(d), "--gist", "en=x", "--date", "2025-13"]) == 1
     assert main(["memory", "add", str(d), "--gist", "en=x", "--age", "nan"]) == 2
-    assert main(["memory", "add", str(d), "--gist", "en=x", "--age", "1000"]) == 2
+    assert main(["memory", "add", str(d), "--gist", "en=x", "--age=-1"]) == 2          # 1.2.4 (H32): no upper bound any more; a negative age is refused
+    assert main(["memory", "add", str(d), "--gist", "en=x", "--age", "inf"]) == 2
     assert sorted(str(p.relative_to(d)) for p in d.rglob("*")) == before
     assert main(["memory", "add", str(d), "--gist", "en=ok", "--date", "2025-10"]) == 0
     assert (d / "elements/memories/ev1/memory.json").is_file()

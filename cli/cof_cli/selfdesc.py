@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import mimetypes
 import re
 import shutil
@@ -419,8 +420,8 @@ def psyche_add(src: Path, *, identity: str | None, kind: str, gists: dict[str, s
         L.append({"to": to, "type": ty})
     if self_shown and image_age is None:
         raise ValueError("--self-shown needs --age: an image showing the character carries the character's age (RFC 0004 § 3 decies)")
-    if image_age is not None and not (0 <= image_age <= 200):
-        raise ValueError("--age is a number of years between 0 and 200")
+    if image_age is not None and not (math.isfinite(image_age) and image_age >= 0):   # no upper bound, as the format's age (H32, 1.2.4)
+        raise ValueError("--age must be a number of years, 0 or more")
     for key, specs, ref_key, words in (("who", who, "identity", ("real", "shown")), ("where", where, "environment", ()), ("what", what, "item", ())):
         E_ = []
         for x in specs or []:                                           # people, places, objects (RFC 0005 § 2.3); a person's image age: a bare number, "Léo|shown|34"

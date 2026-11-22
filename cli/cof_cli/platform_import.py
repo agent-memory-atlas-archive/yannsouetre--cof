@@ -836,7 +836,13 @@ def _read_file(path: Path, rep: Report, depth: int, b: Bundle) -> Bundle:
     fmt = sniff(path)
     where = path.name
     if fmt == "folder":
-        files = sorted(p for p in path.rglob("*") if p.is_file())[:MAX_ZIP_ENTRIES]
+        from .container import ignored_kind
+        files = sorted(p for p in path.rglob("*") if p.is_file())
+        vcs = [p for p in files if ignored_kind(p.relative_to(path).as_posix())]
+        if vcs:                                               # H28: a .git or .DS_Store is never read as an export
+            rep.count("version-control or system files never read (.git, .DS_Store…)", len(vcs))
+        skip = set(vcs)
+        files = [p for p in files if p not in skip][:MAX_ZIP_ENTRIES]
         for p in files:
             if _ACCOUNT_FILE.search(p.name):
                 rep.count("account files never read (e-mail, birth date, settings…)"); continue

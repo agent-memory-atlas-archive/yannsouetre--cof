@@ -7,7 +7,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .container import copy_rel, safe_rel
+from .container import copy_rel, ignored_kind, safe_rel
 from .convert import ulid_like
 from .model import preset_alternatives, preset_owner, resolve_preset_slots
 
@@ -851,7 +851,8 @@ def extract_presets(src: Path, dst: Path, pids: list[str], tags: list[str] | Non
                     copy_rel(src, a[fld], dst)
     for d in ("rights",):
         if (src / d).is_dir():
-            shutil.copytree(src / d, dst / d, dirs_exist_ok=True)
+            shutil.copytree(src / d, dst / d, dirs_exist_ok=True,           # never version control nor OS debris (H28)
+                            ignore=lambda _dir, names: [n for n in names if ignored_kind(n) or ignored_kind(n + "/x")])
     out["id"] = ulid_like()
     tag = ("#tags=" + "+".join(tags)) if tags else f"#preset={pids[0]}"
     out.setdefault("provenance", {})["source"] = list(dict.fromkeys((m.get("provenance", {}).get("source") or []) + [f"cof:{m.get('id')}{tag}"]))
