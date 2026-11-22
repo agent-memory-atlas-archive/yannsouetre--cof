@@ -248,10 +248,10 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
   const gToFile = async p => { await p.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); }); };
   { const p = await gOpen(); await gAns(p, "name", "Sans Déclaration");
     const r = await p.evaluate(() => ({ next: (document.querySelector("#welcome [data-gnext]").click(), G.sec === 0 && /Répondez d.abord à « Ce personnage est… »/.test((document.querySelector("#welcome [data-gblock]") || {}).textContent || "")), skip: !!document.querySelector("#welcome .gcur [data-gskip]"), cur: document.querySelector("#welcome .gcur").dataset.gcur, ch: [...document.querySelectorAll("#welcome .gcur [data-gch]")].map(b => b.dataset.gch).join() }));
-    check(r.cur === "aud" && r.ch === "adult,minor,nonhuman" && !r.skip && r.next, "Guidé × declaration: adulte / mineur / non humain is REQUIRED (no « Passer », « Section suivante » refuses and says why)");
+    check(r.cur === "aud" && r.ch === "human,nonhuman" && !r.skip && r.next, "Guidé × shape: humain / non humain is REQUIRED (no « Passer », « Section suivante » refuses and says why) — lot 1 of 1.2.3.1: the shape only, the age in its own card");
     await close(p); }
-  { const p = await gOpen(); await gAns(p, "name", "Tom"); await gPick(p, "minor");
-    check(await p.evaluate(() => !document.querySelector("#welcome .gcur [data-gskip]")), "Guidé × minor: the age is required"); await gAns(p, "agem", "12"); await gPick(p, "fiction"); await gNext(p);
+  { const p = await gOpen(); await gAns(p, "name", "Tom"); await gPick(p, "human");
+    check(await p.evaluate(() => document.querySelector("#welcome .gcur")?.dataset.gcur === "age" && !document.querySelector("#welcome .gcur [data-gskip]")), "Guidé × minor: the age card « Adulte ou mineur ? », no « Passer »"); await gAns(p, "age", "12"); await gPick(p, "fiction"); await gNext(p);
     await gAns(p, "desc", "Tom a douze ans. Il est sexy et provocant."); await p.click("#welcome .gcur [data-gskip]"); await p.click("#welcome .gcur [data-gskip]"); await p.waitForTimeout(60); await gNext(p);
     const imgKinds = await p.evaluate(async () => { G.hasImg = "yes"; G.answered.hasimg = true; gRender(); return [...document.querySelectorAll("#welcome [data-gimgkind] option")].map(o => o.value).join(); });
     check(imgKinds === "face,body,clothing", "Guidé × minor × images: only visage / corps entier / tenue (no intimate, no nude kind) (" + imgKinds + ")");
@@ -270,15 +270,21 @@ const SEXRX = /\bsexy\b|intime|\bnue\b|nsfw/i;
     let built = null; if (b64) { const f2 = path.join(WORK, "guided-minor.cof"); fs.writeFileSync(f2, Buffer.from(b64, "base64")); const d = f2 + ".d"; py(["unpack", f2, "-o", d]); const m = JSON.parse(fs.readFileSync(path.join(d, "manifest.json"), "utf8")); built = { m, valid: py(["validate", f2]).status === 0, txt: fs.readdirSync(d, { recursive: true }).filter(x => /\.json$/.test(x)).map(x => fs.readFileSync(path.join(d, x), "utf8")).join("\n") }; }
     check(!!built && built.valid && built.m.rights.permissions.allowSexualUsage === false && !Object.values(built.m.elements.appearance?.variants || {}).some(v => v.kind === "intimate" || v.nudity) && !SEXRX.test(built.txt) && !(built.m.tags?.content || []).some(c => c === "sexual" || c === "nudity"), "Guidé × minor, corrected: built, valid, nothing intimate or sexual in the file, sexual use false");
     await close(p); }
-  { const p = await gOpen(); await gAns(p, "name", "Nina"); await gPick(p, "adult"); await p.click("#welcome .gcur [data-gskip]"); await p.waitForTimeout(60); await gPick(p, "fiction"); await gNext(p);
+  { const p = await gOpen(); await gAns(p, "name", "Nina"); await gPick(p, "human"); await p.click("#welcome .gcur [data-gok]"); await p.waitForTimeout(60); await gPick(p, "fiction"); await gNext(p);
     await p.fill("#gq_desc", "Nina est une collégienne de treize ans."); await p.click("#welcome [data-gok]"); await p.waitForTimeout(250);
     const q = await p.evaluate(() => document.querySelector("#dlg.on") ? document.querySelector("#dlg.on .dbody").innerText : "");
     check(/collégienne|treize ans/.test(q) && !!(await p.$("#dlg.on [data-minage]")), "Guidé × « adulte, sans âge précis » + a minor signal in a text: the builder's question « Personnage mineur ? » (quoting the passage)");
     for (const b of await p.$$("#dlg.on .dbtns button")) if (/est mineur/.test(await b.textContent())) { await b.click(); break; } await p.waitForTimeout(200);
-    check(await p.evaluate(() => G.aud === "minor" && !S.presets[S.defaultPreset]._ageless && G.sec === 0), "Guidé × « mineur » answered: the character is a minor, « sans âge précis » dropped, back to the age");
+    check(await p.evaluate(() => presetAgeState(S.defaultPreset).cls === "minor" && !S.presets[S.defaultPreset]._ageless && G.sec === 0 && G.editing === "age"), "Guidé × « mineur » answered: the preset « Mineur », « sans âge précis » dropped, back to the age card");
     await close(p); }
   { const p = await gOpen(); await gAns(p, "name", "Zed"); await gPick(p, "nonhuman");
-    check(await p.evaluate(() => !!document.querySelector("#welcome .gcur [data-gskip]") && S.identities[S.defaultIdentity].morph !== "human"), "Guidé × non humain: the age optional, the morphology not human");
+    check(await p.evaluate(() => !!document.querySelector("#welcome .gcur [data-gskip]") && S.identities[S.defaultIdentity].morph !== "human"), "Guidé × non humain: the shape question (optional), the morphology not human");
+    await close(p); }
+  { /* lot 1 of 1.2.3.1: « Mineur » WITHOUT an age (now possible) — the guided texts are still read for anything sexual */
+    const p = await gOpen(); await gAns(p, "name", "Lou"); await gPick(p, "human"); await p.click('#welcome [data-gagecard] [data-agecls="minor"]'); await p.click("#welcome .gcur [data-gok]"); await p.waitForTimeout(60); await gPick(p, "fiction"); await gNext(p);
+    await gAns(p, "desc", "Lou est sexy et provocant."); await p.click("#welcome .gcur [data-gskip]"); await p.click("#welcome .gcur [data-gskip]"); await p.waitForTimeout(60); await gToFile(p);
+    const f = await p.evaluate(() => ({ t: document.querySelector("#welcome .gchecks").innerText, dis: document.querySelector("#welcome [data-gbuild]").disabled, age: S.presets[S.defaultPreset].age_override }));
+    check(f.age === undefined && /rien de sexuel pour un mineur/.test(f.t) && f.dis, "Guidé × « Mineur » without an age × a sexual word: the same error, « Construire le fichier » disabled");
     await close(p); }
 
   check(errors.length === 0, "no page errors " + errors.slice(0, 5).join(" | "));

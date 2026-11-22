@@ -69,7 +69,7 @@ const COF = fileOf(CLARA, "clara.cof", "application/vnd.cof.character+zip");
   const skip = async p => { await p.click("#welcome .gcur [data-gskip]"); await W(p); };
   const next = async p => { await p.click("#welcome [data-gnext]"); await W(p); };
   /* the guided mode up to « Qui est-il ? Décrivez-le. » (a text question), then up to the images question */
-  const toDesc = async p => { await p.fill("#gq_name", "Lou Test"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "adult"); await skip(p); await pick(p, "fiction"); await next(p); };
+  const toDesc = async p => { await p.fill("#gq_name", "Lou Test"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "human"); await p.click("#welcome .gcur [data-gok]"); await W(p);   /* lot 1 of 1.2.3.1: shape, then the age card */ await pick(p, "fiction"); await next(p); };
   const toImages = async p => { await toDesc(p); await p.fill("#gq_desc", "Lou restaure des tableaux."); await p.click("#welcome [data-gok]"); await W(p); await skip(p); await skip(p); await next(p); };
   const MSG = "Rien n'a été ajouté : déposez le fichier dans la zone en pointillés d'une question qui demande ce type de fichier.";
 

@@ -60,7 +60,7 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
 
   /* ---------- 1. guided mode ---------- */
   const p = await open("?guide"); await keepImages(p);
-  await p.fill("#gq_name", "Roboplouf"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "adult"); await skip(p); await pick(p, "fiction"); await next(p);
+  await p.fill("#gq_name", "Roboplouf"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "human"); await p.click("#welcome .gcur [data-gok]"); await W(p);   /* lot 1 of 1.2.3.1: shape, then the age card */ await pick(p, "fiction"); await next(p);
   await ans(p, "desc", "Un petit robot qui fait des bulles."); await skip(p); await skip(p); await next(p);
   /* Apparence: an image added, « retirer », another added */
   await p.setInputFiles("#welcome [data-gimgfile]", IMG_GONE); await p.waitForTimeout(700);
@@ -268,7 +268,7 @@ function unpackAll(file) { const d = path.join(WORK, "unz-" + path.basename(file
     let out = path.join(WORK, "long-creation.cof"); await buildOut(q, out); let lb = labels(out);
     check(lb.name === NAME && lb.max <= 120 && lb.L.some(x => /…/.test(x)), "B1 creation screen: the name kept whole, every label ≤ 120 characters (longest " + lb.max + "; e.g. « " + (lb.L.find(x => /…/.test(x)) || "") + " »)"); validate(out, "B1 creation screen"); await q.ctx.close();
     /* guided */
-    q = await open("?guide"); await q.fill("#gq_name", NAME); await q.press("#gq_name", "Enter"); await W(q); await pick(q, "adult"); await skip(q); await pick(q, "fiction"); await next(q);
+    q = await open("?guide"); await q.fill("#gq_name", NAME); await q.press("#gq_name", "Enter"); await W(q); await pick(q, "human"); await q.click("#welcome .gcur [data-gok]"); await W(q); await pick(q, "fiction"); await next(q);
     await q.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); }); if (await q.$('#welcome [data-gwantexp="no"]')) { await q.click('#welcome [data-gwantexp="no"]'); await W(q); }
     await q.click("#welcome [data-gbuild]"); await q.waitForTimeout(400); for (let i = 0; i < 60; i++) { if (await q.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; const b = await q.$("#dlg.on .dbtns .primary"); if (b) await b.click().catch(() => { }); await q.waitForTimeout(250); }
     out = path.join(WORK, "long-guided.cof"); await getCof(q, out); lb = labels(out); check(lb.name === NAME && lb.max <= 120, "B1 guided: the name kept whole, labels ≤ 120 (" + lb.max + ")"); validate(out, "B1 guided"); await q.ctx.close();

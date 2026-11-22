@@ -8273,7 +8273,7 @@ WSTEPS.push({id:"assist",html:()=>assistHtml(),bind:o=>assistBind(o)});
    personality card, appearance variants and their images through onFiles, voice, memories, psyche, rights) and uses the same Checks
    and build dialogs: a small question engine (GSECTIONS: per question id, label, help, kind, condition, get / set, validation), not
    hand-written screens. « Ouvrir dans le mode avancé » keeps everything at any time. ---- */
-const G={sec:0,answered:{},editing:null,more:{},reached:new Set([0]),chimed:new Set(),realAns:{},aud:"",nhAge:"",voiceMode:"",age:"",origin:"",img:{kind:"face",age:""},mem:null,psy:null,err:""};
+const G={sec:0,answered:{},editing:null,more:{},reached:new Set([0]),chimed:new Set(),realAns:{},aud:"",ageCls:"adult",ageClicked:false,voiceMode:"",age:"",origin:"",img:{kind:"face",age:""},mem:null,psy:null,err:""};
 const gI=()=>{if(!S.defaultIdentity||!S.identities[S.defaultIdentity])newIdentity();return S.identities[S.defaultIdentity]};
 const gP=()=>S.presets[S.defaultPreset]
 /* lot 9 (N5): the Checks' « Preset default : … » in plain words on the guided screens — « Tenue par défaut : … » */
@@ -8288,15 +8288,33 @@ const gAudLabel=a=>({adult:"adulte",minor:"mineur",nonhuman:"non humain"})[a]||"
    the advanced box's own storage (18, declared, _ageless) after its own refusal and minor-signal question (agelessRefusal / agelessSignalQuote) */
 /* lot 11 (A10, owner): a non-human character declares its age too — « adulte, ou sans âge » writes what « adulte » writes,
    « jeune » behaves as « mineur »; no declaration = treated as a minor (the rule is unchanged) */
-const gAud=()=>G.aud==="nonhuman"?(G.nhAge==="adult"?"adult":G.nhAge==="young"?"minor":""):G.aud;
-async function gApplyAge(){const I=gI(),p=gP(),iid=S.defaultIdentity;if(!p)return true;
+/* lot 1 (1.2.3.1, owner 22 Nov., 22:28): the shape (« Ce personnage est… humain / non humain », then « Quelle forme a-t-il ? ») and the
+   age are two separate steps. The age is ONE card, « Adulte ou mineur ? », built like the advanced mode's: the control « Adulte | Mineur »
+   (« Adulte » by default, the same untouched-default mark and recall) and the optional age next to it, which decides when it is filled.
+   Written on the default preset (age_override, declared), as the advanced Presets step writes it; « Adulte » with no age = « adulte, sans
+   âge précis » (18, declared, _ageless) after its own refusal and minor-signal question (agelessRefusal / agelessSignalQuote). */
+const gAud=()=>{const st=presetAgeState(S.defaultPreset);return st?st.cls:"adult"};
+/* the card's draft: the class shown and the age typed, read from the preset when the card opens */
+function gAgeFromPreset(){const st=presetAgeState(S.defaultPreset)||{cls:"adult"};const p=gP()||{};G.ageCls=st.cls;G.age=p.age_override!==undefined&&!p._ageless&&!isNaN(Number(p.age_override))?String(p.age_override):"";G.ageClicked=false}
+function gAgeDraft(){const n=gTxt(G.age)===""?null:Number(G.age);const va=variantAgeOf(S.defaultPreset);
+  if(n!==null&&isFinite(n)&&n>=0)return {cls:n<ADULT?"minor":"adult",lock:"age"};if(va!==null&&va<ADULT)return {cls:"minor",lock:"img"};return {cls:G.ageCls==="minor"?"minor":"adult",lock:null}}
+function gAgeCardHtml(q){const d=gAgeDraft();const nh=ageNonHuman(S.defaultIdentity);
+  return `<div class="gagecard" data-gagecard><div class="gagerow">${ageSegButtons("guided",d.cls,d.lock,"gq_ageL")}<label class="gagein" for="gq_age">${t("Âge (facultatif)")} <input id="gq_age" type="number" min="0" max="9999" step="1" data-gin value="${esc(G.age||"")}" style="max-width:110px"></label></div>
+    <div data-agelines>${d.lock==="age"?`<p class="hint ageline" data-agelock>${esc(t("l'âge saisi décide"))}</p>`:d.lock==="img"?`<p class="hint ageline" data-agelock>${esc(t("une image de ce preset montre un mineur : l'âge le plus bas l'emporte"))}</p>`:""}</div>
+    <p class="hint" data-gh2>${esc(t("Vaut pour le preset de départ : un autre preset pourra avoir un autre âge."))}</p>${nh?`<p class="hint" data-gnh>${esc(t("Créature, robot, entité sans âge : laissez « Adulte », sauf s'il s'agit d'un enfant. « Mineur » applique les règles des mineurs (rien d'intime)."))}</p>`:""}</div>`}
+function gAgePaint(){const c=document.querySelector("#welcome [data-gagecard]");if(!c)return;const d=gAgeDraft();const seg=c.querySelector("[data-ageseg]");if(seg)seg.outerHTML=ageSegButtons("guided",d.cls,d.lock,"gq_ageL");
+  const L=c.querySelector("[data-agelines]");if(L)L.innerHTML=d.lock==="age"?`<p class="hint ageline" data-agelock>${esc(t("l'âge saisi décide"))}</p>`:d.lock==="img"?`<p class="hint ageline" data-agelock>${esc(t("une image de ce preset montre un mineur : l'âge le plus bas l'emporte"))}</p>`:""}
+function gAgeSegSet(cls){const d=gAgeDraft();if(d.lock)return;G.ageCls=cls;G.ageClicked=true;gAgePaint();document.querySelector(`#welcome [data-ageseg] [data-agecls="${cls}"]`)?.focus()}
+function gAgeCardSum(){const st=presetAgeState(S.defaultPreset);const p=gP()||{};if(!st)return t("—");const n=p.age_override!==undefined&&!p._ageless&&!isNaN(Number(p.age_override))?Number(p.age_override):null;
+  const A=t("Adulte").toLocaleLowerCase(LANG),M=t("Mineur").toLocaleLowerCase(LANG);return st.cls==="adult"?(n!==null?A+", "+n+" "+t("ans"):t("adulte, sans âge précis")):(n!==null?M+", "+n+" "+t("ans"):M)}
+async function gApplyAge(){const p=gP(),iid=S.defaultIdentity;if(!p)return true;
+  const n=gTxt(G.age)===""?null:Number(G.age);const d=gAgeDraft();
+  if(n===null&&d.cls==="adult"&&!G.ageClicked&&p._ageNew&&p._ageless&&!agelessSignalQuote(iid)){gImgAges();return true}   /* « Valider » on the untouched default: it stays the default (recalled before writing) */
+  ageTouched(S.defaultPreset);   /* otherwise the author's own declaration */
   delete p.age_override;delete p._ageless;delete p._ageBasis;delete p._adultConfirmed;
-  if(G.aud==="nonhuman"){if(I.morph==="human")I.morph="other"}else I.morph="human";
-  const n=gTxt(G.age)===""?null:Number(G.age);
-  const A=gAud();
-  if(n!==null&&isFinite(n)){if(A==="adult"&&n<18){G.err=t("Un âge de moins de 18 ans n'est pas adulte : choisissez « mineur », ou indiquez 18 ou plus.");return false}
-    if(A==="minor"&&n>=18){G.err=t("Un mineur a moins de 18 ans.");return false}p.age_override=Math.floor(n);p._ageBasis="declared";gImgAges();return true}
-  if(A==="adult"){const why=agelessRefusal(iid,variantAgeOf(S.defaultPreset));if(why){G.err=ageFmt("« Adulte, sans âge précis » refusé : {why} — indiquez un âge explicite.",{why});return false}
+  if(n!==null&&isFinite(n)){G.ageCls=n<ADULT?"minor":"adult";p.age_override=Math.floor(n);p._ageBasis="declared";gImgAges();return true}
+  G.ageCls=d.cls;
+  if(d.cls==="adult"){const why=agelessRefusal(iid,variantAgeOf(S.defaultPreset));if(why){G.err=ageFmt("« Adulte, sans âge précis » refusé : {why} — indiquez un âge explicite.",{why});return false}
     const q=agelessSignalQuote(iid);if(q){const r=await adultQuestion(q,{withAge:true});if(!r)return false;if(r.minor)return gBecameMinor();if(r.age!==null){p.age_override=r.age;p._ageBasis="declared";G.age=String(r.age);gImgAges();return true}p._adultConfirmed=q}
     p.age_override=18;p._ageless=true;p._ageBasis="declared"}
   gImgAges();return true}
@@ -8345,17 +8363,15 @@ function gPsySave(d){let id=d._id;if(!id||!S.psyche[id])id=psyNew(d.kind);const 
 /* the minor-signal question of the whole builder (« Personnage mineur ? », adultQuestion), asked here as soon as a text of the sheet carries a
    signal while the declaration is « adulte, sans âge précis » — never a refusal, never a decision of the tool */
 async function gSignalCheck(){const p=gP();if(!p||!p._ageless)return true;const q=agelessSignalQuote(S.defaultIdentity);if(!q||p._adultConfirmed===q)return true;
-  const r=await adultQuestion(q,{withAge:true});if(!r)return false;if(r.minor)return gBecameMinor();
-  if(r.age!==null){delete p._ageless;p.age_override=r.age;G.age=String(r.age)}else p._adultConfirmed=q;gImgAges();return true}
-function gBecameMinor(){const p=gP();if(p){delete p._ageless;delete p.age_override;delete p._adultConfirmed}if(G.aud==="nonhuman")G.nhAge="young";else G.aud="minor";G.age="";G.answered.agem=false;G.sec=0;G.editing="agem";G.err=t("Vous avez répondu « mineur » : indiquez son âge.");gImgAges();gRender();return false}
+  const r=await adultQuestion(q,{withAge:true});if(!r)return false;if(r.minor)return gBecameMinor();ageTouched(S.defaultPreset);   /* the default too: the author answers */
+  if(r.age!==null){delete p._ageless;p.age_override=r.age;G.age=String(r.age);G.ageCls="adult"}else p._adultConfirmed=q;gImgAges();return true}
+function gBecameMinor(){const p=gP();if(p){ageTouched(S.defaultPreset);delete p._ageless;delete p.age_override;delete p._adultConfirmed}G.ageCls="minor";G.age="";G.ageClicked=true;G.answered.age=false;G.sec=0;G.editing="age";   /* lot 1 (1.2.3.1): the age card goes to « Mineur » */G.err=t("Vous avez répondu « mineur » : indiquez son âge.");gImgAges();gRender();return false}
 const GSECTIONS=[
  {id:"identity",l:"Identité",qs:[
   {id:"name",l:"Comment s'appelle-t-il ou elle ?",h:"Le nom affiché partout. Vous pourrez le changer.",kind:"text",get:()=>gI().name,set:v=>{gI().name=v},valid:v=>v?"":t("Indiquez un nom.")},
-  {id:"aud",l:"Ce personnage est…",tr:{adult:{en:"adult",de:"erwachsen",es:"adulto",zh:"成年人",ja:"成人"}},h:"C'est vous qui le déclarez : l'outil ne le devine pas.",kind:"choice",opts:[["adult","adulte"],["minor","mineur"],["nonhuman","non humain"]],get:()=>G.aud,set:v=>{G.aud=v;const I=gI();if(v==="nonhuman"){if(I.morph==="human")I.morph="other"}else I.morph="human"},valid:v=>v?"":t("Choisissez une réponse.")},
+  {id:"aud",l:"Ce personnage est…",kind:"choice",opts:[["human","humain"],["nonhuman","non humain"]],get:()=>G.aud,set:v=>{G.aud=v;const I=gI();if(v==="nonhuman"){if(I.morph==="human")I.morph="other"}else I.morph="human"},valid:v=>v?"":t("Choisissez une réponse.")},   /* lot 1 (1.2.3.1): the shape only — never the age */
   {id:"morph",l:"Quelle forme a-t-il ?",h:"Facultatif : aide les outils à le représenter.",kind:"select",optional:true,when:()=>G.aud==="nonhuman",opts:()=>MORPH.filter(m=>m[0]!=="human"),get:()=>gI().morph||"other",set:v=>{gI().morph=v||"other"}},
-  {id:"nhage",l:"Et son âge ?",h:"C'est vous qui le déclarez. Sans déclaration « adulte », le personnage est traité comme un mineur : rien d'intime, et pas d'illustration dans le player.",kind:"choice",when:()=>G.aud==="nonhuman",opts:[["adult","adulte, ou sans âge (créature, robot, entité)"],["young","jeune : enfant ou adolescent"]],get:()=>G.nhAge||"",set:v=>{G.nhAge=v;G.age="";G.answered.age=false;G.answered.agem=false},valid:v=>v?"":t("Choisissez une réponse."),after:gApplyAge},   /* lot 11 (A10) */
-  {id:"agem",l:"Son âge",h:"Un mineur a moins de 18 ans : indiquez son âge.",kind:"number",when:()=>gAud()==="minor",get:()=>G.age,set:v=>{G.age=v},valid:v=>v===""?t("Indiquez son âge."):"",after:gApplyAge,sum:v=>v+" "+t("ans")},
-  {id:"age",l:"Son âge (facultatif)",h:"Laissé vide : « adulte, sans âge précis ».",kind:"number",optional:true,when:()=>gAud()==="adult",get:()=>G.age,set:v=>{G.age=v},after:gApplyAge,sum:v=>v!==""?v+" "+t("ans"):gAud()==="adult"?t("adulte, sans âge précis"):t("aucun âge déclaré : traité comme un mineur")},
+  {id:"age",l:"Adulte ou mineur ?",kind:"agecard",get:()=>G.age,set:v=>{G.age=v},after:gApplyAge,sum:()=>gAgeCardSum()},   /* lot 1 (1.2.3.1): one card, as the advanced mode's */
   {id:"origin",l:"D'où vient-il ?",h:"",kind:"choice",opts:[["fiction","fictif, inventé par vous"],["licensed","personnage d'une œuvre existante"],["real","personne réelle"]],get:()=>G.origin,set:v=>{G.origin=v;const I=gI();if(v==="fiction"){I.fictional=true;I.ip="original"}else if(v==="real"){I.fictional=false}else{I.fictional=true;I.ip="franchise"}},valid:v=>v?"":t("Choisissez une réponse.")},
   {id:"limit",kind:"info",when:()=>G.origin==="licensed"||G.origin==="real",l:"Dans le mode avancé",h:"Pour une personne réelle ou un personnage sous licence, le consentement et les droits se règlent dans le mode avancé.",btn:"Ouvrir le mode avancé (étape Personnage(s))",act:()=>gOpenAdvanced("identity")},
   {id:"gender",adv:true,l:"Son genre",h:"Facultatif.",kind:"select",optional:true,opts:()=>GENDERS,get:()=>gI().gender||"",set:v=>{if(v!==gI().gender)G.answered.genderl=false;gI().gender=v},sum:v=>{const o=GENDERS.find(x=>x[0]===v);const l=gTxt(gI().gender_label||"");return o?(v==="other"?t("autre"):t(o[1]))+(v==="other"&&l?" — "+l:""):t("—")}},
@@ -8444,6 +8460,7 @@ function gFieldHtml(q){const v=q.get?q.get():"";const id="gq_"+q.id;
   if(q.kind==="textarea")return `<textarea id="${id}" rows="4" data-gin>${esc(v||"")}</textarea>`;
   if(q.kind==="select")return `<select id="${id}" data-gin>${(typeof q.opts==="function"?q.opts():q.opts).map(([k,l])=>`<option value="${esc(k)}" ${k===v?"selected":""}>${esc(t(l))}</option>`).join("")}</select>`;
   if(q.kind==="choice")return `<div class="gchoices${q.eq?" geq":""}" role="group" aria-labelledby="${id}L">${q.opts.map(([k,l])=>`<button type="button" class="btn gch" data-gch="${esc(k)}" aria-pressed="${k===v}">${esc(gOptT(q,k,l))}</button>`).join("")}</div>`;
+  if(q.kind==="agecard")return gAgeCardHtml(q);
   if(q.kind==="images")return gImagesHtml();
   if(q.kind==="mmedia"){const L=G.draft.media||[];return `${L.length?`<ul class="glist gmm">${L.map((x,i)=>{const a=x.a||{},mt=x.f?x.f.type:a.mediaType||"",url=x.f?x.url:urlFor(a)||a._url,nm=x.f?x.f.name:a.name||a.path;
       const big=/^image\//.test(mt)&&(x.f?x.f.size:(blobOf(a)||{}).size||0)>5e6?`<p class="hint awarn" data-gbigimg>${esc(t("Cette image pèse {n} Mo : elle alourdit le fichier. Une image de moins de 2 Mo suffit.").replace("{n}",((x.f?x.f.size:blobOf(a).size)/1e6).toLocaleString(LANG,{maximumFractionDigits:1})))}</p>`:"";   /* lot 11c (C7) */
@@ -8520,7 +8537,7 @@ function gHtml(){const sec=gSec(),cur=gCurrent(sec),vis=gVisible(sec);const I=gI
   else{const A=gAns(sec);
     /* lot 8 (W5): one pass in the section's order — the question reopened by « corriger » or ✎ stays in its place */
     const sumHtml=q=>q.kind==="info"?`<div class="ginfo" data-ginfo="${q.id}"><p>${esc(t(q.h))}</p><button type="button" class="btn" data-gact="${q.id}">${esc(t(q.btn))}</button></div>`:`<button type="button" class="gsum" data-gedit="${q.id}"><span>${esc(t(q.l))}</span> <b>${esc(gSum(q))}</b> <span aria-hidden="true">✎</span></button>`;
-    const curHtml=cur?`<div class="gcur" data-gcur="${cur.id}"><label class="gl" id="gq_${cur.id}L" ${["choice","images","audio","mmedia"].includes(cur.kind)?"":`for="gq_${cur.id}"`}>${esc(t(cur.l))}</label>${cur.h?`<p class="hint">${esc(t(cur.h))}</p>`:""}${gFieldHtml(cur)}
+    const curHtml=cur?`<div class="gcur" data-gcur="${cur.id}"><label class="gl" id="gq_${cur.id}L" ${["choice","images","audio","mmedia","agecard"].includes(cur.kind)?"":`for="gq_${cur.id}"`}>${esc(t(cur.l))}</label>${cur.h?`<p class="hint">${esc(t(cur.h))}</p>`:""}${cur.h2?`<p class="hint" data-gh2>${esc(t(cur.h2))}</p>`:""}${gFieldHtml(cur)}
       <p class="gerr" role="alert" ${G.err?"":"hidden"}>${esc(G.err)}</p>
       <div class="gbtns">${cur.kind==="images"||cur.kind==="audio"||cur.kind==="mmedia"?`<button type="button" class="btn primary" data-gok>${t("Terminé")}</button>${cur.id==="imgs"&&!gImgList().length?`<button type="button" class="btn" data-gnoimg>${t("Je n'ai pas d'image")}</button>`:""}`:cur.kind==="choice"?"":`<button type="button" class="btn primary" data-gok>${t("Valider")}</button>`}${cur.optional&&cur.kind!=="images"&&cur.kind!=="audio"&&cur.kind!=="mmedia"?`<button type="button" class="btn" data-gskip>${t("Passer")}</button>`:""}${cur.kind==="textarea"?`<span class="hint gkbd">${t("ou Ctrl+Entrée")}</span>`:""}</div></div>`:"";
     body=vis.map(q=>q===cur?curHtml:q.fold&&A[q.id]?"":(A[q.id]||q.kind==="info")?sumHtml(q):"").join("");   /* lot 11c (C1): a follow-up answer is shown inside its parent's row */
@@ -8536,7 +8553,7 @@ function gHtml(){const sec=gSec(),cur=gCurrent(sec),vis=gVisible(sec);const I=gI
   return `<div class="gwrap">${head}<div class="ggrid"><nav class="gside" aria-label="${esc(t("Sections"))}">${gNavHtml()}</nav><div class="gmain" role="region" aria-label="${esc(t(sec.l))}"><h3>${G.sec+1}. ${esc(t(sec.l))}</h3>${body}${nav}</div></div></div>`}
 /* hard rule 1 in the guided mode: a minor's texts carry nothing sexual — every guided text is read with the drafts' detector
    (COFDRAFT.sexualHits); a hit is an error of the Fichier section (« corriger » reopens the question), the build is refused */
-function gMinorSexIssues(){const pa=presetAge(S.defaultPreset);if(!(typeof pa==="number"&&pa<18))return [];const c=gCard(),I=gI(),out=[];
+function gMinorSexIssues(){if(!presetYoung(S.defaultPreset))return [];   /* lot 1 (1.2.3.1): « Mineur » with or without an age (it was an age under 18: a guided minor always had one) */const c=gCard(),I=gI(),out=[];
   const chk=(txt,lab,tg)=>{const h=typeof txt==="string"&&txt?COFDRAFT.sexualHits(txt):[];if(h.length)out.push({msg:ageFmt("Personnage mineur : « {l} » contient « {w} » — rien de sexuel pour un mineur (règle absolue 1). Retirez ce passage.",{l:t(lab),w:h.slice(0,2).join(", ")}),tg})};
   chk(I.summary,"Qui est-ce, en une phrase ?",[0,"summary"]);chk(c.description,"Qui est-il ? Décrivez-le.",[1,"desc"]);chk(c.personality,"Son caractère",[1,"pers"]);chk(c.first_mes,"Son premier message",[1,"first"]);chk(c.scenario,"La situation habituelle",[1,"scen"]);chk(c.mes_example,"Exemples de dialogue",[1,"ex"]);chk(c.goals,"Ses buts (un par ligne)",[1,"goals"]);chk(c.fears,"Ses craintes (une par ligne)",[1,"fears"]);chk(c.values,"Ses valeurs (séparées par des virgules)",[1,"values"]);
   chk(gDescV(false)?.text,"Décrivez son apparence (facultatif)",[2,"look"]);const vv=gVoiceV(false);if(vv){chk(vv.timbre,"Comment sonne sa voix ?",[3,"vtimbre"]);chk(vv.speech_style,"Sa manière de parler",[3,"vstyle"])}
@@ -8582,7 +8599,7 @@ function gOpenAdvanced(step){G.open=false;try{localStorage.setItem(WHOW_KEY,"adv
 async function gValidate(o,q){G.err="";let v;
   if(q.kind==="images"||q.kind==="audio"||q.kind==="mmedia"){if(q.get&&q.get())G.realAns[gSec().id]=true;gAns()[q.id]=true;G.editing=null;return gAfter()}
   const el=o.querySelector("[data-gin]");v=el?(el.type==="number"?gTxt(el.value):el.tagName==="SELECT"?el.value:gTxt(el.value)):"";
-  if(q.kind==="number"&&v!==""&&(!isFinite(Number(v))||Number(v)<0)){G.err=t("L'âge doit être un nombre positif.");return gRender()}
+  if((q.kind==="number"||q.kind==="agecard")&&v!==""&&(!isFinite(Number(v))||Number(v)<0)){G.err=t("L'âge doit être un nombre positif.");return gRender()}
   const bad=q.valid?q.valid(v):"";if(bad){G.err=bad;return gRender()}
   q.set&&q.set(v);if(q.after&&!(await q.after())){return gRender()}
   if(gTxt(v)!=="")G.realAns[gSec().id]=true;gAns()[q.id]=true;G.editing=null;return gAfter()}
@@ -8590,12 +8607,12 @@ function gAfter(){S._touched=true;S._editedAfterBuild=true;gRender();setTimeout(
 function gRender(){if(!welcomeIsOn()||WSTEPS[_wcStep]?.id!=="guide")return;const o=document.getElementById("welcome");o.querySelector(".wstep").innerHTML=gHtml();gBind(o);gChimeSections();{const nav=o.querySelector(".gnav"),c=nav&&nav.querySelector("li.cur");if(nav&&c&&nav.scrollWidth>nav.clientWidth+1){const nr=nav.getBoundingClientRect(),cr=c.getBoundingClientRect();nav.scrollLeft+=cr.left-nr.left-(nav.clientWidth-cr.width)/2}}}   /* S8 (lot 15): on a narrow screen the band of sections scrolls; the current one is brought into view at each render */
 function gBind(o){const on=(s_,f)=>o.querySelectorAll(s_).forEach(b=>b.onclick=f);const sec=gSec();const cur=gCurrent(sec);
   on("[data-gok]",()=>gValidate(o,cur));on("[data-gskip]",()=>{gAns()[cur.id]=true;G.editing=null;if(cur.after)cur.after();gAfter()});on("[data-gnoimg]",()=>{G.err="";G.hasImg="no";G.realAns[gSec().id]=true;gAns()[cur.id]=true;G.editing=null;gAfter()});
-  o.querySelectorAll("[data-gch]").forEach(b=>b.onclick=async()=>{G.err="";const bad=cur.valid?cur.valid(b.dataset.gch):"";if(bad){G.err=bad;return gRender()}cur.set(b.dataset.gch);if(cur.id==="aud"&&G.answered.age)await gApplyAge();if(cur.after&&!(await cur.after()))return gRender();G.realAns[gSec().id]=true;gAns()[cur.id]=true;G.editing=null;gAfter()});
-  const inp=o.querySelector(".gcur input[data-gin]");if(inp)inp.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&e.keyCode!==229){e.preventDefault();gValidate(o,cur)}};   /* N8 (r30): not the Enter that ends an IME conversion (Safari: keyCode 229) */
+  o.querySelectorAll("[data-gch]").forEach(b=>b.onclick=async()=>{G.err="";const bad=cur.valid?cur.valid(b.dataset.gch):"";if(bad){G.err=bad;return gRender()}cur.set(b.dataset.gch);if(cur.after&&!(await cur.after()))return gRender();G.realAns[gSec().id]=true;gAns()[cur.id]=true;G.editing=null;gAfter()});
+  {const ai=o.querySelector("[data-gagecard] #gq_age");if(ai)ai.addEventListener("input",()=>{G.age=ai.value;gAgePaint()})}const inp=o.querySelector(".gcur input[data-gin]");if(inp)inp.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing&&e.keyCode!==229){e.preventDefault();gValidate(o,cur)}};   /* N8 (r30): not the Enter that ends an IME conversion (Safari: keyCode 229) */
   /* lot 8 (C3): one rule — a choice folds as soon as it is made (a drop-down too); a text area keeps Enter for new lines, « Valider » or Ctrl+Enter */
   const ta=o.querySelector(".gcur textarea[data-gin]");if(ta)ta.onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&!e.isComposing&&e.keyCode!==229){e.preventDefault();gValidate(o,cur)}};
   const sl=o.querySelector(".gcur select[data-gin]");if(sl)sl.onchange=()=>gValidate(o,cur);
-  on("[data-gedit]",e=>{G.editing=e.currentTarget.dataset.gedit;G.err="";gRender();setTimeout(()=>o.querySelector(".gcur [data-gin],.gcur .gch")?.focus(),0)});
+  on("[data-gedit]",e=>{G.editing=e.currentTarget.dataset.gedit;if(G.editing==="age")gAgeFromPreset();G.err="";gRender();setTimeout(()=>o.querySelector(".gcur [data-gin],.gcur .gch")?.focus(),0)});
   on("[data-gmore]",()=>{G.more[sec.id]=!G.more[sec.id];gRender()});
   on("[data-gact]",e=>{const q=sec.qs.find(x=>x.id===e.currentTarget.dataset.gact);if(q&&q.act)q.act()});
   on("[data-gnext]",()=>{const bl=gBlock(sec);if(bl&&!(sec.loop&&gLoopOn(sec)&&!gCurrent(sec)))return gRefuse(bl);if(!gLoopFlush())return;if(G.sec<GSECTIONS.length-1){G.sec++;G.reached.add(G.sec);G.editing=null;G.err="";gAfter()}});
@@ -8623,7 +8640,7 @@ WSTEPS.push({id:"guide",html:()=>`<div class="wstep-guide"></div>`,bind:o=>{o.qu
 /* opens « Guidé » on a NEW character (the welcome's « Commencer » path: a dirty builder asks first, as Manuel does) */
 function openGuided(){if(welcomeDirty()&&!confirm(t("Commencer un personnage vide ? Le personnage en cours n'est pas gardé s'il n'a pas été construit (étape Build).")))return false;
   if(welcomeDirty()){try{const u=new URL(location.href);u.searchParams.delete("welcome");u.searchParams.set("guide","");window._cofLeaving=true;location.replace(u.href)}catch(e){window._cofLeaving=true;location.reload()}return true}
-  Object.assign(G,{built:null,blockMsg:"",draft:null,dAns:{},sec:0,answered:{},editing:null,more:{},reached:new Set([0]),chimed:new Set(),realAns:{},aud:"",nhAge:"",voiceMode:"",age:"",origin:"",hasImg:"",img:{kind:"face",age:""},err:"",wantExp:"",open:true});
+  Object.assign(G,{built:null,blockMsg:"",draft:null,dAns:{},sec:0,answered:{},editing:null,more:{},reached:new Set([0]),chimed:new Set(),realAns:{},aud:"",ageCls:"adult",ageClicked:false,voiceMode:"",age:"",origin:"",hasImg:"",img:{kind:"face",age:""},err:"",wantExp:"",open:true});
   if(MODE!=="advanced")setMode("advanced");gI();welcomeGo("guide");setTimeout(()=>document.querySelector("#welcome .gcur [data-gin]")?.focus(),0);return true}
 /* never lose work silently: leaving or reloading with unbuilt work asks the browser's « quitter la page ? » (every mode). Off under automation
    (navigator.webdriver) unless a test asks for it (window.COF_LEAVE_GUARD = true) */

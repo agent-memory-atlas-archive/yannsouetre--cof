@@ -47,6 +47,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const pick = async (p, v) => { await p.click(`#welcome .gcur [data-gch="${v}"]`); await W(p); };
   const skip = async p => { await p.click("#welcome .gcur [data-gskip]"); await W(p); };
   const next = async p => { await p.click("#welcome [data-gnext]"); await W(p); };
+  const ageOk = async (p, v) => { if (v !== undefined) { await p.fill("#gq_age", v); await p.dispatchEvent("#gq_age", "input"); } await p.click("#welcome .gcur [data-gok]"); await W(p); };   /* lot 1 (1.2.3.1): the one age card « Adulte ou mineur ? » */
   const shot = async (p, file) => { const vp = p.viewportSize(); const h = await p.evaluate(() => { const b = document.querySelector("#welcome.on .wbox"); return b ? b.scrollHeight + 120 : 0; }); if (h > vp.height) await p.setViewportSize({ width: vp.width, height: h }); await p.screenshot({ path: path.join(SHOTS, file) }); await p.setViewportSize(vp); };
   const getCof = async (p, out) => { await p.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 60000 });
     const b64 = await p.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
@@ -78,10 +79,10 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* keyboard: Enter validates the one-line field, the focus moves to the next question */
   await p.fill("#gq_name", "Clara Mercier"); await p.press("#gq_name", "Enter"); await p.waitForTimeout(120);
   const k = await p.evaluate(() => ({ sum: document.querySelector('#welcome [data-gedit="name"]')?.innerText.replace(/\s+/g, " ").trim(), foc: document.activeElement?.dataset.gch, cur: document.querySelector("#welcome .gcur")?.dataset.gcur }));
-  check(k.sum === "Comment s'appelle-t-il ou elle ? Clara Mercier ✎" && k.cur === "aud" && k.foc === "adult", "Enter: the name folds to one line « … Clara Mercier ✎ », the next question (adulte / mineur / non humain) opens, focused (" + JSON.stringify(k) + ")");
-  check((await main(p)).includes("C'est vous qui le déclarez"), "the declaration question says the tool does not guess");
-  await pick(p, "adult");
-  await skip(p);   /* no age: « adulte, sans âge précis » */
+  check(k.sum === "Comment s'appelle-t-il ou elle ? Clara Mercier ✎" && k.cur === "aud" && k.foc === "human", "Enter: the name folds to one line « … Clara Mercier ✎ », the next question (humain / non humain — the shape only, lot 1 of 1.2.3.1) opens, focused (" + JSON.stringify(k) + ")");
+  await pick(p, "human");
+  check(await cur(p) === "age" && /Adulte ou mineur \?/.test(await main(p)) && /Vaut pour le preset de départ/.test(await main(p)), "then the one age card « Adulte ou mineur ? » with its line (lot 1 of 1.2.3.1)");
+  await ageOk(p);   /* no age: « adulte, sans âge précis » */
   check((await main(p)).includes("adulte, sans âge précis"), "an adult without an age: « adulte, sans âge précis »");
   check(await p.evaluate(() => S.presets[S.defaultPreset]._ageless === true && S.presets[S.defaultPreset].age_override === 18 && S.identities[S.defaultIdentity].morph === "human"), "stored as the advanced mode stores it (preset age 18, declared, ageless)");
   await pick(p, "fiction");
@@ -242,7 +243,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* ---------- 2. builder/?guide; real person / licensed → advanced; a declared minor; the signal question ---------- */
   p = await open({ q: "?guide" });
   check(await p.evaluate(() => welcomeIsOn() && WSTEPS[_wcStep].id === "guide" && document.activeElement?.id === "gq_name"), "builder/?guide opens « Guidé » on a new character");
-  await p.fill("#gq_name", "Léa"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "adult"); await skip(p); await pick(p, "real");
+  await p.fill("#gq_name", "Léa"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "human"); await ageOk(p); await pick(p, "real");
   await p.click("#welcome [data-gnext]"); await p.waitForTimeout(120);
   const lim = await p.evaluate(() => ({ t: document.querySelector('#welcome [data-ginfo="limit"]')?.innerText || "", next: G.sec === 0 && /changez la réponse à « D'où vient-il \? »/.test((document.querySelector("#welcome [data-gblock]") || {}).textContent || "") && !/Section terminée/.test(document.querySelector("#welcome .gmain").innerText) && !!document.activeElement?.closest('[data-ginfo="limit"]') }));
   check(/Pour une personne réelle ou un personnage sous licence, le consentement et les droits se règlent dans le mode avancé/.test(lim.t) && lim.next, "a real person: the message, « Section suivante » closed, a button to the advanced mode");
@@ -250,27 +251,27 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(await p.evaluate(() => !welcomeIsOn() && MODE === "advanced" && S._step === "identity" && S.identities[S.defaultIdentity].fictional === false && S.identities[S.defaultIdentity].name === "Léa"), "the button opens the advanced mode on « Personnage(s) », the person marked real, the name kept");
   await close(p);
   p = await open({ q: "?guide" });
-  await p.fill("#gq_name", "Tom"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "minor");
-  check((await cur(p)) === "agem" && (await p.evaluate(() => !document.querySelector("#welcome .gcur [data-gskip]"))), "a minor: the age is required (no « Passer »)");
-  await ans(p, "agem", "19");
-  check(/moins de 18 ans/.test(await main(p)), "a minor of 19: refused in plain words");
-  await ans(p, "agem", "12"); await pick(p, "fiction"); await next(p);
+  await p.fill("#gq_name", "Tom"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "human");
+  check((await cur(p)) === "age" && (await p.evaluate(() => !document.querySelector("#welcome .gcur [data-gskip]"))), "the age card: no « Passer » (the default is a valid answer)");
+  await p.fill("#gq_age", "19"); await p.dispatchEvent("#gq_age", "input");
+  check(await p.evaluate(() => document.querySelector('#welcome [data-gagecard] [data-agecls="minor"]').disabled), "19 typed: « Mineur » locked (the typed age decides)");
+  await ageOk(p, "12"); check(await p.evaluate(() => presetAgeState(S.defaultPreset).cls === "minor"), "12 typed: « Mineur »"); await pick(p, "fiction"); await next(p);
   await ans(p, "desc", "Tom, douze ans, collégien rêveur."); await skip(p); await skip(p); await next(p);
   await p.setInputFiles("#welcome [data-gimgfile]", IMG); await p.waitForTimeout(700);
   check(await p.evaluate(() => Object.values(S.elements.appearance.variants).filter(v => v._guided).every(v => v.age === 12 && v.age_basis === "declared") && ![...document.querySelectorAll("#welcome [data-gimgkind] option")].some(o => /intim|nu/.test(o.value))), "a minor's image carries the declared age 12; no intimate choice anywhere");
   await close(p);
   p = await open({ q: "?guide" });
-  await p.fill("#gq_name", "Nina"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "adult"); await skip(p); await pick(p, "fiction"); await next(p);
+  await p.fill("#gq_name", "Nina"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "human"); await ageOk(p); await pick(p, "fiction"); await next(p);
   await p.fill("#gq_desc", "Nina est une lycéenne de seize ans."); await p.click("#welcome [data-gok]"); await p.waitForTimeout(250);
   const sig = await p.evaluate(() => ({ on: document.querySelector("#dlg.on") ? document.querySelector("#dlg.on .dbody").innerText : "" }));
   check(/seize ans|lycéenne/.test(sig.on), "« adulte, sans âge précis » and a minor signal in the description: the builder's question « Personnage mineur ? » quoting the passage");
   await p.evaluate(() => { const b = [...document.querySelectorAll("#dlg.on .dbtns button")].find(x => /mineur/i.test(x.textContent)); b && b.click(); }); await p.waitForTimeout(250);
-  check(await p.evaluate(() => G.sec === 0 && document.querySelector("#welcome .gcur")?.dataset.gcur === "agem" && !S.presets[S.defaultPreset]._ageless), "answered « mineur »: back to Identité, the age asked, « sans âge précis » dropped");
+  check(await p.evaluate(() => G.sec === 0 && document.querySelector("#welcome .gcur")?.dataset.gcur === "age" && !S.presets[S.defaultPreset]._ageless && document.querySelector('#welcome [data-gagecard] [data-agecls="minor"]').getAttribute("aria-checked") === "true"), "answered « mineur »: back to Identité, the age card on « Mineur », « sans âge précis » dropped");
   await close(p);
 
   /* ---------- 3. a Checks error with « corriger »; the leave-page confirmation ---------- */
   p = await open({ q: "?guide" });
-  await p.fill("#gq_name", "Zed"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "nonhuman"); await skip(p); await pick(p, "adult"); await skip(p); await pick(p, "fiction"); await next(p);
+  await p.fill("#gq_name", "Zed"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "nonhuman"); await skip(p); await ageOk(p); await pick(p, "fiction"); await next(p);
   await ans(p, "desc", "Un robot jardinier."); await skip(p); await skip(p); await next(p); await p.click("#welcome .gcur [data-gnoimg]"); await W(p);
   check(await cur(p) === "look" && !(await p.evaluate(() => Object.values((S.elements.appearance || {}).variants || {}).some(v => v._guided && (v.images || []).length))), "N4: « Je n'ai pas d'image » leads to the optional description, one step less");
   await skip(p);
@@ -283,7 +284,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await shot(p, "g8b-file-error-fr-1440-dark.png");
   await p.click("#welcome [data-gfix]"); await W(p);
   check(await p.evaluate(() => G.sec === 0 && document.querySelector("#welcome .gcur")?.dataset.gcur === "name"), "« corriger » reopens the question (the name, section Identité)");
-  check(await p.evaluate(() => { const els = [...document.querySelectorAll("#welcome .gmain .gcur, #welcome .gmain .gsum")]; return els[0] && els[0].classList.contains("gcur") && els.slice(1).map(e => e.dataset.gedit).join() === "aud,morph,nhage,age,origin"; }), "W5: the reopened question keeps its place — the section's order (name, then the answered ones below)");
+  check(await p.evaluate(() => { const els = [...document.querySelectorAll("#welcome .gmain .gcur, #welcome .gmain .gsum")]; return els[0] && els[0].classList.contains("gcur") && els.slice(1).map(e => e.dataset.gedit).join() === "aud,morph,age,origin"; }), "W5: the reopened question keeps its place — the section's order (name, then the answered ones below)");
   check(await p.evaluate(() => leaveGuardOn()), "unbuilt work: the leave-page guard is armed");
   await p.evaluate(() => { window.COF_LEAVE_GUARD = true; });
   const dlgBefore = p.dialogs.length; await p.reload().catch(() => { }); await p.waitForTimeout(400);
@@ -321,8 +322,9 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     for (const [lang, [q, sec]] of Object.entries(EXP)) { p = await open({ q: "?guide", lang }); const r = await p.evaluate(() => ({ q: document.querySelector('label[for="gq_name"]')?.textContent, nav: document.querySelector("#welcome .gnav")?.innerText || "", btn: document.querySelector("#welcome [data-gadv]")?.textContent }));
       check(r.q === q && r.nav.includes(sec) && r.btn !== "Ouvrir dans le mode avancé", lang + ": « Guidé » translated (" + r.q + " · " + sec + ")");
       if (lang === "ja") { await p.fill("#gq_name", "A"); await p.press("#gq_name", "Enter"); await p.waitForTimeout(80);
-        const a = await p.evaluate(() => (document.querySelector('#welcome [data-gch="adult"]') || {}).textContent);
-        check(a === "成人", "W7 ja: « adulte » is 成人 (an adult), not 壮年期 (« " + a + " »)"); }
+        await p.click('#welcome .gcur [data-gch="human"]'); await p.waitForTimeout(80);
+        const a = await p.evaluate(() => (document.querySelector('#welcome [data-gagecard] [data-agecls="adult"]') || {}).textContent);
+        check(a === "成人", "W7 ja: « Adulte » is 成人 (an adult), not 壮年期 (« " + a + " »)"); }
       await close(p); } }
 
   /* ---------- 6. lot 11 (owner's evening of 16 Nov.): A1 gender precision, A2 the file:// sentence, A3 the header plural,
@@ -331,10 +333,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(await p.evaluate(() => document.querySelector("#welcome [data-gscore]").textContent) === "0 section sur 8", "A3: « 0 section sur 8 » (French: 0 and 1 singular)");
     check(await p.evaluate(() => { const h = fileNextHtml("titi.cof"); const i = h.indexOf("Ces pages ne peuvent pas recevoir le personnage directement : vous devrez y charger le fichier."), j = h.indexOf("data-fnext"); return i > 0 && i < j && !/pourquoi/.test(h) && (h.match(/puis déposez-y titi\.cof/g) || []).length === 2; }), "A2: one plain sentence just above the two links, no « pourquoi ? » fold, the two « puis déposez-y » kept");
     await p.fill("#gq_name", "Titi"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "nonhuman"); await skip(p);
-    check(await cur(p) === "nhage" && !(await p.$("#welcome .gcur [data-gskip]")) && /Sans déclaration « adulte », le personnage est traité comme un mineur/.test(await main(p)) && (await p.textContent('#welcome .gcur [data-gch="adult"]')) === "adulte, ou sans âge (créature, robot, entité)", "A10: a non-human → « Et son âge ? », required (no « Passer »), with the hint and « adulte, ou sans âge (créature, robot, entité) »");
-    await pick(p, "adult");
-    check(await cur(p) === "age" && /Laissé vide : « adulte, sans âge précis »\./.test(await main(p)), "A10: then the optional age, its hint true in this branch");
-    await skip(p);
+    check(await cur(p) === "age" && !(await p.$("#welcome .gcur [data-gskip]")) && /Créature, robot, entité sans âge : laissez « Adulte », sauf s'il s'agit d'un enfant\./.test(await main(p)), "A10 (lot 1 of 1.2.3.1): a non-human → the same age card, with its second line « Créature, robot, entité sans âge : laissez « Adulte »… »");
+    await ageOk(p);
     check(/adulte, sans âge précis/.test(await main(p)) && !/non précisé/.test(await main(p)) && await p.evaluate(() => S.presets[S.defaultPreset]._ageless === true && S.presets[S.defaultPreset].age_override === 18), "A10: the answered row says « adulte, sans âge précis » (never « non précisé ») and the ageless adult declaration is written as for « adulte »");
     await pick(p, "fiction");
     await p.click("#welcome [data-gmore]"); await W(p);
@@ -365,14 +365,14 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
       await ctx.close(); }
     /* a young non-human: as « mineur » (age asked, under 18) */
     p = await open({ q: "?guide" });
-    await p.fill("#gq_name", "Piou"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "nonhuman"); await skip(p); await pick(p, "young");
-    check(await cur(p) === "agem" && !(await p.$("#welcome .gcur [data-gskip]")), "A10: « jeune : enfant ou adolescent » → the age is required, as for « mineur »");
-    await ans(p, "agem", "19"); check(/moins de 18 ans/.test(await main(p)), "A10: a young non-human of 19 refused in plain words");
-    await ans(p, "agem", "8"); check(await p.evaluate(() => S.presets[S.defaultPreset].age_override === 8 && !S.presets[S.defaultPreset]._ageless && S.identities[S.defaultIdentity].morph !== "human"), "A10: a young non-human is declared 8 (treated as a minor), its form kept");
+    await p.fill("#gq_name", "Piou"); await p.press("#gq_name", "Enter"); await W(p); await pick(p, "nonhuman"); await skip(p);
+    await p.click('#welcome [data-gagecard] [data-agecls="minor"]'); await W(p);
+    check(await p.evaluate(() => document.querySelector('#welcome [data-gagecard] [data-agecls="minor"]').getAttribute("aria-checked") === "true"), "A10 (lot 1 of 1.2.3.1): « Mineur » chosen on the card of a non-human");
+    await ageOk(p, "8"); check(await p.evaluate(() => S.presets[S.defaultPreset].age_override === 8 && !S.presets[S.defaultPreset]._ageless && S.identities[S.defaultIdentity].morph !== "human"), "A10: a young non-human is declared 8 (treated as a minor), its form kept");
     await close(p); }
 
   /* ---------- 7. lot 12 (E1): the voice — recording only / description only / skipped ---------- */
-  { const toVoice = async (name) => { const q = await open({ q: "?guide" }); await q.fill("#gq_name", name); await q.press("#gq_name", "Enter"); await W(q); await pick(q, "adult"); await skip(q); await pick(q, "fiction"); await next(q);
+  { const toVoice = async (name) => { const q = await open({ q: "?guide" }); await q.fill("#gq_name", name); await q.press("#gq_name", "Enter"); await W(q); await pick(q, "human"); await ageOk(q); await pick(q, "fiction"); await next(q);
       await ans(q, "desc", "Une restauratrice de tableaux."); await skip(q); await skip(q); await next(q); await q.click("#welcome .gcur [data-gnoimg]"); await W(q); await skip(q); await next(q); return q; };
     const MP3b = path.join(ROOT, "spec", "examples", "10-clara-mercier", "elements", "voice", "v1", "samples", "clara-mercier.mp3");
     let q = await toVoice("Rec");
@@ -414,7 +414,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* ---------- 8. lot 12 (E7): the simple mode's blip() when a section becomes « fait », and at the build; the 🔔/🔕 toggle ---------- */
   { const q = await open({ q: "?guide" }); const n = () => q.evaluate(() => window.__gChimes || 0); const btn = () => q.evaluate(() => { const b = document.querySelector("#welcome [data-gsound]"); return b ? b.textContent + "|" + b.getAttribute("aria-label") : ""; });
     check(await n() === 0 && await btn() === "🔔|Son activé", "E7: the toggle in the guided header, on by default (" + await btn() + ")");
-    await q.fill("#gq_name", "Son"); await q.press("#gq_name", "Enter"); await W(q); await pick(q, "adult"); await skip(q); await pick(q, "fiction");
+    await q.fill("#gq_name", "Son"); await q.press("#gq_name", "Enter"); await W(q); await pick(q, "human"); await ageOk(q); await pick(q, "fiction");
     check(await n() === 0, "E7: no sound on each answer");
     await next(q); check(await n() === 1, "E7: the first section really answered, then left → one sound (" + await n() + ")");
     await ans(q, "desc", "Une restauratrice de tableaux."); await skip(q); await skip(q); await next(q); check(await n() === 2, "E7: Personnalité « fait » → one more sound (" + await n() + ")");
@@ -471,7 +471,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* ---------- 11. lot 14 (H3): a period asks its start and its end, on both paths ---------- */
   { const q = await open({ q: "?guide" }); const sel = async (id, v) => { await q.selectOption("#gq_" + id, v); await W(q); };
     const fin = async () => { for (let i = 0; i < 10 && await q.$("#welcome .gcur"); i++) { if (await q.$("#welcome .gcur [data-gskip]")) await skip(q); else { await q.click("#welcome .gcur [data-gok]"); await W(q); } } };
-    await q.fill("#gq_name", "Périodes"); await q.press("#gq_name", "Enter"); await W(q); await pick(q, "adult"); await skip(q); await pick(q, "fiction"); await next(q);
+    await q.fill("#gq_name", "Périodes"); await q.press("#gq_name", "Enter"); await W(q); await pick(q, "human"); await ageOk(q); await pick(q, "fiction"); await next(q);
     await ans(q, "desc", "Quelqu'un qui se souvient."); await skip(q); await skip(q); await next(q); await q.click("#welcome .gcur [data-gnoimg]"); await W(q); await skip(q); await next(q);
     await q.click("#welcome [data-gskipsec]"); await W(q);   /* Voix passed: Souvenirs */
     /* direct path */

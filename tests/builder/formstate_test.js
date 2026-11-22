@@ -51,7 +51,7 @@ const FIELDS = ["description", "personality", "scenario", "first_mes", "mes_exam
     await p.close(); await p.ctx.close(); }
   { /* « Guidé » then the advanced mode */
     const p = await open("?guide");
-    await p.fill("#gq_name", "Ada"); await p.press("#gq_name", "Enter"); await p.click('#welcome [data-gch="adult"]'); await p.click("#welcome [data-gskip]"); await p.click('#welcome [data-gch="fiction"]'); await p.click("#welcome [data-gnext]");
+    await p.fill("#gq_name", "Ada"); await p.press("#gq_name", "Enter"); await p.click('#welcome [data-gch="human"]'); await p.click("#welcome [data-gok]");   /* lot 1 of 1.2.3.1: shape, then the age card */ await p.click('#welcome [data-gch="fiction"]'); await p.click("#welcome [data-gnext]");
     await p.fill("#gq_desc", "Une potière."); await p.click("#welcome [data-gok]"); await p.fill("#gq_pers", "Patiente."); await p.click("#welcome [data-gok]"); await p.click("#welcome [data-gskip]");
     await p.click("#welcome [data-gmore]"); await p.click("#welcome [data-gskip]"); await p.click("#welcome [data-gskip]"); await p.fill("#gq_goals", "Ouvrir un atelier"); await p.click("#welcome [data-gok]");
     await p.click("#welcome [data-gadv]"); await p.waitForTimeout(200);

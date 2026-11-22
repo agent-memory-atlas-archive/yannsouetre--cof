@@ -86,7 +86,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
 
   /* ---------- Y1: guided mode ---------- */
   const guidedToEnd = async p => { await p.fill("#gq_name", "Batboule"); await p.press("#gq_name", "Enter"); await W(p);
-    await p.click('#welcome .gcur [data-gch="adult"]'); await W(p); await p.click("#welcome .gcur [data-gskip]"); await W(p); await p.click('#welcome .gcur [data-gch="fiction"]'); await W(p);
+    await p.click('#welcome .gcur [data-gch="human"]'); await W(p); await p.click("#welcome .gcur [data-gok]"); await W(p);   /* lot 1 of 1.2.3.1: shape, then the age card */ await p.click('#welcome .gcur [data-gch="fiction"]'); await W(p);
     await p.evaluate(() => { G.sec = GSECTIONS.length - 1; G.reached.add(G.sec); gRender(); }); await W(p); };
   { const p = await open({ q: "?guide" }); await guidedToEnd(p);
     const built = await build(p, () => p.click("#welcome [data-gbuild]"));
@@ -113,7 +113,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   { /* guided: a file removed after the build (✕ — purgeVariant, no input event, no gAfter) */
     const IMG = path.join(ROOT, "spec", "examples", "10-clara-mercier", "elements", "appearance", "a1", "body.front.jpg");
     const p = await open({ q: "?guide" }); await p.fill("#gq_name", "Batboule"); await p.press("#gq_name", "Enter"); await W(p);
-    await p.click('#welcome .gcur [data-gch="adult"]'); await W(p); await p.click("#welcome .gcur [data-gskip]"); await W(p); await p.click('#welcome .gcur [data-gch="fiction"]'); await W(p);
+    await p.click('#welcome .gcur [data-gch="human"]'); await W(p); await p.click("#welcome .gcur [data-gok]"); await W(p);   /* lot 1 of 1.2.3.1: shape, then the age card */ await p.click('#welcome .gcur [data-gch="fiction"]'); await W(p);
     const imgSec = await p.evaluate(() => GSECTIONS.findIndex(s_ => s_.qs && s_.qs.some(q => q.kind === "images")));
     await p.evaluate(i => { G.sec = i; G.reached.add(i); gRender(); }, imgSec); await W(p);
     const fi = await p.$("#welcome [data-gimgfile]"); if (fi) { await fi.setInputFiles(IMG); await p.waitForTimeout(800); }
@@ -141,7 +141,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     y2(await probe(p, "#welcome [data-wdrop]", "dragend"), "welcome .cof zone, the drag ends: no « over » left");
     await close(p); }
   { const p = await open({ q: "?guide" }); await p.fill("#gq_name", "Batboule"); await p.press("#gq_name", "Enter"); await W(p);
-    await p.click('#welcome .gcur [data-gch="adult"]'); await W(p); await p.click("#welcome .gcur [data-gskip]"); await W(p); await p.click('#welcome .gcur [data-gch="fiction"]'); await W(p);
+    await p.click('#welcome .gcur [data-gch="human"]'); await W(p); await p.click("#welcome .gcur [data-gok]"); await W(p);   /* lot 1 of 1.2.3.1: shape, then the age card */ await p.click('#welcome .gcur [data-gch="fiction"]'); await W(p);
     await p.evaluate(() => { const i = GSECTIONS.findIndex(s_ => s_.qs && s_.qs.some(q => q.kind === "images")); G.sec = i; G.reached.add(i); gRender(); }); await W(p);
     y2(await probe(p, "#welcome [data-gdrop]", "drop"), "guided image zone, a drop on it (it stops the propagation): neither the zone nor #welcome keeps « over » (the dashed outline)");
     y2(await probe(p, "#welcome [data-gdrop]", "leave"), "guided image zone, the drag leaves the window: no « over » left");

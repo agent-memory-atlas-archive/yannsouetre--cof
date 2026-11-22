@@ -131,7 +131,7 @@ const SENT = n => `L'image « ${n} » ne peut pas être lue (fichier abîmé ou 
 
   /* ---------- R1 guided mode ---------- */
   const guidedImg = async (p, fileOrPath) => { await p.fill("#gq_name", "bip"); await p.press("#gq_name", "Enter"); await W(p);
-    await p.click('#welcome .gcur [data-gch="adult"]'); await W(p); await p.click("#welcome .gcur [data-gskip]"); await W(p); await p.click('#welcome .gcur [data-gch="fiction"]'); await W(p);
+    await p.click('#welcome .gcur [data-gch="human"]'); await W(p); await p.click("#welcome .gcur [data-gok]"); await W(p);   /* lot 1 of 1.2.3.1: shape, then the age card */ await p.click('#welcome .gcur [data-gch="fiction"]'); await W(p);
     const imgSec = await p.evaluate(() => GSECTIONS.findIndex(s_ => s_.qs && s_.qs.some(q => q.kind === "images")));
     await p.evaluate(i => { G.sec = i; G.reached.add(i); gRender(); }, imgSec); await W(p);
     if (typeof fileOrPath === "string") await (await p.$("#welcome [data-gimgfile]")).setInputFiles(fileOrPath);
