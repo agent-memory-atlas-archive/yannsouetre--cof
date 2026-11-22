@@ -1364,6 +1364,31 @@ def _refresh_auto_tags(dst: Path) -> None:
         mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
 
 
+def _psyche_left_out(src: Path, out: Path) -> tuple[list[str], list[str]] | None:
+    """H24: the psyche nodes of `src` that the extraction into `out` did not carry — those no kept preset holds (applied, offered
+    or the parent of one), and the contradictions a kept preset held that lost a side (RFC 0004 § 3 sexies). None when none."""
+    from .model import resolve_preset_alternatives, resolve_preset_slots, variants_of
+    try:
+        m = json.loads((src / "manifest.json").read_text("utf-8"))
+        o = json.loads((out / "manifest.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+    V = variants_of(m, "psyche")
+    kept = set(variants_of(o, "psyche"))
+    held: set[str] = set()
+    for pid in (o.get("presets") or {}):
+        if pid not in (m.get("presets") or {}):
+            continue
+        for vid in resolve_preset_slots(m, pid).get("psyche", []) + resolve_preset_alternatives(m, pid).get("psyche", []):
+            cur = vid
+            while cur and cur not in held:
+                held.add(cur); cur = (V.get(cur) or {}).get("derives_from")
+    gone = [v for v in V if v not in kept]
+    if not gone:
+        return None
+    return [v for v in gone if v not in held], [v for v in gone if v in held]
+
+
 def cmd_extract(a):
     src = Path(a.src)
     final = Path(a.out)
@@ -1382,6 +1407,15 @@ def cmd_extract(a):
             extract_identity(d, out, a.identity, notes)
         else:
             extract_preset(d, out, a.preset)
+        psy_gone = _psyche_left_out(d, out)                      # H24 (1.2.4): said, never silent; what is removed is unchanged
+        if psy_gone:
+            held, lost = psy_gone
+            n = len(held) + len(lost)
+            print(f"NOTE   psyche nodes not carried: {n} — " + "; ".join(([f"{len(held)} held by no kept preset"] if held else [])
+                  + ([_plural(len(lost), "contradiction") + " that lost a side"] if lost else []))
+                  + ("" if getattr(a, "verbose", False) else " (--verbose lists them)"))
+            if getattr(a, "verbose", False):
+                print("NOTE     " + ", ".join(held + lost))
         for n in notes:
             print(f"WARN   {n}")
         from .ops import strip_card_payloads_dir, unlist_lived_from_young
@@ -1415,6 +1449,8 @@ def cmd_extract(a):
             print(f"--no-risk: psyche nodes removed: {', '.join(gone) or 'none'} (inappropriate and dangerous, with the contradictions that lost a side); tags.content updated")
         _refresh_auto_tags(out)
         rep = Report(); validate_dir(out, rep, recompute=True)
+        if psy_gone:
+            rep.info["psyche_left_out"] = {"held_by_no_kept_preset": psy_gone[0], "contradictions_that_lost_a_side": psy_gone[1]}
         if _refuse_hard(rep, out, "extract", a.json):
             return 1
         _place(out, final)
@@ -1634,7 +1670,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("export", help="folder/.cof → png | soul | card | charx (Character Card V3 container: card.json, icon, expressions, background, lorebook with the canon memories, x_cof.json) | agent (OpenClaw-style workspace: AGENTS.md, SOUL.md, IDENTITY.md, MEMORY.md, skills/, memories) | hermes (a Hermes Agent profile: SOUL.md, memories/MEMORY.md in § entries, skills/) — from the default preset or --preset; png, card and charx carry the psyche as « Who she is » in data.personality"); s.add_argument("src"); s.add_argument("--format", choices=["png", "soul", "card", "charx", "agent", "hermes"], required=True); s.add_argument("-o", "--out"); s.add_argument("--preset"); s.add_argument("--keep-personal", action="store_true", help="agent, hermes, png, card, charx: also export `visibility: personal` memories and psyche nodes (dropped by default)"); s.add_argument("--keep-dangerous", action="store_true", help="agent, hermes, png, card, charx: also render psyche nodes of risk `dangerous` (dropped by default: an agent acts — RFC 0004 § 3 septies)"); s.add_argument("--keep-secrets", action="store_true", help="agent / hermes: also write memories of `disclosure: secret` (left out by default: an agent talks); AGENTS.md (Hermes: SOUL.md) then says they are never revealed; png / card / charx: also render secret psyche nodes (and, charx, secret memories in the lorebook), marked `secret` with one line saying the character never reveals them"); s.add_argument("--keep-intimate", action="store_true", help="png, card, charx: also write images of an intimate variant or flagged nude, and (charx) explicit memories in the lorebook; agent, hermes: explicit memories (their gist, never their media) — left out by default, explicit memories also need allowSexualUsage in the author's rights; refused for a minor preset or one of unknown age (hard rule 1), whatever the flags"); s.add_argument("--strict", action="store_true", help="png, card, charx: refuse a file `cof validate` refuses (by default only hard-rule violations — minors, real persons' consent, licensed characters' rights — stop the export; other errors are warnings)"); s.set_defaults(fn=cmd_export)
     s = sub.add_parser("migrate", help="folder v0.2 … v0.5 → v1.0; --psyche converts the 1.0 lists (goals, fears, values, behaviours) into psyche nodes (1.2)"); s.add_argument("dir"); s.add_argument("--psyche", action="store_true", help="write psyche nodes from psyche.json goals / fears / values and the card's cof.goals / cof.fears / cof.behavior (the lists stay); idempotent"); s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_migrate)
     s = sub.add_parser("merge", help="merge several .cof files/folders (same name, nickname, fictional status and morphology class ⇒ same identity, otherwise multiple identities)"); s.add_argument("sources", nargs="+"); s.add_argument("-o", "--out", required=True); s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_merge)
-    s = sub.add_parser("extract", help="extract a preset, a character (--identity), or the presets carrying one or more tags (intersection), into a lighter COF folder"); s.add_argument("src"); g = s.add_mutually_exclusive_group(required=True); g.add_argument("--preset"); g.add_argument("--identity", help="one character: all its presets, elements, files and rights"); g.add_argument("--tag", action="append", help="repeatable: --tag english --tag age-12"); s.add_argument("-o", "--out", required=True); s.add_argument("--json", action="store_true"); s.add_argument("--all-audiences", "--no-intimate", dest="no_intimate", action="store_true", help="all-audiences slice: drop intimate / nude variants and the media of explicit memories (gist kept), explicit memories without media whole; allowSexualUsage = false, nudity and sexual dropped from tags.content"); s.add_argument("--keep-personal", action="store_true", help="keep `visibility: personal` memories and psyche nodes (a user's data; dropped by default)"); s.add_argument("--no-risk", action="store_true", help="risk purge (RFC 0004 § 3 septies): drop psyche nodes of risk `inappropriate` and `dangerous` (and the contradictions that lose a side); separate from --all-audiences"); s.set_defaults(fn=cmd_extract)
+    s = sub.add_parser("extract", help="extract a preset, a character (--identity), or the presets carrying one or more tags (intersection), into a lighter COF folder"); s.add_argument("src"); g = s.add_mutually_exclusive_group(required=True); g.add_argument("--preset"); g.add_argument("--identity", help="one character: all its presets, elements, files and rights"); g.add_argument("--tag", action="append", help="repeatable: --tag english --tag age-12"); s.add_argument("-o", "--out", required=True); s.add_argument("--json", action="store_true"); s.add_argument("--all-audiences", "--no-intimate", dest="no_intimate", action="store_true", help="all-audiences slice: drop intimate / nude variants and the media of explicit memories (gist kept), explicit memories without media whole; allowSexualUsage = false, nudity and sexual dropped from tags.content"); s.add_argument("--keep-personal", action="store_true", help="keep `visibility: personal` memories and psyche nodes (a user's data; dropped by default)"); s.add_argument("--no-risk", action="store_true", help="risk purge (RFC 0004 § 3 septies): drop psyche nodes of risk `inappropriate` and `dangerous` (and the contradictions that lose a side); separate from --all-audiences"); s.add_argument("-v", "--verbose", action="store_true", help="list the ids of the psyche nodes left out (no kept preset holds them), not only their count"); s.set_defaults(fn=cmd_extract)
     return ap
 
 

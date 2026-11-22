@@ -10,7 +10,7 @@ cof pack spec/examples/10-clara-mercier -o clara.cof   # recalcule hashes, compl
 cof info clara.cof                                  # presets, déclinaisons, âges, tags — le point de départ pour un agent
 cof unpack clara.cof -o clara/
 cof tokens clara.cof
-cof extract clara.cof --preset fr-65 -o clara-65/   # une tranche plus légère : un preset, un personnage (--identity) ou des tags (--tag fr --tag age-65) ; les lieux et objets que nomment ses souvenirs et nœuds suivent
+cof extract clara.cof --preset fr-65 -o clara-65/   # une tranche plus légère : un preset, un personnage (--identity) ou des tags (--tag fr --tag age-65) ; les lieux et objets que nomment ses souvenirs et nœuds suivent ; 1.2.4 : une ligne NOTE compte les nœuds de psyché non emportés (aucun preset gardé ne les tient), `--verbose` les liste
 cof extract clara.cof --identity id1 --all-audiences -o clara-sfw/   # un personnage par son identifiant (`cof info` les liste), sans nudité ni intime, médias des souvenirs explicites retirés (gist conservé), souvenirs explicites sans média retirés en entier, allowSexualUsage à false
 cof extract clara.cof --preset default --keep-personal -o clara-perso/         # garde les souvenirs et nœuds de psyché `visibility: personal` (retirés par défaut)
 cof extract clara.cof --preset default --no-risk -o clara-sans-risque/         # purge de risque (RFC 0004) : retire les nœuds `inappropriate` et `dangerous` (et les contradictions amputées), tags.content corrigés ; --all-audiences les retire aussi

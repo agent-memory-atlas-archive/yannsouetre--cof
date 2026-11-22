@@ -10,7 +10,7 @@ cof pack spec/examples/10-clara-mercier -o clara.cof   # recomputes hashes, comp
 cof info clara.cof                                  # presets, variants, ages, tags — the starting point for an agent
 cof unpack clara.cof -o clara/
 cof tokens clara.cof
-cof extract clara.cof --preset fr-65 -o clara-65/   # a lighter slice: one preset, one character (--identity) or tags (--tag fr --tag age-65); the places and objects its memories and nodes name come along
+cof extract clara.cof --preset fr-65 -o clara-65/   # a lighter slice: one preset, one character (--identity) or tags (--tag fr --tag age-65); the places and objects its memories and nodes name come along; 1.2.4: a NOTE line counts the psyche nodes not carried (no kept preset holds them), `--verbose` lists them
 cof extract clara.cof --identity id1 --all-audiences -o clara-sfw/   # one character by its id (`cof info` lists them), without nudity or intimate content: media of explicit memories removed (gist kept), explicit memories without media removed whole, allowSexualUsage set to false
 cof extract clara.cof --preset default --keep-personal -o clara-personal/      # keeps the `visibility: personal` memories and psyche nodes (removed by default)
 cof extract clara.cof --preset default --no-risk -o clara-no-risk/             # risk purge (RFC 0004): removes `inappropriate` and `dangerous` nodes (and the contradictions that lost a side), tags.content corrected; --all-audiences removes them too
