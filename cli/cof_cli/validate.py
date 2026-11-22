@@ -8,7 +8,7 @@ import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from importlib import resources
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import jsonschema
 from jsonschema import Draft202012Validator
@@ -295,6 +295,42 @@ HARD_UNCHECKED = ("hard rules (minors, real persons' consent) could not be check
                   "fix the errors above; until then nothing that needs those rules (pack --force, merge) goes ahead")
 
 
+def _ignored_refs(src: Path, manifest: dict) -> list[tuple[str, str]]:
+    """M2 (review of lot 1): the files the manifest references — any string value naming a file of the folder, and the same inside the JSON
+    files it references (a memory node's transcript…) — that sit under a name `cof pack` leaves out (H28). `assets` has its own check."""
+    out, seen = [], set()
+    def ok_rel(v):
+        if not isinstance(v, str) or not v or len(v) > 1024 or "\n" in v or "\\" in v or ":" in v or v.startswith("/"):
+            return False
+        return ".." not in PurePosixPath(v).parts
+    def walk(o, where, depth):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if depth == 0 and where == "" and k == "assets":
+                    continue
+                walk(v, f"{where}.{k}" if where else str(k), depth)
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                walk(v, f"{where}[{i}]", depth)
+        elif ok_rel(o) and o not in seen:
+            f = src / o
+            try:
+                is_file = f.is_file()
+            except OSError:
+                return
+            if not is_file:
+                return
+            seen.add(o)
+            if ignored_kind(o):
+                out.append((where, o))
+            elif depth == 0 and o.endswith(".json"):
+                try:
+                    walk(json.loads(f.read_text("utf-8")), o, 1)
+                except Exception:
+                    pass
+    walk(manifest, "", 0)
+    return out
+
 def _hard_rules_despite_schema(src: Path, rep: Report, newer: bool) -> None:
     """r31-B F2: a plain schema error (a missing asset licence, a bad size_class…) used to end the validation before the age and
     consent rules, so `pack --force` and `merge` wrote a forbidden file and `cof validate` hid the violation. The rest of the
@@ -342,6 +378,10 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True, _schema: boo
         for a_ in manifest["assets"]:
             if isinstance(a_, dict) and isinstance(a_.get("path"), str) and ignored_kind(a_["path"]):
                 rep.errors.append(f"asset {a_.get('id')!r}: path {a_['path']} is a version-control or system name that `cof pack` leaves out — rename the file")
+    if _schema:                                               # M2 (review of lot 1): any other file the manifest references (card, psyche, memory, transcript…)
+        for where, rel in _ignored_refs(src, manifest):
+            rep.errors.append(f"{where}: {rel} sits under a version-control or system name that `cof pack` leaves out — the packed .cof would "
+                              "miss it; rename the folder or the file")
     ver = str(manifest.get("cof", ""))
     if ver in ("0.2", "0.3", "0.4", "0.5"):
         rep.errors.append(f"manifest v{ver}: run `cof migrate` (format 1.x expected)")
