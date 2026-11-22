@@ -6,7 +6,7 @@
    R4 (pair) f01, a named franchise with `original: true`: « Construire » shows the ⚠ licence line saying the character « ne pourra
       être ni joué ni exporté »; the player refuses the built file (the sentence is true); « Ouvrir dans le player » refuses.
    R5 f05 (posture photo marked nude, no face, no age) and the same with a `hair` variant marked nude: step 7 has the error
-      « élément nu … sans âge connu », « Construire » and the « part » exports refused (cof validate says the same of the file);
+      « preset « Mineur », sans âge déclaré … élément nu ou intime » (lot 1 of 1.2.3.1; « élément nu … sans âge connu » before), « Construire » and the « part » exports refused (cof validate says the same of the file);
       the preset given an adult age: no such error, the built file validates.
    R7 f12 (`age_override: {"value": "16"}`) and a face whose age has an unknown unit (`{"value": 16, "unit": "ans"}`): each said
       under « À relire » (« âge illisible ignoré (« … ») : indiquez-le. »), never loaded as 0; « Adulte, sans âge précis » refused
@@ -105,7 +105,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
       check(v.status !== 0 && /no known age/.test(v.stdout + v.stderr), `R5 ${what}: cof validate refuses the file (« no known age »)`);
       const ctx = await ctxOf(); const p = await open(ctx, file);
       const c = await p.evaluate(() => { const is = runChecks(); return { err: is.filter(i => i.sev === "error").map(i => i.msg), part: partChecksOk() }; });
-      check(c.err.some(m => /élément nu ou intime \((posture\.ph|appearance\.h1)\) sans âge connu/.test(m)) && c.part === false, `R5 ${what}: step 7 error « élément nu ou intime … sans âge connu », the « part » export refused (${JSON.stringify(c.err)})`);
+      check(c.err.some(m => /preset « Mineur », sans âge déclaré : il applique ou propose un élément nu ou intime \((posture\.ph|appearance\.h1)\)/.test(m)) && c.part === false, `R5 ${what}: step 7 error « preset « Mineur », sans âge déclaré : il applique ou propose un élément nu ou intime … » (lot 1 of 1.2.3.1: no « unknown age » wording), the « part » export refused (${JSON.stringify(c.err)})`);
       let got = false; p.on("download", () => { got = true; });
       await p.evaluate(() => go("build")); await p.click("#btnBuild"); await p.waitForTimeout(1500);
       check(!got && await p.evaluate(() => !document.querySelector("#dlg.on [data-wcontains]")), `R5 ${what}: « Construire » refused, nothing written`);
@@ -119,7 +119,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
       const v2 = py(["validate", out]);
       check(v2.status === 0, `R5 ${what}: the built file (age 25) validates with cof validate` + (v2.status ? " — " + v2.stdout.slice(-600) : ""));
       if (what === "hair") {
-        const L = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => I18N[l]["applique ou propose un élément nu ou intime ({e}) sans âge connu : indiquez l'âge d'une représentation du corps ou l'âge du preset (18 ans ou plus)."] || ""));
+        const L = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => I18N[l]["preset « Mineur », sans âge déclaré : il applique ou propose un élément nu ou intime ({e}) — rien de nu ni d'intime pour un mineur. Pour un adulte, choisissez « Adulte » ou indiquez son âge (18 ans ou plus)."] || ""));
         check(L.length === 5 && L.every(x => x && x.includes("{e}")) && new Set(L).size === 5, "R5: the step-7 line in six languages: " + L.join(" | "));
       }
       await ctx.close();
@@ -134,7 +134,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(L.length === 1 && L[0] === 'major|Preset default : âge illisible ignoré (« 16 ») : indiquez-le.'   /* r32 T2: the value, not the JSON object */, "R7 f12: the unreadable age said under « À relire » (" + JSON.stringify(L) + ")");
     check(await p.evaluate(() => S.presets.default.age_override === undefined), "R7 f12: not loaded (unknown age), never 0");
     await p.evaluate(() => go("presets")); await p.waitForTimeout(300);
-    const tick = async key => { p.__dialogs.length = 0; await p.evaluate(k => { const cb = document.querySelector(`[data-ageless="${k}"]`); cb.checked = true; cb.dispatchEvent(new Event("change", { bubbles: true })); }, key); await p.waitForTimeout(400); return p.__dialogs.slice(); };
+    const tick = async key => { p.__dialogs.length = 0; await p.evaluate(k => { const b = document.querySelector(`[data-ageseg="${k}"] [data-agecls="adult"]`); if (!b.disabled) b.click();   /* lot 1 of 1.2.3.1: the control « Adulte » holds the old box's declaration */ }, key); await p.waitForTimeout(400); return p.__dialogs.slice(); };
     let dg = await tick("p:default");
     check(dg.length === 1 && /« Adulte, sans âge précis » refusé : l'âge écrit dans le fichier est illisible \(« 16 »\)/   /* r32 T2 */.test(dg[0]) && await p.evaluate(() => !S.presets.default._ageless && S.presets.default.age_override === undefined), "R7 f12: « Adulte, sans âge précis » refused with the reason (" + dg.join() + ")");
     await p.evaluate(() => { S.presets.default.age_override = 25; renderPresets(); }); await p.waitForTimeout(200);
@@ -143,7 +143,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.evaluate(() => { delete S.presets.default.age_override; renderPresets(); }); await p.waitForTimeout(200);
     await p.evaluate(() => { S.presets.default.age_override = 30; renderPresets(); }); await p.waitForTimeout(200);
     dg = await tick("p:default");
-    check(!dg.some(x => /refusé/.test(x)) && await p.evaluate(() => S.presets.default._ageless === true && S.presets.default.age_override === 18), "R7 f12: with an age given, the declaration is possible again (" + dg.join() + ")");
+    check(!dg.some(x => /refusé/.test(x)) && await p.evaluate(() => presetAgeState("default").cls === "adult" && presetAgeState("default").lock === "age" && S.presets.default.age_override === 30), "R7 f12: with an age given, no refusal — the typed age decides (« Adulte », locked; lot 1 of 1.2.3.1) (" + dg.join() + ")");
     await ctx.close();
     // a variant whose unit is unknown: never rewritten as 0 years
     const dir = path.join(WORK, "f01-unit"); fs.rmSync(dir, { recursive: true, force: true });

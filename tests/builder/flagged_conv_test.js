@@ -33,7 +33,8 @@ const stChat = (who, lines, day) => [JSON.stringify({ chat_metadata: { integrity
   .concat(lines.map((x, i) => JSON.stringify({ name: i % 2 ? "Sam" : who, is_user: !!(i % 2), is_system: false, send_date: `2026-11-${day}T18:0${i}:00.000Z`, mes: x, extra: {} }))).join("\n") + "\n";
 const FLAGGED = stChat("Wren Calloway", ["The vet says we cannot tell the kitten's sex yet.", "Then we wait.", "We wait, and we name it later."], "06");
 const PLAIN = stChat("Wren Calloway", ["The orchard needs pruning before the frost.", "Can I help?", "Bring the ladder, then."], "07");
-const FR_LINE = n => `${n} conversation(s) évoquant un contenu sexuel ne sont pas rangées dans les presets mineurs ou d'âge inconnu de « ${iso("Wren Calloway")} ». Si le signalement est faux, retirez-le sur la conversation concernée.`;
+/* lot 1 of 1.2.3.1: a preset without an age is « Mineur » — the line names « Mineur » presets (« mineurs ou d'âge inconnu » before) */
+const FR_LINE = n => `${n} conversation(s) évoquant un contenu sexuel ne sont pas rangées dans les presets « Mineur » de « ${iso("Wren Calloway")} ». Si le signalement est faux, retirez-le sur la conversation concernée.`;
 
 (async () => {
   await new Promise(r => server.listen(0, r)); const URL0 = `http://localhost:${server.address().port}/builder/?nowelcome`;
@@ -74,7 +75,7 @@ const FR_LINE = n => `${n} conversation(s) évoquant un contenu sexuel ne sont p
   const rows = await page.evaluate(({ P, fv }) => { const card = pid => document.querySelector(`#presetList [data-memfs][data-pid="${pid}"]`)?.closest(".variant");
     const row = pid => card(pid)?.querySelector(`[data-mslot="${fv}"]`); const r = p => { const b = row(p); return b ? { disabled: b.disabled, flagged: b.hasAttribute("data-mflagged"), title: b.title } : null; };
     return { adult: r(P.adult), young: r(P.young) }; }, { P, fv });
-  check(rows.young && rows.young.disabled && rows.young.flagged && /jamais rangée dans un preset mineur ou d'âge inconnu/.test(rows.young.title), "Presets: the flagged line is disabled in the minor's card, with its reason " + JSON.stringify(rows.young));
+  check(rows.young && rows.young.disabled && rows.young.flagged && /jamais rangée dans un preset « Mineur »/.test(rows.young.title), "Presets: the flagged line is disabled in the minor's card, with its reason " + JSON.stringify(rows.young));
   check(rows.adult && !rows.adult.disabled && !rows.adult.flagged, "Presets: the flagged line is tickable in the adult card " + JSON.stringify(rows.adult));
   /* the Checks */
   let L = await flagLines();
