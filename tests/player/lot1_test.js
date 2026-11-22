@@ -10,6 +10,7 @@
  *        the counts, no strip), independent of the mode; memory pictures still follow the mode; phone unchanged.
  *   E32  one « Illustrate » button, under the input, with a picture icon; « Illustrate again »; the reason when off, in words.
  *   E34  an icon before the word on each main button (the builder's style), accessible names kept; no bad wrap at 1400 / 1024 / 390.
+ *   E25  « 🏠 Home » empties the page; asks first when a conversation neither exported nor integrated would be lost.
  * The example file is read from viewer/samples (never written); saved files go to the work dir.
  */
 "use strict";
@@ -222,6 +223,54 @@ const newMems = (file) => { const r = spawnSync("python3", ["-c", NEWMEM, CLARA,
       await page.ctx.close();
     }
     ok("E34: each main button has its icon before the word (📂 Open a .cof, ⚙ Settings, 🕰️ Integrate as a memory, 🖼 Illustrate, 📤 Export, 📥 Resume, 🔄 Start over, ➤ Send, ⇥ Fold), accessible names unchanged; one line each at 1400 and 1024 px; at 390 px icons only, the word still the accessible name");
+  }
+
+  // ==== E25: « 🏠 Home » empties the page; asks first when a conversation neither exported nor integrated would be lost ======
+  {
+    const page = await newPage();
+    assert.ok(await page.$eval("#btnHome", b => b.hidden), "no « Home » on the empty page");
+    await open(page);
+    const hb = await page.evaluate(() => { const b = document.querySelector("#btnHome"); return { shown: !b.hidden, ic: b.querySelector(".ic").textContent, lbl: b.querySelector(".lbl").textContent, first: b === document.querySelector(".tools").firstElementChild }; });
+    assert.deepStrictEqual(hb, { shown: true, ic: "🏠", lbl: "Home", first: true });
+    const empty = () => page.evaluate(() => ({ cof: !!window.__player.P.cof, land: !!document.querySelector("#land"), name: document.querySelector("#charName").textContent, home: document.querySelector("#btnHome").hidden,
+      input: document.querySelector("#inputBar").hidden, handle: document.querySelector("#sideHandle").hidden, title: document.title, sess: Object.keys(sessionStorage).filter(k => k.startsWith("cof-player:")).length,
+      confirm: document.querySelector("#dlgConfirm").classList.contains("on") }));
+    // nothing said yet: no question
+    await page.click("#btnHome"); await page.waitForTimeout(200);
+    assert.deepStrictEqual(await empty(), { cof: false, land: true, name: "COF Player", home: true, input: true, handle: true, title: "COF Player", sess: 0, confirm: false });
+    ok("E25: « 🏠 Home » (first in the header, once a file is open) empties the page — character and conversation gone, the initial empty page back; nothing said yet: no question");
+    // a conversation neither exported nor integrated: asked first, with the two choices
+    await open(page); await say(page, "Hello Clara, a question about varnish.");
+    await page.click("#btnHome"); await page.waitForSelector("#dlgConfirm.on");
+    const dlg = await page.evaluate(() => ({ text: document.querySelector("#cfText").textContent, yes: document.querySelector("#cfYes").textContent, no: document.querySelector("#cfNo").textContent }));
+    assert.deepStrictEqual(dlg, { text: "This conversation has been neither exported nor integrated as a memory: going home erases it from this tab, with the character.", yes: "Erase and go home", no: "Cancel" });
+    await page.click("#cfNo"); await page.waitForTimeout(150);
+    assert.ok(await page.evaluate(() => !!window.__player.P.cof && window.__player.P.msgs.some(x => x.role === "user")), "Cancel: the conversation stays");
+    await page.click("#btnHome"); await page.waitForSelector("#dlgConfirm.on"); await page.click("#cfYes"); await page.waitForTimeout(200);
+    { const e = await empty(); assert.ok(!e.cof && e.land && e.sess === 0, JSON.stringify(e)); }
+    await open(page);
+    assert.ok(await page.evaluate(() => !window.__player.P.msgs.some(x => x.role === "user") && !document.querySelector("#msgs").textContent.includes("varnish")), "reopening the file does not bring the erased conversation back");
+    ok("E25: a conversation neither exported nor integrated — « Home » asks first (« Erase and go home » / « Cancel »); Cancel keeps it; confirmed, it is gone (the session copy too)");
+    // exported, or integrated: no question
+    await say(page, "Tell me about your notebook.");
+    await page.click("#btnExport"); await Promise.all([page.waitForEvent("download"), page.click("#btnExpMd")]); await page.waitForTimeout(150);
+    await page.click("#btnHome"); await page.waitForTimeout(200);
+    { const e = await empty(); assert.ok(!e.cof && !e.confirm, "exported: no question " + JSON.stringify(e)); }
+    await open(page); await stubProposals(page); await say(page, "And your studio?");
+    await openLived(page); await download(page, "e25-integrated.cof"); await page.click("#dlgLived .x");
+    await page.click("#btnHome"); await page.waitForTimeout(200);
+    { const e = await empty(); assert.ok(!e.cof && !e.confirm, "integrated: no question " + JSON.stringify(e)); }
+    await page.ctx.close();
+    ok("E25: a conversation exported, or integrated as a memory, goes home without a question");
+    const fr = await newPage({ lang: "fr" }); await open(fr); await say(fr, "Bonjour Clara.");
+    await fr.click("#btnHome"); await fr.waitForSelector("#dlgConfirm.on");
+    const f = await fr.evaluate(() => [document.querySelector("#btnHome .lbl").textContent, document.querySelector("#cfText").textContent, document.querySelector("#cfYes").textContent]);
+    assert.deepStrictEqual(f, ["Accueil", "Cette conversation n'a été ni exportée ni intégrée en souvenir : revenir à l'accueil l'efface de cet onglet, avec le personnage.", "Effacer et revenir à l'accueil"]);
+    const six = await fr.evaluate(() => ["en", "fr", "de", "es", "zh", "ja"].map(l => [I18N[l].home, I18N[l].cfHome, I18N[l].cfHomeYes, I18N[l].homeTip].every(x => typeof x === "string" && x.length)));
+    assert.ok(six.every(Boolean), JSON.stringify(six));
+    assert.deepStrictEqual(await fr.evaluate(() => ["en", "fr", "de", "es", "zh", "ja"].map(l => I18N[l].home)), ["Home", "Accueil", "Start", "Inicio", "首页", "ホーム"], "the builder's word for « Accueil » in each language");
+    await fr.ctx.close();
+    ok("E25: in French « 🏠 Accueil », « Effacer et revenir à l'accueil »; the four strings in the six languages, the builder's word for Home in each");
   }
 
   assert.deepStrictEqual(errors, [], "page errors: " + errors.join("\n"));

@@ -1022,6 +1022,13 @@ Object.assign(I18N.de, { handleAria: "Leiste „{name}“ öffnen: {p} Psyche-Kn
 Object.assign(I18N.es, { handleAria: "Abrir el panel «{name}»: {p} nodo(s) de psique y {m} recuerdo(s) elegidos para este turno", handleAriaNone: "Abrir el panel «{name}»" });
 Object.assign(I18N.zh, { handleAria: "打开“{name}”面板：本轮选出 {p} 个心理节点和 {m} 段记忆", handleAriaNone: "打开“{name}”面板" });
 Object.assign(I18N.ja, { handleAria: "パネル「{name}」を開く：このターンに選ばれた心理ノード {p} 件と記憶 {m} 件", handleAriaNone: "パネル「{name}」を開く" });
+/* lot 1 of 1.2.4 (owner, 21 Nov.): E25 — « 🏠 Home » empties the page (character, conversation); the builder's word in each language */
+Object.assign(I18N.en, { home: "Home", homeTip: "Back to the empty page: close the character and its conversation", cfHome: "This conversation has been neither exported nor integrated as a memory: going home erases it from this tab, with the character.", cfHomeYes: "Erase and go home" });
+Object.assign(I18N.fr, { home: "Accueil", homeTip: "Revenir à la page vide : fermer le personnage et sa conversation", cfHome: "Cette conversation n'a été ni exportée ni intégrée en souvenir : revenir à l'accueil l'efface de cet onglet, avec le personnage.", cfHomeYes: "Effacer et revenir à l'accueil" });
+Object.assign(I18N.de, { home: "Start", homeTip: "Zurück zur leeren Seite: die Figur und ihr Gespräch schließen", cfHome: "Dieses Gespräch wurde weder exportiert noch als Erinnerung aufgenommen: Die Rückkehr zum Start löscht es aus diesem Tab, mit der Figur.", cfHomeYes: "Löschen und zum Start" });
+Object.assign(I18N.es, { home: "Inicio", homeTip: "Volver a la página vacía: cerrar el personaje y su conversación", cfHome: "Esta conversación no se ha exportado ni integrado como recuerdo: volver al inicio la borra de esta pestaña, junto con el personaje.", cfHomeYes: "Borrar y volver al inicio" });
+Object.assign(I18N.zh, { home: "首页", homeTip: "回到空白页面：关闭角色及其对话", cfHome: "这段对话既未导出，也未纳入记忆：回到首页会把它连同角色一起从此标签页中删除。", cfHomeYes: "删除并回到首页" });
+Object.assign(I18N.ja, { home: "ホーム", homeTip: "空のページに戻る：キャラクターとその会話を閉じます", cfHome: "この会話は書き出しも記憶への取り込みもされていません：ホームに戻ると、キャラクターごとこのタブから消えます。", cfHomeYes: "消してホームに戻る" });
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
@@ -1592,6 +1599,7 @@ function updateButtons() {
   $("#btnResume").disabled = !on || locked();
   $("#btnRestart").disabled = !on || (!talked && !P.busy) || P.livedBusy;   // « start over » also stops a reply in flight
   for (const id of ["#selPreset", "#selIdentity", "#btnOpen"]) $(id).disabled = locked();   // no switch while a request is in flight (PA-09)
+  $("#btnHome").hidden = !P.cof; $("#btnHome").disabled = !!P.livedBusy;   // E25: shown once a file is open (« Home » from the empty page would do nothing)
   renderSpkBar();
 }
 
@@ -2277,6 +2285,7 @@ function exportConv(fmt) {
   if (!P.cof || !convMessages().length) return;
   if (fmt === "jsonl") download(new Blob([chatJsonl()], { type: "application/x-ndjson" }), convFileBase() + ".chat.jsonl");
   else download(new Blob([transcriptMd()], { type: "text/markdown" }), convFileBase() + ".transcript.md");
+  P.exportedTurns = P.msgs.filter(x => x.role === "user").length;   // E25: « Home » does not ask about turns already exported
   openDlg();
 }
 /* reading back: bounded, tolerant of line endings and a BOM, never trusted */
@@ -2415,7 +2424,7 @@ async function publicAck(g, pids) {
 }
 async function selectPreset(pid, first) {
   leaveGroup();
-  P.pid = pid; P.gate = gateFor(pid); P.lastSel = null; P.epoch++; P.explicitOn = false; P.savedTurns = 0; P.convId = newConvId();
+  P.pid = pid; P.gate = gateFor(pid); P.lastSel = null; P.epoch++; P.explicitOn = false; P.savedTurns = 0; P.exportedTurns = 0; P.convId = newConvId();
   P.msgs = [];
   if (!P.gate.block && P.gate.publicWarn && !(await publicAck(P.gate, [pid]))) { P.gate.block = t("publicDeclined"); P.gate.declined = true; }
   if (!P.gate.block) {
@@ -3376,6 +3385,28 @@ $("#btnRestart").onclick = async () => {               // also stops a reply or 
   await selectPreset(P.pid);
   if (!P.msgs.length) { P.msgs.push({ role: "note", content: t("restartNote") }); renderMsgs(); }   // never a blank page (UX-15)
 };
+/* E25 (lot 1 of 1.2.4): « 🏠 Home » — back to the initial empty page: the character and its conversation leave this tab (the session copy
+   too, or reopening the file would bring the conversation back). Asked first when turns would be lost that were neither exported nor
+   integrated as a memory. */
+function unsavedTurns() { const n = P.msgs.filter(x => x.role === "user").length; return n > Math.max(P.savedTurns || 0, P.exportedTurns || 0); }
+async function goHome() {
+  if (!P.cof || P.livedBusy) return;
+  if (unsavedTurns() && !(await confirmBox(t("cfHome"), t("cfHomeYes")))) return;
+  if (P.abort) P.abort.abort();
+  try { const k = sessKey(); if (k) sessionStorage.removeItem(k); } catch (e) { }
+  for (const u of P.urls.values()) URL.revokeObjectURL(u);
+  P.urls.clear();
+  Object.assign(P, { cof: null, arc: null, pid: null, iid: null, gate: null, msgs: [], lastSel: null, lastMedia: null, group: null, busy: false, abort: null, busyText: null,
+    explicitOn: false, savedTurns: 0, exportedTurns: 0, illuDoneFor: null, handleCnt: null, _secretN: 0, flags: { personal: false, keepSecrets: false, dangerous: false, explicit: false } });
+  P.epoch++; P.logMark = COFAI.log.entries().length;
+  $("#charName").textContent = "COF Player"; $("#charSub").setAttribute("data-t", "tagline"); $("#charSub").textContent = t("tagline");
+  { const ph = $("#portrait"); ph.innerHTML = ""; ph.textContent = "C"; ph.classList.remove("kit"); ph.removeAttribute("title"); const tag = $("#portraitTag"); if (tag) { tag.hidden = true; tag.textContent = ""; } }
+  $("#idWrap").hidden = true; $("#preWrap").hidden = true; $("#selIdentity").innerHTML = ""; $("#selPreset").innerHTML = ""; $("#inp").value = "";
+  document.title = "COF Player";
+  renderNotices(); renderInputHint(); renderMsgs(); renderPanel(); updateButtons(); refreshExplicitToggle();
+  const o = $("#landOpen"); if (o) o.focus();
+}
+$("#btnHome").onclick = goHome;
 $("#btnSettings").onclick = () => { paintSettings(); openDlg("dlgSettings"); };
 $("#btnLived").onclick = openLived;
 $("#btnFold").onclick = () => { setFold(true, true); $("#sideHandle").focus(); };
