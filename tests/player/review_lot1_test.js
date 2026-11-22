@@ -8,6 +8,7 @@
  *       and 390×844: each rule line (minor preset, unknown age, real public person, a group with a minor — explicit content locked)
  *       is inside the visible area at opening. A resumed conversation: the note lines stand where it resumes, seen at the bottom
  *       without any action; the same after a reload of the tab (the conversation restored).
+ *   M1  « 🏠 Home » asks before erasing a resumed conversation or a group one, even after an export of the earlier conversation.
  * Fixtures are copies of spec/examples 10 and 11 in the work dir (packed without validation); the repository is never written.
  */
 "use strict";
@@ -76,6 +77,9 @@ card("default", "pg1", "Clara", {"group_only_greetings": [${JSON.stringify(longT
 card("m1-default", "pg2", "Martien", {"group_only_greetings": ["Greetings, Earthling."]})
 `);
 }
+F.duo = fixture("11-duo-clara-martien", "duo", `card("default", "pg1", "Clara", {"group_only_greetings": ["Look who is here: {{user}}. {{user}} sits down; and so do I."]})
+card("m1-default", "pg2", "Martien", {"group_only_greetings": ["Greetings, {{user}}."]})
+`);
 ok("fixtures: copies of examples 10 and 11 with long greetings (3 300 and 7 000 characters), a minor, an unknown age, a public figure, a group with a minor");
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".svg": "image/svg+xml", ".cof": "application/vnd.cof.character+zip", ".png": "image/png", ".webp": "image/webp" };
@@ -182,6 +186,38 @@ const server = http.createServer((q, r) => {
     assert.ok(await page.evaluate(() => window.__player.P.msgs.some(x => x.role === "user")), "restored");
     allIn(v, "restored conversation");
     ok("F1: a conversation restored after a reload of the tab — the note lines in view, at the bottom");
+    await page.context().close();
+  }
+
+  // ---- M1: « Home » after a resume, and after a group start -------------------------------------------------------------
+  {
+    const page = await newPage();
+    const exportMd = async () => { const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#btnExport").then(() => page.click("#btnExpMd"))]); await dl.path(); await page.waitForTimeout(200); };
+    const exported = () => page.evaluate(() => window.__player.P.exportedTurns || 0);
+    await open(page, F.duo);
+    for (const s of ["One.", "Two.", "Three."]) await say(page, s);
+    await exportMd();
+    assert.strictEqual(await exported(), 3, "three turns exported");
+    const md = await page.evaluate(() => window.__player.transcriptMd());
+    // a resumed conversation of the same preset (from a file: nothing of it exported or saved here)
+    const res = page.evaluate(md => window.__player.resumeFrom(window.__player.parseTranscript(md), { name: "conv.md", own: false, explicit: false }), md);
+    await confirmYes(page);
+    assert.strictEqual(await res, true, "resumed");
+    assert.strictEqual(await exported(), 0, "a resumed conversation starts with nothing exported");
+    await page.click("#btnHome"); await page.waitForSelector("#dlgConfirm.on", { timeout: 5000 }); await page.click("#cfNo");
+    assert.ok(await page.evaluate(() => !!window.__player.P.cof), "cancelled: the resumed conversation is kept");
+    ok("M1: « Home » asks before erasing a resumed conversation, after an export of the earlier one (Cancel keeps it)");
+    // a group conversation, after an export of the solo one
+    await exportMd();
+    assert.strictEqual(await exported(), 3, "three turns exported");
+    assert.strictEqual(await page.evaluate(() => window.__player.startGroup(["default", "m1-default"])), true, "group started");
+    assert.strictEqual(await exported(), 0, "a group conversation starts with nothing exported");
+    await page.fill("#inp", "Group one."); await page.click("#btnSend");   // in a group, who answers is chosen next: the user's turn is enough
+    await page.waitForFunction(() => window.__player.P.msgs.some(x => x.role === "user"), null, { timeout: 10000 }); await page.waitForTimeout(1500);
+    await page.waitForFunction(() => !window.__player.P.busy, null, { timeout: 30000 });
+    await page.click("#btnHome"); await page.waitForSelector("#dlgConfirm.on", { timeout: 5000 }); await page.click("#cfYes");
+    await page.waitForFunction(() => !window.__player.P.cof, null, { timeout: 5000 });
+    ok("M1: « Home » asks before erasing a group conversation, after an export of the solo one, and erases it once confirmed");
     await page.context().close();
   }
 

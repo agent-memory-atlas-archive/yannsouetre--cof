@@ -4483,7 +4483,7 @@ async function startGroup(pids) {
   const g = groupGate(members);
   if (!(await publicAck(g, members))) return false;                 // a public figure in the scene: asked first (strictest wins)
   P.group = { members, minorScene: !!(g.minor || g.ageUnknown), auto: 0, last: null, sels: {}, media: {}, tab: members[0] };
-  P.pid = members[0]; P.iid = SI.presetOwner(m, members[0]); P.gate = g; P.lastSel = null; P.lastMedia = null; P.epoch++; P.explicitOn = false; P.savedTurns = 0; P.convId = newConvId();
+  P.pid = members[0]; P.iid = SI.presetOwner(m, members[0]); P.gate = g; P.lastSel = null; P.lastMedia = null; P.epoch++; P.explicitOn = false; P.savedTurns = 0; P.exportedTurns = 0; P.convId = newConvId();   // M1: a new conversation, nothing of it exported
   if (P.group.minorScene) P.flags.explicit = false;
   P.msgs = [{ role: "note", content: t("grpNote", { names: members.map(speakerName).join(", ") }) }];
   for (const p of members) {                         // the cards' group-only greetings, when present
@@ -5003,6 +5003,7 @@ async function resumeFrom(pr, origin) {
   P.busy = false; P.abort = null; P.busyText = null; P.epoch++; P.lastSel = null; P.explicitOn = !!(origin.explicit && P.gate.allowSexual && P.flags.explicit);
   P.msgs = out; P.convId = CONV_ID.test(String(fm.conversation || "")) ? fm.conversation : newConvId();
   P.savedTurns = origin.own ? out.filter(x => x.role === "user").length : 0;
+  P.exportedTurns = 0;   // M1 (review of lot 1): an export of the conversation it replaces does not cover it — « Home » asks before erasing it
   P.msgs.push({ role: "note", content: t("resDone", { file: cleanLine(origin.name || "").slice(0, 80) || "—", n: out.length }) });
   placeNotes(false);
   openDlg(); fillSelectors(); renderMsgs(); renderPanel(); updateButtons(); saveSession();
