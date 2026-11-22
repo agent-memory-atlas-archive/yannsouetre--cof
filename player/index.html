@@ -5866,6 +5866,9 @@ function applyLang() {
   document.querySelectorAll("[data-t]").forEach(el => { el.textContent = t(el.dataset.t); });
   document.querySelectorAll("[data-tt]").forEach(el => { el.title = t(el.dataset.tt); });   // tooltips (UX-21: what a preset is)
   document.querySelectorAll("[data-ta]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.ta)); });
+  /* J14 (lot 1, integration): the footer's Builder and Explorer links carry the page's language — a ?lang=xx of the home page holds for
+     this visit only (it is not stored), so without it the builder and the explorer would fall back to the browser's language */
+  for (const [k, href] of [["builderLink", "../builder/"], ["explorerLink", "../viewer/"]]) { const a = document.querySelector(`footer a[data-t="${k}"]`); if (a) a.setAttribute("href", href + "?lang=" + LANG); }
   $("#selLang").innerHTML = Object.keys(I18N).map(k => `<option value="${k}"${k === LANG ? " selected" : ""}>${LANG_NAMES[k]}</option>`).join("");
   paintTheme(); setFoldLabel(); paintMode();
   if (P.cof) { fillSelectors(); renderHeader(); renderNotices(); }
