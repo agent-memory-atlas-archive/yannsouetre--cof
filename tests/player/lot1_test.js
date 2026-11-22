@@ -13,6 +13,8 @@
  *   E25  « 🏠 Home » empties the page; asks first when a conversation neither exported nor integrated would be lost.
  *   P7   the setup box no longer covers « Example: Clara Mercier » at a first visit; the Demo stays one click away.
  *   P22  {{user}} in a greeting: a capital only at the start of a sentence.
+ *   E30  the notes: no frame in the input bar; each said once, small, at the start of the conversation (rule messages included,
+ *        shown without any action), and again behind a mark next to the character's name.
  * The example file is read from viewer/samples (never written); saved files go to the work dir.
  */
 "use strict";
@@ -307,6 +309,57 @@ const newMems = (file) => { const r = spawnSync("python3", ["-c", NEWMEM, CLARA,
     assert.strictEqual(g, "En voyant entrer vous, Clara Mercier pose son crayon.");
     await page.ctx.close();
     ok("P22: {{user}} gets a capital only at the start of a sentence (« En voyant entrer vous, … », « Vous voilà… », after « . », an opening quote or an asterisk); English and Spanish alike; German keeps the polite « Sie »; Chinese and Japanese unchanged");
+  }
+
+  // ==== E30: the notes — no frame in the input bar; said once at the start of the conversation; again behind a mark ========
+  {
+    const MK = `
+import json, sys, zipfile
+src, dst, code = sys.argv[1], sys.argv[2], sys.argv[3]
+a = zipfile.ZipFile(src); m = json.loads(a.read("manifest.json"))
+exec(code)
+with zipfile.ZipFile(dst, "w") as b:
+    for i in a.infolist():
+        b.writestr(i, json.dumps(m, ensure_ascii=False, indent=2) if i.filename == "manifest.json" else a.read(i.filename))
+`;
+    const derive = (name, code) => { const out = path.join(WORK, name + ".cof"); const r = spawnSync("python3", ["-c", MK, CLARA, out, code], { encoding: "utf-8" }); assert.strictEqual(r.status, 0, r.stderr); return out; };
+    const owner = `o = m["presets"][m["default_preset"]].get("identity") or m.get("default_identity") or list(m["identities"])[0]\n`;
+    const PUB = derive("e30-public", owner + `m["fictional"] = False; m["identities"][o]["fictional"] = False; m["identities"][o]["consent"] = None; m["public_figure"] = True; m["identities"][o]["public_figure"] = True\n`);
+    const NOAGE = derive("e30-unknown-age", `for v in m["elements"]["appearance"]["variants"].values(): v.pop("age", None)
+for p in m["presets"].values(): p.pop("age_override", None)
+for cat in ("memories", "psyche"):
+    for v in m["elements"][cat]["variants"].values(): v.pop("age", None)
+`);
+    const atStart = (page) => page.evaluate(() => { const box = document.querySelector("#msgs"), c = document.querySelector("#convNotes"); if (!c) return null;
+      const r = c.getBoundingClientRect(), b = box.getBoundingClientRect();
+      return { first: box.firstElementChild === c, lines: [...c.querySelectorAll(".nl")].map(e => ({ text: e.textContent.trim(), rule: e.hasAttribute("data-rule"), pub: e.hasAttribute("data-public") })),
+        inView: r.top >= b.top - 1 && r.top < Math.min(b.bottom, innerHeight), frame: document.querySelectorAll("#inputBar .notice, #inputBar #notices").length,
+        mark: !document.querySelector("#noteMark").hidden, popHidden: document.querySelector("#notesPop").hidden, fontPx: parseFloat(getComputedStyle(c.querySelector(".nl")).fontSize) }; });
+    // information (the example): one small line, no frame, the mark opens it again
+    const page = await newPage(); await open(page);
+    let s = await atStart(page);
+    assert.ok(s && s.first && s.inView && s.frame === 0 && s.mark && s.popHidden && s.fontPx <= 13 && s.lines.length === 1 && /reserves the embodiment/.test(s.lines[0].text) && !s.lines[0].rule, JSON.stringify(s));
+    await say(page, "Hello Clara."); await say(page, "Tell me more.");
+    assert.strictEqual(await page.$$eval("#msgs .nl", x => x.length), 1, "said once, not repeated with each reply");
+    await page.click("#noteMark"); assert.ok(await page.isVisible("#notesPop") && /reserves the embodiment/.test(await page.textContent("#notesPop")));
+    await page.keyboard.press("Escape"); assert.ok(!(await page.isVisible("#notesPop")));
+    await page.click("#noteMark"); await page.click("#msgs", { position: { x: 5, y: 5 } }); assert.ok(!(await page.isVisible("#notesPop")), "a click elsewhere closes it");
+    ok("E30: no frame in the input bar; the example's note is one small line at the start of the conversation, said once; the mark next to the name opens it again (Escape or a click elsewhere closes)");
+    // each rule message is displayed at conversation start, without any action
+    await page.selectOption("#selPreset", "en-12"); await page.waitForTimeout(400);
+    s = await atStart(page);
+    assert.ok(s && s.first && s.inView && s.lines.some(l => l.rule && /minor in this preset/.test(l.text)), "minor preset: " + JSON.stringify(s));
+    await page.ctx.close();
+    const p2 = await newPage(); await open(p2, NOAGE); s = await atStart(p2);
+    assert.ok(s && s.first && s.inView && s.lines.some(l => l.rule && /age of this preset is not known/.test(l.text)), "unknown age: " + JSON.stringify(s));
+    await p2.ctx.close();
+    const p3 = await newPage(); await p3.setInputFiles("#fileOpen", PUB); await p3.waitForSelector("#dlgConfirm.on", { timeout: 30000 });
+    assert.ok(/real public person/.test(await p3.textContent("#cfText")), "the confirmation before talking to a real public person stays");
+    await p3.click("#cfYes"); await p3.waitForFunction(() => window.__player.P.cof && !window.__player.P.busy); await p3.waitForTimeout(200);
+    s = await atStart(p3);
+    assert.ok(s && s.first && s.inView && s.lines.some(l => l.rule && l.pub && /real public person/.test(l.text)) && s.frame === 0, "real public person: " + JSON.stringify(s));
+    await p3.ctx.close();
+    ok("E30: each rule message — minor preset, unknown-age preset, real public person (after its confirmation, unchanged) — is displayed at the start of the conversation without any action, marked ⚠");
   }
 
   assert.deepStrictEqual(errors, [], "page errors: " + errors.join("\n"));

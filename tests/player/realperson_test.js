@@ -126,10 +126,11 @@ const server = http.createServer((q, r) => {
   // ---- accepted: plays, banner, the session rule in the request, Illustrate off, explicit locked, transcript status -----
   await page.close(); page = await newPage();
   await openNoWait(page, F.public); await confirmShown(page); await page.click("#cfYes"); await loaded(page);
-  await page.waitForSelector("#notices .notice.public");
-  const banner = await page.textContent("#notices .notice.public");
+  await page.waitForSelector("#convNotes [data-public]");   // lot 1 of 1.2.4 (E30): said at the start of the conversation, no more frame in the input bar
+  const banner = await page.textContent("#convNotes [data-public]");
   assert.ok(/real public person, as declared by the author \(not verified\)/.test(banner), banner);
-  assert.ok(await page.isVisible("#notices .notice.public"), "the banner is visible");
+  assert.ok(await page.isVisible("#convNotes [data-public]"), "the line is visible without any action");
+  await page.click("#noteMark"); assert.ok(await page.isVisible("#notices [data-public]"), "E30: readable again behind the mark next to the name"); await page.click("#noteMark");
   await stubFetch(page);
   await say(page, "Hello, what do you think of the news?");
   const calls = await page.evaluate(() => window.__calls);
@@ -137,8 +138,8 @@ const server = http.createServer((q, r) => {
   const body = calls[calls.length - 1].body;
   assert.ok(/portrays a real public person, as declared by the file's author \(not verified\), without their consent/.test(body), "the rule line in the request");
   assert.ok(/never present what you say as real statements of the person or as facts about them/.test(body));
-  assert.ok(await page.isVisible("#notices .notice.public"), "the banner stays after a reply");
-  ok("accepted: plays; a permanent banner; the request to the (stubbed) provider carries the session rule (portrays, never real statements or facts)");
+  assert.ok(await page.isVisible("#convNotes [data-public]") && await page.isVisible("#noteMark"), "the line stays at the start of the conversation after a reply, the mark too");
+  ok("accepted: plays; the status said at the start of the conversation and behind the mark (E30, was a permanent banner); the request to the (stubbed) provider carries the session rule (portrays, never real statements or facts)");
   const illu = await page.evaluate(() => ({ dis: document.querySelector("#btnIllustrate").disabled, title: document.querySelector("#btnIllustrate").title }));
   assert.ok(illu.dis && /real public person/.test(illu.title) && /likeness-image/.test(illu.title), JSON.stringify(illu));
   ok("Illustrate off without likeness-image, and it says why (a caricature in words is not one in pictures)");

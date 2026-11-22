@@ -1029,6 +1029,14 @@ Object.assign(I18N.de, { home: "Start", homeTip: "Zurück zur leeren Seite: die 
 Object.assign(I18N.es, { home: "Inicio", homeTip: "Volver a la página vacía: cerrar el personaje y su conversación", cfHome: "Esta conversación no se ha exportado ni integrado como recuerdo: volver al inicio la borra de esta pestaña, junto con el personaje.", cfHomeYes: "Borrar y volver al inicio" });
 Object.assign(I18N.zh, { home: "首页", homeTip: "回到空白页面：关闭角色及其对话", cfHome: "这段对话既未导出，也未纳入记忆：回到首页会把它连同角色一起从此标签页中删除。", cfHomeYes: "删除并回到首页" });
 Object.assign(I18N.ja, { home: "ホーム", homeTip: "空のページに戻る：キャラクターとその会話を閉じます", cfHome: "この会話は書き出しも記憶への取り込みもされていません：ホームに戻ると、キャラクターごとこのタブから消えます。", cfHomeYes: "消してホームに戻る" });
+/* lot 1 of 1.2.4 (owner, 21 Nov.): E30 — the notes about a character (information and rules) said once, discreetly, at the start of the
+   conversation, and readable again behind a small mark next to its name (no more frame in the input bar) */
+Object.assign(I18N.en, { notesMark: "About {name}: {n} note(s)", notesTitle: "About this character" });
+Object.assign(I18N.fr, { notesMark: "À propos de {name} : {n} remarque(s)", notesTitle: "À propos de ce personnage" });
+Object.assign(I18N.de, { notesMark: "Über {name}: {n} Hinweis(e)", notesTitle: "Über diese Figur" });
+Object.assign(I18N.es, { notesMark: "Sobre {name}: {n} nota(s)", notesTitle: "Sobre este personaje" });
+Object.assign(I18N.zh, { notesMark: "关于{name}：{n} 条说明", notesTitle: "关于这个角色" });
+Object.assign(I18N.ja, { notesMark: "{name} について：注記 {n} 件", notesTitle: "このキャラクターについて" });
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
@@ -1412,7 +1420,7 @@ function gateFor(pid) {
   const holder = ids0 ? (typeof owner === "string" && isObj(ids0[owner]) ? ids0[owner] : null) : m;
   const fictUnreadable = isObj(holder) && typeof holder.fictional !== "boolean";
   if (pv === "refused") g.block = consentText(pwhy, name, isObj(rec) && isObj(rec.consent) ? rec.consent : {}, fictUnreadable);
-  else if (pv === "warn") { g.publicWarn = true; g.notes.push({ pub: true, text: t("realPublicNote", { name }) }); }
+  else if (pv === "warn") { g.publicWarn = true; g.notes.push({ pub: true, rule: true, text: t("realPublicNote", { name }) }); }
   else if (st === "public") g.notes.push({ ok: true, text: t("realPublicOk", { name }) });
   else if (g.real) g.notes.push({ ok: true, text: t("realOk") });
   g.likeness = use("images")[0] !== "refused";                    // the person's own images shown (PA-05): a public figure's with the banner
@@ -1430,8 +1438,8 @@ function gateFor(pid) {
   g.ageUnknown = g.age === null;
   g.adult = g.age !== null && g.age >= 18;
   g.allowSexual = g.adult && perms.allowSexualUsage === true && intimateOk;
-  if (g.minor) g.notes.unshift({ text: t("minorNote", { name, age: t("ageYears", { n: Math.floor(g.age) }) }) });
-  else if (g.ageUnknown) g.notes.unshift({ text: t("ageUnknown") });
+  if (g.minor) g.notes.unshift({ rule: true, text: t("minorNote", { name, age: t("ageYears", { n: Math.floor(g.age) }) }) });
+  else if (g.ageUnknown) g.notes.unshift({ rule: true, text: t("ageUnknown") });
   return g;
 }
 
@@ -1554,13 +1562,29 @@ function kitPortrait(pid) {
   if (cls === "human") key = g.age !== null && g.age >= 60 ? "human-elder" : "human-" + ({ female: "feminine", male: "masculine" }[iv.gender] || "androgynous");
   return KIT_PORTRAITS[key] || KIT_PORTRAITS.other || null;
 }
-function renderNotices() {
-  const n = $("#notices");
-  if (!P.cof || P.gate.block) { n.innerHTML = ""; return; }
+/* E30 (lot 1 of 1.2.4): the notes (information, and the rule messages — real public person, minor or unknown-age preset) are said once, as
+   small lines at the start of the conversation (notesHtml, first block of renderMsgs: shown without any action), and stay readable behind
+   the mark next to the character's name (#noteMark → #notesPop, whose list is #notices). The confirmation before talking to a real public
+   person (publicAck) is unchanged. */
+function noteItems() {
+  if (!P.cof || !P.gate || P.gate.block) return [];
   const kn = kindNotice();
-  n.innerHTML = P.gate.notes.map(x => `<div class="notice${x.ok ? " ok" : ""}${x.pub ? " public" : ""}"${x.pub ? ' role="note" data-public' : ""}>${esc(x.text)}</div>`).join("")
-    + (kn ? `<div class="notice" data-kind-unknown>${esc(kn)}</div>` : "");
+  return P.gate.notes.map(x => ({ text: x.text, ok: !!x.ok, pub: !!x.pub, rule: !!(x.rule || x.pub) })).concat(kn ? [{ text: kn, kind: true }] : []);
 }
+function notesHtml() {
+  return noteItems().map(x => `<p class="nl${x.rule ? " rule" : ""}${x.ok ? " ok" : ""}"${x.pub ? " data-public" : ""}${x.rule ? " data-rule" : ""}${x.kind ? " data-kind-unknown" : ""}><span class="nli" aria-hidden="true">${x.rule ? "⚠" : "ⓘ"}</span> ${esc(x.text)}</p>`).join("");
+}
+function renderNotices() {
+  const items = noteItems(), mk = $("#noteMark");
+  $("#notices").innerHTML = notesHtml();
+  mk.hidden = !items.length; mk.classList.toggle("rule", items.some(x => x.rule));
+  $("#noteMarkIc").textContent = items.some(x => x.rule) ? "⚠" : "ⓘ";
+  const name = P.cof ? (P.group ? P.group.members.map(speakerName).join(", ") : identityView(P.pid).name || M().name || "") : "";
+  mk.setAttribute("aria-label", t("notesMark", { name, n: items.length })); mk.title = t("notesMark", { name, n: items.length });
+  $("#notesTitle").textContent = t("notesTitle");
+  if (!items.length) showNotes(false);
+}
+function showNotes(on) { $("#notesPop").hidden = !on; $("#noteMark").setAttribute("aria-expanded", String(!!on)); }
 const provName = x => x.id === "mock" ? t("demo") : x.id === "local" ? t("localLbl") : x.id === "custom" ? t("customLbl") : x.label;   // Demo, local and custom in the interface language
 function providerLabel() { const s = COFAI.settings.load(); if (s.provider === "mock") return t("demo"); if (s.provider === "local") return t("localLbl"); if (s.provider === "custom") return t("customLbl"); return (COFAI.provider(s.provider) || {}).label || s.provider; }   // UX-04: Demo and local in the interface language
 function renderModelState() {                       // always visible next to ⚙: the provider and model in use, or « Demonstration »
@@ -1625,7 +1649,8 @@ function renderMsgs() {
   }
   const name = identityView(P.pid).name || M().name;
   const lastA = P.msgs.map(x => x.role).lastIndexOf("assistant");
-  box.innerHTML = P.msgs.map((x, i) => {
+  const notes = notesHtml();   // E30: said once, at the start of the conversation
+  box.innerHTML = (notes ? `<div class="m info" id="convNotes" role="note">${notes}</div>` : "") + P.msgs.map((x, i) => {
     if (x.role === "user") return `<div class="m us"><span class="nm">${esc(t("you"))}</span><div class="tx">${fmt(x.content)}</div></div>`;
     if (x.role === "assistant") return `<div class="m cl${i === lastA && P.msgs.length > 1 ? " cur" : ""}"><span class="nm">${esc(x.speaker && P.cof ? speakerName(x.speaker) : name)}</span><div class="tx">${fmt(x.content)}${memHtml(x.mem)}</div></div>`;
     if (x.role === "image") return `<div class="m cl img"><span class="nm">${esc(name)}</span><figure><img src="${esc(x.src)}" alt="${esc(x.alt || "")}"><figcaption>${esc(x.caption || "")}</figcaption></figure></div>`;
@@ -1849,11 +1874,11 @@ function groupGate(members) {
     if (x.age !== null) minAge = Math.min(minAge, x.age);
     x.notes.forEach((n, i) => {                       // each participant's notes, named; its own minor / unknown-age line becomes the group's line below
       if ((x.minor || x.ageUnknown) && i === 0) return;
-      const txt = `${nm}${t("colonSep")}${n.text}`; if (!seen.has(txt)) { seen.add(txt); g.notes.push({ ok: n.ok, pub: n.pub, text: txt }); }
+      const txt = `${nm}${t("colonSep")}${n.text}`; if (!seen.has(txt)) { seen.add(txt); g.notes.push({ ok: n.ok, pub: n.pub, rule: n.rule, text: txt }); }
     });
   }
   g.age = g.ageUnknown ? null : (isFinite(minAge) ? minAge : null);
-  if (young.length) { g.allowSexual = false; g.notes.unshift({ text: t("grpMinor", { names: young.join(", ") }) }); }
+  if (young.length) { g.allowSexual = false; g.notes.unshift({ rule: true, text: t("grpMinor", { names: young.join(", ") }) }); }
   return g;
 }
 function groupDefaultPreset(iid) {
@@ -3423,6 +3448,9 @@ async function goHome() {
 $("#btnHome").onclick = goHome;
 $("#btnSettings").onclick = () => { paintSettings(); openDlg("dlgSettings"); };
 $("#btnLived").onclick = openLived;
+$("#noteMark").onclick = e => { e.stopPropagation(); showNotes($("#notesPop").hidden); };   // E30: the mark opens and closes the notes
+document.addEventListener("click", e => { const p = $("#notesPop"); if (!p.hidden && !p.contains(e.target)) showNotes(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#notesPop").hidden && !document.querySelector(".dlg.on")) { showNotes(false); $("#noteMark").focus(); } });
 $("#btnFold").onclick = () => { setFold(true, true); $("#sideHandle").focus(); };
 $("#sideHandle").onclick = () => { setFold(false, true); $("#btnFold").focus(); };
 $("#selMode").onchange = e => applyMode(e.target.value);

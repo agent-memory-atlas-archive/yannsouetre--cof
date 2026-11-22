@@ -37,7 +37,7 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .night{background:var(--night);background-image:radial-gradient(1200px 400px at 75% -20%,rgba(76,194,168,.18),transparent 60%),radial-gradient(700px 300px at 5% 120%,rgba(169,138,232,.14),transparent 60%);border-bottom:1px solid #1d2826;color:#dfe7e4}
 .themebtn{background:none;border:1px solid rgba(255,255,255,.2);color:var(--mint);border-radius:8px;padding:5px 9px;font:500 12px var(--mono);cursor:pointer}
 .bar-top{padding:10px clamp(12px,3vw,24px);display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
-.who{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 210px}
+.who{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 238px}
 .who .ph{width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--mint);flex:none;background:#1b2a28;display:grid;place-items:center;font:700 18px var(--display);color:var(--mint);overflow:hidden}
 .who .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .who .ph.kit{border-style:dashed;position:relative}.who .ph.kit::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
@@ -46,13 +46,13 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .who small{display:block;color:#a9b8b3;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar-top select{font-family:var(--body);width:auto;max-width:100%;background:#0d1312;color:#eef3f1;border:1px solid #2f3d3a;padding:6px 8px;font-size:13.5px;min-width:0}
 .pre{display:flex;align-items:center;gap:6px;font-size:12px;color:#a9b8b3;font-family:var(--mono);letter-spacing:.04em;min-width:0;max-width:100%}
-.pre select{max-width:min(230px,60vw)}
+.pre select{max-width:min(205px,60vw)}
 .bar-top .btn{background:transparent;color:#eef3f1;border-color:#3a4a47;padding:6px 12px;font-size:13.5px}
 .bar-top .btn:hover{border-color:var(--teal)}
 .bar-top .btn.primary{background:var(--teal);border-color:var(--teal);color:#05201b;font-weight:600}
 .bar-top .btn[disabled]{background:transparent;color:#a9b8b3;border-color:#2c3a37}.bar-top .btn.primary[disabled]{background:#16302b;border-color:#2a4a43;color:#b9d9d0}
 .cnt{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:99px;background:#05201b;color:var(--mint);font-size:11.5px;margin-left:6px;padding:0 5px}
-.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-left:auto}
+.tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto}
 .main{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:0;min-height:0}
 .main.folded{grid-template-columns:minmax(0,1fr) auto}.main.solo{grid-template-columns:1fr}
 .chat{display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -123,6 +123,14 @@ body.immersive .msgs .mm{display:none}   /* Immersif: the memory images already 
 .notice{border-radius:10px;padding:8px 12px;font-size:13px;margin:0 0 6px;overflow-wrap:anywhere;border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));background:color-mix(in srgb,var(--warn) 8%,var(--panel))}
 .notice.ok{border-color:color-mix(in srgb,var(--ok) 40%,var(--line));background:color-mix(in srgb,var(--ok) 8%,var(--panel))}
 .notice.public{font-weight:600;border-width:2px;border-color:var(--warn);position:sticky;top:0;z-index:2}
+/* E30 (lot 1 of 1.2.4): notes said once, small and sober, at the start of the conversation; again behind the mark next to the name */
+.bar-top{position:relative}.nmrow{display:flex;align-items:center;gap:6px;min-width:0}
+.notemark{flex:none;width:22px;height:22px;border-radius:50%;border:1px solid rgba(191,238,226,.5);background:transparent;color:var(--mint);font:600 12px/1 var(--body);cursor:pointer;display:inline-grid;place-items:center;padding:0}
+.notemark.rule{border-color:#e0a54a;color:#ffd08a}.notemark:hover{border-color:var(--teal)}
+.notespop{position:absolute;left:clamp(12px,3vw,24px);top:calc(100% - 4px);z-index:30;width:min(520px,calc(100vw - 24px));background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:13px}
+.notespop>b{display:block;font:700 13.5px var(--display);margin-bottom:4px}
+.nl{margin:4px 0 0;font-size:12.5px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}.nl .nli{display:inline-block;width:1.1em}.nl.rule{color:var(--ink)}.nl.rule .nli{color:var(--warn)}
+.m.info{align-self:stretch;max-width:min(720px,100%);gap:0;padding:0 2px}.m.info .nl:first-child{margin-top:0}
 .refuse{align-self:center;max-width:min(620px,100%);overflow-wrap:anywhere;border:2px solid var(--err);border-radius:14px;padding:16px 18px;background:var(--panel)}
 .refuse h3{margin:0 0 6px;font:700 18px var(--display);color:var(--err)}
 .land{align-self:center;max-width:640px;margin:auto;text-align:center;padding:28px 18px;border:2px dashed var(--line);border-radius:16px;background:var(--panel)}
@@ -230,7 +238,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 <header class="night bar-top">
   <div class="who">
     <div class="phwrap"><div class="ph" id="portrait" aria-hidden="true">C</div><span class="phtag" id="portraitTag" hidden></span></div>
-    <span class="pmark" title="COF Player"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="10" r="3.2"/><path d="M2.5 20.5c0-3.3 2.4-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><path d="M13.5 3.5h7a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 1-1.5 1.5h-3.2l-2.6 2.3V11h-1.2a1.5 1.5 0 0 1-1.5-1.5V5a1.5 1.5 0 0 1 1.5-1.5z"/></svg></span><div style="min-width:0"><b id="charName">COF Player</b><small id="charSub" data-t="tagline">Talk with a character file</small></div>
+    <span class="pmark" title="COF Player"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="10" r="3.2"/><path d="M2.5 20.5c0-3.3 2.4-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><path d="M13.5 3.5h7a1.5 1.5 0 0 1 1.5 1.5v4.5a1.5 1.5 0 0 1-1.5 1.5h-3.2l-2.6 2.3V11h-1.2a1.5 1.5 0 0 1-1.5-1.5V5a1.5 1.5 0 0 1 1.5-1.5z"/></svg></span><div style="min-width:0"><div class="nmrow"><b id="charName">COF Player</b><button class="notemark" type="button" id="noteMark" aria-expanded="false" aria-controls="notesPop" hidden><span id="noteMarkIc" aria-hidden="true">ⓘ</span></button></div><small id="charSub" data-t="tagline">Talk with a character file</small></div>
   </div>
   <div class="pre" id="idWrap" hidden><label for="selIdentity" data-t="character">CHARACTER</label><select id="selIdentity"></select></div>
   <div class="pre" id="preWrap" hidden data-tt="presetHelp"><label for="selPreset" data-t="presetLbl">PRESET</label><select id="selPreset"></select></div>
@@ -243,6 +251,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
     <button class="themebtn" id="btnTheme" type="button">Theme</button>
     <select id="selLang" aria-label="Language" data-ta="langLbl" style="width:auto"></select>
   </div>
+  <div class="notespop" id="notesPop" role="region" aria-labelledby="notesTitle" hidden><b id="notesTitle">About this character</b><div id="notices"></div></div>
   <input type="file" id="fileOpen" accept=".cof,application/vnd.cof.character+zip,application/zip" hidden>
 </header>
 
@@ -250,7 +259,6 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
   <section class="chat" aria-label="Conversation" data-ta="conversation">
     <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="input" id="inputBar">
-      <div id="notices"></div>
       <div class="spkbar" id="spkBar" role="group" hidden></div>
       <div class="row"><textarea id="inp" rows="1" aria-label="Message" data-ta="message" disabled></textarea><button class="btn primary" type="button" id="btnSend" disabled><span class="ic" id="sendIc" aria-hidden="true">➤</span> <span class="lbl" id="sendLbl">Send</span></button></div>
       <div class="acts">
@@ -3525,6 +3533,14 @@ Object.assign(I18N.de, { home: "Start", homeTip: "Zurück zur leeren Seite: die 
 Object.assign(I18N.es, { home: "Inicio", homeTip: "Volver a la página vacía: cerrar el personaje y su conversación", cfHome: "Esta conversación no se ha exportado ni integrado como recuerdo: volver al inicio la borra de esta pestaña, junto con el personaje.", cfHomeYes: "Borrar y volver al inicio" });
 Object.assign(I18N.zh, { home: "首页", homeTip: "回到空白页面：关闭角色及其对话", cfHome: "这段对话既未导出，也未纳入记忆：回到首页会把它连同角色一起从此标签页中删除。", cfHomeYes: "删除并回到首页" });
 Object.assign(I18N.ja, { home: "ホーム", homeTip: "空のページに戻る：キャラクターとその会話を閉じます", cfHome: "この会話は書き出しも記憶への取り込みもされていません：ホームに戻ると、キャラクターごとこのタブから消えます。", cfHomeYes: "消してホームに戻る" });
+/* lot 1 of 1.2.4 (owner, 21 Nov.): E30 — the notes about a character (information and rules) said once, discreetly, at the start of the
+   conversation, and readable again behind a small mark next to its name (no more frame in the input bar) */
+Object.assign(I18N.en, { notesMark: "About {name}: {n} note(s)", notesTitle: "About this character" });
+Object.assign(I18N.fr, { notesMark: "À propos de {name} : {n} remarque(s)", notesTitle: "À propos de ce personnage" });
+Object.assign(I18N.de, { notesMark: "Über {name}: {n} Hinweis(e)", notesTitle: "Über diese Figur" });
+Object.assign(I18N.es, { notesMark: "Sobre {name}: {n} nota(s)", notesTitle: "Sobre este personaje" });
+Object.assign(I18N.zh, { notesMark: "关于{name}：{n} 条说明", notesTitle: "关于这个角色" });
+Object.assign(I18N.ja, { notesMark: "{name} について：注記 {n} 件", notesTitle: "このキャラクターについて" });
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
@@ -3908,7 +3924,7 @@ function gateFor(pid) {
   const holder = ids0 ? (typeof owner === "string" && isObj(ids0[owner]) ? ids0[owner] : null) : m;
   const fictUnreadable = isObj(holder) && typeof holder.fictional !== "boolean";
   if (pv === "refused") g.block = consentText(pwhy, name, isObj(rec) && isObj(rec.consent) ? rec.consent : {}, fictUnreadable);
-  else if (pv === "warn") { g.publicWarn = true; g.notes.push({ pub: true, text: t("realPublicNote", { name }) }); }
+  else if (pv === "warn") { g.publicWarn = true; g.notes.push({ pub: true, rule: true, text: t("realPublicNote", { name }) }); }
   else if (st === "public") g.notes.push({ ok: true, text: t("realPublicOk", { name }) });
   else if (g.real) g.notes.push({ ok: true, text: t("realOk") });
   g.likeness = use("images")[0] !== "refused";                    // the person's own images shown (PA-05): a public figure's with the banner
@@ -3926,8 +3942,8 @@ function gateFor(pid) {
   g.ageUnknown = g.age === null;
   g.adult = g.age !== null && g.age >= 18;
   g.allowSexual = g.adult && perms.allowSexualUsage === true && intimateOk;
-  if (g.minor) g.notes.unshift({ text: t("minorNote", { name, age: t("ageYears", { n: Math.floor(g.age) }) }) });
-  else if (g.ageUnknown) g.notes.unshift({ text: t("ageUnknown") });
+  if (g.minor) g.notes.unshift({ rule: true, text: t("minorNote", { name, age: t("ageYears", { n: Math.floor(g.age) }) }) });
+  else if (g.ageUnknown) g.notes.unshift({ rule: true, text: t("ageUnknown") });
   return g;
 }
 
@@ -4050,13 +4066,29 @@ function kitPortrait(pid) {
   if (cls === "human") key = g.age !== null && g.age >= 60 ? "human-elder" : "human-" + ({ female: "feminine", male: "masculine" }[iv.gender] || "androgynous");
   return KIT_PORTRAITS[key] || KIT_PORTRAITS.other || null;
 }
-function renderNotices() {
-  const n = $("#notices");
-  if (!P.cof || P.gate.block) { n.innerHTML = ""; return; }
+/* E30 (lot 1 of 1.2.4): the notes (information, and the rule messages — real public person, minor or unknown-age preset) are said once, as
+   small lines at the start of the conversation (notesHtml, first block of renderMsgs: shown without any action), and stay readable behind
+   the mark next to the character's name (#noteMark → #notesPop, whose list is #notices). The confirmation before talking to a real public
+   person (publicAck) is unchanged. */
+function noteItems() {
+  if (!P.cof || !P.gate || P.gate.block) return [];
   const kn = kindNotice();
-  n.innerHTML = P.gate.notes.map(x => `<div class="notice${x.ok ? " ok" : ""}${x.pub ? " public" : ""}"${x.pub ? ' role="note" data-public' : ""}>${esc(x.text)}</div>`).join("")
-    + (kn ? `<div class="notice" data-kind-unknown>${esc(kn)}</div>` : "");
+  return P.gate.notes.map(x => ({ text: x.text, ok: !!x.ok, pub: !!x.pub, rule: !!(x.rule || x.pub) })).concat(kn ? [{ text: kn, kind: true }] : []);
 }
+function notesHtml() {
+  return noteItems().map(x => `<p class="nl${x.rule ? " rule" : ""}${x.ok ? " ok" : ""}"${x.pub ? " data-public" : ""}${x.rule ? " data-rule" : ""}${x.kind ? " data-kind-unknown" : ""}><span class="nli" aria-hidden="true">${x.rule ? "⚠" : "ⓘ"}</span> ${esc(x.text)}</p>`).join("");
+}
+function renderNotices() {
+  const items = noteItems(), mk = $("#noteMark");
+  $("#notices").innerHTML = notesHtml();
+  mk.hidden = !items.length; mk.classList.toggle("rule", items.some(x => x.rule));
+  $("#noteMarkIc").textContent = items.some(x => x.rule) ? "⚠" : "ⓘ";
+  const name = P.cof ? (P.group ? P.group.members.map(speakerName).join(", ") : identityView(P.pid).name || M().name || "") : "";
+  mk.setAttribute("aria-label", t("notesMark", { name, n: items.length })); mk.title = t("notesMark", { name, n: items.length });
+  $("#notesTitle").textContent = t("notesTitle");
+  if (!items.length) showNotes(false);
+}
+function showNotes(on) { $("#notesPop").hidden = !on; $("#noteMark").setAttribute("aria-expanded", String(!!on)); }
 const provName = x => x.id === "mock" ? t("demo") : x.id === "local" ? t("localLbl") : x.id === "custom" ? t("customLbl") : x.label;   // Demo, local and custom in the interface language
 function providerLabel() { const s = COFAI.settings.load(); if (s.provider === "mock") return t("demo"); if (s.provider === "local") return t("localLbl"); if (s.provider === "custom") return t("customLbl"); return (COFAI.provider(s.provider) || {}).label || s.provider; }   // UX-04: Demo and local in the interface language
 function renderModelState() {                       // always visible next to ⚙: the provider and model in use, or « Demonstration »
@@ -4121,7 +4153,8 @@ function renderMsgs() {
   }
   const name = identityView(P.pid).name || M().name;
   const lastA = P.msgs.map(x => x.role).lastIndexOf("assistant");
-  box.innerHTML = P.msgs.map((x, i) => {
+  const notes = notesHtml();   // E30: said once, at the start of the conversation
+  box.innerHTML = (notes ? `<div class="m info" id="convNotes" role="note">${notes}</div>` : "") + P.msgs.map((x, i) => {
     if (x.role === "user") return `<div class="m us"><span class="nm">${esc(t("you"))}</span><div class="tx">${fmt(x.content)}</div></div>`;
     if (x.role === "assistant") return `<div class="m cl${i === lastA && P.msgs.length > 1 ? " cur" : ""}"><span class="nm">${esc(x.speaker && P.cof ? speakerName(x.speaker) : name)}</span><div class="tx">${fmt(x.content)}${memHtml(x.mem)}</div></div>`;
     if (x.role === "image") return `<div class="m cl img"><span class="nm">${esc(name)}</span><figure><img src="${esc(x.src)}" alt="${esc(x.alt || "")}"><figcaption>${esc(x.caption || "")}</figcaption></figure></div>`;
@@ -4345,11 +4378,11 @@ function groupGate(members) {
     if (x.age !== null) minAge = Math.min(minAge, x.age);
     x.notes.forEach((n, i) => {                       // each participant's notes, named; its own minor / unknown-age line becomes the group's line below
       if ((x.minor || x.ageUnknown) && i === 0) return;
-      const txt = `${nm}${t("colonSep")}${n.text}`; if (!seen.has(txt)) { seen.add(txt); g.notes.push({ ok: n.ok, pub: n.pub, text: txt }); }
+      const txt = `${nm}${t("colonSep")}${n.text}`; if (!seen.has(txt)) { seen.add(txt); g.notes.push({ ok: n.ok, pub: n.pub, rule: n.rule, text: txt }); }
     });
   }
   g.age = g.ageUnknown ? null : (isFinite(minAge) ? minAge : null);
-  if (young.length) { g.allowSexual = false; g.notes.unshift({ text: t("grpMinor", { names: young.join(", ") }) }); }
+  if (young.length) { g.allowSexual = false; g.notes.unshift({ rule: true, text: t("grpMinor", { names: young.join(", ") }) }); }
   return g;
 }
 function groupDefaultPreset(iid) {
@@ -5919,6 +5952,9 @@ async function goHome() {
 $("#btnHome").onclick = goHome;
 $("#btnSettings").onclick = () => { paintSettings(); openDlg("dlgSettings"); };
 $("#btnLived").onclick = openLived;
+$("#noteMark").onclick = e => { e.stopPropagation(); showNotes($("#notesPop").hidden); };   // E30: the mark opens and closes the notes
+document.addEventListener("click", e => { const p = $("#notesPop"); if (!p.hidden && !p.contains(e.target)) showNotes(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#notesPop").hidden && !document.querySelector(".dlg.on")) { showNotes(false); $("#noteMark").focus(); } });
 $("#btnFold").onclick = () => { setFold(true, true); $("#sideHandle").focus(); };
 $("#sideHandle").onclick = () => { setFold(false, true); $("#btnFold").focus(); };
 $("#selMode").onchange = e => applyMode(e.target.value);
