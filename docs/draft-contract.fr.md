@@ -44,6 +44,8 @@ Quand le public est *mineur* (choisi par l'utilisateur, ou imposé par un signal
 
 **Adulte confirmé** (1.2.3, décision du 14 novembre) : `COFDRAFT.normalize(brouillon, {adultConfirmed: true})` et `cof draft build --confirm-adult` gardent `identity.age: "adult"` malgré un signal de minorité trouvé seulement dans le *texte* du brouillon, avec la note `adultConfirmed` ; sans cela la déclaration est refusée comme avant (`ageAdultRefused`). Un `apparent_age` plus bas ou le public *mineur* refusent toujours. Le builder le passe après la confirmation de l'auteur dans sa fenêtre.
 
+**Âge adulte chiffré avec un signal de minorité** (décision 15 = B du 22 novembre 2026) : quand `identity.age` (ou `apparent_age`) est un nombre de 18 ou plus et que les textes qui décrivent le personnage — les champs de la fiche et `identity.summary` (`agesignals.DESCRIBING` = `COFAGE.DESCRIBING`) — portent un signal de minorité, la note `ageDeclaredSignal` le dit (jamais un refus, les mots de `cof import --age`). Les souvenirs et les nœuds de psyché ne sont pas lus pour cela. La déclaration « adulte » ci-dessus garde sa propre règle.
+
 ## 4. Médias : le kit d'attente ou des images générées
 
 `COFDRAFT.kitPick(brouillon, KIT, public)` choisit le portrait le plus proche du [kit de médias types](../kit/README.fr.md) (classe de morphologie, présentation, âge, mots de la description, style, palette selon le teint), un décor et une voix. Le builder lit les fichiers dans `../kit/` (GitHub Pages ou serveur local ; une page ouverte en `file://` ne peut pas les lire : elle le dit et n'ajoute pas d'image). Les images du kit sont déclarées `CC0-1.0`, *algorithmicMedia*, `labels: ["placeholder", "cof-kit:<id>"]` ; l'étape Contrôles dit « image d'attente du kit » pour chacune.

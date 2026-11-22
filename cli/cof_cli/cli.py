@@ -358,8 +358,8 @@ def cmd_import(a):
             for d2 in dests:
                 _remove_written(d2, d2 in there)
             print(f"STOP   {d.name}: {why}" if len(dests) > 1 else f"STOP   {why}", file=sys.stderr); return 2
-    from .agesignals import card_texts
-    age_warn = {pl.dest: _age_signal_warning(a, pl.age, card_texts(pl.card)) for pl in plans}
+    from .agesignals import describing_texts
+    age_warn = {pl.dest: _age_signal_warning(a, pl.age, describing_texts(pl.card)) for pl in plans}   # D15: the one list (agesignals.DESCRIBING)
     for d in dests:
         _declare_public(a, d)
         r = Report()
@@ -631,8 +631,8 @@ def _import_card(a, src: Path, ages: dict):
     rep = Report()
     mf = validate_dir(dest, rep, recompute=True)
     if isinstance(card, dict):
-        from .agesignals import card_texts
-        if (aw := _age_signal_warning(a, age, card_texts(card))):
+        from .agesignals import describing_texts
+        if (aw := _age_signal_warning(a, age, describing_texts(card))):   # D15: the one list (agesignals.DESCRIBING)
             rep.warnings.insert(0, aw)
     emb = _embodiment_check(mf)
     if emb:

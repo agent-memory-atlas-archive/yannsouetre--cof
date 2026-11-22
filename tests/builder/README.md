@@ -295,3 +295,16 @@ kept, the form unchanged, the built file reopened as licensed; the Checks line `
 non-default one; the window before writing has its rights paragraph (apart from the « reduced or removed » list) for the contradiction and
 for a licensed character written with an original one, in the .cof, player, part, PNG and SOUL windows, and none when every character is
 plainly licensed or all are original; several licensed characters are all named; « Annuler » writes nothing; English strings.
+
+## A numeric adult age next to a text that suggests a minor (decision 15 = B, 22 Nov. 2026; hard rule on minors)
+
+```
+node tests/builder/d15_age_signal_test.js [repo-root] [work-dir]
+```
+
+Copies of example 01 (Clara, 34): « a 16-year-old » in the description, in the scenario, in a memory only; « mother of a 10 year old »; a
+schoolgirl in the summary at 40; the same text at 17 and with no age. The builder's Checks line (`age-declared-signal`, « major », per
+preset, quoting the passage) against the Python verdict of `agesignals.describing_texts` for the same card and summary; the six
+languages; Construire not refused; the « Limiter la détection d'âge… » box (bottom of the Checks, unticked by default, remembered,
+applied at once; it does not touch the « adulte, sans âge précis » path); the creation by AI's note `ageDeclaredSignal`.
+The Python side: `cli/tests/test_d15_declared_age_signal.py`.

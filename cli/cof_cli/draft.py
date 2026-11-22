@@ -167,6 +167,7 @@ NOTES = {
     "ageAdultDropped": "The adult age written by the model ({v}) is not kept: the character is declared or detected as a minor; give its age yourself (if the detection is wrong, the age you give is your declaration, your responsibility).",
     "ageUnreadable": "Unreadable age “{v}”: it counts as unknown (a number is expected, e.g. 34).",
     "adultConfirmed": "Declared adult by the author despite a minor signal ({v}): « adult, no specific age » kept — your declaration, your responsibility.",
+    "ageDeclaredSignal": "Declared age {a} despite a minor signal ({v}; best-effort detection: an adult who tells of their childhood or speaks of their child triggers it too) — your declaration, your responsibility.",
     "ageAdultRefused": "« Adult, no specific age » refused: a minor signal ({v}; best-effort detection, the author is responsible) — the age stays unknown, give it explicitly (cof draft build --confirm-adult declares it adult anyway when the signal is only in the text).",
     "cap": "{path}: {n} item(s) beyond {max} left out.",
     "badLink": "{path}: link to “{v}”, which is not in the draft — removed.",
@@ -676,6 +677,14 @@ def normalize(d0, audience: str = "", adult_confirmed: bool = False) -> tuple[di
         if why:
             N("ageAdultRefused", True, v=why)
             del I["age"]
+    elif audience != "minor" and (ra := rule_age(d)) is not None and ra >= ADULT:
+        # D15 = B (owner, 22 Nov. 2026): a NUMERIC adult age next to a text that suggests a minor — a note, never a refusal (the words of
+        # `cof import --age`). Only the texts that describe the character (agesignals.DESCRIBING: the card, the identity's summary),
+        # never the memories nor the psyche nodes. The « adult, no specific age » path above is unchanged (every string, refused).
+        from .agesignals import describing_texts, signal_line, texts_signals
+        sig = texts_signals(describing_texts(d.get("card"), {"summary": I.get("summary")}))
+        if sig:
+            N("ageDeclaredSignal", a=_out(ra), v=signal_line(sig))
     if audience == "minor":     # a minor by choice or by a source's signal: an ADULT age written by the model is not kept (1.2.3, review K1)
         vals = [x for x in ((I["age"].get("value") if isinstance(I.get("age"), dict) and not I["age"].get("adult") else None), I.get("apparent_age"))
                 if isinstance(x, (int, float)) and not isinstance(x, bool)]

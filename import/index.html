@@ -577,13 +577,29 @@ const COFAGE = (() => {
     for (const k of ["alternate_greetings", "group_only_greetings", "tags"]) if (Array.isArray(d[k])) out.push(...d[k].filter(x => typeof x === "string"));
     return out;
   }
+  /* Decision 15 = B (owner, 22 Nov. 2026): « the texts that describe the character », compared with a declared NUMERIC age of 18 or more —
+     the card's fields and the identity's summary, never the memories nor the psyche nodes. ONE list, twin of agesignals.DESCRIBING:
+     narrowing it to the description and the personality only is this one line. */
+  const DESCRIBING = [...CARD_FIELDS, "alternate_greetings", "group_only_greetings", "tags", "summary"];
+  function describingTexts(...sources) {
+    const out = [];
+    for (const src of sources) {
+      const d = src && typeof src === "object" && !Array.isArray(src) ? (src.data && typeof src.data === "object" && !Array.isArray(src.data) ? src.data : src) : null;
+      if (!d) continue;
+      for (const k of DESCRIBING) { const v = d[k];
+        if (typeof v === "string") out.push(v);
+        else if (Array.isArray(v)) out.push(...v.filter(x => typeof x === "string"));
+        else if (v && typeof v === "object") out.push(...Object.values(v).filter(x => typeof x === "string")); }
+    }
+    return out;
+  }
   function textsSignals(texts) {
     const out = [], seen = new Set();
     for (const t of texts || []) for (const h of minorSignals(t)) if (!seen.has(h.match)) { seen.add(h.match); out.push(h); }
     return out;
   }
   const signalLine = sig => sig.slice(0, 3).map(h => `« ${h.match} »`).join(", ");
-  return {ADULT, AGELESS_KEY, LABELS, PATTERNS, NUMBER_WORDS, agelessAge, isAgelessAge, ageLabel, normalize, minorSignals, cardTexts, textsSignals, signalLine};
+  return {ADULT, AGELESS_KEY, LABELS, PATTERNS, NUMBER_WORDS, agelessAge, isAgelessAge, ageLabel, normalize, minorSignals, cardTexts, DESCRIBING, describingTexts, textsSignals, signalLine};
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = COFAGE;
 /* </inline:tools/shared/cofage.js> */

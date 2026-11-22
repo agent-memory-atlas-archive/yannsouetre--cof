@@ -189,6 +189,32 @@ def card_texts(card) -> list[str]:
     return out
 
 
+# Decision 15 = B (owner, 22 Nov. 2026): « the texts that describe the character » — what a declared NUMERIC age of 18 or more is compared
+# with (`cof import --age`, `cof draft build`, the builder's Checks): the card's fields and the identity's summary, NEVER the memories nor
+# the psyche nodes (an adult naturally remembers being 16). ONE list, twin of DESCRIBING in tools/shared/cofage.js (cli/tests/
+# test_d15_declared_age_signal.py checks both are equal): narrowing it to the description and the personality only is this one line.
+DESCRIBING = CARD_FIELDS + ("alternate_greetings", "group_only_greetings", "tags", "summary")
+
+
+def describing_texts(*sources) -> list[str]:
+    """The strings of DESCRIBING found in each source, in order: a character card (or its `data`), a draft's card, an identity (its
+    `summary` may be one string or one per language). Lists keep their strings; anything else is skipped."""
+    out = []
+    for src in sources:
+        d = src.get("data") if isinstance(src, dict) and isinstance(src.get("data"), dict) else src
+        if not isinstance(d, dict):
+            continue
+        for k in DESCRIBING:
+            v = d.get(k)
+            if isinstance(v, str):
+                out.append(v)
+            elif isinstance(v, list):
+                out += [x for x in v if isinstance(x, str)]
+            elif isinstance(v, dict):
+                out += [x for x in v.values() if isinstance(x, str)]
+    return out
+
+
 def texts_signals(texts) -> list[dict]:
     out, seen = [], set()
     for t in texts or []:

@@ -30,6 +30,7 @@ Thank you to the people who tried 1.2.3 in its first days and told us what went 
 
 - `cof validate` now refuses a face, body, character sheet or reference set without an age when the character is human-shaped, even when no preset uses it (it was a warning); the builder says the same in its Checks. A picture stored in a `description` variant gets a warning. The published examples and the files of 1.2.3 are unaffected.
 - `cof extract` says which psyche nodes it leaves out (`--verbose` lists them).
+- When a character is given an adult age but its description suggests a minor (for example « a 16-year-old »), `cof draft build` and the builder's Checks now say so, as `cof import --age` already did. It is a warning, never a refusal; the memories are not read for it. The builder has a box to narrow it to the description and the personality in case of false alerts.
 - `cli/README.md`, the PyPI page, is now in English; the French text is `cli/README.fr.md`.
 
 ## Known issues
