@@ -487,7 +487,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     // lot 15 (R1): typing a key starts the designed automatic model-list read (GET …/models); answered here, never by the network
     await pg.evaluate(() => { window.__lists = []; COFAI._fetch = async (url, init) => { window.__lists.push((init.method || "GET") + " " + url); return new Response(JSON.stringify({ data: [{ id: "gpt-test-model" }] }), { status: 200 }); }; });
     await pg.click("#btnSuMore"); await pg.waitForSelector("#dlgSettings.on");
-    assert.strictEqual((await pg.textContent("#btnSettings")).trim(), "⚙ Paramétrage", "the header button says « Paramétrage », like the builder");
+    assert.ok((await pg.textContent("#btnSettings .lbl")).trim() === "Paramétrage" && await pg.$eval("#btnSettings .ic use", u => u.getAttribute("href")) === "#ico-settings", "the header button says « Paramétrage », like the builder (lot 1: its icon drawn, no longer the ⚙ character)");
     assert.strictEqual((await pg.textContent("#setT")).trim(), "Paramétrage");
     assert.strictEqual(await pg.textContent("#provChips [data-p=openai]"), "OpenAI ChatGPT");
     assert.strictEqual(await pg.textContent("#provChips [data-p=custom]"), "Autre service en ligne (compatible OpenAI)");

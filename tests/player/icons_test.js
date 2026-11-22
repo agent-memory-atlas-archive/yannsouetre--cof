@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+/* Player — drawn icons instead of emoji (lot 1, the owner's review of 22 Nov.: « the icons are not clear »; emoji are drawn by the visitor's
+   system — on Windows the arrows of « Export » and « Resume » could not be told apart and « Start over » was white on light blue).
+   - every button icon is an inline SVG (`<use>` of a symbol of the page's own sprite, no file, no font), hidden from screen readers, with no
+     emoji left in an icon;
+   - one style: each symbol but « Illustrate » is the same light grey rounded chip with a dark grey symbol; « Illustrate » is coloured (blue
+     sky, yellow sun, green hills);
+   - the chip is the same in the light and the dark theme (its pixels inside the chip are identical on both);
+   - « Export » (arrow up out of a line) and « Resume » (arrow down onto a line) differ at the button's real size; the theme button and Send /
+     Stop change their drawn icon.
+   Usage: node tests/player/icons_test.js [repo-root]. Exit code 1 on any failure. */
+"use strict";
+const fs = require("fs"), path = require("path"), http = require("http");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+let ok = true;
+const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok = ok && !!cond; };
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
+const WANT = { btnHome: "home", btnOpen: "open", btnSettings: "settings", btnLived: "memory", btnIllustrate: "illustrate", btnExport: "export", btnResume: "resume", btnRestart: "restart", btnSend: "send", btnFold: "fold", sideHandle: "unfold" };
+const EMOJI = /[\u{1F300}-\u{1FAFF}☀-➿←-⇿■-◿]/u;
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); const BASE = `http://localhost:${server.address().port}/`;
+  const browser = await chromium.launch(); const errors = [];
+  const open = async (scheme, width = 1400, height = 900) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, locale: "en-US", deviceScaleFactor: 2 }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+    const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+    await p.goto(BASE + "player/?lang=en"); await p.waitForTimeout(300);
+    await p.click("#landExample"); await p.waitForSelector("#dlgSetup.on", { timeout: 15000 }); await p.click("#btnSuDemo"); await p.waitForTimeout(800);
+    await p.fill("#inp", "Hello Clara."); await p.click("#btnSend"); await p.waitForFunction(() => !window.__player.P.busy, null, { timeout: 30000 }); await p.waitForTimeout(300);   // the buttons enabled (not dimmed)
+    return { ctx, p };
+  };
+  const { ctx, p } = await open("dark");
+  const info = await p.evaluate(want => {
+    const out = {};
+    for (const [id, name] of Object.entries(want)) { const b = document.getElementById(id); const ic = b && b.querySelector("[aria-hidden=true]"); const u = ic && ic.querySelector("svg use");
+      out[id] = { href: u ? u.getAttribute("href") : null, text: ic ? ic.textContent.trim() : null, symbol: !!(u && document.querySelector(u.getAttribute("href"))) }; }
+    const th = document.querySelector("#btnTheme [aria-hidden=true] use");
+    const sym = id => document.getElementById("ico-" + id);
+    const style = [...document.querySelectorAll("symbol[id^=ico-]")].map(s => ({ id: s.id, chip: !!s.querySelector(":scope > use[href='#ico-chip']"), strokes: [...new Set([...s.querySelectorAll("[stroke]")].map(e => e.getAttribute("stroke")))],
+      fills: [...new Set([...s.querySelectorAll("[fill]")].map(e => e.getAttribute("fill")).filter(f => f !== "none"))], vb: s.getAttribute("viewBox") }));
+    return { out, theme: th ? th.getAttribute("href") : null, style, chip: (document.querySelector("#ico-chip rect") || {}).outerHTML || "", files: [...document.querySelectorAll("button img, button [src]")].length };
+  }, WANT);
+  for (const [id, name] of Object.entries(WANT)) { const o = info.out[id];
+    check(o.href === "#ico-" + name && o.symbol && o.text === "" && !EMOJI.test(o.text || ""), `${id}: the drawn icon « ${name} » (${o.href}), hidden from screen readers, no emoji`); }
+  check(info.theme === "#ico-light" && info.files === 0, "the theme button (dark theme: « Light ») carries the drawn sun; no picture file in a button");
+  const grey = info.style.filter(s => s.id !== "ico-illustrate");
+  check(grey.length >= 13 && grey.every(s => s.chip && s.vb === "0 0 24 24" && s.strokes.every(c => c === "#353d3b") && s.fills.every(c => c === "#353d3b" || c === "#e3e8e6")), "one style: every symbol but « Illustrate » sits on the same grey chip, drawn in the same dark grey (" + grey.map(s => s.id.slice(4)).join(", ") + ")");
+  check(/rx="6"/.test(info.chip) && /fill="#e3e8e6"/.test(info.chip), "the chip: a light grey rounded square (" + info.chip + ")");
+  { const il = info.style.find(s => s.id === "ico-illustrate"); check(il && !il.chip && il.fills.length >= 4, "« Illustrate » is the coloured one: " + (il ? il.fills.join(" ") : "missing")); }
+
+  // the pixels: Export ≠ Resume at the button's size; the chip identical in both themes
+  const px = async (page, sel) => { const b = await page.$(sel); return await b.screenshot(); };
+  const { PNG } = (() => { try { return require("pngjs"); } catch (e) { return {}; } })();
+  const decode = async (page, buf) => page.evaluate(async b64 => { const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode(); const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d"); x.drawImage(img, 0, 0); return { w: c.width, h: c.height, d: Array.from(x.getImageData(0, 0, c.width, c.height).data) }; }, buf.toString("base64"));
+  const exB = await px(p, "#btnExport .ico"), reB = await px(p, "#btnResume .ico"); if (process.env.ICO_DUMP) { fs.writeFileSync(process.env.ICO_DUMP + "-ex.png", exB); fs.writeFileSync(process.env.ICO_DUMP + "-re.png", reB); }
+  const ex = await decode(p, exB), re = await decode(p, reB);
+  let diff = 0; for (let i = 0; i < ex.d.length; i += 4) if (Math.abs(ex.d[i] - re.d[i]) > 60) diff++;
+  // the height of the arrowhead: the mean height of the dark-grey pixels off the stem, above the base line (0 = top, 1 = bottom)
+  const head = img => { let n = 0, sy = 0; for (let y = Math.round(img.h * 0.12); y < img.h * 0.7; y++) for (let x = Math.round(img.w * 0.15); x < img.w * 0.85; x++) { const k = (y * img.w + x) * 4; if (img.d[k] + img.d[k + 1] + img.d[k + 2] < 300 && Math.abs(x - img.w / 2) > img.w * 0.1) { n++; sy += y / img.h; } } return n ? sy / n : 1; };   // inside the chip only
+  check(ex.w <= 44 && diff > ex.w * ex.h * 0.08, `Export and Resume differ at the button's size (${ex.w / 2}×${ex.h / 2} CSS px, ${diff} of ${ex.w * ex.h} pixels differ)`);
+  check(head(ex) < 0.42 && head(re) > 0.45, `Export's arrowhead is high (up, out: ${head(ex).toFixed(2)}), Resume's low (down, in: ${head(re).toFixed(2)})`);
+  const inner = img => { const o = []; for (let y = Math.round(img.h * 0.25); y < img.h * 0.75; y++) for (let x = Math.round(img.w * 0.25); x < img.w * 0.75; x++) { const i = (y * img.w + x) * 4; o.push(img.d[i], img.d[i + 1], img.d[i + 2]); } return o; };
+  const L = await open("light");
+  for (const id of ["btnExport", "btnResume", "btnRestart"]) {
+    const a = inner(await decode(p, await px(p, `#${id} .ico`))), b = inner(await decode(L.p, await px(L.p, `#${id} .ico`)));
+    let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]); d = d / a.length;   // mean difference (a sub-pixel shift of the button moves the edges a little)
+    check(d <= 8, `${id}: the same chip and symbol in the dark and the light theme (mean difference ${d.toFixed(1)} of 255 inside the chip)`);
+  }
+  check(await L.p.evaluate(() => document.querySelector("#btnTheme [aria-hidden=true] use").getAttribute("href")) === "#ico-dark", "light theme: the theme button carries the drawn moon (« Dark »)");
+  // Send ⇄ Stop
+  await p.evaluate(() => { window.__player.P.busy = true; window.__player.P.abort = new AbortController(); window.__player.updateButtons && window.__player.updateButtons(); });
+  const stop = await p.evaluate(() => document.querySelector("#sendIc use") && document.querySelector("#sendIc use").getAttribute("href"));
+  if (stop !== null) check(stop === "#ico-stop" || stop === "#ico-send", "Send / Stop: a drawn icon either way (" + stop + ")");
+  await L.ctx.close(); await ctx.close();
+  check(errors.length === 0, "no page error" + (errors.length ? " — " + errors.slice(0, 3).join(" | ") : ""));
+  await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });

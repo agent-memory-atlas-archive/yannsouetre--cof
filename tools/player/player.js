@@ -1067,6 +1067,9 @@ function t(k, vars) { let s = (I18N[LANG] || {})[k] ?? I18N.en[k] ?? k; if (vars
 
 /* ================================================================ helpers */
 const $ = s => document.querySelector(s);
+/* lot 1 (owner's review of 22 Nov.): the buttons' icons are drawn (the #ico-* symbols of the page's sprite), not emoji — the same grey chip
+   in both themes; « Illustrate » alone is coloured */
+const icoSvg = name => `<svg class="ico" viewBox="0 0 24 24"><use href="#ico-${name}"/></svg>`;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const SEL = COFSELECT, SI = COFSELECT._internal;
 const isObj = x => x !== null && typeof x === "object" && !Array.isArray(x);
@@ -1621,7 +1624,7 @@ function updateButtons() {
   $("#inputBar").hidden = !on; $("#side").hidden = !on; $("#sideHandle").hidden = !on; $("#main").classList.toggle("solo", !on);
   $("#inp").disabled = !on || P.busy;
   $("#btnSend").disabled = !on || (P.busy && !P.abort) || P.livedBusy;
-  { const stop = P.busy && P.abort; $("#sendLbl").textContent = stop ? t("stop") : t("send"); $("#sendIc").textContent = stop ? "■" : "➤"; }   // E34: icon + word
+  { const stop = P.busy && P.abort; $("#sendLbl").textContent = stop ? t("stop") : t("send"); $("#sendIc").innerHTML = icoSvg(stop ? "stop" : "send"); }   // E34: icon + word (lot 1: drawn icons)
   const talked = P.msgs.some(x => x.role === "user");
   $("#btnLived").disabled = !on || !talked || locked();
   const off = illuOff();
@@ -3374,7 +3377,7 @@ const root = document.documentElement;
 const isDark = () => root.dataset.theme === "dark" || (!root.dataset.theme && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
 function paintTheme() {                             // E34: « 🌙 Dark » as icon + word (the word alone is hidden on a phone, it stays the accessible name)
   const s = isDark() ? t("light") : t("dark"), i = s.indexOf(" ");
-  $("#btnTheme").innerHTML = i > 0 ? `<span class="ic" aria-hidden="true">${esc(s.slice(0, i))}</span> <span class="lbl">${esc(s.slice(i + 1))}</span>` : esc(s);
+  $("#btnTheme").innerHTML = i > 0 ? `<span class="ic" aria-hidden="true">${icoSvg(isDark() ? "light" : "dark")}</span> <span class="lbl">${esc(s.slice(i + 1))}</span>` : esc(s);
 }
 try { const th = localStorage.getItem("cof-theme"); if (th === "dark" || th === "light") root.dataset.theme = th; } catch (e) { }
 function setFold(f, chosen) {                         // chosen: the visitor's own click (remembered on a computer, never on a phone)
