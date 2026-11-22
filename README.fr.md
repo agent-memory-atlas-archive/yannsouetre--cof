@@ -113,7 +113,7 @@ Un `.cof` contient une Character Card V3 valide et s'exporte en carte PNG `ccv3`
 
 ## Citer
 
-Chaque version est archivée sur Zenodo. DOI de concept (toutes versions) : [10.5281/zenodo.23434045](https://doi.org/10.5281/zenodo.23434045) · version 1.1.1 : [10.5281/zenodo.23879507](https://doi.org/10.5281/zenodo.23879507) · version 1.2.2 : [10.5281/zenodo.24243775](https://doi.org/10.5281/zenodo.24243775) · version 1.2.1 : [10.5281/zenodo.24055335](https://doi.org/10.5281/zenodo.24055335) · version 1.2.0 : [10.5281/zenodo.24051451](https://doi.org/10.5281/zenodo.24051451) · version 1.1.0 : [10.5281/zenodo.23805416](https://doi.org/10.5281/zenodo.23805416) · version 1.0.0 : [10.5281/zenodo.23434046](https://doi.org/10.5281/zenodo.23434046). Métadonnées de citation : [`CITATION.cff`](CITATION.cff).
+Chaque version est archivée sur Zenodo. DOI de concept (toutes versions) : [10.5281/zenodo.23434045](https://doi.org/10.5281/zenodo.23434045) · version 1.1.1 : [10.5281/zenodo.23879507](https://doi.org/10.5281/zenodo.23879507) · version 1.2.3 : [10.5281/zenodo.24438238](https://doi.org/10.5281/zenodo.24438238) · version 1.2.2 : [10.5281/zenodo.24243775](https://doi.org/10.5281/zenodo.24243775) · version 1.2.1 : [10.5281/zenodo.24055335](https://doi.org/10.5281/zenodo.24055335) · version 1.2.0 : [10.5281/zenodo.24051451](https://doi.org/10.5281/zenodo.24051451) · version 1.1.0 : [10.5281/zenodo.23805416](https://doi.org/10.5281/zenodo.23805416) · version 1.0.0 : [10.5281/zenodo.23434046](https://doi.org/10.5281/zenodo.23434046). Métadonnées de citation : [`CITATION.cff`](CITATION.cff).
 
 ## Licences
 Code MIT · Spécifications CC BY 4.0 · Vocabulaires CC0 — voir `LICENSES.md`.
