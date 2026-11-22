@@ -193,9 +193,9 @@ const server = http.createServer((q, r) => {
   assert.ok((await page.$eval(".m.img img", i => i.src)).startsWith("data:image/svg+xml;base64,"));
   ok("illustrate: an image in the conversation (mock provider), from the preset's reference images");
   { /* lot 7 (owner's session): the card says the reply is illustrated and offers « Illustrate again »; a new reply brings the plain button back */
-    const c = await page.evaluate(() => ({ done: (document.querySelector("#illuDone") || {}).textContent || "", btn: (document.querySelector("#btnIllu2") || {}).textContent || "" }));
-    assert.ok(/Scene illustrated ✓/.test(c.done) && c.btn === "Illustrate again", JSON.stringify(c));
-    ok("illustrate: the card then says « Scene illustrated ✓ » and offers « Illustrate again »");
+    const c = await page.evaluate(() => ({ card: document.querySelectorAll("#btnIllu2, #illuWrap .illu").length, btn: document.querySelector("#illuLbl").textContent }));
+    assert.ok(c.card === 0 && c.btn === "Illustrate again", JSON.stringify(c));
+    ok("illustrate: the one button under the input then says « Illustrate again » (lot 1 of 1.2.4, E32: the panel's card is gone)");
   { /* lot 8 (owner's real run): « Intégrer en souvenir » writes the kept memory in the conversation's language, and the request says so */
     const r = await page.evaluate(async () => { const W = window.__player, P = W.P; const keep = P.msgs.slice(); const c0 = COFAI.complete; let sys = "";
       P.msgs.length = 0; P.msgs.push({ role: "user", content: "Bonjour Clara, tu te souviens de ta grand-mère et de la maison au pied des Alpes ? Je voudrais que tu me racontes." }, { role: "assistant", content: "Oui, je m'en souviens très bien, c'était une grande maison avec un jardin et une rivière." });

@@ -77,7 +77,7 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .input .hint{margin:6px 0 0}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .side{border-left:1px solid var(--line);background:var(--panel);min-height:0;padding:14px 16px 12px;display:flex;flex-direction:column;min-width:0}
-#sideBody{display:flex;flex-direction:column;min-height:0;flex:1}.sscroll{overflow:auto;flex:1;min-height:0;padding-right:2px}.illuwrap{border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+#sideBody{display:flex;flex-direction:column;min-height:0;flex:1}.sscroll{overflow:auto;flex:1;min-height:0;padding-right:2px}.illuwrap{border-top:1px solid var(--line);padding-top:10px;margin-top:6px}.illuwrap:empty{display:none}
 .side h2{margin:0;font:700 17px var(--display)}
 .side .sub{margin:2px 0 12px}
 .side details{border-top:1px solid var(--line);padding:10px 0}
@@ -246,11 +246,12 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
       <div class="spkbar" id="spkBar" role="group" hidden></div>
       <div class="row"><textarea id="inp" rows="1" aria-label="Message" data-ta="message" disabled></textarea><button class="btn primary" type="button" id="btnSend" disabled data-t="send">Send</button></div>
       <div class="acts">
-        <button class="btn small" type="button" id="btnIllustrate" disabled data-t="illustrate">Illustrate</button>
+        <button class="btn small" type="button" id="btnIllustrate" disabled><span class="ic" aria-hidden="true">🖼</span> <span id="illuLbl">Illustrate</span></button>
         <button class="btn small" type="button" id="btnExport" disabled data-t="exportConv">Export the conversation</button>
         <button class="btn small" type="button" id="btnResume" disabled data-t="resume">Resume a conversation</button>
         <button class="btn small" type="button" id="btnRestart" disabled data-t="restart">Start over</button>
       </div>
+      <p class="hint" id="illuOff" role="status" hidden></p>
       <p class="hint" id="inputHint"></p>
     </div>
   </section>

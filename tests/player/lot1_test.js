@@ -8,6 +8,7 @@
  *        proposal is still written; no counter on the button.
  *   E33  the right column folded by default on a computer (a visitor's choice remembered), really folded (a labelled handle with
  *        the counts, no strip), independent of the mode; memory pictures still follow the mode; phone unchanged.
+ *   E32  one « Illustrate » button, under the input, with a picture icon; « Illustrate again »; the reason when off, in words.
  * The example file is read from viewer/samples (never written); saved files go to the work dir.
  */
 "use strict";
@@ -169,6 +170,31 @@ const newMems = (file) => { const r = spawnSync("python3", ["-c", NEWMEM, CLARA,
     await ph.click("#sideHandle"); assert.ok(await ph.isVisible("#panel")); await ph.click("#btnFold"); assert.ok(await ph.isVisible("#sideHandle"));
     await ph.ctx.close();
     ok("E33: on a 1.2.3 visitor's browser the panel is folded too; on a phone the panel is folded at first and the handle (a bar under the conversation) opens it, no horizontal scroll");
+  }
+
+  // ==== E32: a single « Illustrate » button, under the input, with a picture icon ===========================================
+  {
+    const page = await newPage(); await open(page); await say(page, "Show me your studio.");
+    await page.click("#sideHandle");
+    let r = await page.evaluate(() => ({ card: document.querySelectorAll("#btnIllu2, #illuWrap .illu, #panel .illu").length, n: [...document.querySelectorAll("button")].filter(b => /Illustrate/.test(b.textContent)).length,
+      icon: (document.querySelector("#btnIllustrate [aria-hidden=true]") || {}).textContent, under: !!document.querySelector("#inputBar .acts #btnIllustrate"), lbl: document.querySelector("#illuLbl").textContent, dis: document.querySelector("#btnIllustrate").disabled }));
+    assert.ok(r.card === 0 && r.n === 1 && r.icon === "🖼" && r.under && r.lbl === "Illustrate" && !r.dis, JSON.stringify(r));
+    const name = await page.evaluate(() => { const b = document.querySelector("#btnIllustrate"); return [...b.childNodes].filter(x => !(x.nodeType === 1 && x.getAttribute("aria-hidden") === "true")).map(x => x.textContent).join("").trim(); });
+    assert.strictEqual(name, "Illustrate", "accessible name without the icon");
+    ok("E32: one « Illustrate » button only, under the input, with a picture icon (🖼, hidden from screen readers); the panel has no illustration card any more");
+    const n0 = await page.$$eval(".m.img", x => x.length);
+    await page.click("#btnIllustrate"); await page.waitForFunction(k => document.querySelectorAll(".m.img").length > k && !window.__player.P.busy, n0, { timeout: 30000 });
+    assert.strictEqual(await page.textContent("#illuLbl"), "Illustrate again");
+    await say(page, "And the window?"); assert.strictEqual(await page.textContent("#illuLbl"), "Illustrate", "a new reply brings the plain label back");
+    ok("E32: after a scene was illustrated the button says « Illustrate again »; a new reply brings « Illustrate » back");
+    await page.ctx.close();
+    // disabled: the reason is told in words under the buttons, readable on a phone
+    const ph = await newPage({ vp: { width: 390, height: 844 } }); await open(ph);
+    await ph.selectOption("#selPreset", "en-12"); await ph.waitForTimeout(400);
+    r = await ph.evaluate(() => { const e = document.querySelector("#illuOff"), b = e.getBoundingClientRect(); return { dis: document.querySelector("#btnIllustrate").disabled, txt: e.textContent, shown: !e.hidden && b.width > 0 && b.right <= innerWidth + 1 }; });
+    assert.ok(r.dis && /minor/.test(r.txt) && r.shown, JSON.stringify(r));
+    ok(`E32: off for a minor preset, the reason is a visible line under the buttons on a phone (« ${r.txt} »), not a tooltip alone`);
+    await ph.ctx.close();
   }
 
   assert.deepStrictEqual(errors, [], "page errors: " + errors.join("\n"));

@@ -1584,6 +1584,10 @@ function updateButtons() {
   $("#btnLived").disabled = !on || !talked || locked();
   const off = illuOff();
   $("#btnIllustrate").disabled = !on || locked() || !!off; $("#btnIllustrate").title = off || "";
+  /* lot 1 of 1.2.4 (E32): the one « Illustrate » button, under the input — « Illustrate again » once the current reply is illustrated (lot 7);
+     off, its reason is said in a line under the buttons (readable on a phone: never a tooltip alone) */
+  $("#illuLbl").textContent = t(on && P.illuDoneFor === illuKey() ? "illuAgain" : "illustrate");
+  $("#illuOff").textContent = on && off ? off : ""; $("#illuOff").hidden = !(on && off);
   $("#btnExport").disabled = !on || !convMessages().length || locked();
   $("#btnResume").disabled = !on || locked();
   $("#btnRestart").disabled = !on || (!talked && !P.busy) || P.livedBusy;   // « start over » also stops a reply in flight
@@ -1709,24 +1713,16 @@ function renderPanel() {
   box.querySelectorAll("[data-mmopen]").forEach(b => b.onclick = () => { $("#btnSettings").click(); setTimeout(() => { const m = $("#setMemMedia"); if (m) { m.scrollIntoView({ block: "center" }); m.focus(); } }, 50); });
   renderIllu(secretN);
 }
-/* lot 7 (owner's real session): once the current reply is illustrated, the card says so and offers « Illustrer à nouveau »; a new reply
-   brings its new scene text and the plain button back */
+/* lot 7 (owner's real session): once the current reply is illustrated, « Illustrer à nouveau »; a new reply brings the plain button back.
+   Lot 1 of 1.2.4 (E32): the panel's card « Illustrate the scene » is gone — one button only, under the input (updateButtons); the
+   bottom of the panel keeps the secrets' count */
 const illuKey = () => P.msgs.filter(x => x.role === "assistant").length;
 async function renderIllu(secretN) {
   if (secretN === undefined) secretN = P._secretN; else P._secretN = secretN;
   const w = $("#illuWrap");
   if (!P.cof || P.gate.block) { w.innerHTML = ""; return; }
-  const off = illuOff();
-  const refs = off ? [] : referenceImages(P.pid);
   const sec = secretN ? `<div class="sec" id="secBox"><span aria-hidden="true" style="font-size:18px">🔒</span><span><b>${esc(t("secrets", { n: secretN }))}</b> <span class="hint">${esc(P.flags.keepSecrets ? t("secretsOn") : t("secretsOff"))}</span></span></div>` : "";
-  if (off) { w.innerHTML = `${sec}<div class="illu" id="illuOff"><b style="font-size:13.5px">${esc(t("illuTitle"))}</b><p class="scene">${esc(off)}</p></div>`; return; }
-  w.innerHTML = `${sec}<div class="illu"><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div class="refs" id="refs"></div>
-    <div style="min-width:0;flex:1 1 160px"><b style="font-size:13.5px">${esc(t("illuTitle"))}</b><p class="scene" id="sceneTxt">${esc(sceneLine())}</p>${P.illuDoneFor === illuKey() ? `<p class="hint illudone" id="illuDone">${esc(t("illuDone"))}</p>` : ""}
-    <button class="btn small ${P.illuDoneFor === illuKey() ? "" : "primary"}" type="button" id="btnIllu2">${esc(t(P.illuDoneFor === illuKey() ? "illuAgain" : "illustrate"))}</button></div></div></div>`;
-  $("#btnIllu2").onclick = illustrate; $("#btnIllu2").disabled = locked();
-  const rb = $("#refs");
-  if (!refs.length) { rb.innerHTML = `<span class="hint">${esc(t("illuNoRef"))}</span>`; return; }
-  for (const r of refs) { const u = await urlOfAsset(r.a); if (!u) continue; const f = document.createElement("figure"); f.innerHTML = `<img alt=""><figcaption>${esc(t(r.role))}</figcaption>`; f.querySelector("img").src = u; rb.appendChild(f); }
+  w.innerHTML = sec;
 }
 
 /* ================================================================ one turn */
