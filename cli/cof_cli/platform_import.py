@@ -15,6 +15,7 @@ import binascii
 import hashlib
 import io
 import json
+import math
 import re
 import shutil
 import tempfile
@@ -1634,7 +1635,7 @@ def parse_age(values: list | None) -> dict:
             n = float(num)
         except ValueError:
             raise ValueError(f"--age {v!r}: expected a number of years, or NAME=N")
-        if not (0 <= n <= 10000):
-            raise ValueError(f"--age {v!r}: out of range")
+        if not (math.isfinite(n) and n >= 0):    # no upper bound, as the format's age and the other --age options (H32, 1.2.3.1)
+            raise ValueError(f"--age {v!r}: must be a number of years, 0 or more")
         out[name.strip().lower() if name else ""] = int(n) if n == int(n) else n
     return out
