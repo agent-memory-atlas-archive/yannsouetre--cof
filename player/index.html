@@ -3879,7 +3879,18 @@ function greetingOf(pid, card) {
   const m = M(), pr = (m.presets[pid] || {}).prompts || {}, lang = presetLang(pid), name = identityView(pid).name || m.name || "";
   let g = textIn(pr.greeting, lang);
   if (!g && card) { const d = isObj(card.data) ? card.data : card; if (typeof d.first_mes === "string") g = d.first_mes; }
-  return String(g || "").replace(/\{\{char\}\}/gi, name).replace(/\{\{user\}\}/gi, t("you")).trim();
+  return userIn(String(g || "").replace(/\{\{char\}\}/gi, name)).trim();
+}
+/* P22 (lot 1 of 1.2.4): {{user}} becomes the interface's « you » with a capital only at the start of a sentence (« En voyant entrer vous »,
+   « Vous entrez… »); German keeps « Sie », the polite form, always capitalised; Chinese and Japanese have no case */
+function userIn(text) {
+  const w = t("you");
+  return text.replace(/\{\{user\}\}/gi, (m, at, all) => {
+    const pre = all.slice(0, at).replace(/[ \t\u00a0"'«»“”‘’*_(\[—–-]+$/u, "");
+    const start = pre === "" || /[.!?…\n]$/.test(pre);
+    if (LANG === "de") return w;
+    return start ? w.charAt(0).toLocaleUpperCase(LANG) + w.slice(1) : w.charAt(0).toLocaleLowerCase(LANG) + w.slice(1);
+  });
 }
 
 /* ================================================================ hard rules (never overridable) and warnings */
@@ -5806,7 +5817,10 @@ async function loadFile(f) {
   const box = $("#msgs");
   box.innerHTML = `<div class="m note"><div class="tx">${esc(t("loading"))}</div></div>`;
   try { await openCof(await f.arrayBuffer(), f.name || "file.cof"); }
-  catch (e) { P.cof = null; renderMsgs(); updateButtons(); alert(t("errFile") + " : " + (e.message || e)); }
+  catch (e) { P.cof = null; renderMsgs(); updateButtons(); alert(t("errFile") + " : " + (e.message || e)); return; }
+  /* P7 (lot 1 of 1.2.4): the box « To talk, you need a model » no longer opens by itself on the empty page, where it covered « Example:
+     Clara Mercier »; it comes when the visitor opens a character to talk with (its « Try the demonstration » is one click away) */
+  if (P.cof && P.gate && !P.gate.block && needSetup() && !document.querySelector(".dlg.on")) openSetup();
 }
 async function loadExample() {
   /* N10 (r32B): opened from a folder (file://) the browser refuses the fetch — plain words instead of « Failed to fetch » */
@@ -5928,7 +5942,7 @@ applyLang();
    file once this page says it is ready. Same origin only (both pages of one site, or one local server); never from file://. */
 (function fromBuilder() {
   const src = (/(^|[#&])from-(builder|explorer)\b/.exec(location.hash.slice(1)) || [])[2];
-  if (!src) { if (needSetup()) openSetup(); return; }   // opened directly: without a usable model, the setup dialog comes first
+  if (!src) return;   // opened directly: the setup dialog comes with the first character opened (P7, lot 1 of 1.2.4: no longer over the empty page)
   const lostKey = src === "explorer" ? "fromExplorerLost" : "fromBuilderLost", waitKey = src === "explorer" ? "fromExplorer" : "fromBuilder";
   try { COFAI.settings.keepOnly(COFAI.settings.load().provider); } catch (x) { }   // BC-07: of the keys copied from the opener's tab, only the one in use stays
   { const s = COFAI.settings.load(), p = COFAI.provider(s.provider) || {};        // the AI settings come with the file (decision B, 13 Nov.)
@@ -5942,7 +5956,6 @@ applyLang();
     P.inherited = false; renderInputHint();
     if (box) box.innerHTML = `<div class="m note" id="fromBuilderLost"><div class="tx">${esc(t(lostKey))}</div></div>` + landingHtml();
     bindLanding();
-    if (needSetup()) openSetup();
     return;
   }
   let got = false, n = 0;
@@ -5954,9 +5967,9 @@ applyLang();
     got = true;
     try { window.opener.postMessage({ type: "cof-player-got" }, location.origin); } catch (x) { }
     clearHash();
-    loadFile(new File([d.bytes], String(d.name || "character.cof").replace(/[\\/]/g, "_").slice(0, 120))).then(() => { if (needSetup()) openSetup(); });
+    loadFile(new File([d.bytes], String(d.name || "character.cof").replace(/[\\/]/g, "_").slice(0, 120)));   // loadFile opens the setup dialog when no model is usable (P7)
   });
-  const ping = () => { if (got) return; if (n++ > 120) { clearHash(); if (!P.cof && box) { box.innerHTML = `<div class="m note" id="fromBuilderLost"><div class="tx">${esc(t(lostKey))}</div></div>` + landingHtml(); bindLanding(); } if (needSetup()) openSetup(); return; } try { window.opener.postMessage({ type: "cof-player-ready" }, location.origin); } catch (x) { } setTimeout(ping, 500); };
+  const ping = () => { if (got) return; if (n++ > 120) { clearHash(); if (!P.cof && box) { box.innerHTML = `<div class="m note" id="fromBuilderLost"><div class="tx">${esc(t(lostKey))}</div></div>` + landingHtml(); bindLanding(); } return; } try { window.opener.postMessage({ type: "cof-player-ready" }, location.origin); } catch (x) { } setTimeout(ping, 500); };
   ping();
 })();
 /* ================================================================ L8 (owner, 15 Nov.): player/?bench — a live test bench
@@ -6087,7 +6100,7 @@ async function benchZip() {   // stored entries only: the files are already comp
   download(new Blob([...parts, ...central, new Uint8Array(eocd.buffer)], { type: "application/zip" }), "cof-player-bench-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".zip");
 }
 window.__bench = { get busy() { return BENCH.busy; }, get done() { return BENCH.done; }, get turns() { return BENCH.turns; }, get steps() { return BENCH.steps; }, get files() { return BENCH.files; }, report: () => benchReport() };
-window.__player = { proposeLived, itemHtml, memMediaItems, renderPanel, P, participantKind, kindNotice, CONTEXT_BLOCKS, openCof, writeLived, transcriptMd, chatJsonl, parseTranscript, parseJsonl, resumeFrom, convExisting, savedConversations, prepareConv, selectionFor, buildSystem, gateFor, labelOne, intimateHint, mdEsc, boundary: () => BOUNDARY,
+window.__player = { greetingOf, userIn, proposeLived, itemHtml, memMediaItems, renderPanel, P, participantKind, kindNotice, CONTEXT_BLOCKS, openCof, writeLived, transcriptMd, chatJsonl, parseTranscript, parseJsonl, resumeFrom, convExisting, savedConversations, prepareConv, selectionFor, buildSystem, gateFor, labelOne, intimateHint, mdEsc, boundary: () => BOUNDARY,
   memMediaBlock, memMediaItems, nudeAssets, primaryImage, referenceImages, turnMedia, evokedMedia, applyMode, currentMode, startGroup, I18N };   // tests
 if (BENCH_ON) benchMount();   // L8: player/?bench
 

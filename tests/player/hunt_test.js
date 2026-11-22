@@ -483,7 +483,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
     const pg = await ctx.newPage(); pg.on("pageerror", e => errors.push(e.message)); pg.on("dialog", d => { dialogs.push(d.message()); d.dismiss(); });
-    await pg.goto(URL_); await pg.waitForSelector("#dlgSetup.on", { timeout: 3000 });
+    await pg.goto(URL_); assert.ok(!(await pg.isVisible("#dlgSetup")), "P7 (lot 1 of 1.2.4): not over the empty page"); await open(pg, CLARA); await pg.waitForSelector("#dlgSetup.on", { timeout: 3000 });
     // lot 15 (R1): typing a key starts the designed automatic model-list read (GET …/models); answered here, never by the network
     await pg.evaluate(() => { window.__lists = []; COFAI._fetch = async (url, init) => { window.__lists.push((init.method || "GET") + " " + url); return new Response(JSON.stringify({ data: [{ id: "gpt-test-model" }] }), { status: 200 }); }; });
     await pg.click("#btnSuMore"); await pg.waitForSelector("#dlgSettings.on");
@@ -527,8 +527,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });   // no demo chosen, nothing stored
     const pg = await ctx.newPage(); pg.on("pageerror", e => errors.push(e.message)); pg.on("dialog", d => { dialogs.push(d.message()); d.dismiss(); });
-    await pg.goto(URL_);
-    await pg.waitForSelector("#dlgSetup.on", { timeout: 3000 });
+    await pg.goto(URL_); assert.ok(!(await pg.isVisible("#dlgSetup")), "P7 (lot 1 of 1.2.4): not over the empty page"); await open(pg, CLARA); await pg.waitForSelector("#dlgSetup.on", { timeout: 3000 });
     assert.strictEqual(await pg.textContent("#suT"), "Pour converser, il faut un modèle");
     assert.deepStrictEqual(await pg.$$eval("#suChips .chip", c => c.map(x => x.dataset.p)), ["openai", "gemini", "anthropic", "openrouter", "custom", "local"], "the demonstration is its own button, not a provider chip; OpenAI first (Yann, 13 Nov.)");
     assert.strictEqual(await pg.getAttribute("#suChips [data-p=openai]", "aria-pressed"), "true", "the first provider of the list is preselected");
@@ -570,7 +569,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR", colorScheme: "dark" });
     const pg = await ctx.newPage(); pg.on("pageerror", e => errors.push(e.message));
-    await pg.goto(URL_); await pg.waitForSelector("#dlgSetup.on", { timeout: 3000 });
+    await pg.goto(URL_); assert.ok(!(await pg.isVisible("#dlgSetup")), "P7 (lot 1 of 1.2.4): not over the empty page"); await open(pg, CLARA); await pg.waitForSelector("#dlgSetup.on", { timeout: 3000 });
     assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "setup dialog: no horizontal scroll at 390 px");
     await pg.click("#btnSuDemo");
     assert.ok(!(await pg.isVisible("#dlgSetup")));

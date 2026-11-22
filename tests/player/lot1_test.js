@@ -11,6 +11,8 @@
  *   E32  one « Illustrate » button, under the input, with a picture icon; « Illustrate again »; the reason when off, in words.
  *   E34  an icon before the word on each main button (the builder's style), accessible names kept; no bad wrap at 1400 / 1024 / 390.
  *   E25  « 🏠 Home » empties the page; asks first when a conversation neither exported nor integrated would be lost.
+ *   P7   the setup box no longer covers « Example: Clara Mercier » at a first visit; the Demo stays one click away.
+ *   P22  {{user}} in a greeting: a capital only at the start of a sentence.
  * The example file is read from viewer/samples (never written); saved files go to the work dir.
  */
 "use strict";
@@ -271,6 +273,40 @@ const newMems = (file) => { const r = spawnSync("python3", ["-c", NEWMEM, CLARA,
     assert.deepStrictEqual(await fr.evaluate(() => ["en", "fr", "de", "es", "zh", "ja"].map(l => I18N[l].home)), ["Home", "Accueil", "Start", "Inicio", "首页", "ホーム"], "the builder's word for « Accueil » in each language");
     await fr.ctx.close();
     ok("E25: in French « 🏠 Accueil », « Effacer et revenir à l'accueil »; the four strings in the six languages, the builder's word for Home in each");
+  }
+
+  // ==== P7: at a first visit the box « To talk, you need a model » no longer covers « Example: Clara Mercier » ===============
+  {
+    const page = await newPage({ demo: false });
+    const r = await page.evaluate(() => { const b = document.querySelector("#landExample"), q = b.getBoundingClientRect(); const hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+      return { setup: document.querySelector("#dlgSetup").classList.contains("on"), anyDlg: !!document.querySelector(".dlg.on"), hit: hit === b || b.contains(hit) }; });
+    assert.deepStrictEqual(r, { setup: false, anyDlg: false, hit: true }, "first visit: no box over the empty page, the example button can be clicked");
+    await page.click("#landExample");
+    await page.waitForSelector("#dlgSetup.on", { timeout: 30000 });
+    assert.ok(await page.evaluate(() => !!window.__player.P.cof && /Clara/.test(document.querySelector("#charName").textContent)), "the example opened");
+    assert.ok(await page.isVisible("#btnSuDemo"), "the demonstration offered in the box");
+    await page.click("#btnSuDemo");
+    assert.ok(!(await page.isVisible("#dlgSetup")) && await page.$eval("#modelState", b => b.classList.contains("demo")) && await page.isEnabled("#inp"), "one click: the Demo, ready to talk");
+    await page.ctx.close();
+    ok("P7: at a first visit nothing covers « Example: Clara Mercier »; the box « To talk, you need a model » comes when a character is opened, its « Try the demonstration » one click away");
+  }
+
+  // ==== P22: {{user}} in a greeting — a capital only at the start of a sentence ===============================================
+  {
+    const page = await newPage(); await open(page);
+    const cases = { fr: [["En voyant entrer {{user}}, elle sourit.", "En voyant entrer vous, elle sourit."], ["{{user}} voilà enfin !", "Vous voilà enfin !"], ["Bonjour. {{user}} ici ?", "Bonjour. Vous ici ?"], ["« {{user}} ici ? »", "« Vous ici ? »"], ["*Elle lève les yeux.*\n*{{user}} entrez.*", "*Elle lève les yeux.*\n*Vous entrez.*"]],
+      en: [["When {{user}} walk in, she smiles.", "When you walk in, she smiles."], ["{{user}} are late!", "You are late!"], ["Hello! {{USER}} again?", "Hello! You again?"]],
+      es: [["Hola, {{user}}. ¿Otra vez?", "Hola, tú. ¿Otra vez?"], ["{{user}} llegas tarde.", "Tú llegas tarde."]],
+      de: [["Wenn {{user}} hereinkommen, lächelt sie.", "Wenn Sie hereinkommen, lächelt sie."], ["{{user}} sind spät dran.", "Sie sind spät dran."]],
+      zh: [["看到{{user}}进来，她笑了。", "看到你进来，她笑了。"]], ja: [["{{user}}が入ってくると、彼女は笑った。", "あなたが入ってくると、彼女は笑った。"]] };
+    const got = await page.evaluate(cs => { const keep = LANG, out = {}; for (const [l, list] of Object.entries(cs)) { LANG = l; out[l] = list.map(([a]) => window.__player.userIn(a)); } LANG = keep; return out; }, cases);
+    for (const [l, list] of Object.entries(cases)) assert.deepStrictEqual(got[l], list.map(x => x[1]), l);
+    // through the greeting itself (the preset's prompt), in French
+    const g = await page.evaluate(() => { const keep = LANG; LANG = "fr"; const P = window.__player.P, pr = P.cof.manifest.presets[P.pid]; const prev = pr.prompts; pr.prompts = Object.assign({}, prev, { greeting: { en: "En voyant entrer {{user}}, {{char}} pose son crayon." } });
+      const r = window.__player.greetingOf(P.pid); pr.prompts = prev; LANG = keep; return r; });
+    assert.strictEqual(g, "En voyant entrer vous, Clara Mercier pose son crayon.");
+    await page.ctx.close();
+    ok("P22: {{user}} gets a capital only at the start of a sentence (« En voyant entrer vous, … », « Vous voilà… », after « . », an opening quote or an asterisk); English and Spanish alike; German keeps the polite « Sie »; Chinese and Japanese unchanged");
   }
 
   assert.deepStrictEqual(errors, [], "page errors: " + errors.join("\n"));
