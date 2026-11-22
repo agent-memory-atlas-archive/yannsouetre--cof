@@ -1951,7 +1951,7 @@ async function startGroup(pids) {
   for (const p of members) {                         // the cards' group-only greetings, when present
     const { card } = await personalityText(p); const d = card && isObj(card.data) ? card.data : card || {};
     const gg = Array.isArray(d.group_only_greetings) ? d.group_only_greetings.find(x => typeof x === "string" && x.trim()) : null;
-    if (gg) P.msgs.push({ role: "assistant", speaker: p, greeting: true, at: nowUTC(), content: gg.replace(/\{\{char\}\}/gi, speakerName(p)).replace(/\{\{user\}\}/gi, t("you")).trim() });
+    if (gg) P.msgs.push({ role: "assistant", speaker: p, greeting: true, at: nowUTC(), content: userIn(gg.replace(/\{\{char\}\}/gi, speakerName(p))).trim() });   // M6: the {{user}} casing of the other greetings (P22)
   }
   placeNotes(true);
   fillSelectors(); await renderHeader(); renderNotices(); renderInputHint(); renderMsgs(); renderPanel(); updateButtons(); refreshExplicitToggle();

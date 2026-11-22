@@ -9,6 +9,7 @@
  *       is inside the visible area at opening. A resumed conversation: the note lines stand where it resumes, seen at the bottom
  *       without any action; the same after a reload of the tab (the conversation restored).
  *   M1  « 🏠 Home » asks before erasing a resumed conversation or a group one, even after an export of the earlier conversation.
+ *   M6  a group-only greeting follows the {{user}} casing rule of the other greetings (P22).
  * Fixtures are copies of spec/examples 10 and 11 in the work dir (packed without validation); the repository is never written.
  */
 "use strict";
@@ -220,6 +221,19 @@ const server = http.createServer((q, r) => {
     ok("M1: « Home » asks before erasing a group conversation, after an export of the solo one, and erases it once confirmed");
     await page.context().close();
   }
+
+  // ---- M6: group-only greetings, {{user}} casing ---------------------------------------------------------------------------
+  for (const [lang, you, You] of [["en", "you", "You"], ["fr", "vous", "Vous"], ["de", "Sie", "Sie"]]) {
+    const page = await newPage();
+    await page.goto(URL_ + "?lang=" + lang);
+    await open(page, F.duo);
+    await page.evaluate(() => window.__player.startGroup(["default", "m1-default"])); await page.waitForTimeout(300);
+    const g = await page.evaluate(() => window.__player.P.msgs.filter(x => x.role === "assistant").map(x => x.content));
+    assert.strictEqual(g[0], `Look who is here: ${you}. ${You} sits down; and so do I.`, lang + ": " + g[0]);
+    assert.strictEqual(g[1], `Greetings, ${you}.`, lang + ": " + g[1]);
+    await page.context().close();
+  }
+  ok("M6: a group-only greeting gets the {{user}} casing rule of the other greetings (en « you » / « You », fr « vous » / « Vous », de « Sie »)");
 
   await browser.close(); server.close();
   assert.deepStrictEqual(errors, [], "page errors: " + errors.join(" | "));
