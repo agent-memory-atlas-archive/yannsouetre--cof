@@ -372,7 +372,7 @@ def card_to_cof_dir(card: dict, dest: Path, *, png: bytes | None = None, age: in
         "nickname": data.get("nickname") if isinstance(data.get("nickname"), str) else "",
         "languages": [language], "summary": _summary_text(data), "fictional": fictional,
         "morphology": {"class": "human", "species": "human"},
-        "tags": {"auto": ["humanoid", "imported-ccv3"], "manual": [t for t in manual if t][:30], "content": ["none"],
+        "tags": {"auto": [], "manual": [t for t in manual if t][:30], "content": ["none"],
                  "ip": {"original": bool(original), "franchise": None, "based_on": None}},
         "elements": elements,
         "presets": {"default": {"label": "Default", "slots": slots, **({"age_override": {"value": age, "unit": "years", "basis": "declared"}} if age is not None else {})}},
@@ -385,6 +385,8 @@ def card_to_cof_dir(card: dict, dest: Path, *, png: bytes | None = None, age: in
         "metadata": {"@context": {"dc": "http://purl.org/dc/elements/1.1/"}, "dc:creator": [data.get("creator") if isinstance(data.get("creator"), str) else ""]},
         "extensions": {},
     }
+    from .validate import auto_tags                                # P19 (1.2.4): the real automatic tags from the start, never provisional ones
+    manifest["tags"]["auto"] = auto_tags(manifest)
     (dest / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", "utf-8")
     return dest
 

@@ -611,6 +611,10 @@ def _import_card(a, src: Path, ages: dict):
                   "give an explicit age (--age N), or add --confirm-adult to declare the character adult anyway (your declaration, your responsibility). Nothing written.", file=sys.stderr); return 2
         if sig:
             print(f"WARN   declared adult by the author despite a minor signal ({signal_line(sig)}) — your declaration, your responsibility")
+    if png is not None and a.keep_png and age is None:            # P18 (1.2.4): as the platform path — stop, write nothing, say how
+        print(f"STOP   {nm}: the avatar needs an age (COF requires one for every face). Give it with --age N (declared), add --apparent "
+              "for an apparent age, or import without the avatar: --no-avatar. Nothing written.", file=sys.stderr)
+        return 3
     removed = _purge_msg_arrays(card) if isinstance(card, dict) else []   # a conversation never stays in a card, whatever its key (RFC 0006 § 3.1.2)
     dest = Path(a.out) if a.out else Path(src.stem)
     if (why := _output_refusal(dest, [src])):
@@ -623,6 +627,7 @@ def _import_card(a, src: Path, ages: dict):
             print(f"STOP   {why}", file=sys.stderr); return 2
         _place(work, dest)
     _declare_public(a, dest)
+    _refresh_auto_tags(dest)                                      # P19: the folder's tags.auto as `cof pack` will write them
     rep = Report()
     mf = validate_dir(dest, rep, recompute=True)
     if isinstance(card, dict):
