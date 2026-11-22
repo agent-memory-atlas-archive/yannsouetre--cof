@@ -8,6 +8,7 @@
    warning; the same sentence only in a memory → none; « mother of a 10 year old » → warning (a known false alert, accepted); in the
    summary at 40 → warning; in the scenario → warning (the full card list); age 17 → not this warning (other rules apply); no age → unchanged (no such line). Construire is not refused.
    The six languages of the line; the creation by AI's notes carry the same note (cofdraft.js `ageDeclaredSignal`).
+   F2 (review of lot 1): the published sample viewer/samples/clara-mercier.cof gives exactly one line (one per character and passage).
    Usage: node tests/builder/d15_age_signal_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
 const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -136,6 +137,26 @@ const LINE = {
   await page.evaluate(() => { S.presets.default.age_override = 18; S.presets.default._ageless = true; S.presets.default._ageBasis = "declared"; });
   const LA = await page.evaluate(() => runChecks().filter(i => /Déclaré adulte par l'auteur malgré un signal de minorité/.test(i.msg) || i.code === "age-declared-signal").map(i => (i.code || "") + "|" + i.msg.slice(0, 60)));
   check(LA.length === 1 && !LA[0].startsWith("age-declared-signal"), "ageless adult: only the 1.2.3 line, not this one " + JSON.stringify(LA));
+  /* F2 (review of lot 1): the published flagship, viewer/samples/clara-mercier.cof (read, never written) — its summary « depicted from age 12
+     to 65 » touches every adult preset: exactly ONE line, naming them all, the ages as a range; the box still removes it; several
+     presets with one passage each are said once per passage */
+  await open(path.join(ROOT, "viewer", "samples", "clara-mercier.cof"));
+  const CL = await page.evaluate(() => { const is = runChecks(); renderIssues(is); return { L: is.filter(i => i.code === "age-declared-signal").map(i => i.sev + "|" + i.msg), li: [...document.querySelectorAll("#issueList li")].filter(li => !li.querySelector("li") && /mais le texte évoque un mineur/.test(li.textContent)).length,
+    adults: Object.keys(S.presets).filter(p => !agelessOf(p) && Number(presetAge(p)) >= 18).length, name: S.identities[S.defaultIdentity].name }; });
+  check(CL.L.length === 1 && CL.li === 1, "F2 the Clara sample: exactly one such line in the Checks, one rendered " + JSON.stringify(CL));
+  check(CL.adults >= 2 && CL.L[0] && CL.L[0].startsWith(`major|Tous les presets adultes de « \u2068${CL.name}\u2069 » : Âges déclarés : de 29 à 65 ans, mais le texte évoque un mineur (« age 12 »`), "F2 the line names every adult preset (« Tous les presets adultes de « Clara Mercier » ») and the ages as a range " + JSON.stringify(CL.L));
+  await page.evaluate(() => go("checks")); await page.check("#chkAgeNarrow"); await page.waitForTimeout(200);
+  check(await page.evaluate(() => runChecks().filter(i => i.code === "age-declared-signal").length === 0), "F2 the Clara sample: the box still removes it");
+  await page.uncheck("#chkAgeNarrow");
+  /* a list when not every adult preset is concerned; one line per passage */
+  const PL = await page.evaluate(() => { const ids = Object.keys(S.presets).filter(p => !agelessOf(p) && Number(presetAge(p)) >= 18); const I = S.identities[S.defaultIdentity]; I.summary = "A designer from Lyon.";
+    const c = Object.values(S.elements.personality.variants).find(v => v.card); const d = c.card.data || c.card; d.description = (d.description || "") + " She took in a 16-year-old runaway last winter.";
+    const using = ids.filter(p => (resolved(p).personality || []).some(v => v.card === c.card)); const L = runChecks().filter(i => i.code === "age-declared-signal").map(i => i.msg); I.summary = "Depicted from age 12 to 65."; const L2 = runChecks().filter(i => i.code === "age-declared-signal").map(i => i.msg); d.description = d.description.replace(" She took in a 16-year-old runaway last winter.", ""); return { using, L, L2, ids }; });
+  check(PL.using.length >= 1 && PL.L.length === 1 && (PL.using.length === 1 ? PL.L[0].startsWith(`Preset ${PL.using[0]} : `) : PL.L[0].startsWith(`Presets ${PL.using.join(", ")} : `)), "F2 a passage of one card: one line naming the presets that use it " + JSON.stringify(PL));
+  { const rest = PL.ids.filter(p => !PL.using.includes(p)); check(PL.L2.length === 2 && PL.L2.some(x => x.startsWith(`Presets ${rest.join(", ")} : Âges déclarés`)) && PL.L2.some(x => x.startsWith(`Preset ${PL.using[0]} : Âge déclaré`)), "F2 two passages: one line each — the presets not concerned by the card's passage listed, not « tous » " + JSON.stringify(PL.L2)); }
+  await page.evaluate(() => setLang("en"));
+  check(await page.evaluate(() => { S.identities[S.defaultIdentity].summary = "Depicted from age 12 to 65."; return runChecks().filter(i => i.code === "age-declared-signal").map(i => i.msg); }).then(L => L.some(x => /^All adult presets of “\u2068.+\u2069” : Declared ages: 29 to 65, but the text suggests a minor/.test(x))), "F2 en: « All adult presets of “…” : Declared ages: 29 to 65 … »");
+  await page.evaluate(() => setLang("fr"));
   /* the creation by AI: the draft's note, from cofdraft.js, in the page's language (the review screen lists AS.notes) */
   const N = await page.evaluate(sx => { const n = COFDRAFT.normalize({ language: "en", identity: { name: "Mara", fictional: true, morphology: { class: "human" }, age: 34 }, card: { description: sx } }, { lang: "fr" }); return n.notes.filter(x => x.code === "ageDeclaredSignal").map(x => [x.msg, !!x.hard, !!x.block]); }, SIXTEEN);
   check(N.length === 1 && N[0][0] === LINE.fr && !N[0][1] && !N[0][2], "creation by AI: the note ageDeclaredSignal, same words, never a block " + JSON.stringify(N));
