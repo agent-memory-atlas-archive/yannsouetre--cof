@@ -3608,7 +3608,8 @@ function plural(s, vals, lang, n0) {
     return w + suf;
   });
 }
-function t(k, vars) { let s = (I18N[LANG] || {})[k] ?? I18N.en[k] ?? k; if (vars) s = plural(s, vars, LANG); if (vars) for (const [a, b] of Object.entries(vars)) s = s.split("{" + a + "}").join(String(b)); return s; }
+/* M3 (review of lot 1): every placeholder in one pass — a value (a character's name, a file's text) that holds « {x} » is never read as one */
+function t(k, vars) { let s = (I18N[LANG] || {})[k] ?? I18N.en[k] ?? k; if (vars) s = plural(s, vars, LANG); if (vars) s = s.replace(/\{(\w+)\}/g, (m, a) => Object.prototype.hasOwnProperty.call(vars, a) ? String(vars[a]) : m); return s; }
 
 /* ================================================================ helpers */
 const $ = s => document.querySelector(s);

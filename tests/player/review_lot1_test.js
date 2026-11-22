@@ -10,6 +10,7 @@
  *       without any action; the same after a reload of the tab (the conversation restored).
  *   M1  « 🏠 Home » asks before erasing a resumed conversation or a group one, even after an export of the earlier conversation.
  *   M6  a group-only greeting follows the {{user}} casing rule of the other greetings (P22).
+ *   M3  t() fills every placeholder in one pass: a character named « Clara {n} » keeps its name in « About {name}: {n} note(s) ».
  * Fixtures are copies of spec/examples 10 and 11 in the work dir (packed without validation); the repository is never written.
  */
 "use strict";
@@ -81,6 +82,7 @@ card("m1-default", "pg2", "Martien", {"group_only_greetings": ["Greetings, Earth
 F.duo = fixture("11-duo-clara-martien", "duo", `card("default", "pg1", "Clara", {"group_only_greetings": ["Look who is here: {{user}}. {{user}} sits down; and so do I."]})
 card("m1-default", "pg2", "Martien", {"group_only_greetings": ["Greetings, {{user}}."]})
 `);
+F.braces = fixture("10-clara-mercier", "braces", `m["default_preset"] = "en-12"; m["name"] = "Clara {n}"; m["identities"]["id1"]["name"] = "Clara {n}"\n`);
 ok("fixtures: copies of examples 10 and 11 with long greetings (3 300 and 7 000 characters), a minor, an unknown age, a public figure, a group with a minor");
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".svg": "image/svg+xml", ".cof": "application/vnd.cof.character+zip", ".png": "image/png", ".webp": "image/webp" };
@@ -234,6 +236,16 @@ const server = http.createServer((q, r) => {
     await page.context().close();
   }
   ok("M6: a group-only greeting gets the {{user}} casing rule of the other greetings (en « you » / « You », fr « vous » / « Vous », de « Sie »)");
+
+  // ---- M3: one pass of the placeholders in t() --------------------------------------------------------------------------
+  {
+    const page = await newPage();
+    await open(page, F.braces);
+    const lbl = await page.evaluate(() => document.querySelector("#noteMark").getAttribute("aria-label"));
+    assert.ok(/^About Clara \{n\}: \d+ note/.test(lbl), "the name keeps its « {n} » " + lbl);
+    await page.context().close();
+  }
+  ok("M3: t() fills every placeholder in one pass — a name holding « {n} » is not read as a placeholder (« About Clara {n}: 1 note(s) »)");
 
   await browser.close(); server.close();
   assert.deepStrictEqual(errors, [], "page errors: " + errors.join(" | "));

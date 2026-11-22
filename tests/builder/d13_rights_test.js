@@ -34,10 +34,12 @@ const readMan = file => { const r = py(["-c", "import json,sys,zipfile;print(jso
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
 const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); } catch (e) {} fs.readFile(f, (e, d) => { if (e) { s.writeHead(404); return s.end(); } s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(d); }); });
 
-/* the owner's sentences (22 Nov., 16:44): the same in the Checks and in the window */
-const CHECK_FR = n => `« ${n} » est déclaré original, mais une œuvre est indiquée (« Star Trek ») : le fichier sera donc déclaré « non original ». Pour le garder original, retirez l'œuvre dans Identité.`;
+/* the owner's sentences (22 Nov., 16:44): the same in the Checks and in the window; the names and the work typed by the user are wrapped in
+   first-strong isolates (U+2068 … U+2069, M3 of the review of lot 1) */
+const iso = x => "\u2068" + x + "\u2069";
+const CHECK_FR = n => `« ${iso(n)} » est déclaré original, mais une œuvre est indiquée (« ${iso("Star Trek")} ») : le fichier sera donc déclaré « non original ». Pour le garder original, retirez l'œuvre dans Identité.`;
 const ONE_FR = CHECK_FR("Clara");
-const B_FR = (n1, n2) => `« ${n1} » est déclaré original, mais « ${n2} » est déclaré personnage d'une franchise / sous droits tiers. Le fichier sera donc déclaré « non original ». Pour le garder original, retirez « ${n2} » (bouton « supprimer » de sa fiche, étape 1 · Personnage(s)).`;
+const B_FR = (n1, n2) => `« ${iso(n1)} » est déclaré original, mais « ${iso(n2)} » est déclaré personnage d'une franchise / sous droits tiers. Le fichier sera donc déclaré « non original ». Pour le garder original, retirez « ${iso(n2)} » (bouton « supprimer » de sa fiche, étape 1 · Personnage(s)).`;
 
 (async () => {
   const one = path.join(WORK, "one.cof"), duo = path.join(WORK, "duo.cof");
@@ -110,7 +112,7 @@ const B_FR = (n1, n2) => `« ${n1} » est déclaré original, mais « ${n2} » e
   /* several licensed: all named; both plainly licensed: nothing */
   await page.evaluate(() => { const I = S.identities[S.defaultIdentity]; I.ip = "original"; I.franchise = "Star Trek"; });
   w = await dlg("cof"); const dn = await page.evaluate(() => S.identities[S.defaultIdentity].name);
-  check(w.rights.length === 2 && w.rights[0] === CHECK_FR(dn) && w.rights.some(x => x.includes(`« ${nm} »`) && x.includes("personnage d'une franchise")), "several licensed characters: one sentence each, all named " + JSON.stringify(w.rights));
+  check(w.rights.length === 2 && w.rights[0] === CHECK_FR(dn) && w.rights.some(x => x.includes(`« ${iso(nm)} »`) && x.includes("personnage d'une franchise")), "several licensed characters: one sentence each, all named " + JSON.stringify(w.rights));
   check((await conflict()).length === 1, "and the default character's contradiction is in the Checks");
   await page.evaluate(() => { const I = S.identities[S.defaultIdentity]; I.ip = "franchise"; });
   w = await dlg("cof"); check(!w.rights.some(x => /est déclaré original/.test(x)) && w.rights.every(x => /^Fusion : la mention de licence/.test(x)), "every character plainly licensed: no rights line (no surprise; two different works keep the r33 merge lines, in the same paragraph) " + JSON.stringify(w.rights));
@@ -120,11 +122,11 @@ const B_FR = (n1, n2) => `« ${n1} » est déclaré original, mais « ${n2} » e
   /* ---------- 4: English ---------- */
   await page.evaluate(k => { setLang("en"); const I = S.identities[S.defaultIdentity]; I.ip = "original"; I.franchise = ""; const J = S.identities[k]; J.ip = "original"; J.franchise = "Star Trek"; }, nondef);
   L = await conflict();
-  const EN = `“${nm}” is declared original, but a work is given (“Star Trek”): the file will therefore be declared “not original”. To keep it original, remove the work in Identity.`;
+  const EN = `“${iso(nm)}” is declared original, but a work is given (“${iso("Star Trek")}”): the file will therefore be declared “not original”. To keep it original, remove the work in Identity.`;
   check(L[0] === "major|" + EN, "en: the Checks line " + JSON.stringify(L));
   w = await dlg("cof"); check(w.rights[0] === EN, "en: the window's line, the same sentence " + JSON.stringify(w.rights));
   await page.evaluate(k => { const J = S.identities[k]; J.ip = "franchise"; }, nondef); w = await dlg("cof"); const dn1 = await page.evaluate(() => S.identities[S.defaultIdentity].name);
-  check(w.rights[0] === `“${dn1}” is declared original, but “${nm}” is declared a character from a franchise / third-party rights. The file will therefore be declared “not original”. To keep it original, remove “${nm}” (the “delete” button of its card, step 1 · Character(s)).`, "en: the (b) sentence " + JSON.stringify(w.rights));
+  check(w.rights[0] === `“${iso(dn1)}” is declared original, but “${iso(nm)}” is declared a character from a franchise / third-party rights. The file will therefore be declared “not original”. To keep it original, remove “${iso(nm)}” (the “delete” button of its card, step 1 · Character(s)).`, "en: the (b) sentence " + JSON.stringify(w.rights));
   await page.evaluate(() => setLang("fr"));
 
   check(errors.length === 0, "no page error " + errors.slice(0, 3).join(" | "));

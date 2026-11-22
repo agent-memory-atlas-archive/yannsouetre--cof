@@ -253,9 +253,9 @@ print("same",len(na))`;
     check(T.length === 1 && /^Fusion : la mention de licence \(Zorbland Chronicles\) vient de « /.test(T[0]), "R2: step 7 has the merge line " + JSON.stringify(T));
     /* D13 = B (owner, 22 Nov.): in the windows, the licence consequence is now the rights paragraph (« « … » est déclaré original, mais
        « … » est déclaré personnage d'une franchise / sous droits tiers. Le fichier sera donc déclaré « non original »… »), in place of the merge line it repeats; the
-       card exports (PNG, SOUL.md) carry the file's mark, so they say it too */
+       card exports (PNG, SOUL.md) carry the file's mark, so they say it too; the names typed by the user are isolated (U+2068 … U+2069, M3) */
     const nm1 = await p.evaluate(k => S.identities[k].name, ids[1]);
-    const RL = `mais « ${nm1} » est déclaré personnage d'une franchise / sous droits tiers. Le fichier sera donc déclaré « non original ».`;
+    const RL = `mais « \u2068${nm1}\u2069 » est déclaré personnage d'une franchise / sous droits tiers. Le fichier sera donc déclaré « non original ».`;
     for (const [kind, h3, only, want] of [["cof", "Construire le .cof ?", null, true], ["player", "Ouvrir dans le player ?", null, true], ["part", "Exporter le .cof ?", ids, true], ["part", "Exporter le .cof ?", [ids[1]], false], ["part", "Exporter le .cof ?", [ids[0]], false], ["png", "Exporter la carte de personnage (PNG) ?", null, true], ["soul", "Exporter SOUL.md + IDENTITY.md ?", null, true]]) {
       const r = await dlg(kind, only);
       check(r && r.h === h3 && r.b.includes(RL) === want && !r.b.includes(T[0]), `R2: « ${h3} »${only ? " (characters written: " + only.join(", ") + ")" : ""} ${want ? "says" : "does not say"} the rights line (and never the merge line twice)` + (r ? "" : " [no dialog]")); }
