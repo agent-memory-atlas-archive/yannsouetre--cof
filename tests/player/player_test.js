@@ -157,7 +157,7 @@ const server = http.createServer((q, r) => {
   ok("prompt: session rules first, character content fenced as data, rule nodes never commands (H5-10), no repeated intro");
   await say(page, "I keep a little secret: my studio is in Lyon too, near the park.");
   await say(page, "Do you still keep your recycled-paper notebook?");
-  assert.strictEqual(await page.textContent("#livedCnt"), "3");
+  assert.strictEqual(await page.$$eval("#livedCnt", x => x.length), 0, "lot 1 of 1.2.4 (E29): no counter on « Integrate as a memory » (it read as a number of memories)");
   // secrets: only a count, never the text
   await page.evaluate(() => { const P = window.__player.P; P.cof.psyche.bel2.disclosure = "secret"; });
   await say(page, "Simplicity, respect?");
@@ -224,13 +224,14 @@ const server = http.createServer((q, r) => {
   const props = await page.evaluate(() => [...document.querySelectorAll("#livedList .mem")].map(el => ({ rev: el.classList.contains("rev"), sens: el.classList.contains("sens"), on: el.querySelector("input[type=checkbox]").checked, text: el.querySelector("textarea").value })));
   assert.ok(props.filter(p => !p.rev).length >= 1 && props.some(p => p.rev), "memories and a proposed revision");
   const sens = props.find(p => p.sens); assert.ok(sens && !sens.on, "the sensitive proposal is unticked by default");
-  assert.ok(props.filter(p => !p.rev && !p.sens).every(p => p.on), "the others are ticked");
+  assert.ok(props.filter(p => !p.rev && !p.sens).every(p => !p.on), "lot 1 of 1.2.4 (E29): the others are unticked too — optional extras to the conversation's one memory");
   assert.ok(props.filter(p => p.rev).every(p => !p.on), "a revision is unticked until chosen");
   await shot(page, "player-lived-desktop.png");
   // decision C: before writing, what is added, the personal-data warning (the builder's wording), what is not written
   { const sumA = await page.textContent("#livedSum");     // part A (the conversation itself) is ticked by default: said first; tested in conversation_test.js
     assert.ok(/Clara Mercier: the conversation \(\d+ messages\) as a memory in “Conversations in the COF player”/.test(sumA) && /Not written: the character's secrets/.test(sumA) && !/text of the conversation itself/.test(sumA), sumA);
     await page.uncheck("#intAOn");                          // here, part B alone (the distilled memories), as before 13 Nov. (6)
+    for (const b of await page.$$("#livedList .mem:not(.rev):not(.sens) input[type=checkbox]")) await b.check();   // E29: unticked by default, ticked here by the user
     const sum = await page.textContent("#livedSum");
     assert.ok(/Will be added to the preset Clara — young adult \(EN\): \d+ lived memor(y|ies)/.test(sum), sum);
     assert.ok(/personal memor(y|ies) and 0 personal psyche nodes will be included \(a user's data\)/.test(sum) && /do not share it as is/.test(sum), sum);
@@ -245,7 +246,7 @@ const server = http.createServer((q, r) => {
   await page.fill("#livedList .mem:not(.rev) textarea", "Today someone told me their site is heavy, and we talked about the Martian.");
   await page.check("#livedList .mem.rev input[type=checkbox]");
   const want = await page.$eval("#btnDownload", b => b.textContent);
-  const nTicked = props.filter(p => p.on).length + 1;
+  const nTicked = await page.$$eval("#livedList .mem input[type=checkbox]:checked", x => x.length);
   assert.ok(want.includes(`(${nTicked})`), want);
   const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#btnDownload")]);
   const fname = dl.suggestedFilename(); assert.ok(/^clara-mercier-lived-\d{4}-\d{2}-\d{2}\.cof$/.test(fname), fname);

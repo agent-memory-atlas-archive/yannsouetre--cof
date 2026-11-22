@@ -779,7 +779,7 @@ Object.assign(I18N.ja, {
 });
 /* owner's review of 13 Nov. (6): export a conversation and resume one; « Intégrer en souvenir »; one conversation mode */
 Object.assign(I18N.en, {
-  saveLived: "Integrate as a memory", livedTitle: "Integrate as a memory", livedSub: "Two parts: tick what goes into the file. Nothing is written before you confirm.",
+  saveLived: "Integrate as a memory", livedTitle: "Integrate as a memory", livedSub: "The conversation is kept as one memory. The memories proposed below are optional extras: they are unticked — tick only those you want. Nothing is written before you confirm.",
   exportConv: "Export the conversation", expTitle: "Export the conversation", expSub: "The whole conversation, in one of two formats. It is your personal data: do not share it as is.",
   expMd: "COF transcript (.md)", expMdNote: "The layout a .cof keeps conversations in (RFC 0006): readable as is; “Resume a conversation” reads it back.",
   expJsonl: "JSONL (SillyTavern type)", expJsonlNote: "SillyTavern's chat layout, one line per message. Written from its documented fields; not checked against every SillyTavern version.",
@@ -794,7 +794,7 @@ Object.assign(I18N.en, {
   resReplace: "Resuming replaces the conversation in progress in this tab.", resDone: "Conversation resumed ({file}, {n} messages): go on writing.",
   intA: "The conversation itself, as a memory", intANote: "One memory per character, in the period “{period}”, with the verbatim transcript — personal, never canon. Saved again after going on, it is updated, never doubled.",
   intAUpd: "Already in this file: it will be updated.", intSum: "Gist written by the model (one sentence) instead of the mechanical one", intSumNo: "(needs a real model, not the demonstration)",
-  intB: "What the character keeps from it (memories proposed by the model)", intBusy: "The model writes the gist…",
+  intB: "Optional: what the character keeps from it (memories proposed by the model)", intBusy: "The model writes the gist…",
   sumConv: "{name}: the conversation ({n} messages) as a memory in “{period}” ({state}), with its transcript.", sumConvUpd: "{name}: the memory of this conversation is updated ({n} messages), with its transcript.",
   stNew: "new period", stOld: "existing period", sumShared: "The transcript is stored with each character's memory (a file holding personal content belongs to one character only).",
   sumNotA: "Not written: the character's secrets, the unticked proposals, the illustrations, your key and your settings.",
@@ -806,7 +806,7 @@ Object.assign(I18N.en, {
   modeNoImg: "This model does not read images: in Immersive mode, memories in pictures stay off.",
 });
 Object.assign(I18N.fr, {
-  saveLived: "Intégrer en souvenir", livedTitle: "Intégrer en souvenir", livedSub: "Deux parties : cochez ce qui entre dans le fichier. Rien n'est écrit avant votre confirmation.",
+  saveLived: "Intégrer en souvenir", livedTitle: "Intégrer en souvenir", livedSub: "La conversation est gardée en un seul souvenir. Les souvenirs proposés plus bas sont des ajouts facultatifs : ils sont décochés — cochez seulement ceux que vous voulez. Rien n'est écrit avant votre confirmation.",
   exportConv: "Exporter la conversation", expTitle: "Exporter la conversation", expSub: "Toute la conversation, dans l'un des deux formats. Ce sont vos données personnelles : ne les partagez pas telles quelles.",
   expMd: "Transcription COF (.md)", expMdNote: "La mise en page dans laquelle un .cof garde les conversations (RFC 0006) : lisible telle quelle ; « Reprendre une conversation » la relit.",
   expJsonl: "JSONL (type SillyTavern)", expJsonlNote: "Le format de conversation de SillyTavern, une ligne par message. Écrit d'après ses champs documentés ; non vérifié avec toutes les versions de SillyTavern.",
@@ -821,7 +821,7 @@ Object.assign(I18N.fr, {
   resReplace: "Reprendre remplace la conversation en cours dans cet onglet.", resDone: "Conversation reprise ({file}, {n} messages) : continuez à écrire.",
   intA: "La conversation elle-même, en souvenir", intANote: "Un souvenir par personnage, dans la période « {period} », avec la transcription intégrale — personnel, jamais canon. Réenregistré après avoir continué, il est mis à jour, jamais dédoublé.",
   intAUpd: "Déjà dans ce fichier : il sera mis à jour.", intSum: "Résumé écrit par le modèle (une phrase) au lieu du résumé mécanique", intSumNo: "(il faut un vrai modèle, pas la démonstration)",
-  intB: "Ce que le personnage en garde (souvenirs proposés par le modèle)", intBusy: "Le modèle écrit le résumé…",
+  intB: "Facultatif : ce que le personnage en garde (souvenirs proposés par le modèle)", intBusy: "Le modèle écrit le résumé…",
   sumConv: "{name} : la conversation ({n} messages) en souvenir dans « {period} » ({state}), avec sa transcription.", sumConvUpd: "{name} : le souvenir de cette conversation est mis à jour ({n} messages), avec sa transcription.",
   stNew: "nouvelle période", stOld: "période existante", sumShared: "La transcription est enregistrée avec le souvenir de chaque personnage (un fichier au contenu personnel n'appartient qu'à un seul personnage).",
   sumNotA: "Ne sont pas écrits : les secrets du personnage, les propositions décochées, les illustrations, votre clé et vos réglages.",
@@ -833,7 +833,7 @@ Object.assign(I18N.fr, {
   modeNoImg: "Ce modèle ne lit pas les images : en mode Immersif, les souvenirs en images restent désactivés.",
 });
 Object.assign(I18N.de, {
-  saveLived: "Als Erinnerung aufnehmen", livedTitle: "Als Erinnerung aufnehmen", livedSub: "Zwei Teile: Haken Sie an, was in die Datei kommt. Nichts wird vor Ihrer Bestätigung geschrieben.",
+  saveLived: "Als Erinnerung aufnehmen", livedTitle: "Als Erinnerung aufnehmen", livedSub: "Das Gespräch wird als eine einzige Erinnerung aufbewahrt. Die unten vorgeschlagenen Erinnerungen sind freiwillige Ergänzungen: Sie sind nicht angehakt — haken Sie nur die an, die Sie möchten. Nichts wird vor Ihrer Bestätigung geschrieben.",
   exportConv: "Gespräch exportieren", expTitle: "Gespräch exportieren", expSub: "Das ganze Gespräch, in einem von zwei Formaten. Es sind Ihre persönlichen Daten: Teilen Sie sie nicht so, wie sie sind.",
   expMd: "COF-Protokoll (.md)", expMdNote: "Das Layout, in dem eine .cof Gespräche aufbewahrt (RFC 0006): so lesbar; „Gespräch fortsetzen“ liest es wieder ein.",
   expJsonl: "JSONL (Typ SillyTavern)", expJsonlNote: "Das Chat-Format von SillyTavern, eine Zeile pro Nachricht. Nach seinen dokumentierten Feldern geschrieben; nicht mit jeder SillyTavern-Version geprüft.",
@@ -848,7 +848,7 @@ Object.assign(I18N.de, {
   resReplace: "Fortsetzen ersetzt das laufende Gespräch in diesem Tab.", resDone: "Gespräch fortgesetzt ({file}, {n} Nachrichten): Schreiben Sie weiter.",
   intA: "Das Gespräch selbst, als Erinnerung", intANote: "Eine Erinnerung pro Figur, im Zeitraum „{period}“, mit dem wörtlichen Protokoll — persönlich, nie Kanon. Nach dem Weiterreden erneut gespeichert, wird sie aktualisiert, nie verdoppelt.",
   intAUpd: "Schon in dieser Datei: Die Erinnerung wird aktualisiert.", intSum: "Vom Modell geschriebene Zusammenfassung (ein Satz) statt der mechanischen", intSumNo: "(braucht ein echtes Modell, nicht die Demonstration)",
-  intB: "Was die Figur davon behält (vom Modell vorgeschlagene Erinnerungen)", intBusy: "Das Modell schreibt die Zusammenfassung…",
+  intB: "Freiwillig: was die Figur davon behält (vom Modell vorgeschlagene Erinnerungen)", intBusy: "Das Modell schreibt die Zusammenfassung…",
   sumConv: "{name}: das Gespräch ({n} Nachrichten) als Erinnerung in „{period}“ ({state}), mit seinem Protokoll.", sumConvUpd: "{name}: die Erinnerung an dieses Gespräch wird aktualisiert ({n} Nachrichten), mit seinem Protokoll.",
   stNew: "neuer Zeitraum", stOld: "bestehender Zeitraum", sumShared: "Das Protokoll wird mit der Erinnerung jeder Figur gespeichert (eine Datei mit persönlichem Inhalt gehört nur einer Figur).",
   sumNotA: "Nicht geschrieben: die Geheimnisse der Figur, die abgewählten Vorschläge, die Illustrationen, Ihr Schlüssel und Ihre Einstellungen.",
@@ -860,7 +860,7 @@ Object.assign(I18N.de, {
   modeNoImg: "Dieses Modell liest keine Bilder: Im Modus Immersiv bleiben Erinnerungen in Bildern aus.",
 });
 Object.assign(I18N.es, {
-  saveLived: "Integrar como recuerdo", livedTitle: "Integrar como recuerdo", livedSub: "Dos partes: marca lo que entra en el archivo. No se escribe nada antes de que confirmes.",
+  saveLived: "Integrar como recuerdo", livedTitle: "Integrar como recuerdo", livedSub: "La conversación se guarda como un solo recuerdo. Los recuerdos propuestos más abajo son añadidos opcionales: están desmarcados — marca solo los que quieras. No se escribe nada antes de que confirmes.",
   exportConv: "Exportar la conversación", expTitle: "Exportar la conversación", expSub: "Toda la conversación, en uno de dos formatos. Son tus datos personales: no los compartas tal cual.",
   expMd: "Transcripción COF (.md)", expMdNote: "El formato en que un .cof guarda las conversaciones (RFC 0006): legible tal cual; «Retomar una conversación» la vuelve a leer.",
   expJsonl: "JSONL (tipo SillyTavern)", expJsonlNote: "El formato de chat de SillyTavern, una línea por mensaje. Escrito según sus campos documentados; no comprobado con todas las versiones de SillyTavern.",
@@ -875,7 +875,7 @@ Object.assign(I18N.es, {
   resReplace: "Retomar sustituye la conversación en curso en esta pestaña.", resDone: "Conversación retomada ({file}, {n} mensajes): sigue escribiendo.",
   intA: "La conversación misma, como recuerdo", intANote: "Un recuerdo por personaje, en el periodo «{period}», con la transcripción literal — personal, nunca canon. Guardado de nuevo tras continuar, se actualiza, nunca se duplica.",
   intAUpd: "Ya está en este archivo: se actualizará.", intSum: "Resumen escrito por el modelo (una frase) en lugar del mecánico", intSumNo: "(hace falta un modelo real, no la demostración)",
-  intB: "Lo que el personaje guarda de ella (recuerdos propuestos por el modelo)", intBusy: "El modelo escribe el resumen…",
+  intB: "Opcional: lo que el personaje guarda de ella (recuerdos propuestos por el modelo)", intBusy: "El modelo escribe el resumen…",
   sumConv: "{name}: la conversación ({n} mensajes) como recuerdo en «{period}» ({state}), con su transcripción.", sumConvUpd: "{name}: el recuerdo de esta conversación se actualiza ({n} mensajes), con su transcripción.",
   stNew: "periodo nuevo", stOld: "periodo existente", sumShared: "La transcripción se guarda con el recuerdo de cada personaje (un archivo con contenido personal pertenece a un solo personaje).",
   sumNotA: "No se escribe: los secretos del personaje, las propuestas desmarcadas, las ilustraciones, tu clave y tus ajustes.",
@@ -887,7 +887,7 @@ Object.assign(I18N.es, {
   modeNoImg: "Este modelo no lee imágenes: en modo Inmersivo, los recuerdos en imágenes quedan desactivados.",
 });
 Object.assign(I18N.zh, {
-  saveLived: "纳入记忆", livedTitle: "纳入记忆", livedSub: "分两部分：勾选要写入文件的内容。你确认之前不会写入任何内容。",
+  saveLived: "纳入记忆", livedTitle: "纳入记忆", livedSub: "这段对话会保存为一段记忆。下方提议的记忆是可选的补充：默认不勾选——只勾选你想要的。你确认之前不会写入任何内容。",
   exportConv: "导出对话", expTitle: "导出对话", expSub: "整段对话，可选两种格式之一。这是你的个人数据：请不要原样分享。",
   expMd: "COF 记录（.md）", expMdNote: ".cof 保存对话所用的格式（RFC 0006）：可直接阅读；“继续对话”可以重新读入。",
   expJsonl: "JSONL（SillyTavern 类型）", expJsonlNote: "SillyTavern 的聊天格式，每条消息一行。按其公开的字段写成；未在所有 SillyTavern 版本上验证。",
@@ -902,7 +902,7 @@ Object.assign(I18N.zh, {
   resReplace: "继续这段对话会替换此标签页中正在进行的对话。", resDone: "已继续对话（{file}，{n} 条消息）：请接着写。",
   intA: "对话本身，作为一段记忆", intANote: "每个角色一段记忆，归入“{period}”这一时期，附逐字记录——属于个人，绝不属于正典。继续聊之后再次保存会更新它，不会重复。",
   intAUpd: "此文件中已有：将会更新。", intSum: "由模型写摘要（一句话），代替机械摘要", intSumNo: "（需要真正的模型，不能用演示）",
-  intB: "角色从中记住的内容（模型提议的记忆）", intBusy: "模型正在写摘要…",
+  intB: "可选：角色从中记住的内容（模型提议的记忆）", intBusy: "模型正在写摘要…",
   sumConv: "{name}：这段对话（{n} 条消息）作为记忆归入“{period}”（{state}），附记录。", sumConvUpd: "{name}：这段对话的记忆将更新（{n} 条消息），附记录。",
   stNew: "新时期", stOld: "已有时期", sumShared: "记录随每个角色的记忆分别保存（含个人内容的文件只能属于一个角色）。",
   sumNotA: "不写入：角色的秘密、未勾选的提议、插图、你的密钥和设置。",
@@ -914,7 +914,7 @@ Object.assign(I18N.zh, {
   modeNoImg: "此模型不读取图像：在沉浸模式下，记忆中的图像保持关闭。",
 });
 Object.assign(I18N.ja, {
-  saveLived: "記憶に取り込む", livedTitle: "記憶に取り込む", livedSub: "2 つの部分：ファイルに入れるものにチェックしてください。確認するまで何も書き込まれません。",
+  saveLived: "記憶に取り込む", livedTitle: "記憶に取り込む", livedSub: "この会話はひとつの記憶として残ります。下に提案される記憶は任意の追加分で、チェックは外れています — 残したいものだけにチェックしてください。確認するまで何も書き込まれません。",
   exportConv: "会話をエクスポート", expTitle: "会話をエクスポート", expSub: "会話全体を、2 つの形式のどちらかで。あなたの個人データです。そのまま共有しないでください。",
   expMd: "COF 記録（.md）", expMdNote: ".cof が会話を保存する形式（RFC 0006）：そのまま読めます。「会話を再開」で読み戻せます。",
   expJsonl: "JSONL（SillyTavern 形式）", expJsonlNote: "SillyTavern のチャット形式で、1 メッセージ 1 行。公開されているフィールドに従って書きます。すべての SillyTavern のバージョンでは確認していません。",
@@ -929,7 +929,7 @@ Object.assign(I18N.ja, {
   resReplace: "再開すると、このタブで進行中の会話が置き換えられます。", resDone: "会話を再開しました（{file}、メッセージ {n} 件）。続けて書いてください。",
   intA: "会話そのものを記憶として", intANote: "キャラクターごとに 1 つの記憶を、期間「{period}」の中に、逐語の記録つきで — 個人的なもので、正典にはなりません。続けたあとでもう一度保存すると更新され、重複しません。",
   intAUpd: "このファイルにすでにあります：更新されます。", intSum: "機械的な要約の代わりにモデルが書く要約（1 文）", intSumNo: "（デモではなく本物のモデルが必要です）",
-  intB: "キャラクターがそこから残すもの（モデルが提案する記憶）", intBusy: "モデルが要約を書いています…",
+  intB: "任意：キャラクターがそこから残すもの（モデルが提案する記憶）", intBusy: "モデルが要約を書いています…",
   sumConv: "{name}：この会話（メッセージ {n} 件）を「{period}」（{state}）の記憶として、記録つきで。", sumConvUpd: "{name}：この会話の記憶を更新します（メッセージ {n} 件）、記録つき。",
   stNew: "新しい期間", stOld: "既存の期間", sumShared: "記録はキャラクターごとの記憶と一緒に保存されます（個人的な内容のファイルは 1 人のキャラクターだけのものです）。",
   sumNotA: "書き込まれないもの：キャラクターの秘密、チェックを外した提案、イラスト、あなたのキーと設定。",
@@ -1575,7 +1575,6 @@ function updateButtons() {
   $("#btnSend").textContent = P.busy && P.abort ? t("stop") : t("send");
   const talked = P.msgs.some(x => x.role === "user");
   $("#btnLived").disabled = !on || !talked || locked();
-  $("#livedCnt").textContent = String(P.msgs.filter(x => x.role === "user").length);
   const off = illuOff();
   $("#btnIllustrate").disabled = !on || locked() || !!off; $("#btnIllustrate").title = off || "";
   $("#btnExport").disabled = !on || !convMessages().length || locked();
@@ -2830,7 +2829,7 @@ function normaliseProposals(j, nodes, memIds, pidArg) {
       places: (Array.isArray(x.places) ? x.places : []).filter(s => typeof s === "string" && s.trim()).map(s => s.trim().slice(0, 120)).slice(0, 1),
       salience: Math.round(num(x.salience, 0, 100, 50)), felt, pleasure: num((x.felt_then || {}).pleasure, -1, 1, 0.2), arousal: num((x.felt_then || {}).arousal, -1, 1, 0.3),
       about: typeof x.about === "string" && P.cof.memories[x.about] && (!memIds || memIds.includes(x.about)) ? x.about : null,
-      sensitive: x.sensitive === true, dup, restates: x.restates === true, on: !(x.sensitive === true) && !dup && x.restates !== true });   /* lot 11 (A8): a proposal that only retells an existing memory is unticked */
+      sensitive: x.sensitive === true, dup, restates: x.restates === true, on: false });   /* lot 1 of 1.2.4 (E29): one conversation = one memory by default — every proposed memory is an optional extra, unticked (a sensitive, duplicate or retold one keeps its reason shown) */
   }
   const byId = Object.fromEntries(nodes.map(x => [x.id, x]));
   for (const x of (Array.isArray(j && j.revisions) ? j.revisions.slice(0, 3) : [])) {

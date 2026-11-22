@@ -137,6 +137,7 @@ const server = http.createServer((q, r) => {
     await page.click("#btnLived");
     await page.waitForFunction(() => !window.__player.P.livedBusy && !/Reading the conversation/.test(document.querySelector("#livedList").textContent), null, { timeout: 15000 });
     if (!opts.a) await page.uncheck("#intAOn"); if (!opts.b) await page.uncheck("#intBOn");
+    if (opts.b) for (const cb of await page.$$("#livedList .mem:not(.rev):not(.sens) input[type=checkbox]")) await cb.check();   // lot 1 of 1.2.4 (E29): proposals unticked by default, the user ticks them
     const sum = await page.textContent("#livedSum");
     const out = await dl(page, () => page.click("#btnDownload"), opts.name);
     await page.waitForFunction(() => /Saved/.test(document.querySelector("#livedDone").textContent));

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Player — « Integrate as a memory »: one conversation = one memory, by default (E29, owner's decision of 21 November).** The memories the model proposes (part « What the character keeps from it ») are now unticked optional extras: confirming without touching anything writes exactly one memory per character, the conversation itself with its transcript; a proposal the user ticks is still written; proposed psyche revisions keep their default (unticked). The window's explanation says so (« The conversation is kept as one memory. The memories proposed below are optional extras… », six languages). The counter on the header button is removed (it counted the user's messages but read as a number of memories); the confirm button's count stays exact. The full merge into a single memory comes later in 1.2.4.
+
 ## 1.2.3 — 2026-11-22 (the player, guided creation, hard rules in every tool)
 
 **Talk to a character, and keep what was lived; the psyche leaves with the card.** Tooling only, no change to the format: a 1.2.3 tool reads and writes exactly the files a 1.2.0 tool does.

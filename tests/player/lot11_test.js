@@ -82,8 +82,8 @@ const server = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICo
     await page.click("#btnLived"); await page.waitForSelector("#livedList .mem", { timeout: 15000 });
     const props = await page.evaluate(() => [...document.querySelectorAll("#livedList .mem:not(.rev)")].map(el => ({ on: el.querySelector("input[type=checkbox]").checked, text: el.querySelector("textarea").value, why: (el.querySelector("[data-restates]") || {}).textContent || "" })));
     const re = props.find(x => /premier atelier/.test(x.text)), nw = props.find(x => /vernis/.test(x.text));
-    assert.ok(re && !re.on && re.why === "redit un souvenir existant — décoché" && nw && nw.on, JSON.stringify(props));
-    ok("A8: a proposal that only retells an existing memory is unticked, « redit un souvenir existant — décoché »; a new one stays ticked");
+    assert.ok(re && !re.on && re.why === "redit un souvenir existant — décoché" && nw && !nw.on, JSON.stringify(props));
+    ok("A8: a proposal that only retells an existing memory is unticked, « redit un souvenir existant — décoché »; a new one is unticked too since lot 1 of 1.2.4 (E29: optional extras)");
     const sysL = await page.evaluate(() => window.__sys.find(x => /propose what THIS character lived/.test(x)) || "");
     assert.ok(/"restates": true/.test(sysL)); ok("A8: the proposal instruction asks the model to mark a retold memory (\"restates\")");
     { const c = await page.evaluate(() => ({ note: document.querySelector("#intANote").textContent, sum: document.querySelector("#livedSum").textContent })); const nm = (c.note.match(/« ([^»]+) »/) || [])[1] || "";

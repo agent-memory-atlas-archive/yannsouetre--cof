@@ -756,6 +756,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     assert.ok(/\nparticipants: \["Clara Mercier","Martien"\]\n/.test(md) && /\n## \d+ · Martien · /.test(md) && /\n## \d+ · Clara Mercier · /.test(md), md.slice(0, 500));
     await pg.click("#btnLived"); await pg.waitForSelector("#livedList .mem", { timeout: 15000 });
     assert.deepStrictEqual([...new Set(await pg.$$eval("#livedList .who", x => x.map(e => e.textContent)))].sort(), ["Clara Mercier", "Martien"], "proposals per character");
+    for (const cb of await pg.$$("#livedList .mem:not(.rev):not(.sens) input[type=checkbox]")) await cb.check();   // lot 1 of 1.2.4 (E29): unticked by default, ticked here by the user
     assert.ok(/Clara Mercier \(preset Clara — young adult \(EN\)\)/.test(await pg.textContent("#livedSum")) && /Martien \(preset Défaut\)/.test(await pg.textContent("#livedSum")));
     const [dl] = await Promise.all([pg.waitForEvent("download"), pg.click("#btnDownload")]);
     const OUT = path.join(WORK, "group-lived.cof"); await dl.saveAs(OUT);
