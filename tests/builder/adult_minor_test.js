@@ -156,6 +156,24 @@ const SENT = n => `« ${n} », preset « Défaut » : déclaré « Adulte » par
   // hard rule: « Mineur » + intimate variant → error; a typed age under 18 wins
   await presets(p); await click(p, "default", "minor");
   let errs;
+  /* « Mineur » without an age + sexual usage (file level, then the preset's override): an error, as under 18, and the build is refused */
+  const SEXU = /^Preset default : usage sexuel autorisé alors que le preset est « Mineur », sans âge — mettez-le à « false » \(étape 6\) ou en surcharge du preset\.$/;
+  await p.evaluate(() => { S.perms.allowSexualUsage = true; });
+  errs = await p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
+  check(errs.some(m => SEXU.test(m)), "« Mineur » without an age + sexual usage (file level): an error " + JSON.stringify(errs.filter(m => /usage sexuel/.test(m))));
+  p.dialogs.length = 0; await p.evaluate(() => { window.__dl.length = 0; go("build"); document.getElementById("btnBuild").click(); });
+  for (let i = 0; i < 20 && !p.dialogs.some(d => /^Corrigez d'abord/.test(d)); i++) { await p.waitForTimeout(250); await p.evaluate(() => { const b = document.querySelector("#dlg.on .dbtns .primary"); if (b && !/Construire/.test(document.querySelector("#dlg.on h3")?.textContent || "")) b.click(); }); }
+  check(p.dialogs.some(d => /^Corrigez d'abord/.test(d)) && await p.evaluate(() => !window.__dl.some(b => b.type === "application/vnd.cof.character+zip")), "… and « Construire » refused, nothing written");
+  await p.evaluate(() => { S.perms.allowSexualUsage = false; S.presets.default.permissions_override = { allowSexualUsage: true }; });
+  errs = await p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
+  check(errs.some(m => SEXU.test(m)), "… and through the preset's own override");
+  await p.evaluate(() => { delete S.presets.default.permissions_override; S.presets.default.age_override = 15; S.perms.allowSexualUsage = true; });
+  errs = await p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
+  check(errs.some(m => /usage sexuel autorisé alors que l'âge du preset est 15/.test(m)) && !errs.some(m => SEXU.test(m)), "« Mineur » with an age under 18 + sexual usage: the existing error, unchanged");
+  await p.evaluate(() => { delete S.presets.default.age_override; S.presets.default.age_override = 18; S.presets.default._ageless = true; });
+  errs = await p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
+  check(!errs.some(m => /usage sexuel autorisé/.test(m)), "« Adulte » (no specific age) + sexual usage: no error");
+  await p.evaluate(() => { S.perms.allowSexualUsage = false; delete S.presets.default.age_override; delete S.presets.default._ageless; });
   await p.evaluate(() => { S.perms.allowSexualUsage = false; const vid = addVariant("appearance", { kind: "intimate", label: "Intime" }); S.presets.default.slots.appearance = [vid]; });
   errs = await p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
   check(errs.some(m => /preset « Mineur », sans âge déclaré : il applique ou propose un élément nu ou intime/.test(m)), "an intimate variant in a « Mineur, sans âge » preset: an error, in the new words " + JSON.stringify(errs.filter(m => /Mineur/.test(m)).slice(0, 1)));

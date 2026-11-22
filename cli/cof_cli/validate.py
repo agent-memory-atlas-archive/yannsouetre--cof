@@ -1359,6 +1359,11 @@ def _age_rules(manifest: dict, pid: str | None, res: dict, perms_all: dict, rep:
                 rep.errors.append(f"{label}: estimated morphology forbidden (age {pa})")
         if eff_perms.get("allowSexualUsage"):
             rep.errors.append(f"{label}: effective allowSexualUsage forbidden (preset age {pa}) — set it to false at file level or in permissions_override")
+    elif pa is None and eff_perms.get("allowSexualUsage"):
+        # 1.2.3.1 (hard rule 1): no known age = a minor's for the tools (the exports, the player, the builder's « Mineur »); a warning, not an
+        # error, so that a file valid in 1.2.3 stays valid
+        rep.warnings.append(f"{label}: effective allowSexualUsage with no known age — the tools treat this preset as a minor's (hard rule 1); "
+                            "declare an adult age (or « adult, no specific age ») or set it to false")
 
 
 # ---------------------------------------------------------------- memories (RFC 0002) ----------------------------------------------------------------
