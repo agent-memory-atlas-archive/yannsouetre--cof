@@ -128,6 +128,7 @@ const server = http.createServer((q, r) => {
   assert.ok((await page.textContent(".m.cl .tx")).startsWith("Hi! Clara"), "greeting of the preset as first message");
   ok("Clara opened: name, portrait, presets (default first), greeting");
   await say(page, "Tell me about the Martian — do you still dream of electric sheep?");
+  await page.click("#sideHandle");   // lot 1 of 1.2.4 (E33): the panel is folded by default on a computer too
   const panel = await page.evaluate(() => ({ core: [...document.querySelectorAll("#pPsy .core .tag")].map(x => x.textContent), items: document.querySelectorAll("#panel .it").length,
     bars: [...document.querySelectorAll("#panel .sbar i")].map(i => parseFloat(i.style.width)), title: document.querySelector("#sideTitle").textContent, sel: window.__player.P.lastSel }));
   assert.strictEqual(panel.title, "What she has in mind");
@@ -358,7 +359,7 @@ print(json.dumps(out))
     await shot(ph, `player-landing-390-${scheme}.png`, { fullPage: true });
     await open(ph, F.clara);
     await say(ph, "Tell me about the Martian — do you still dream of electric sheep?");
-    await ph.click("#btnFold");
+    await ph.click("#sideHandle");   // E33: the folded panel's handle (was « Unfold » in the rail)
     const w = await ph.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
     assert.ok(w[0] <= w[1], `horizontal scroll at 390 px (${scheme}): ${w}`);
     await shot(ph, `player-390-${scheme}.png`, { fullPage: true });

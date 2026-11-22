@@ -741,6 +741,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     assert.deepStrictEqual(sels, { "m1-default": "m1-default", default: "default" }, "one selection per character, in its own preset");
     assert.deepStrictEqual(await pg.$$eval(".ptab", t => t.map(x => [x.textContent.replace(" ●", ""), x.getAttribute("aria-selected")])), [["Clara Mercier", "false"], ["Martien", "true"]], "a tab per participant, the last speaker's open");
     assert.ok(/What the character has in mind/.test(await pg.textContent("#sideTitle")));
+    await pg.click("#sideHandle");   // lot 1 of 1.2.4 (E33): the panel is folded by default
     await pg.click(".ptab[data-tab='default']"); assert.ok(/What she has in mind/.test(await pg.textContent("#sideTitle")));
     // « continue »: characters answer each other, 3 turns in a row at most, then the player waits
     assert.ok(/Continue:/.test(await pg.textContent("#spkBar")), "after a character: continue without a user message");
@@ -819,7 +820,7 @@ print(json.dumps(out, sort_keys=True))`, OUT], { encoding: "utf-8" });
   for (const scheme of ["light", "dark"]) {
     const ph = await newPage({ width: 390, height: 844 }, scheme);
     await open(ph, F.longText); await say(ph, "Tell me about the notebook " + "averyveryverylongwordwithoutanybreak".repeat(4));
-    await ph.click("#btnFold");
+    await ph.click("#sideHandle");   // lot 1 of 1.2.4 (E33): the folded panel's handle
     const over = await ph.evaluate(() => [...document.querySelectorAll(".notice, .m .nm, .refuse, .m .tx")].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length);
     assert.strictEqual(over, 0); assert.ok(await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await ph.screenshot({ path: path.join(WORK, `hunt-390-long-${scheme}.png`) });

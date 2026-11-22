@@ -6,6 +6,8 @@
  *   E29  « Integrate as a memory »: one conversation = one memory by default — the proposed memories are unticked optional
  *        extras (revisions keep their default, unticked); confirming untouched writes exactly one conversation memory; a ticked
  *        proposal is still written; no counter on the button.
+ *   E33  the right column folded by default on a computer (a visitor's choice remembered), really folded (a labelled handle with
+ *        the counts, no strip), independent of the mode; memory pictures still follow the mode; phone unchanged.
  * The example file is read from viewer/samples (never written); saved files go to the work dir.
  */
 "use strict";
@@ -113,6 +115,60 @@ const newMems = (file) => { const r = spawnSync("python3", ["-c", NEWMEM, CLARA,
     assert.strictEqual(m2.length, 2, "the conversation memory (updated, not doubled) and the ticked proposal: " + JSON.stringify(m2));
     ok("E29: a proposal ticked by the user is still written (2 new memories against the original: the conversation, updated, and the ticked one)");
     await page.ctx.close();
+  }
+
+  // ==== E33: the right column folded by default, really folded, independent of the mode =====================================
+  {
+    const page = await newPage(); await open(page);
+    const st = () => page.evaluate(() => { const vis = el => !!el && getComputedStyle(el).display !== "none" && el.getClientRects().length > 0;
+      return { folded: document.querySelector("#main").classList.contains("folded"), side: vis(document.querySelector("#side")), handle: vis(document.querySelector("#sideHandle")),
+        hname: document.querySelector("#handleName").textContent, hcnt: document.querySelector("#handleCnt").hidden ? "" : document.querySelector("#handleCnt").textContent,
+        aria: document.querySelector("#sideHandle").getAttribute("aria-label"), exp: document.querySelector("#sideHandle").getAttribute("aria-expanded"),
+        mode: window.__player.currentMode(), mm: window.__player.P.ps.memMedia, imm: document.body.classList.contains("immersive"),
+        hw: document.querySelector("#sideHandle").getBoundingClientRect().width }; });
+    let s = await st();
+    assert.ok(s.folded && !s.side && s.handle && s.hname === "What she has in mind" && s.exp === "false" && s.hw < 60, "a new visitor on a computer: folded, only the handle: " + JSON.stringify(s));
+    assert.ok(s.mode === "transparent" && s.mm === "shown", JSON.stringify(s));
+    ok("E33: a new visitor on a computer — the panel folded, no strip left: only a handle on the edge (" + Math.round(s.hw) + " px wide) named « What she has in mind »");
+    await say(page, "Tell me about your studio and your notebook.");
+    s = await st();
+    const want = await page.evaluate(() => { const sel = window.__player.P.lastSel, P = window.__player.P; const sec = x => ((x.category === "memories" ? P.cof.memories : P.cof.psyche)[x.id] || {}).disclosure === "secret";
+      const sh = sel.selected.filter(x => !sec(x)); return `${sh.filter(x => x.category === "psyche").length} + ${sh.filter(x => x.category === "memories").length}`; });
+    assert.ok(s.hcnt === want && /^\d+ \+ \d+$/.test(s.hcnt) && /psyche node/.test(s.aria) && /memor/.test(s.aria), JSON.stringify(s) + " want " + want);
+    ok(`E33: after a turn the handle shows the counts of what was picked (« ${s.hcnt} »: psyche nodes + memories), said in full to a screen reader (« ${s.aria} »)`);
+    await page.click("#sideHandle"); s = await st();
+    assert.ok(!s.folded && s.side && !s.handle && s.mode === "transparent", "one click reopens: " + JSON.stringify(s));
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), "btnFold", "the focus goes to « Fold »");
+    await page.click("#btnFold"); s = await st();
+    assert.ok(s.folded && s.handle && !s.side && s.mode === "transparent", "« Fold » folds, the mode untouched: " + JSON.stringify(s));
+    assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.id), "sideHandle");
+    ok("E33: the handle opens the panel, « Fold » closes it (the focus follows); the mode stays Transparent");
+    // the mode no longer changes the fold; the memory pictures still follow the mode
+    await page.click("#btnSettings"); await page.selectOption("#setMode", "immersive"); await page.click("#dlgSettings [data-close].btn"); s = await st();
+    assert.ok(s.folded && s.handle && s.mode === "immersive" && s.mm === "off" && s.imm, "Immersive (Demo reads no images: pictures off): " + JSON.stringify(s));
+    await page.click("#sideHandle"); s = await st();
+    assert.ok(!s.folded && s.mode === "immersive" && s.imm, "open panel, still Immersive: " + JSON.stringify(s));
+    await page.selectOption("#selMode", "transparent"); s = await st();
+    assert.ok(!s.folded && s.mode === "transparent" && s.mm === "shown" && !s.imm, "Transparent from the open panel's header, the panel stays open: " + JSON.stringify(s));
+    ok("E33: the mode no longer folds or unfolds the panel, and the fold no longer changes the mode; the memory pictures follow the mode (Transparent: shown; Immersive: inner, off with the Demo)");
+    // the visitor's choice survives a reload, both ways
+    await page.reload(); await page.waitForTimeout(300); await open(page); s = await st();
+    assert.ok(!s.folded && s.side, "opened by the visitor: open after a reload " + JSON.stringify(s));
+    await page.click("#btnFold"); await page.reload(); await page.waitForTimeout(300); await open(page); s = await st();
+    assert.ok(s.folded && s.handle, "folded by the visitor: folded after a reload " + JSON.stringify(s));
+    ok("E33: the visitor's own choice (open or folded) survives a reload");
+    await page.ctx.close();
+    // the 1.2.3 key `fold: false` (written at every opening, not a choice) does not keep a returning visitor open
+    const p2 = await newPage(); await p2.evaluate(() => localStorage.setItem("cof-player-settings", JSON.stringify({ mode: "transparent", fold: false, memMedia: "shown" }))); await p2.reload(); await p2.waitForTimeout(300); await open(p2);
+    assert.ok(await p2.evaluate(() => document.querySelector("#main").classList.contains("folded")), "a 1.2.3 visitor: folded by default too");
+    await p2.ctx.close();
+    // the handle is there in every mode, on a phone too (folded at first, as before)
+    const ph = await newPage({ vp: { width: 390, height: 844 } }); await open(ph); await say(ph, "Hello.");
+    let q = await ph.evaluate(() => ({ folded: document.querySelector("#main").classList.contains("folded"), handle: getComputedStyle(document.querySelector("#sideHandle")).display !== "none", w: document.documentElement.scrollWidth <= innerWidth }));
+    assert.ok(q.folded && q.handle && q.w, JSON.stringify(q));
+    await ph.click("#sideHandle"); assert.ok(await ph.isVisible("#panel")); await ph.click("#btnFold"); assert.ok(await ph.isVisible("#sideHandle"));
+    await ph.ctx.close();
+    ok("E33: on a 1.2.3 visitor's browser the panel is folded too; on a phone the panel is folded at first and the handle (a bar under the conversation) opens it, no horizontal scroll");
   }
 
   assert.deepStrictEqual(errors, [], "page errors: " + errors.join("\n"));

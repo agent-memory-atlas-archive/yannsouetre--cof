@@ -802,7 +802,7 @@ Object.assign(I18N.en, {
   cfRestartLived: "What was lived here has not been integrated: use “Integrate as a memory” first, or it will be lost.",
   rule4: "These memories are about you: they are marked “personal” and stay out of every export and extract unless asked.",
   modeLbl: "Mode", mode_transparent: "Transparent", mode_immersive: "Immersive", mode_custom: "Custom",
-  modeHint: "Transparent: the panel “what the character has in mind” open and memories in pictures shown. Immersive: the panel folded and memories in pictures inner (seen by the character only).",
+  modeHint: "Transparent: memories in pictures shown to you. Immersive: memories in pictures inner (seen by the character only). The panel “what the character has in mind” folds on its own, in either mode: its handle on the edge opens it.",
   modeNoImg: "This model does not read images: in Immersive mode, memories in pictures stay off.",
 });
 Object.assign(I18N.fr, {
@@ -829,7 +829,7 @@ Object.assign(I18N.fr, {
   cfRestartLived: "Ce qui a été vécu ici n'est pas intégré : faites d'abord « Intégrer en souvenir », sinon ce sera perdu.",
   rule4: "Ces souvenirs vous concernent : ils sont marqués « personnels » et restent hors de tout export et de toute extraction, sauf demande.",
   modeLbl: "Mode", mode_transparent: "Transparent", mode_immersive: "Immersif", mode_custom: "Personnalisé",
-  modeHint: "Transparent : le panneau « ce que le personnage a en tête » ouvert et les souvenirs en images montrés. Immersif : le panneau replié et les souvenirs en images intérieurs (vus par le personnage seul).",
+  modeHint: "Transparent : les souvenirs en images vous sont montrés. Immersif : les souvenirs en images sont intérieurs (vus par le personnage seul). Le panneau « ce que le personnage a en tête » se replie à part, dans les deux modes : sa poignée, sur le bord, le rouvre.",
   modeNoImg: "Ce modèle ne lit pas les images : en mode Immersif, les souvenirs en images restent désactivés.",
 });
 Object.assign(I18N.de, {
@@ -856,7 +856,7 @@ Object.assign(I18N.de, {
   cfRestartLived: "Was hier erlebt wurde, ist nicht aufgenommen: Nutzen Sie zuerst „Als Erinnerung aufnehmen“, sonst geht es verloren.",
   rule4: "Diese Erinnerungen betreffen Sie; sie sind als „persönlich“ markiert und bleiben aus jedem Export und jeder Extraktion heraus, außer auf Wunsch.",
   modeLbl: "Modus", mode_transparent: "Transparent", mode_immersive: "Immersiv", mode_custom: "Angepasst",
-  modeHint: "Transparent: die Leiste „was die Figur im Kopf hat“ offen und Erinnerungen in Bildern gezeigt. Immersiv: die Leiste eingeklappt und Erinnerungen in Bildern innerlich (nur von der Figur gesehen).",
+  modeHint: "Transparent: Erinnerungen in Bildern werden Ihnen gezeigt. Immersiv: Erinnerungen in Bildern innerlich (nur von der Figur gesehen). Die Leiste „was die Figur im Kopf hat“ wird unabhängig davon eingeklappt, in beiden Modi: Ihr Griff am Rand öffnet sie.",
   modeNoImg: "Dieses Modell liest keine Bilder: Im Modus Immersiv bleiben Erinnerungen in Bildern aus.",
 });
 Object.assign(I18N.es, {
@@ -883,7 +883,7 @@ Object.assign(I18N.es, {
   cfRestartLived: "Lo vivido aquí no está integrado: usa primero «Integrar como recuerdo», o se perderá.",
   rule4: "Estos recuerdos te conciernen: están marcados como «personales» y quedan fuera de toda exportación y extracción, salvo que se pida.",
   modeLbl: "Modo", mode_transparent: "Transparente", mode_immersive: "Inmersivo", mode_custom: "Personalizado",
-  modeHint: "Transparente: el panel «lo que el personaje tiene en mente» abierto y los recuerdos en imágenes mostrados. Inmersivo: el panel plegado y los recuerdos en imágenes interiores (solo los ve el personaje).",
+  modeHint: "Transparente: los recuerdos en imágenes se te muestran. Inmersivo: los recuerdos en imágenes son interiores (solo los ve el personaje). El panel «lo que el personaje tiene en mente» se pliega aparte, en ambos modos: su asa, en el borde, lo vuelve a abrir.",
   modeNoImg: "Este modelo no lee imágenes: en modo Inmersivo, los recuerdos en imágenes quedan desactivados.",
 });
 Object.assign(I18N.zh, {
@@ -910,7 +910,7 @@ Object.assign(I18N.zh, {
   cfRestartLived: "这里经历的内容尚未纳入：请先使用“纳入记忆”，否则会丢失。",
   rule4: "这些记忆与你有关：它们被标记为“个人”，除非特别要求，不会出现在任何导出或提取中。",
   modeLbl: "模式", mode_transparent: "透明", mode_immersive: "沉浸", mode_custom: "自定义",
-  modeHint: "透明：打开“角色心中所想”面板，并显示记忆中的图像。沉浸：收起面板，记忆中的图像为“心中”（只有角色看到）。",
+  modeHint: "透明：向你显示记忆中的图像。沉浸：记忆中的图像为“心中”（只有角色看到）。“角色心中所想”面板的收起与模式无关：边缘的把手可以重新打开它。",
   modeNoImg: "此模型不读取图像：在沉浸模式下，记忆中的图像保持关闭。",
 });
 Object.assign(I18N.ja, {
@@ -937,7 +937,7 @@ Object.assign(I18N.ja, {
   cfRestartLived: "ここで経験したことはまだ取り込まれていません。先に「記憶に取り込む」を使わないと失われます。",
   rule4: "これらの記憶はあなたに関するものです：「個人的」と記され、求めない限りどのエクスポートや抽出にも含まれません。",
   modeLbl: "モード", mode_transparent: "透明", mode_immersive: "没入", mode_custom: "カスタム",
-  modeHint: "透明：パネル「キャラクターの頭の中」を開き、記憶の画像を表示。没入：パネルを畳み、記憶の画像は「心の中」（キャラクターだけが見る）。",
+  modeHint: "透明：記憶の画像をあなたに表示。没入：記憶の画像は「心の中」（キャラクターだけが見る）。パネル「キャラクターの頭の中」はモードと関係なく畳めます：端のつまみで開きます。",
   modeNoImg: "このモデルは画像を読みません。没入モードでは記憶の画像はオフのままです。",
 });
 /* real persons, three statuses (decision of 13 Nov. 2026): a public figure declared by the author plays after a confirmation */
@@ -1015,6 +1015,13 @@ Object.assign(I18N.de, {"amOkList": "Modellliste von {p} gelesen — {n} Modell(
 Object.assign(I18N.es, {"amOkList": "Lista de modelos leída en {p} — {n} modelo(s)", "amPick": "— elegir un modelo —", "amCur": "(actual)", "amOther": "Otro nombre…", "err_bad-setting": "Solicitud rechazada por el proveedor: este modelo no acepta un ajuste enviado.", "amRun": "Comprobando los modelos con {p}…", "amOk": "✓ Clave reconocida por {p} — {n} modelo(s)", "amBad": "✗ Clave rechazada por {p}", "amNone": "Lista de modelos no disponible: el nombre del modelo sigue siendo editable.", "amModel": "Modelo:", "amDefault": "(por defecto)", "amEdit": "cambiar", "amListed": "✓ figura en la lista de {p}", "amUse": "Usar {id}", "amSetting": "Comprobar los modelos con el proveedor en cuanto se introduce la clave", "imgNotListedSome": "Este modelo no figura en la lista de su proveedor; modelos de imágenes disponibles: {l}", "imgNotListed": "Este modelo no figura en la lista de su proveedor.", "benchShow": "Mostrar el banco de pruebas (pruebas reales con su clave)", "imgReset": "restablecer el modelo de imágenes predeterminado ({id})", "imgSame": "Este nombre es el del modelo de texto: probablemente no sabe dibujar.", "imageModelHint": "No es el modelo de la conversación: solo sirve para dibujar las ilustraciones. Distinto del modelo de texto: deje el valor propuesto si no está seguro.", "imgModelRefused": "El modelo para las imágenes fue rechazado: compruebe «Modelo para las imágenes» en ⚙ Ajustes, o vuelva al modelo de imágenes predeterminado ({def}).", "usageLine": "Esta conversación consumió {r} solicitud(es) · {i} tokens enviados · {o} recibidos · {k} imagen(es).", "usageThink": "(de los cuales {z} de razonamiento)", "usagePrice": "El precio depende de su proveedor.", "kindUnknown": "Tipo «{type}» desconocido para este player: leído como un personaje.", "modelsNote": "Los nombres de modelo cambian: si la prueba de conexión es rechazada, corrija este campo.", "modelMigrated": "El nombre de modelo predeterminado ha cambiado: «{a}» se sustituye por «{b}».", "useModel": "Usar {id}", "testOk": "Conexión correcta", "testRefused": "Conexión rechazada", "testNever": "sin probar", "testPrev": "Resultado de la última prueba de estos ajustes.", "modelSpaces": "Un nombre de modelo no tiene espacios, por ejemplo {ex}", "modelEmpty": "el campo está vacío", "modelReset": "restablecer el modelo predeterminado", "modelResetHint": "Haga clic en «restablecer el modelo predeterminado» bajo el campo Modelo, o corrija el nombre.", "modelNotListed": "La clave es válida, pero este modelo no está en la lista del proveedor.", "modelListed": "Sugerencias: la lista de modelos del proveedor ({n}).", "testFailHint": "Compruebe primero el campo «Modelo» (un nombre exacto, sin espacios) y luego la clave. El registro técnico ayuda a entender lo que respondió el proveedor.", "logCopy": "Copiar el registro técnico", "logCopied": "Registro copiado: péguelo en su mensaje.", "logCopyFail": "La copia ha fallado: seleccione el texto a mano.", "imageModel": "Modelo para las imágenes (ilustraciones, opcional)", "cfg_model-spaces": "un nombre de modelo no tiene espacios: corrija el campo «Modelo» en ⚙ Ajustes."});
 Object.assign(I18N.zh, {"amOkList": "已从 {p} 读取模型列表 — {n} 个模型", "amPick": "— 选择模型 —", "amCur": "（当前）", "amOther": "其他名称…", "err_bad-setting": "请求被服务商拒绝：此模型不接受发送的某项设置。", "amRun": "正在向 {p} 核对模型…", "amOk": "✓ {p} 已识别密钥 — {n} 个模型", "amBad": "✗ {p} 拒绝了密钥", "amNone": "无法获取模型列表：模型名称仍可修改。", "amModel": "模型：", "amDefault": "（默认）", "amEdit": "修改", "amListed": "✓ 在 {p} 的列表中", "amUse": "使用 {id}", "amSetting": "输入密钥后立即向服务商核对模型", "imgNotListedSome": "此模型不在你的服务商列表中；其提供的图像模型：{l}", "imgNotListed": "此模型不在你的服务商列表中。", "benchShow": "显示测试台（使用你的密钥进行真实测试）", "imgReset": "恢复默认图像模型（{id}）", "imgSame": "这是文本模型的名称：它很可能不会绘图。", "imageModelHint": "这不是对话所用的模型：它只用于绘制插图。与文本模型不同：如不确定，请保留建议值。", "imgModelRefused": "图像模型被拒绝：请在 ⚙ 设置中检查“图像模型”，或改回默认图像模型（{def}）。", "usageLine": "本次对话消耗：{r} 次请求 · 发送 {i} 个令牌 · 接收 {o} 个 · {k} 张图像。", "usageThink": "（其中 {z} 为思考）", "usagePrice": "价格取决于你的服务商。", "kindUnknown": "此播放器不认识类型“{type}”：按角色读取。", "modelsNote": "模型名称会变化：如果连接测试被拒绝，请更正此字段。", "modelMigrated": "默认模型名称已更改：“{a}”已替换为“{b}”。", "useModel": "使用 {id}", "testOk": "连接成功", "testRefused": "连接被拒绝", "testNever": "未测试", "testPrev": "这些设置上次测试的结果。", "modelSpaces": "模型名称不含空格，例如 {ex}", "modelEmpty": "该字段为空", "modelReset": "恢复默认模型", "modelResetHint": "点击“模型”字段下方的“恢复默认模型”，或更正名称。", "modelNotListed": "密钥有效，但该模型不在服务商的列表中。", "modelListed": "建议：服务商的模型列表（{n}）。", "testFailHint": "请先检查“模型”字段（准确的名称，不含空格），再检查密钥。技术日志有助于了解服务商的回复。", "logCopy": "复制技术日志", "logCopied": "日志已复制：请粘贴到你的消息中。", "logCopyFail": "复制失败：请手动选择文本。", "imageModel": "图像模型（插图，可选）", "cfg_model-spaces": "模型名称不含空格：请在 ⚙ 设置中更正“模型”字段。"});
 Object.assign(I18N.ja, {"amOkList": "{p} からモデル一覧を読み込みました — {n} 件", "amPick": "— モデルを選択 —", "amCur": "（現在）", "amOther": "別の名前…", "err_bad-setting": "プロバイダーがリクエストを拒否しました：送信した設定の一つをこのモデルは受け付けません。", "amRun": "{p} にモデルを確認しています…", "amOk": "✓ {p} がキーを認識しました — モデル {n} 件", "amBad": "✗ {p} がキーを拒否しました", "amNone": "モデル一覧を取得できません。モデル名は変更できます。", "amModel": "モデル：", "amDefault": "（既定）", "amEdit": "変更", "amListed": "✓ {p} の一覧にあります", "amUse": "{id} を使う", "amSetting": "キーを入力したらすぐにプロバイダーでモデルを確認する", "imgNotListedSome": "このモデルはプロバイダーの一覧にありません。提供されている画像モデル：{l}", "imgNotListed": "このモデルはプロバイダーの一覧にありません。", "benchShow": "テストベンチを表示（あなたのキーで実際に試す）", "imgReset": "既定の画像モデルに戻す（{id}）", "imgSame": "これはテキストモデルの名前です。おそらく絵は描けません。", "imageModelHint": "会話のモデルではありません。イラストを描くためだけに使います。テキストモデルとは別です。わからなければ提案された値のままにしてください。", "imgModelRefused": "画像用モデルが拒否されました。⚙ 設定の「画像用モデル」を確認するか、既定の画像モデル（{def}）に戻してください。", "usageLine": "この会話の消費：リクエスト {r} 件 · 送信トークン {i} · 受信 {o} · 画像 {k} 枚。", "usageThink": "（うち思考 {z}）", "usagePrice": "料金はプロバイダーによって異なります。", "kindUnknown": "このプレーヤーが知らない種類「{type}」：キャラクターとして読み込みます。", "modelsNote": "モデル名は変わります。接続テストが拒否されたら、この欄を直してください。", "modelMigrated": "既定のモデル名が変わりました。「{a}」は「{b}」に置き換えられます。", "useModel": "{id} を使う", "testOk": "接続に成功しました", "testRefused": "接続が拒否されました", "testNever": "未テスト", "testPrev": "この設定の前回のテスト結果です。", "modelSpaces": "モデル名に空白は入りません。例：{ex}", "modelEmpty": "欄が空です", "modelReset": "既定のモデルに戻す", "modelResetHint": "「モデル」欄の下の「既定のモデルに戻す」を押すか、名前を直してください。", "modelNotListed": "キーは有効ですが、このモデルはプロバイダーの一覧にありません。", "modelListed": "候補：プロバイダーのモデル一覧（{n}）。", "testFailHint": "まず「モデル」欄（正確な名前、空白なし）を、次にキーを確認してください。技術ログでプロバイダーの応答がわかります。", "logCopy": "技術ログをコピー", "logCopied": "ログをコピーしました。メッセージに貼り付けてください。", "logCopyFail": "コピーできませんでした。手動で選択してください。", "imageModel": "画像用モデル（イラスト、任意）", "cfg_model-spaces": "モデル名に空白は入りません。⚙ 設定の「モデル」欄を直してください。"});
+/* lot 1 of 1.2.4 (owner, 21 Nov.): E33 — the panel folded by default, independent of the mode, reopened by a handle on the edge */
+Object.assign(I18N.en, { handleAria: "Open the panel “{name}”: {p} psyche node(s) and {m} memory(ies) picked for this turn", handleAriaNone: "Open the panel “{name}”" });
+Object.assign(I18N.fr, { handleAria: "Ouvrir le panneau « {name} » : {p} nœud(s) de psyché et {m} souvenir(s) retenus pour ce tour", handleAriaNone: "Ouvrir le panneau « {name} »" });
+Object.assign(I18N.de, { handleAria: "Leiste „{name}“ öffnen: {p} Psyche-Knoten und {m} Erinnerung(en) für diesen Zug gewählt", handleAriaNone: "Leiste „{name}“ öffnen" });
+Object.assign(I18N.es, { handleAria: "Abrir el panel «{name}»: {p} nodo(s) de psique y {m} recuerdo(s) elegidos para este turno", handleAriaNone: "Abrir el panel «{name}»" });
+Object.assign(I18N.zh, { handleAria: "打开“{name}”面板：本轮选出 {p} 个心理节点和 {m} 段记忆", handleAriaNone: "打开“{name}”面板" });
+Object.assign(I18N.ja, { handleAria: "パネル「{name}」を開く：このターンに選ばれた心理ノード {p} 件と記憶 {m} 件", handleAriaNone: "パネル「{name}」を開く" });
 const langOf = v => { v = String(v || "").slice(0, 2).toLowerCase(); return I18N[v] ? v : "en"; };
 let LANG = "en";
 try { LANG = langOf(localStorage.getItem("cof-lang") || navigator.language); } catch (e) { LANG = langOf(navigator.language); }
@@ -1569,7 +1576,7 @@ function illuOff() {                                 // why Illustrate is off fo
 const locked = () => P.busy || P.livedBusy;
 function updateButtons() {
   const on = !!P.cof && !P.gate.block;
-  $("#inputBar").hidden = !on; $("#side").hidden = !on; $("#main").classList.toggle("solo", !on);
+  $("#inputBar").hidden = !on; $("#side").hidden = !on; $("#sideHandle").hidden = !on; $("#main").classList.toggle("solo", !on);
   $("#inp").disabled = !on || P.busy;
   $("#btnSend").disabled = !on || (P.busy && !P.abort) || P.livedBusy;
   $("#btnSend").textContent = P.busy && P.abort ? t("stop") : t("send");
@@ -1642,6 +1649,7 @@ function errHtml(e) { const x = errParts(e); return `${esc(x.content)}${x.detail
 function renderSideHead() {
   $("#sideTitle").textContent = P.cof ? t("panel" + pronounKey(P.group ? P.group.tab : P.pid)) : t("panelN");
   $("#sideSub").textContent = t("panelSub", { t: String(P.ps.selTemp) });
+  paintHandle();
 }
 function chipsFor(s) {
   const c = [];
@@ -1673,18 +1681,19 @@ function whyLeft(left) {
 function renderPanel() {
   renderSideHead();
   const box = $("#panel");
-  if (!P.cof || P.gate.block) { box.innerHTML = ""; $("#illuWrap").innerHTML = ""; return; }
+  if (!P.cof || P.gate.block) { box.innerHTML = ""; $("#illuWrap").innerHTML = ""; P.handleCnt = null; paintHandle(); return; }
   if (P.group) { P.lastSel = P.group.sels[P.group.tab] || null; P.lastMedia = P.group.media[P.group.tab] || null; }   // a tab per participant
   const tabs = groupTabsHtml();
   const bindTabs = () => box.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { P.group.tab = b.dataset.tab; renderPanel(); });
   const sel = P.lastSel;
-  if (!sel) { box.innerHTML = `${tabs}<p class="hint">${esc(t("panelEmpty"))}</p>`; bindTabs(); renderIllu(); return; }
+  if (!sel) { box.innerHTML = `${tabs}<p class="hint">${esc(t("panelEmpty"))}</p>`; bindTabs(); P.handleCnt = null; paintHandle(); renderIllu(); return; }
   const isSecret = s => ((s.category === "memories" ? P.cof.memories : P.cof.psyche)[s.id] || {}).disclosure === "secret";
   const shown = sel.selected.filter(s => !isSecret(s));
   const secretN = sel.selected.filter(isSecret).length + Object.values(sel.excluded).filter(r => r === "secret").length;
   const core = shown.filter(s => s.category === "psyche" && s.forced);
   const psy = shown.filter(s => s.category === "psyche" && !s.forced);
   const mem = shown.filter(s => s.category === "memories");
+  P.handleCnt = { p: core.length + psy.length, m: mem.length }; paintHandle();
   const left = {};
   for (const r of Object.values(sel.excluded)) { const k = r.split(":")[0]; left[k] = (left[k] || 0) + 1; }
   const leftTxt = Object.entries(left).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${t("x_" + k)} ${n}`).join(" · ");
@@ -3264,27 +3273,29 @@ async function rebuildZip(arc, replaced, newFiles) {
 const isPhone = () => window.matchMedia("(max-width:900px)").matches;
 const visionOk = () => (COFAI.provider(COFAI.settings.load().provider) || {}).vision === true;
 const modeMedia = mode => mode === "immersive" ? (visionOk() ? "inner" : "off") : "shown";
+/* lot 1 of 1.2.4 (E33): the mode governs the memory pictures only; folding the panel is a display preference of its own (setFold) */
 function currentMode() {
-  const folded = $("#main").classList.contains("folded");
-  if (P.ps.memMedia === "shown" && (isPhone() || !folded)) return "transparent";
-  if (P.ps.memMedia === modeMedia("immersive") && folded) return "immersive";
+  if (P.ps.memMedia === "shown") return "transparent";
+  if (P.ps.memMedia === modeMedia("immersive")) return "immersive";
   return "custom";
 }
 function paintMode() {
   const cur = currentMode(), note = cur === "immersive" && !visionOk() ? t("modeNoImg") : "";
   for (const id of ["#selMode", "#setMode"]) $(id).value = cur;
   $("#modeNote").textContent = note; $("#setModeNote").textContent = note; $("#setMemMedia").value = P.ps.memMedia;
-  P.ps.mode = cur; if (!isPhone()) P.ps.fold = $("#main").classList.contains("folded"); savePs();
+  P.ps.mode = cur; savePs();
   document.body.classList.toggle("immersive", cur === "immersive");
 }
 function applyMode(mode) {
   if (mode !== "transparent" && mode !== "immersive") { paintMode(); return; }
-  P.ps.memMedia = modeMedia(mode); setFold(mode === "immersive" || isPhone()); paintMode();
+  P.ps.memMedia = modeMedia(mode); paintMode();
 }
 function initMode() {
   const m = P.ps.mode;
-  if (m === "custom") setFold(isPhone() || P.ps.fold === true);
-  else applyMode(m === "immersive" ? "immersive" : "transparent");
+  // E33: folded by default on a computer (a visitor's own choice, `panelFolded`, is remembered; the 1.2.3 `fold` key was written at
+  // every opening, not chosen, so it is not read); always folded at first on a phone, as before
+  setFold(isPhone() || P.ps.panelFolded !== false);
+  if (m !== "custom") applyMode(m === "immersive" ? "immersive" : "transparent");
   paintMode();
 }
 
@@ -3316,8 +3327,19 @@ const root = document.documentElement;
 const isDark = () => root.dataset.theme === "dark" || (!root.dataset.theme && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
 function paintTheme() { $("#btnTheme").textContent = isDark() ? t("light") : t("dark"); }
 try { const th = localStorage.getItem("cof-theme"); if (th === "dark" || th === "light") root.dataset.theme = th; } catch (e) { }
-function setFold(f) { $("#main").classList.toggle("folded", f); $("#btnFold").setAttribute("aria-expanded", String(!f)); setFoldLabel(); }
-function setFoldLabel() { $("#btnFold").textContent = $("#main").classList.contains("folded") ? t("unfold") : t("fold"); }
+function setFold(f, chosen) {                         // chosen: the visitor's own click (remembered on a computer, never on a phone)
+  $("#main").classList.toggle("folded", f); $("#btnFold").setAttribute("aria-expanded", String(!f)); $("#sideHandle").setAttribute("aria-expanded", String(!f)); setFoldLabel();
+  if (chosen && !isPhone()) { P.ps.panelFolded = !!f; savePs(); }
+}
+function setFoldLabel() { $("#btnFold").textContent = t("fold"); paintHandle(); }
+/* E33: the handle left on the edge when the panel is folded — the panel's name and what was picked this turn (« psyche + memories ») */
+function paintHandle() {
+  const h = $("#sideHandle"); if (!h) return;
+  const name = $("#sideTitle").textContent, c = P.handleCnt;
+  $("#handleName").textContent = name; $("#handleCnt").textContent = c ? `${c.p} + ${c.m}` : ""; $("#handleCnt").hidden = !c;
+  const lbl = c ? t("handleAria", { name, p: c.p, m: c.m }) : t("handleAriaNone", { name });
+  h.setAttribute("aria-label", lbl); h.title = lbl;
+}
 
 $("#btnTheme").onclick = () => { root.dataset.theme = isDark() ? "light" : "dark"; try { localStorage.setItem("cof-theme", root.dataset.theme); } catch (e) { } paintTheme(); };
 $("#selLang").onchange = e => { LANG = langOf(e.target.value); try { localStorage.setItem("cof-lang", LANG); } catch (x) { } applyLang(); };
@@ -3357,7 +3379,8 @@ $("#btnRestart").onclick = async () => {               // also stops a reply or 
 };
 $("#btnSettings").onclick = () => { paintSettings(); openDlg("dlgSettings"); };
 $("#btnLived").onclick = openLived;
-$("#btnFold").onclick = () => { setFold(!$("#main").classList.contains("folded")); paintMode(); };
+$("#btnFold").onclick = () => { setFold(true, true); $("#sideHandle").focus(); };
+$("#sideHandle").onclick = () => { setFold(false, true); $("#btnFold").focus(); };
 $("#selMode").onchange = e => applyMode(e.target.value);
 $("#setMode").onchange = e => applyMode(e.target.value);
 document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => { openDlg(); renderInputHint(); }));
@@ -3373,7 +3396,7 @@ document.addEventListener("dragleave", e => { const l = $("#land"); if (l && !e.
 ["drop", "dragend"].forEach(ev => document.addEventListener(ev, () => { const l = $("#land"); if (l) l.classList.remove("drag"); }, true));   /* Y2 (r32): a drop refused (a dialog open, locked) or a drag that ends kept the highlight */
 document.addEventListener("drop", e => { e.preventDefault(); if (locked() || document.querySelector(".dlg.on")) return; const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadFile(f); });
 bindSettings(); bindSetup();
-initMode();                                                                 // the panel open on a computer, folded on a phone (Transparent by default)
+initMode();                                                                 // the panel folded (E33: a computer too, unless the visitor opened it), Transparent by default
 applyLang();
 /* handed over by the builder (COF 1.2.3): the builder's « Open in the player » opens ../player/#from-builder and posts the built
    file once this page says it is ready. Same origin only (both pages of one site, or one local server); never from file://. */
