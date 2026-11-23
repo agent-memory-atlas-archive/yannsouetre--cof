@@ -407,7 +407,7 @@ H: the advanced header on one line at 1400, 1440 and 1600 px in six languages.
 ## Corrections after the merge of the rights audit (lot 1, « a screen says what the file contains »)
 
 ```
-COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [W2,X3,X3H,D4]
+COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [W2,X3,X3H,D4,P5]
 ```
 
 W2: « Le fichier contiendra : » names memories and a psyche only when the file holds them (a new character with nothing, memories only,
@@ -419,3 +419,5 @@ two-character file's memories whose `who` names the character not exported are l
 X3H: the element a memory cites marked nude — left out with its reference for a preset typed 12, kept for the adult preset.
 D4: the empty date fields (Rights « Accordé le » / « Expire le », a memory's « Date », a node's « Depuis » / « Jusqu'à (date) ») show the
 expected form in six languages, never an example date.
+P5: the « Mineur » presets' line agrees in number (one memory, three) and presets with the same line are named once; the window's
+lines keep their order (boxes' sentence, presets' line, en coulisses, « Le fichier contiendra »); five other languages.

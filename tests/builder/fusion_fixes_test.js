@@ -10,7 +10,10 @@
    D4 (item 4): the empty date fields show the expected form (« AAAA-MM-JJ », each language's letters), never an example date: the
        Rights step's « Accordé le » and « Expire le », a memory's « Date », a psyche node's « Depuis (date) » and « Jusqu'à (date) »; only the
        placeholders change (rights_gaps_test.js n° 12 covers what a typed date writes).
-   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4]. Exit code 1 on any failure. */
+   P5 (item 5): the window's line about what a « Mineur » preset leaves out agrees in number (one memory: singular; three: plural),
+       presets that get the same line are named once (« Presets « Jeune » et « Variante » (« Mineur ») : … »), and the lines keep their
+       order: the boxes' sentence, the presets' line, the « en coulisses » line, « Le fichier contiendra » (and six languages).
+   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -186,6 +189,41 @@ const readM = f => JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", 
       check(rph[0] === full && rph[1] === full && mph === part && pph[0] === part && pph[1] === part, `D4 ${l}: « Accordé le », « Expire le » show ${full}; the memory and psyche dates show ${part} ` + JSON.stringify([rph, mph, pph]));
       await p.context().close();
     }
+  }
+
+  if (want("P5")) {
+    /* « Iris Vale »: « Base » typed 34 (an adult preset is written), « Jeune » and, for two, « Variante » « Mineur »; n explicit memories */
+    const setupP5 = (p, nMinor, nMem) => p.evaluate(([nMinor, nMem]) => {
+      setMode("advanced"); go("identity"); const I = S.identities[S.defaultIdentity] || S.identities[newIdentity()]; I.name = "Iris Vale"; renderIdentities();
+      go("presets"); const P = S.presets; P.default.label = "Base"; ageTouched("default"); P.default.age_override = 34; delete P.default._ageless; P.default._ageBasis = "declared";
+      memNew("moment"); const m0 = S.memories[Object.keys(S.memories).pop()]; m0.label = "Atelier"; m0.node.gist.fr = "Le premier atelier.";
+      for (let i = 0; i < nMem; i++) { memNew("moment"); const m = S.memories[Object.keys(S.memories).pop()]; m.label = "Nuit " + (i + 1); m.node.gist.fr = "Une nuit."; m.node.when = { age: { value: 27 } }; m.node.who = [{ identity: "self", shown: true }]; m.age = 27; m.node.explicit = "intimate"; m.nudity = true; }
+      const add = (id, label) => { P[id] = { label, slots: {}, rules: {} }; presetAgeChoose(id, "minor"); };
+      add("young", "Jeune"); if (nMinor > 1) add("variant", "Variante");
+      renderPresets(); }, [nMinor, nMem]);
+    const W = {};
+    for (const [nMinor, nMem, want_] of [[1, 1, "Preset « Jeune » (« Mineur ») : 1 souvenir ou nœud de psyché nu, intime, signalé ou à risque laissé hors de sa liste — rien de tel n'est écrit dans un preset « Mineur »."],
+      [2, 1, "Presets « Jeune » et « Variante » (« Mineur ») : 1 souvenir ou nœud de psyché nu, intime, signalé ou à risque laissé hors de leur liste — rien de tel n'est écrit dans un preset « Mineur »."],
+      [2, 3, "Presets « Jeune » et « Variante » (« Mineur ») : 3 souvenirs ou nœuds de psyché nus, intimes, signalés ou à risque laissés hors de leur liste — rien de tel n'est écrit dans un preset « Mineur »."]]) {
+      const p = await newPage("?nowelcome"); await setupP5(p, nMinor, nMem);
+      await p.evaluate(() => { go("build"); document.getElementById("btnBuild").click(); });
+      const d = await waitDlg(p);
+      const r = await p.evaluate(() => { const b = document.querySelector("#dlg.on .dbody"); const strip = x => x.replace(/[\u2068\u2069]/g, "");
+        const lines = [...b.querySelectorAll(".bsum li")].map(li => strip(li.textContent));
+        const order = [...b.querySelectorAll("[data-wdefault], .bsum li, [data-wbackstage]:not([hidden]), [data-wcontains]")].map(e => e.matches("[data-wdefault]") ? "boxes" : e.matches(".bsum li") ? (/Mineur/.test(e.textContent) ? "presets" : "other") : e.matches("[data-wbackstage]") ? "backstage" : "contains").filter(x => x !== "other");
+        return { lines, order, text: strip(b.innerText) }; });
+      const mine = r.lines.filter(l => /\(« Mineur »\)/.test(l));
+      W[`${nMinor}-${nMem}`] = r.text;
+      check(mine.length === 1 && mine[0] === want_, `P5 ${nMinor} « Mineur » preset(s), ${nMem} memory(ies): one line, number agreed — ${mine.join(" | ")}`);
+      check(JSON.stringify(r.order) === JSON.stringify(["boxes", "presets", "contains"]) || JSON.stringify(r.order) === JSON.stringify(["boxes", "presets", "backstage", "contains"]), "P5: the order — boxes' sentence, presets' line, (en coulisses), « Le fichier contiendra » " + JSON.stringify(r.order));
+      await p.evaluate(() => document.querySelector("#dlg.on .dx")?.click());
+      await p.context().close();
+    }
+    if (process.env.P5_TEXT) fs.writeFileSync(process.env.P5_TEXT, JSON.stringify(W, null, 1));
+    const p = await newPage("?nowelcome", "en");
+    const tr = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); return [l, tp(YOUNG_LEFT_LINE, { p: "Kid", c: 1 }), tp(YOUNG_LEFT_LINES, { p: "« A » et « B »", c: 3 }), tp("« {p} »", { p: "A" })]; }));
+    check(tr.every(([, a, b, q]) => a && b && q && !/souvenir|Mineur/.test(a + b)), "P5: the lines in five other languages " + JSON.stringify(tr));
+    await p.context().close();
   }
 
   check(!errors.length, "no page error " + errors.slice(0, 3).join(" | "));

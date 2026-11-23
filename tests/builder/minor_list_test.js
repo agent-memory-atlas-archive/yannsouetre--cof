@@ -30,7 +30,7 @@ const READ = `import sys, json, zipfile
 z = zipfile.ZipFile(sys.argv[1]); print(z.read("manifest.json").decode("utf-8"))`;
 const readM = f => JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", READ, f], { encoding: "utf8" }).stdout);
 const VAL = (f, dir) => { const r = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "validate", f], { encoding: "utf8", cwd: dir }); return (r.stdout || "") + (r.stderr || ""); };
-const LEFT = /Preset « ⁨?Jeune⁩? » \(« Mineur »\) : (\d+) souvenirs? ou nœuds? de psyché nus, intimes, signalés ou à risque laissés hors de sa liste/;
+const LEFT = /Preset « ⁨?Jeune⁩? » \(« Mineur »\) : (\d+) souvenirs? ou nœuds? de psyché nus?, intimes?, signalés? ou à risque laissés? hors de sa liste/;   /* corrections after the merge (item 5): singular and plural agree */
 
 /* the forbidden kinds: a memory or a psyche node of the character, lived at 27 or 30 (an adult's) */
 const KINDS = {
@@ -140,7 +140,7 @@ const WRITERS = ["cof", "part:young", "part:both"];
     check(R.sexual.length === 1 && /usage sexuel autorisé dans un preset de moins de 18 ans \(âge 15\)/.test(R.sexual[0]), "G port: effective allowSexualUsage under 18 " + JSON.stringify(R.sexual));
     check(R.noage.length === 1 && /appearance\.b est nu ou intime, mais le preset n'a aucun âge connu/.test(R.noage[0]), "G port: a nude element offered with no known age " + JSON.stringify(R.noage));
     check(R.adult.length === 0, "G port: an adult preset with an intimate variant — nothing " + JSON.stringify(R.adult));
-    const en = await p.evaluate(() => { setLang("en"); return [t("{e} montre de la nudité dans un preset de moins de 18 ans (âge {a}) — aucune nudité sous 18 ans."), tp("Preset « {p} » (« Mineur ») : {c} souvenir(s) ou nœud(s) de psyché nus, intimes, signalés ou à risque laissés hors de sa liste — rien de tel n'est écrit dans un preset « Mineur ».", { p: "Kid", c: 2 })]; });
+    const en = await p.evaluate(() => { setLang("en"); return [t("{e} montre de la nudité dans un preset de moins de 18 ans (âge {a}) — aucune nudité sous 18 ans."), tp("Preset « {p} » (« Mineur ») : {c} souvenir(s) ou nœud(s) de psyché nu(s), intime(s), signalé(s) ou à risque laissé(s) hors de sa liste — rien de tel n'est écrit dans un preset « Mineur ».", { p: "Kid", c: 2 })]; });
     check(/shows nudity in a preset under 18/.test(en[0]) && /2 nude, intimate, flagged or risk-marked memories or psyche nodes left out/.test(en[1]), "G the English strings " + JSON.stringify(en));
     await p.context().close();
   }
