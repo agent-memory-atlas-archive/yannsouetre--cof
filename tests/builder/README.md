@@ -367,3 +367,15 @@ Files with two and three characters: every single preset, a tag across character
 « Exporter le .cof ? ». Each exported preset lists exactly the memories and psyche nodes its screen listed (those of exported characters
 only); no memory, node or memory picture of a character not exported is in the file; the builder's state is unchanged; both command
 lines validate the file.
+
+## Nothing nude, intimate, flagged or risk-marked in a minor preset (fourth review of lot 1, B-2)
+
+```
+COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/minor_list_test.js [repo-root] [work-dir] [W,N,G]
+```
+
+W: minor presets (typed 12, 15, 17, « Mineur ») × six forbidden kinds (nude, intimate and flagged memories; nude, dangerous and
+inappropriate psyche nodes) × Construire and « Exporter le .cof » (the minor preset alone, with the adult one) × the window's « keep »
+boxes: the screen and the Checks (« à relire ») leave it out of the minor preset, the window says so, every file is validated by both
+command lines with no error and the adult preset keeps it. N: the author's own list naming one is an error, nothing written. G: the last
+gate refuses a manifest whose minor preset lists one (the left-out switched off), and each ported rule of cof validate.

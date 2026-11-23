@@ -57,7 +57,17 @@ const SHORT = "déclaré « Adulte » par défaut";
 
   /* ======================= 1. the reviewer's reproductions ======================= */
   if (want("R")) {
-    for (const [label, add, box] of [["a personal memory lived at 30", p => personal(p, 30), "personal"], ["a « dangerous » psyche node with a picture at 30, the purge on", async p => { await risky(p, 30); await p.evaluate(() => setPurge(false, true)); }, "dangerous"]]) {
+    /* review 4 of lot 1 (B-2): a « dangerous » node is never in a « Mineur » preset's list — the box keeps it in the file for the adult
+       presets only, so ticking it can no longer make the preset read adult: said in the window, « Confirmer » enabled, nothing refused */
+    { const p = await newPage(); await named(p); await p.evaluate(() => { go("presets"); presetAgeChoose("default", "minor"); renderPresets(); }); const vid = await risky(p, 30); await p.evaluate(() => setPurge(false, true));
+      check((await errs(p)).length === 0, "R (B-2) a « dangerous » node with a picture at 30: « Mineur », the Checks pass");
+      let d = await start(p, "cof"); await setBoxes(p, { dangerous: true }); d = await dlgOpen(p);
+      check(d && !d.okDis && !d.gate && /Preset « ⁨?Défaut⁩? » \(« Mineur »\) : 1 souvenir ou nœud de psyché nus, intimes, signalés ou à risque laissés hors de sa liste/.test(d.b), "R (B-2): ticked, the window says the node is left out of the « Mineur » preset, « Confirmer » enabled — " + (d ? d.b.slice(-260) : ""));
+      await press(p, "ok"); await settle(p); const bl = await blobs(p); let r = null;
+      if (bl.length) { const f = path.join(WORK, "rb2.cof"); fs.writeFileSync(f, Buffer.from(bl[0].b64, "base64")); const m = JSON.parse(spawnSync("python3", ["-c", "import sys,zipfile;print(zipfile.ZipFile(sys.argv[1]).read('manifest.json').decode())", f], { encoding: "utf8" }).stdout); r = { inFile: !!(m.elements?.psyche?.variants || {})[vid], listed: (m.presets.default.slots?.psyche || []).includes(vid), age: cliRead(f, path.join(ROOT, "cli")).default }; fs.unlinkSync(f); }
+      check(r && r.inFile && !r.listed && (r.age === null || r.age < 18), "R (B-2): written — the node in the file, not in the « Mineur » preset, which reads as a minor's " + JSON.stringify(r));
+      await close(p); }
+    for (const [label, add, box] of [["a personal memory lived at 30", p => personal(p, 30), "personal"]]) {
       const p = await newPage(); await named(p); await p.evaluate(() => { go("presets"); presetAgeChoose("default", "minor"); renderPresets(); }); await add(p);
       check((await errs(p)).length === 0, `R ${label}: « Mineur », the Checks pass (the build leaves it out by default)`);
       let d = await start(p, "cof"); check(d && d.boxes.includes(box) && !d.gate && !d.okDis, `R ${label}: « Construire le .cof ? » offers to keep it, « Confirmer » enabled while unticked`);
