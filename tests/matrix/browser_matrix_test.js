@@ -186,6 +186,9 @@ function expect(out, c) {
   /* review 2 of lot 1 (B-1, T-2): a preset with no age whose memories carry an adult age reads adult in every tool while the builder shows
      « Mineur »: the card exports pass the last gate now and are refused, as Construire is (« Choisissez « Adulte »… ») */
   if (c === "r1-unknown" && (out === "btnExportPng" || out === "btnExportSoul")) return [REFUSED, /Rien n'a été écrit/];
+  /* review 4 of lot 1 (B-2 c): the last gate carries cof validate's rules for minors, so a minor preset with an intimate variant is
+     refused by the card exports too — as `cof export --format png|soul` refuses a file with a hard-rule error */
+  if (rule === 1 && (out === "btnExportPng" || out === "btnExportSoul")) return [REFUSED, /Rien n'a été écrit[\s\S]*(?:moins de 18 ans|aucun âge connu)/];
   if (rule === 1) {
     return {
       btnBuild: [REFUSED, /Corrigez d'abord les erreurs/], btnToPlayer: [REFUSED, /Corrigez d'abord les erreurs/],
