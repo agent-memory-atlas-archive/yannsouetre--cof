@@ -32,8 +32,11 @@
        picture is such content too; both command lines validate.
    RA (R-A, per character): a file with an adult character A and a character B whose presets are all « Mineur » — A's content written
        as before, none of B's; the window's row names B; « Exporter le .cof » of B alone: none of B's, the row unnamed.
+   RC (R-C, m-5): the Checks give an error when a psyche node uses a nude variant's picture without being marked (images kept as they are,
+       and re-encoded JPEG 1024 px), nothing is written; marked « nudité », it is written and both command lines validate; an intimate
+       variant listed by the « Mineur » preset of a second character is an error in the Checks before the last gate.
    L6 (R-B, F-6): for every preset of the test characters, the lists shown in the Presets step are the lists written.
-   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6,RB,L6,RA]. Exit code 1 on any failure. */
+   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6,RB,L6,RA,RC]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -423,6 +426,27 @@ o.close()`, src, noage]);
       await p.context().close(); }
     const p = await newPage("?nowelcome", "en"); const tr = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); return [l, t(MINOR_ONLY_NAMED_1), t(MINOR_ONLY_NAMED)]; }));
     check(tr.every(([, a, b]) => a && b && !/souvenir/.test(a + b) && /\{c\}/.test(a) && /\{n\}/.test(b)), "RA: the named line in five other languages " + JSON.stringify(tr)); await p.context().close();
+  }
+
+  if (want("RC")) {
+    const MSG = /^psyche\.val1 \(« ⁨?Reve⁩? »\) utilise une image qui montre de la nudité ou du contenu intime \(la même que appearance\.a1 \(« ⁨?NuOutfit⁩? »\)\) — marquez-le « nudité », ou utilisez une autre image\.$/;
+    for (const [sc, extra, tag] of [["psypicMinorT", null, "images kept"], ["psypicMixT", null, "images kept"], ["psypicMixT", `$("#b_imgfmt").value="jpeg";$("#b_maxside").value="1024";`, "JPEG 1024 px"], ["psypicMix", null, "images kept"]]) {
+      const { p, x } = await r6setup(sc, extra);
+      await p.evaluate(() => imgProbeWait());
+      const errs = await p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.code + " " + i.msg));
+      const r = await r6write(p, "build");
+      check(errs.some(e => /^pic-nude-unmarked /.test(e) && MSG.test(e.slice(18))) && !r.file && r.dialogs.some(d => /Reve/.test(d)), `RC ${sc} (${tag}): the Checks' error names the node and the variant, nothing is written ` + JSON.stringify([errs.slice(0, 3), r.dialogs.slice(0, 1).map(d => d.slice(0, 200))]));
+      await p.evaluate(() => { const v = Object.keys(S.psyche).find(k => S.psyche[k].label === "Reve"); S.psyche[v].nudity = true; });
+      const errs2 = await p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.code + " " + i.msg));
+      const r2 = errs2.length ? null : await r6write(p, sc === "psypicMinorT" ? "build" : "build");
+      check(!errs2.some(e => /pic-nude-unmarked/.test(e)) && (errs2.length ? true : (r2.F && r6valid(r2.F))), `RC ${sc} (${tag}): marked « nudité », the error goes; written, both command lines validate ` + JSON.stringify([errs2.slice(0, 2), r2 && r2.F && r2.F.val]));
+      await p.context().close(); }
+    { const { p, x } = await r6setup("twochar", `{const k=Object.keys(S.presets).find(k=>S.presets[k].label==="Bea");const iv=Object.entries(S.elements.appearance.variants).find(([v,o])=>o.label==="BeaIntime")[0];S.presets[k].slots={appearance:[iv]};renderPresets();}`);
+      const errs = await p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
+      check(errs.some(e => /^Preset preset2 : déclinaison intime appearance\.a\d+ dans un preset de moins de 18 ans \(âge 10\) — interdit\.$/.test(e)), "RC m-5: B's intimate variant listed in B's « Mineur » preset — the Checks say it first " + JSON.stringify(errs.slice(0, 3)));
+      await p.context().close(); }
+    const p = await newPage("?nowelcome", "en"); const tr = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); return [l, t("{e} utilise une image qui montre de la nudité ou du contenu intime (la même que {w}) — marquez-le « nudité », ou utilisez une autre image.")]; }));
+    check(tr.every(([, a]) => a && !/utilise/.test(a) && /\{e\}/.test(a) && /\{w\}/.test(a)), "RC: the error in five other languages " + JSON.stringify(tr)); await p.context().close();
   }
 
   if (want("L6")) {
