@@ -141,7 +141,7 @@ const SENT = n => `« ${n} », preset « Défaut » : déclaré « Adulte » par
     await p.evaluate(k => { confirmWrite(k); }, kind); await p.waitForTimeout(500); dt = await dlgText(p);
     check(dt && dt.h === h3 && dt.b.includes(SENT("Iris Vale")), `« ${h3} » recalls it too`); await answer(p, "Annuler"); await p.waitForTimeout(300); }
   await p.evaluate(() => { S.perms.allowSexualUsage = false; }); await p.evaluate(() => { confirmWrite("cof"); }); await p.waitForTimeout(500); dt = await dlgText(p);
-  check(dt && !dt.b.includes("déclaré « Adulte » par défaut"), "no intimate content: no sentence"); await answer(p, "Annuler"); await p.waitForTimeout(300);
+  check(dt && !dt.b.includes(SENT("Iris Vale")) && dt.b.includes("« Iris Vale », preset « Défaut » : déclaré « Adulte » par défaut. En construisant, vous confirmez cette déclaration."), "no intimate content: not the strong sentence, the short one (review of lot 1, P3: every untouched default is recalled)"); await answer(p, "Annuler"); await p.waitForTimeout(300);
   await p.evaluate(() => { const vid = addVariant("appearance", { kind: "body", label: "Nu" }); const v = variants("appearance")[vid]; v.nudity = true; v.age = 30; v.age_basis = "declared"; S.presets.default.slots.appearance = [vid]; S.presets.default.age_override = 18; S.presets.default._ageless = true; S.presets.default._ageNew = true; });
   await p.evaluate(() => { confirmWrite("cof"); }); await p.waitForTimeout(500); dt = await dlgText(p);
   check(dt && dt.b.includes(SENT("Iris Vale")) === false, "a nude variant with its own adult age: the images decide (no default left), no sentence");

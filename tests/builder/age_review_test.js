@@ -192,6 +192,55 @@ const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
     await close(p);
   }
 
+  /* ======================= P3 — an untouched « Adulte » is never written without the author having seen it ======================= */
+  if (want("P3")) {
+    const SHORT = (n, p, v) => `« ${n} », preset « ${p || "Défaut"} » : déclaré « Adulte » par défaut. En ${v || "construisant"}, vous confirmez cette déclaration.`;
+    const STRONG = (n, p) => `« ${n} », preset « ${p || "Défaut"} » : déclaré « Adulte » par défaut. Ce preset contient du contenu intime : vérifiez que cette déclaration est juste, elle est sous votre responsabilité.`;
+    const win = async (p, kind) => { await p.evaluate(k => { confirmWrite(k); }, kind); await p.waitForTimeout(500); return dlgText(p); };
+    /* B1 (T10): Mode simple, a name only — the control is there before any photo, and the build asks first */
+    let p = await newPage(); await p.evaluate(() => setMode("easy")); await p.fill("#e_name", "Iris Vale"); await p.dispatchEvent("#e_name", "input");
+    let ez = await p.evaluate(() => { const box = document.querySelector("#e_ageBox"); const B = [...document.querySelectorAll("#e_agelessSlot [data-agecls]")]; return { vis: getComputedStyle(box).visibility, on: (B.find(b => b.getAttribute("aria-checked") === "true") || {}).dataset?.agecls, n: B.length, field: getComputedStyle(document.querySelector("#e_age")).display, lines: [...document.querySelectorAll("#e_agelessSlot [data-agelines] p")].map(x => x.textContent) }; });
+    check(ez.vis === "visible" && ez.n === 2 && ez.on === "adult" && ez.field === "none" && ez.lines.includes("Choix par défaut : vérifiez-le."), "P3 B1 Mode simple: the control « Adulte | Mineur » is shown before any photo (« Adulte » by default, its line), the photos' age field waits for a photo " + JSON.stringify(ez));
+    await p.evaluate(() => { window.__dl.length = 0; document.getElementById("e_build").click(); }); await p.waitForTimeout(1500);
+    let dt = await dlgText(p);
+    check(dt && dt.h === "Construire le .cof ?" && dt.b.includes(SHORT("Iris Vale")) && !dt.b.includes("contenu intime"), "P3 B1 Mode simple « Construire »: a window before writing, « " + SHORT("Iris Vale") + " »");
+    await answer(p, "Annuler"); await p.waitForTimeout(800);
+    check(await p.evaluate(() => !window.__dl.some(b => b.type === "application/vnd.cof.character+zip") && S.presets.default._ageNew === true), "P3 cancelled: nothing written, the mark stays");
+    await p.evaluate(() => { window.__dl.length = 0; document.getElementById("e_build").click(); }); await p.waitForTimeout(1500); await answer(p, "Confirmer et construire");
+    const f1 = await grab(p, path.join(WORK, "p3-easy.cof"));
+    check(await p.evaluate(() => !S.presets.default._ageNew) && JSON.stringify(cliRead(f1, path.join(ROOT, "cli"))) === JSON.stringify({ default: 18 }), "P3 confirmed: written « Adulte » (18, no specific age), the mark cleared — the author's declaration");
+    fs.unlinkSync(f1); await close(p);
+    /* Mode simple with nothing to say: « Mineur » chosen, no photo — no window; « Adulte » chosen — no window */
+    for (const c of ["minor", "adult"]) {
+      p = await newPage(); await p.evaluate(() => setMode("easy")); await p.fill("#e_name", "Iris Vale"); await p.dispatchEvent("#e_name", "input");
+      if (c === "minor") await p.click('#e_agelessSlot [data-agecls="minor"]'); else { await p.click('#e_agelessSlot [data-agecls="minor"]'); await p.waitForTimeout(150); await p.click('#e_agelessSlot [data-agecls="adult"]'); }
+      await p.waitForTimeout(200); await p.evaluate(() => { window.__dl.length = 0; document.getElementById("e_build").click(); }); await p.waitForTimeout(1500);
+      dt = await dlgText(p); const f = await grab(p, path.join(WORK, "p3-easy-" + c + ".cof")); const rd = cliRead(f, path.join(ROOT, "cli"));
+      check(!dt && (c === "minor" ? rd.default === null : rd.default === 18), `P3 Mode simple, « ${c === "minor" ? "Mineur" : "Adulte"} » chosen by the author: no window (nothing to recall), written ${JSON.stringify(rd)}`);
+      fs.unlinkSync(f); await close(p); }
+    /* advanced mode (T1): every window before writing recalls the default, intimate content or not */
+    p = await newPage(); await named(p, "Iris Vale");
+    for (const [kind, h3, v] of [["cof", "Construire le .cof ?"], ["player", "Ouvrir dans le player ?"], ["part", "Exporter le .cof ?", "exportant"], ["png", "Exporter la carte de personnage (PNG) ?", "exportant"], ["soul", "Exporter SOUL.md + IDENTITY.md ?", "exportant"]]) {
+      dt = await win(p, kind); check(dt && dt.h === h3 && dt.b.includes(SHORT("Iris Vale", null, v)), `P3 « ${h3} » recalls the untouched default: « …En ${v || "construisant"}, vous confirmez cette déclaration. »`); await answer(p, "Annuler"); await p.waitForTimeout(250); }
+    /* F1: a nude or explicit memory, a nude psyche node → the stronger sentence */
+    await memPic(p, 30, { when: 30, nude: true, label: "Plage" });
+    dt = await win(p, "cof"); check(dt && dt.b.includes(STRONG("Iris Vale")) && !dt.b.includes(SHORT("Iris Vale")), "P3 F1: an explicit (nude) memory listed → the stronger sentence"); await answer(p, "Annuler"); await p.waitForTimeout(250);
+    await p.evaluate(() => { S.memories = {}; S.memPresets = {}; }); await psyPic(p, 30, { nude: true });
+    dt = await win(p, "cof"); check(dt && dt.b.includes(STRONG("Iris Vale")), "P3 F1: a nude psyche node → the stronger sentence"); await answer(p, "Annuler"); await p.waitForTimeout(250);
+    await p.evaluate(() => { S.psyche = {}; S.psyPresets = {}; });
+    /* the mark survives switching modes (the builder keeps no session in storage: nothing else to survive) */
+    await p.evaluate(() => { setMode("easy"); }); await p.waitForTimeout(200); await p.evaluate(() => { trySetMode("advanced"); }); await presets(p);
+    check((await seg(p, "default")).lines.includes("Choix par défaut : vérifiez-le.") && await p.evaluate(() => S.presets.default._ageNew === true), "P3 the mark survives advanced → Mode simple → advanced");
+    dt = await win(p, "cof"); check(dt && dt.b.includes(SHORT("Iris Vale")), "P3 … and is still recalled"); await answer(p, "Confirmer et construire"); await p.waitForTimeout(400);
+    check(await p.evaluate(() => !S.presets.default._ageNew), "P3 confirming clears the mark");
+    dt = await win(p, "cof"); check(dt && !dt.b.includes("par défaut"), "P3 … and nothing is recalled any more"); await answer(p, "Annuler");
+    await close(p);
+    /* the review's T1, end to end: built, reopened, sexual usage added — the declaration had been put in front of the author */
+    p = await newPage(); await named(p, "Iris Vale"); const seen = await build(p, path.join(WORK, "p3-t1.cof"));
+    check(seen.some(x => x.h === "Construire le .cof ?" && x.b.includes(SHORT("Iris Vale"))), "P3 T1: « Construire le .cof ? » put « Adulte » by default in front of the author before writing");
+    fs.unlinkSync(path.join(WORK, "p3-t1.cof")); await close(p);
+  }
+
   if (PL) await close(PL);
   check(errors.length === 0, "no page error " + JSON.stringify(errors.slice(0, 3)));
   await browser.close(); server.close();
