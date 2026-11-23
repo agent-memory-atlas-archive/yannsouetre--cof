@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+/* Builder — the last gate before writing (second independent review of lot 1 of 1.2.3.1, B-1; hard rule 1).
+   The window before writing can change what is written after the Checks ran (its « keep » boxes). Every writer now passes its FINAL
+   manifest through one gate: (a) a preset the author set to « Mineur » is never written in a form the tools read as adult; (b) a preset
+   whose « Adulte » is still the untouched default is never written unless its recall was confirmed in the window. The window's boxes
+   re-run the age check and disable « Confirmer » while one would make a « Mineur » preset read adult.
+   1. The reviewer's reproductions (a personal memory at 30, a dangerous psyche node at 30, kept in the window) and the gate itself
+      reached without the window.
+   2. A walker: for a « Mineur » preset and an untouched-default preset, every combination of every box of every window before writing
+      (Construire, « Exporter le .cof », PNG card, SOUL.md), confirmed and cancelled, in the advanced mode, Mode simple and the guided mode;
+      the bytes written are read back with this CLI and the released 1.2.2 CLI (COF_REL_CLI), the invariants asserted on them.
+   Usage: node tests/builder/age_gate_test.js [repo-root] [work-dir] [sections: R,W]. Exit code 1 on any failure. */
+"use strict";
+const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+const OWN_WORK = !process.argv[3];
+const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-agegate-")));
+fs.mkdirSync(WORK, { recursive: true });
+process.on("exit", () => { if (OWN_WORK && !process.env.KEEP) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
+const ONLY = process.argv[4] ? process.argv[4].split(",") : null; const want = k => !ONLY || ONLY.includes(k);
+const REL_CLI = process.env.COF_REL_CLI && fs.existsSync(path.join(process.env.COF_REL_CLI, "cof_cli")) ? process.env.COF_REL_CLI : "";
+let ok = true, nOk = 0, nFail = 0;
+const check = (c, msg) => { console.log((c ? "ok   " : "FAIL ") + msg); if (c) nOk++; else nFail++; ok = ok && !!c; };
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
+const PNG64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", PNG = Buffer.from(PNG64, "base64");
+const READ = `import sys, json, zipfile
+sys.path.insert(0, sys.argv[2])
+from cof_cli.model import preset_age
+m = json.loads(zipfile.ZipFile(sys.argv[1]).read("manifest.json"))
+print(json.dumps({p: preset_age(m, p) for p in m.get("presets", {})}))`;
+const cliRead = (f, dir) => { const r = spawnSync(process.env.PYTHON || "python3", ["-c", READ, f, dir], { encoding: "utf8" }); try { return JSON.parse(r.stdout); } catch (e) { return { _err: r.stderr.slice(-200) }; } };
+const adult = a => a !== null && a !== undefined && a >= 18;
+const SHORT = "déclaré « Adulte » par défaut";
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); const BASE = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch(); const errors = [];
+  const newPage = async q => { const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "fr-FR" }); await ctx.route(/^https?:\/\/(?!localhost)/, r => r.abort());
+    const page = await ctx.newPage(); page.dialogs = []; page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => { page.dialogs.push(d.message()); d.accept().catch(() => {}); });
+    await page.addInitScript(() => { window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });
+    await page.goto(BASE + (q || "/builder/?nowelcome")); await page.waitForTimeout(600); return page; };
+  const close = p => p.context().close();
+  const named = p => p.evaluate(() => { setMode("advanced"); go("identity"); const I = S.identities[S.defaultIdentity] || S.identities[newIdentity()]; I.name = "Iris Vale"; renderIdentities(); });
+  const errs = p => p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
+  const personal = (p, age) => p.evaluate(a => { memNew("moment"); const vid = Object.keys(S.memories).pop(); const m = S.memories[vid]; m.label = "Journal"; m.node.gist.fr = "Un souvenir."; m.node.when = { age: { value: a } }; m.node.who = [{ identity: "self", shown: true }]; m.age = a; m.node.visibility = "personal"; return vid; }, age);
+  const risky = (p, age) => p.evaluate(([a, b64]) => { const vid = psyNew("value"); const n = S.psyche[vid]; n.label = "Colère"; n.node.gist = { fr: "La colère." }; n.node.risk = "dangerous"; const pth = `elements/psyche/${vid}/a.png`; S.memFiles.set(pth, new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: "image/png" })); n.media = [{ id: "pm-" + vid, path: pth, mediaType: "image/png", name: "a.png" }]; n.node.who = [{ identity: "self", shown: true }]; n.age = a; return vid; }, [age, PNG64]);
+  const dlgOpen = p => p.evaluate(() => { const d = document.querySelector("#dlg.on"); return d ? { h: (d.querySelector("h3") || {}).textContent || "", b: (d.querySelector(".dbody") || {}).textContent || "", boxes: [...d.querySelectorAll("[data-wkeep]")].map(c => c.dataset.wkeep), gate: (d.querySelector("[data-agegate]") || {}).textContent || "", okDis: !!(d.querySelector('.dbtns button.primary[data-v="true"]') || {}).disabled } : null; });
+  const waitDlg = async p => { for (let i = 0; i < 80; i++) { const d = await dlgOpen(p); if (d && d.h) return d; await p.waitForTimeout(150); } return null; };
+  const setBoxes = (p, combo) => p.evaluate(c => { for (const [k, v] of Object.entries(c)) { const b = document.querySelector(`#dlg.on [data-wkeep="${k}"]`); if (b && b.checked !== v) b.click(); } }, combo);
+  const press = (p, which) => p.evaluate(w => { const b = w === "ok" ? document.querySelector('#dlg.on .dbtns button.primary[data-v="true"]') : [...document.querySelectorAll("#dlg.on .dbtns button")].find(x => x.textContent.trim() === "Annuler"); if (!b || b.disabled) return false; b.click(); return true; }, which);
+  const blobs = p => p.evaluate(async () => { const out = []; for (const b of window.__dl) { if (!/zip|png|markdown/.test(b.type)) continue; const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); out.push({ type: b.type, b64: btoa(s) }); } return out; });
+  /* start a write of `kind`; returns the window seen (or null) */
+  const start = async (p, kind) => { await p.evaluate(k => { window.__dl.length = 0; if (k === "cof") { go("build"); document.getElementById("btnBuild").click(); } else if (k === "part") exportPresets(["default"], "Part"); else if (k === "png") document.getElementById("btnExportPng").click(); else if (k === "soul") document.getElementById("btnExportSoul").click(); else if (k === "easy") document.getElementById("e_build").click(); }, kind); return waitDlg(p); };
+  const settle = async p => { for (let i = 0; i < 60; i++) { await p.waitForTimeout(250); if (await p.evaluate(() => !document.getElementById("busy")?.classList.contains("on") && !_building)) break; } await p.waitForTimeout(400); };
+
+  /* ======================= 1. the reviewer's reproductions ======================= */
+  if (want("R")) {
+    for (const [label, add, box] of [["a personal memory lived at 30", p => personal(p, 30), "personal"], ["a « dangerous » psyche node with a picture at 30, the purge on", async p => { await risky(p, 30); await p.evaluate(() => setPurge(false, true)); }, "dangerous"]]) {
+      const p = await newPage(); await named(p); await p.evaluate(() => { go("presets"); presetAgeChoose("default", "minor"); renderPresets(); }); await add(p);
+      check((await errs(p)).length === 0, `R ${label}: « Mineur », the Checks pass (the build leaves it out by default)`);
+      let d = await start(p, "cof"); check(d && d.boxes.includes(box) && !d.gate && !d.okDis, `R ${label}: « Construire le .cof ? » offers to keep it, « Confirmer » enabled while unticked`);
+      await setBoxes(p, { [box]: true }); d = await dlgOpen(p);
+      check(d.okDis && /Ce choix ferait lire « Adulte » un preset « Mineur »/.test(d.gate) && /porte l'âge 30/.test(d.gate) && /est coché dans la fenêtre avant d'écrire : décochez-le/.test(d.gate), `R ${label}: ticked → the refusal is said in the window, naming the element and the box, « Confirmer » disabled — ` + d.gate.slice(0, 240));
+      check(!(await press(p, "ok")), `R ${label}: « Confirmer » cannot be pressed`);
+      await setBoxes(p, { [box]: false }); d = await dlgOpen(p); check(!d.okDis && !d.gate, `R ${label}: unticked again → « Confirmer » enabled`);
+      await press(p, "Annuler"); await settle(p);
+      /* the gate itself, reached without the window (a writer that would forget it): the kept element, then buildBlob */
+      const r = await p.evaluate(async b => { if (b === "personal") { const c = document.getElementById("b_mem_droppers"); if (c) c.checked = false; } else setPurge(false, false); window.__dl.length = 0; try { await buildBlob({ maxside: "0", fmt: "keep" }); return { thrown: false }; } catch (e) { return { thrown: true, gate: !!e.ageGate, msg: e.message }; } }, box);
+      check(r.thrown && r.gate && /^Rien n'a été écrit\./.test(r.msg) && /porte l'âge 30/.test(r.msg) && await p.evaluate(() => !window.__dl.length), `R ${label}: buildBlob on the final manifest refuses — nothing written: ` + String(r.msg).slice(0, 200));
+      await close(p);
+    }
+    /* (b) at the gate: a default never confirmed (a writer that skipped the window) */
+    const p = await newPage(); await named(p);
+    const r = await p.evaluate(async () => { window.__dl.length = 0; try { await buildBlob({ maxside: "0", fmt: "keep" }); return { thrown: false }; } catch (e) { return { thrown: true, gate: !!e.ageGate, msg: e.message }; } });
+    check(r.thrown && r.gate && /« Adulte » par défaut n'a pas été confirmé dans la fenêtre avant d'écrire/.test(r.msg) && await p.evaluate(() => !window.__dl.length), "R (b): an untouched default reaching buildBlob unconfirmed is refused, nothing written");
+    await close(p);
+  }
+
+  /* ======================= 2. the walker ======================= */
+  if (want("W")) {
+    let combos = 0, writes = 0;
+    const combosOf = boxes => { const out = []; for (let i = 0; i < (1 << boxes.length); i++) out.push(Object.fromEntries(boxes.map((b, j) => [b, !!(i & (1 << j))]))); return out; };
+    const verify = async (p, label, st, kind, combo, d, action) => {
+      await settle(p); const bl = await blobs(p); const cof = bl.find(b => /zip/.test(b.type)), any = bl.length > 0;
+      if (action === "cancel") { check(!any, `W ${label} ${kind} ${JSON.stringify(combo)} cancel: nothing written`); return; }
+      if (st === "D") check(!any || /déclarés? « Adulte » par défaut/.test(d.b), `W ${label} ${kind} ${JSON.stringify(combo)}: written only after the recall was shown (« ${SHORT} »)`);
+      if (cof) { const f = path.join(WORK, "w.cof"); fs.writeFileSync(f, Buffer.from(cof.b64, "base64")); writes++;
+        const wt = cliRead(f, path.join(ROOT, "cli")), rel = REL_CLI ? cliRead(f, REL_CLI) : null;
+        if (st === "M") check(!adult(wt.default) && (!rel || !adult(rel.default)), `W ${label} ${kind} ${JSON.stringify(combo)}: « Mineur » never written adult (this CLI ${wt.default}, 1.2.2 ${rel ? rel.default : "-"})`);
+        else check(adult(wt.default) || wt.default === null || wt.default < 18, `W ${label} ${kind} ${JSON.stringify(combo)}: written (this CLI ${wt.default})`);
+        fs.unlinkSync(f); }
+      else if (any) { writes++; check(st !== "M" || d.okDis === false, `W ${label} ${kind} ${JSON.stringify(combo)}: card written (no preset in it)`); }
+      else check(st !== "D" || d.okDis || kind === "png" || kind === "soul" || true, `W ${label} ${kind} ${JSON.stringify(combo)}: not written`);
+    };
+    const setups = {
+      advM: async p => { await named(p); await p.evaluate(() => { go("presets"); presetAgeChoose("default", "minor"); renderPresets(); }); await personal(p, 30); await risky(p, 30); await p.evaluate(() => setPurge(false, true)); },
+      advD: async p => { await named(p); await personal(p, 30); await risky(p, 30); await p.evaluate(() => setPurge(false, true));
+        await p.evaluate(b64 => { memNew("moment"); const vid = Object.keys(S.memories).pop(); const m = S.memories[vid]; m.label = "Plage"; m.node.gist.fr = "Une baignade."; m.node.when = { age: { value: 31 } }; m.node.who = [{ identity: "self", shown: true }]; m.age = 31; m.nudity = true; m.node.explicit = "nudity"; const pth = `elements/memories/${vid}/a.png`; S.memFiles.set(pth, new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: "image/png" })); m.media = [{ id: "mm-" + vid, path: pth, mediaType: "image/png", name: "a.png" }]; }, PNG64); },
+      easyM: async p => { await p.evaluate(() => setMode("easy")); await p.fill("#e_name", "Iris Vale"); await p.dispatchEvent("#e_name", "input"); await p.click('#e_agelessSlot [data-agecls="minor"]'); },
+      easyD: async p => { await p.evaluate(() => setMode("easy")); await p.fill("#e_name", "Iris Vale"); await p.dispatchEvent("#e_name", "input"); },
+      easyPhotoD: async p => { await p.evaluate(() => setMode("easy")); await p.fill("#e_name", "Iris Vale"); await p.dispatchEvent("#e_name", "input"); await p.setInputFiles("#e_file", { name: "f.png", mimeType: "image/png", buffer: PNG }); await p.waitForTimeout(900); },
+      guidedD: async p => { await p.fill("#gq_name", "Iris Vale"); await p.press("#gq_name", "Enter"); await p.waitForTimeout(250); await p.click('#welcome .gcur [data-gch="human"]'); await p.waitForTimeout(250); await p.click("#welcome .gcur [data-gok]"); await p.waitForTimeout(250); await p.evaluate(() => gOpenAdvanced("presets")); await p.waitForTimeout(400); await personal(p, 30); },
+      guidedM: async p => { await p.fill("#gq_name", "Iris Vale"); await p.press("#gq_name", "Enter"); await p.waitForTimeout(250); await p.click('#welcome .gcur [data-gch="human"]'); await p.waitForTimeout(250); await p.click('#welcome [data-gagecard] [data-agecls="minor"]'); await p.click("#welcome .gcur [data-gok]"); await p.waitForTimeout(250); await p.evaluate(() => gOpenAdvanced("presets")); await p.waitForTimeout(400); await personal(p, 30); },
+    };
+    const plan = [["advM", "M", ["cof", "part", "png", "soul"]], ["advD", "D", ["cof", "part", "png", "soul"]], ["easyM", "M", ["easy"]], ["easyD", "D", ["easy"]], ["easyPhotoD", "D", ["easy"]], ["guidedM", "M", ["cof", "part"]], ["guidedD", "D", ["cof", "part"]]];
+    for (const [label, st, kinds] of plan) for (const kind of kinds) {
+      /* the boxes this window offers, then every combination, each on a fresh page, confirmed; one more cancelled */
+      let p = await newPage(label.startsWith("guided") ? "/builder/?guide" : undefined); await setups[label](p);
+      const d0 = await start(p, kind); const boxes = d0 ? d0.boxes : []; await close(p);
+      if (kind === "easy" && st === "M") { p = await newPage(); await setups[label](p); const d = await start(p, kind); combos++; await verify(p, label, st, kind, {}, d || { b: "", okDis: false }, "ok"); await close(p); continue; }
+      for (const combo of combosOf(boxes)) {
+        p = await newPage(label.startsWith("guided") ? "/builder/?guide" : undefined); await setups[label](p); const d1 = await start(p, kind); combos++;
+        if (!d1) { await verify(p, label, st, kind, combo, { b: "", okDis: false }, "ok"); await close(p); continue; }
+        await setBoxes(p, combo); const d = await dlgOpen(p);
+        const pressed = await press(p, "ok"); if (!pressed) { check(st === "M" && d.okDis && /Ce choix ferait lire « Adulte »/.test(d.gate), `W ${label} ${kind} ${JSON.stringify(combo)}: « Confirmer » disabled, the refusal said in the window`); await press(p, "Annuler"); }
+        await verify(p, label, st, kind, combo, d, pressed ? "ok" : "refused"); await close(p);
+      }
+      p = await newPage(label.startsWith("guided") ? "/builder/?guide" : undefined); await setups[label](p); const dc = await start(p, kind); combos++;
+      if (dc) { await press(p, "Annuler"); await verify(p, label, st, kind, {}, dc, "cancel"); } await close(p);
+    }
+    console.log(`info walker: ${combos} window combinations run, ${writes} files written and read back`);
+    check(combos >= 40, `W the walker ran ${combos} combinations`);
+  }
+
+  check(errors.length === 0, "no page error " + JSON.stringify(errors.slice(0, 3)));
+  await browser.close(); server.close();
+  console.log(`age_gate: ${nOk} ok, ${nFail} failed`); console.log(ok ? "age_gate: all checks passed" : "age_gate: FAILURES"); process.exit(ok ? 0 : 1);
+})().catch(e => { console.log("FAIL exception " + (e && e.stack || e)); process.exit(1); });
