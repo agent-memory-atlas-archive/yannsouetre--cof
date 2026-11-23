@@ -94,6 +94,8 @@ const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
     const rows = pids.map(pid => ({ pid, screen: screen[pid], cli: cls(wt[pid]), rel: rel ? cls(rel[pid]) : "-", player: pg[pid] ? (pg[pid].adult ? "adult" : "minor") : "?", age: wt[pid] }));
     const same = rows.every(r => r.screen === r.cli && r.screen === r.player && (!rel || r.screen === r.rel));
     const exp = !expect || rows.every(r => !(r.pid in expect) || expect[r.pid] === r.screen);
+    { const v = py(["-m", "cof_cli.cli", "validate", out]); const v2 = rel ? py(["-m", "cof_cli.cli", "validate", out], REL_CLI) : null;
+      check(v.status === 0 && /^OK/m.test(v.stdout) && (!v2 || (v2.status === 0 && /^OK/m.test(v2.stdout))), `P1 ${label}: the built file passes cof validate (this CLI${v2 ? " and the released 1.2.2 CLI" : ""}) ` + ((v.stdout + (v2 ? v2.stdout : "")).match(/ERROR.*$/m) || [""])[0]); }
     check(same && exp, `P1 ${label}: screen = this CLI = 1.2.2 CLI = player ` + rows.map(r => `${r.pid}: ${r.screen}/${r.cli}/${r.rel}/${r.player} (${r.age})`).join(" | ") + (exp ? "" : "  expected " + JSON.stringify(expect)));
     return { rows, seen };
   };

@@ -6928,7 +6928,7 @@ function ageDefaultSync(){for(const [pid,p] of Object.entries(S.presets||{})){if
 function ageTouched(pid){const p=S.presets[pid];if(!p)return;delete p._ageNew;delete p._ageSig;delete p._ageReal}
 /* review of lot 1 (M1): a preset leaving a « Mineur » parent (« Hérite de : — », or the parent deleted) keeps « Mineur » — the parent's
    state is copied (its typed age, or nothing: « Mineur », sans âge) and the untouched default never comes back */
-function ageDetach(pid,par){const p=S.presets[pid];if(!p||!p._ageNew||!S.presets[par])return;const ps=presetAgeState(par);if(!ps||ps.cls!=="minor")return;
+function ageDetach(pid,par){const p=S.presets[pid];if(!p||!p._ageNew||!S.presets[par])return;const ps=presetAgeState(par);if(!ps||ps.cls!=="minor"||ps.real)return;   /* a real person's parent: « Mineur » for the same reason, which keeps applying to the child (P5) */
   ageTouched(pid);const src=ps.src?S.presets[ps.src]:null;if(src&&p.age_override===undefined&&!src._ageless){p.age_override=src.age_override;p._ageBasis=src._ageBasis||"declared"}}
 /* review of lot 1 (B2, F3, P4): a photo's adult age that came from the preset's untouched default (v._ageNew: Mode simple, the guided mode)
    is part of that default, not a declaration — kept and confirmed when the author makes the preset « Adulte », taken away when he makes it
