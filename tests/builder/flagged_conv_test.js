@@ -73,9 +73,11 @@ const FR_LINE = n => `${n} conversation(s) évoquant un contenu sexuel ne sont p
   /* the Presets step: the flagged line disabled in the minor's card, with its reason; tickable in the adult card */
   await page.evaluate(() => { S._memPerOnly = false; go("presets"); renderPresets(); });
   const rows = await page.evaluate(({ P, fv }) => { const card = pid => document.querySelector(`#presetList [data-memfs][data-pid="${pid}"]`)?.closest(".variant");
-    const row = pid => card(pid)?.querySelector(`[data-mslot="${fv}"]`); const r = p => { const b = row(p); return b ? { disabled: b.disabled, flagged: b.hasAttribute("data-mflagged"), title: b.title } : null; };
+    const row = pid => card(pid)?.querySelector(`[data-mslot="${fv}"]`); const r = p => { const b = row(p); return b ? { disabled: b.disabled, flagged: b.hasAttribute("data-mflagged"), title: b.title, state: b.dataset.state } : null; };
     return { adult: r(P.adult), young: r(P.young) }; }, { P, fv });
-  check(rows.young && rows.young.disabled && rows.young.flagged && /jamais rangée dans un preset « Mineur »/.test(rows.young.title), "Presets: the flagged line is disabled in the minor's card, with its reason " + JSON.stringify(rows.young));
+  /* owner's test of 23 Nov. (B6): its list holds it (here the preset's default list: every memory), so it is shown red — ticked, never
+     written — and clickable to untick it, not as an unticked line (an unticked one is disabled, with its reason: tests/builder/presets_colors_test.js) */
+  check(rows.young && !rows.young.disabled && rows.young.flagged && rows.young.state === "red" && rows.young.title === "Coché, mais jamais écrit dans un preset « Mineur ».", "Presets: the flagged line is red in the minor's card (ticked by its list, never written), with its reason " + JSON.stringify(rows.young));
   check(rows.adult && !rows.adult.disabled && !rows.adult.flagged, "Presets: the flagged line is tickable in the adult card " + JSON.stringify(rows.adult));
   /* the Checks */
   let L = await flagLines();
