@@ -13,7 +13,14 @@
    P5 (item 5): the window's line about what a « Mineur » preset leaves out agrees in number (one memory: singular; three: plural),
        presets that get the same line are named once (« Presets « Jeune » et « Variante » (« Mineur ») : … »), and the lines keep their
        order: the boxes' sentence, the presets' line, the « en coulisses » line, « Le fichier contiendra » (and six languages).
-   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5]. Exit code 1 on any failure. */
+   M7 (item 7, hard rule 1): when no written preset is « Adulte » (the fifth review's setup: one preset « Mineur », typed 10 or without
+       any age, with an explicit memory, a nude memory picture, a conversation flagged as sexual, a nude psyche picture, a dangerous and an
+       inappropriate node), nothing nude, intimate or explicit is written — Construire, « Ouvrir dans le player » (its buildBlob), « Exporter
+       le .cof », Mode simple —, the window locks the row with one line, `tags.content` says neither nudity nor sexual, both command lines
+       validate without the « every preset is a minor » warning nor a backstage warning for those elements; one « Adulte » preset added:
+       everything written as before; the « Mineur » preset exported alone from that character: left out; a reopened file without any
+       age: left out, then « Adulte » chosen: written.
+   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -224,6 +231,73 @@ const readM = f => JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", 
     const tr = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); return [l, tp(YOUNG_LEFT_LINE, { p: "Kid", c: 1 }), tp(YOUNG_LEFT_LINES, { p: "« A » et « B »", c: 3 }), tp("« {p} »", { p: "A" })]; }));
     check(tr.every(([, a, b, q]) => a && b && q && !/souvenir|Mineur/.test(a + b)), "P5: the lines in five other languages " + JSON.stringify(tr));
     await p.context().close();
+  }
+
+  if (want("M7")) {
+    const SETUP1 = fs.readFileSync(path.join(__dirname, "fixtures-fusion", "setup1.js"), "utf8");
+    const PNG64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const LINE4 = "Aucun preset écrit n'est « Adulte » : 4 souvenirs, images ou conversations nus, intimes ou explicites ne sont pas écrits. Pour les garder, déclarez un preset « Adulte ».";
+    const zipList = f => spawnSync(process.env.PYTHON || "python3", ["-c", "import sys,zipfile;print('\\n'.join(zipfile.ZipFile(sys.argv[1]).namelist()))", f], { encoding: "utf8" }).stdout;
+    const fileFacts = f => { const m = readM(f); const mv = Object.values(((m.elements || {}).memories || {}).variants || {}).map(v => v.label); const pv = ((m.elements || {}).psyche || {}).variants || {};
+      const peau = Object.values(pv).find(v => v.label === "Peau"); const names = zipList(f);
+      const v1 = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "validate", f], { encoding: "utf8", cwd: path.join(ROOT, "cli") }), v2 = REL_CLI ? spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "validate", f], { encoding: "utf8", cwd: REL_CLI }) : { status: 0, stdout: "" };
+      const out = (v1.stdout || "") + (v1.stderr || "");
+      return { mem: mv, peau: peau ? { media: !!(peau.media || []).length, nudity: !!peau.nudity } : null, content: (m.tags || {}).content || [], chat: /chat-1\.md/.test(names), pics: (names.match(/\/a\.png/g) || []).length,
+        ok: v1.status === 0 && v2.status === 0, minorWarn: /every preset is a minor/.test(out), backstageHidden: /(ev[0-9]+|val[0-9]+) is backstage/.test(out) ? (out.match(/elements\.\w+\.\w+ is backstage/g) || []) : [], err: out.split("\n").filter(l => /ERROR/.test(l)).slice(0, 3) }; };
+    const left = F => !F.mem.some(l => /Nuit|Bain|Chat/.test(l)) && F.mem.includes("Ecole") && F.peau && !F.peau.media && !F.peau.nudity && !F.content.includes("nudity") && !F.content.includes("sexual") && !F.chat && F.pics === 0 && F.ok && !F.minorWarn;
+    const kept = F => ["Nuit", "Bain", "Chat"].every(l => F.mem.includes(l)) && F.peau && F.peau.media && F.content.includes("nudity") && F.chat && F.ok;
+    const setup = async (mode, extra) => { const p = await newPage("?nowelcome"); await p.evaluate(() => { setMode("advanced"); go("identity"); const I = S.identities[S.defaultIdentity] || S.identities[newIdentity()]; I.name = "Iris Vale"; renderIdentities(); });
+      await p.evaluate(`(${SETUP1})(${JSON.stringify([PNG64, mode])})`);
+      if (extra === "adult") await p.evaluate(() => { const P = S.presets; P.grown = { label: "Adulte", slots: {}, rules: {} }; ageTouched("grown"); P.grown.age_override = 34; P.grown._ageBasis = "declared"; delete P.grown._ageless; renderPresets(); });
+      return p; };
+    const runWin = async (p, act) => { await p.evaluate(() => { window.__dl.length = 0; }); await p.evaluate(act); let win = null; for (let i = 0; i < 4; i++) { const d = await waitDlg(p); if (!d) break;
+        const r = await p.evaluate(() => { const li = document.querySelector('#dlg.on [data-witem="minoronly"]'); return { row: li ? { box: !!li.querySelector("[data-wkeep]"), hint: li.querySelector("[data-wstate]").textContent.replace(/^🔒 /, "") } : null, body: document.querySelector("#dlg.on .dbody").innerText }; });
+        if (/Le fichier contiendra/.test(r.body)) win = r; await confirm(p); await p.waitForTimeout(300); if (!(await p.evaluate(() => !!document.querySelector("#dlg.on")))) break; }
+      await settle(p); return win; };
+    for (const mode of ["minor", "minor-noage"]) {
+      for (const writer of ["cof", "part", "player", "simple"]) {
+        const p = await setup(mode);
+        let win = null, f = null;
+        if (writer === "cof") win = await runWin(p, () => { go("build"); document.getElementById("btnBuild").click(); });
+        else if (writer === "part") win = await runWin(p, () => { exportPresets(["default"], "X"); });
+        else if (writer === "player") { await p.evaluate(() => { window.open = () => ({ close() {}, postMessage() {}, closed: false }); }); win = await runWin(p, () => { go("build"); document.getElementById("btnToPlayer").click(); });
+          await p.evaluate(async () => { window.__dl.length = 0; try { const r = await buildBlob({ maxside: "0", fmt: "keep", loaded: "keep" }); window.__dl.push(r.blob); } catch (e) { window.__err = e.message; } }); }   /* the blob the player receives: the same buildBlob */
+        else { await p.evaluate(() => { setMode("easy"); }); await p.waitForTimeout(400); win = await runWin(p, () => document.getElementById("e_build").click()); }
+        f = await saveBlob(p, path.join(WORK, `m7-${mode}-${writer}.cof`)); const F = f ? fileFacts(f) : null;
+        if (writer !== "simple") check(win && win.row && !win.row.box && win.row.hint === LINE4 && !/\(« Mineur »\) : [3-9] /.test(win.body) && !/(^|\n)[3-9] souvenirs ou nœuds de psyché gardés dans le fichier : en coulisses/.test(win.body), `M7 ${mode}, ${writer}: the window locks the row, one line « ${win && win.row ? win.row.hint : "?"} », no per-preset or backstage line for those four (« Rage » and « Trouble », dangerous and inappropriate, stay said as before)`);
+        check(F && left(F) && !F.backstageHidden.some(x => /ev[234]\b|val2\b/.test(x)), `M7 ${mode}, ${writer}: nothing nude, intimate or explicit written (Nuit, Bain, Chat gone with the transcript and picture; Peau's text kept without its picture), tags.content ${F && F.content.join(",")}, both command lines validate, no « every preset is a minor » warning ` + JSON.stringify(F));
+        await p.context().close();
+      }
+    }
+    { const p = await setup("minor-noage", "adult");   /* (« minor » lists a memory lived at 10: every preset holding it reads « Mineur ») */ await runWin(p, () => { go("build"); document.getElementById("btnBuild").click(); });
+      const F = fileFacts(await saveBlob(p, path.join(WORK, "m7-adult-cof.cof"))); check(kept(F), "M7: one « Adulte » preset added — everything written as before " + JSON.stringify(F));
+      const w = await runWin(p, () => { exportPresets(["default"], "X"); }); const G = fileFacts(await saveBlob(p, path.join(WORK, "m7-adult-part-minor.cof")));
+      check(left(G) && w && w.row && w.row.hint === LINE4, "M7: the « Mineur » preset exported alone from a character with an « Adulte » preset — left out, said " + JSON.stringify(G));
+      await p.context().close(); }
+    { /* a reopened file without any age and an explicit memory: built from the adult state, the preset's age removed */
+      const p = await setup("minor-noage", "adult"); await p.evaluate(() => { delete S.presets.grown; presetAgeChoose("default", "adult"); renderPresets(); }); await runWin(p, () => { go("build"); document.getElementById("btnBuild").click(); });
+      const src = await saveBlob(p, path.join(WORK, "m7-src.cof")); await p.context().close();
+      const noage = path.join(WORK, "m7-noage.cof");
+      spawnSync(process.env.PYTHON || "python3", ["-c", `import sys,zipfile,json
+z=zipfile.ZipFile(sys.argv[1]);o=zipfile.ZipFile(sys.argv[2],"w",zipfile.ZIP_DEFLATED)
+for n in z.namelist():
+    d=z.read(n)
+    if n=="manifest.json":
+        m=json.loads(d)
+        for p in m["presets"].values(): p.pop("age_override",None)
+        d=json.dumps(m).encode()
+    o.writestr(n,d)
+o.close()`, src, noage]);
+      const q = await newPage("?nowelcome"); await q.setInputFiles("#fileOpen", noage); await q.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await q.waitForTimeout(800);
+      const had = await q.evaluate(() => Object.values(S.memories).map(m => m.label));
+      await runWin(q, () => { setMode("advanced"); go("build"); document.getElementById("btnBuild").click(); }); const A = fileFacts(await saveBlob(q, path.join(WORK, "m7-noage-build.cof")));
+      const still = await q.evaluate(() => Object.values(S.memories).map(m => m.label));
+      await q.evaluate(() => { presetAgeChoose("default", "adult"); renderPresets(); }); await runWin(q, () => { go("build"); document.getElementById("btnBuild").click(); }); const B = fileFacts(await saveBlob(q, path.join(WORK, "m7-noage-adult.cof")));
+      check(had.includes("Nuit") && left(A) && JSON.stringify(had) === JSON.stringify(still) && B.mem.includes("Nuit") && B.ok, "M7: a reopened file without any age — built: left out, the loaded data unchanged; « Adulte » chosen: written " + JSON.stringify({ had, A: A.mem, B: B.mem }));
+      await q.context().close(); }
+    /* the five other languages */
+    { const p = await newPage("?nowelcome", "en"); const tr = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); return [l, minorOnlyLine(1), minorOnlyLine(4)]; }));
+      check(tr.every(([, a, b]) => a && b && !/souvenir/.test(a + b) && /4/.test(b)), "M7: the line in five other languages " + JSON.stringify(tr)); await p.context().close(); }
   }
 
   check(!errors.length, "no page error " + errors.slice(0, 3).join(" | "));

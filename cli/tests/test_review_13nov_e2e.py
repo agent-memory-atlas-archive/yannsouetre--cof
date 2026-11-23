@@ -270,3 +270,21 @@ def test_ed16_select_reads_unknown_age_as_minor_by_default(tmp_path, capsys):
     assert j["filters"]["safety_age"] is None and j["filters"]["unknown_age_minor"] is True and j["excluded"]["psyche/taste1"] == "inappropriate-minor"
     rc, o, e = cof(capsys, "select", d, "--budget", "40", "--json", "--no-unknown-age-minor")
     assert json.loads(o)["excluded"].get("psyche/taste1") != "inappropriate-minor"
+
+
+def test_m5_validate_warns_when_the_presets_have_no_age_at_all(tmp_path, capsys):
+    """Review 5 m-5 (lot 1 of 1.2.3.1): an undeclared age is a minor's — the warning holds when no preset has an age (still a warning)."""
+    import shutil
+    from cof_cli.validate import Report, validate_dir
+    from cof_cli.model import preset_age
+    d = tmp_path / "t"
+    shutil.copytree(Path(__file__).resolve().parents[2] / "spec" / "examples" / "01-clara-text-only", d)
+    m = load(d)
+    m["tags"]["content"] = ["sexual"]
+    for p in m["presets"].values():
+        p.pop("age_override", None)
+    save(d, m)
+    assert all(preset_age(load(d), p) is None for p in m["presets"])
+    rep = Report(); validate_dir(d, rep)
+    assert any("every preset is a minor (ages none declared)" in w for w in rep.warnings), rep.warnings
+    assert not rep.errors or not any("every preset" in e for e in rep.errors)

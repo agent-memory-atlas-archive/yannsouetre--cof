@@ -407,7 +407,7 @@ H: the advanced header on one line at 1400, 1440 and 1600 px in six languages.
 ## Corrections after the merge of the rights audit (lot 1, « a screen says what the file contains »)
 
 ```
-COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [W2,X3,X3H,D4,P5]
+COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [W2,X3,X3H,D4,P5,M7]
 ```
 
 W2: « Le fichier contiendra : » names memories and a psyche only when the file holds them (a new character with nothing, memories only,
@@ -421,3 +421,7 @@ D4: the empty date fields (Rights « Accordé le » / « Expire le », a memory'
 expected form in six languages, never an example date.
 P5: the « Mineur » presets' line agrees in number (one memory, three) and presets with the same line are named once; the window's
 lines keep their order (boxes' sentence, presets' line, en coulisses, « Le fichier contiendra »); five other languages.
+M7 (hard rule 1): no written preset « Adulte » — the fifth review's setups (one « Mineur » preset, typed 10 or without any age) in
+Construire, « Ouvrir dans le player », « Exporter le .cof » and Mode simple: nothing nude, intimate or explicit written, the locked row
+and its line, both command lines validate without the « every preset is a minor » warning; an « Adulte » preset added: everything kept;
+the « Mineur » preset exported alone; a reopened file without any age (then « Adulte »: written). Fixture: `fixtures-fusion/setup1.js`.
