@@ -224,7 +224,7 @@ const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
       fs.unlinkSync(f); await close(p); }
     /* advanced mode (T1): every window before writing recalls the default, intimate content or not */
     p = await newPage(); await named(p, "Iris Vale");
-    for (const [kind, h3, v] of [["cof", "Construire le .cof ?"], ["player", "Ouvrir dans le player ?"], ["part", "Exporter le .cof ?", "exportant"], ["png", "Exporter la carte de personnage (PNG) ?", "exportant"], ["soul", "Exporter SOUL.md + IDENTITY.md ?", "exportant"]]) {
+    for (const [kind, h3, v] of [["cof", "Construire le .cof ?"], ["player", "Ouvrir dans le player ?", "ouvrant dans le player"], ["part", "Exporter le .cof ?", "exportant"], ["png", "Exporter la carte de personnage (PNG) ?", "exportant"], ["soul", "Exporter SOUL.md + IDENTITY.md ?", "exportant"]]) {
       dt = await win(p, kind); check(dt && dt.h === h3 && dt.b.includes(SHORT("Iris Vale", null, v)), `P3 « ${h3} » recalls the untouched default: « …En ${v || "construisant"}, vous confirmez cette déclaration. »`); await answer(p, "Annuler"); await p.waitForTimeout(250); }
     /* F1: a nude or explicit memory, a nude psyche node → the stronger sentence */
     await memPic(p, 30, { when: 30, nude: true, label: "Plage" });

@@ -137,6 +137,33 @@ const SHORT = "déclaré « Adulte » par défaut";
     await close(p);
   }
 
+  /* ======================= minor findings: m-1, m-3, m-4, m-6 ======================= */
+  if (want("MIN")) {
+    /* m-1: guided, default kept, then a real person — the summary says what the file will carry */
+    let g = await newPage("/builder/?guide"); await g.fill("#gq_name", "Iris Vale"); await g.press("#gq_name", "Enter"); await g.waitForTimeout(250); await g.click('#welcome .gcur [data-gch="human"]'); await g.waitForTimeout(250); await g.click("#welcome .gcur [data-gok]"); await g.waitForTimeout(250);
+    await g.evaluate(() => { S.identities[S.defaultIdentity].fictional = false; gRender(); }); await g.waitForTimeout(300);
+    const sum = await g.evaluate(() => ({ b: (document.querySelector('#welcome [data-gedit="age"] b') || {}).textContent, real: (document.querySelector("#welcome [data-gagereal]") || {}).textContent, cls: presetAgeState("default").cls }));
+    check(sum.b === "mineur" && sum.cls === "minor" && sum.real === "Personne réelle : aucun choix par défaut. Choisissez « Adulte » si c'est le cas.", "m-1 guided: the default kept, then a real person — the summary says « mineur » and why " + JSON.stringify(sum));
+    await close(g);
+    /* m-3: which memory locks, and the way out */
+    let p = await newPage(); await named(p); await p.evaluate(() => { go("presets"); });
+    await p.evaluate(() => { memNew("moment"); const vid = Object.keys(S.memories).pop(); const m = S.memories[vid]; m.label = "Jardin"; m.node.gist.fr = "Le jardin."; m.node.when = { age: { value: 9 } }; m.node.who = [{ identity: "self", shown: true }]; m.age = 9; go("presets"); renderPresets(); }); await p.waitForTimeout(300);
+    let L = await p.evaluate(() => [...document.querySelectorAll('#presetList .variant[data-pid="default"] [data-agelines] p')].map(x => x.textContent));
+    check(L.includes("un souvenir où le personnage est montré se passe avant ses 18 ans : l'âge le plus bas l'emporte") && L.includes("Pour un preset adulte, rangez ce souvenir dans un preset plus jeune.") && !L.some(l => /une image d'un souvenir/.test(l)), "m-3 a memory without a picture: the lock line says it is the memory's lived age, and the way out " + JSON.stringify(L));
+    await p.evaluate(b64 => { const vid = Object.keys(S.memories).pop(); const m = S.memories[vid]; const pth = `elements/memories/${vid}/a.png`; S.memFiles.set(pth, new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: "image/png" })); m.media = [{ id: "mm-" + vid, path: pth, mediaType: "image/png", name: "a.png" }]; renderPresets(); }, PNG64); await p.waitForTimeout(300);
+    L = await p.evaluate(() => [...document.querySelectorAll('#presetList .variant[data-pid="default"] [data-agelines] p')].map(x => x.textContent));
+    check(L.includes("une image d'un souvenir montre le personnage mineur : l'âge le plus bas l'emporte") && L.includes("Pour un preset adulte, rangez ce souvenir dans un preset plus jeune."), "m-3 with a picture: « une image d'un souvenir… », and the way out " + JSON.stringify(L));
+    await close(p);
+    /* m-4: « Ouvrir dans le player ? » says « En ouvrant dans le player » */
+    p = await newPage(); await named(p); await p.evaluate(() => { confirmWrite("player"); }); const d = await waitDlg(p);
+    check(d && d.h === "Ouvrir dans le player ?" && d.b.includes("« Iris Vale », preset « Défaut » : déclaré « Adulte » par défaut. En ouvrant dans le player, vous confirmez cette déclaration."), "m-4 the recall under « Ouvrir » says « En ouvrant dans le player »");
+    await press(p, "Annuler");
+    /* m-6: no stray space next to a quoted name in the Japanese and Chinese strings of the age control */
+    const sp = await p.evaluate(() => { const out = []; for (const l of ["ja", "zh"]) for (const [k, v] of Object.entries(I18N[l])) if (/(Mineur|Adulte|âge|preset)/.test(k) && (/[」”] [぀-鿿]|[぀-鿿] [「“]/.test(v) || /\{[el]\}[」”]? [぀-鿿]/.test(v))) out.push(l + ": " + v); return out; });
+    check(sp.length === 0, "m-6 no stray space beside a quoted name in ja / zh " + JSON.stringify(sp.slice(0, 3)));
+    await close(p);
+  }
+
   /* ======================= 2. the walker ======================= */
   if (want("W")) {
     let combos = 0, writes = 0;
