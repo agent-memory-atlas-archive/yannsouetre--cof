@@ -90,6 +90,19 @@ const LIST_TITLE = { fr: "Langue de l'interface", en: "Interface language", de: 
     check(links.length >= 2 && links.every(x => want ? x.includes(want) : !/lang=/.test(x)), `${f}: ${links.length} links to the builder and the player ${want ? "carry " + want : "carry no language"}`);
   }
 
+  // the theme button follows every change of language (merge of the rights audit, 2.f): « ☀️ Light » stayed on a page opened in English and
+  // changed to French by code (setLang), and on the welcome screen's own theme button, which copies the header's word
+  { const THEME = { fr: ["☀️ Clair", "🌙 Sombre"], de: ["☀️ Hell", "🌙 Dunkel"], es: ["☀️ Claro", "🌙 Oscuro"], ja: ["☀️ ライト", "🌙 ダーク"], zh: ["☀️ 浅色", "🌙 深色"], en: ["☀️ Light", "🌙 Dark"] };
+    for (const cs of ["dark", "light"]) for (const l of ["fr", "de", "es", "ja", "zh"]) {
+      const ctx = await browser.newContext({ locale: "en-US", colorScheme: cs }); await ctx.route(/^https?:\/\/(?!localhost)/, r => r.abort()); const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message));
+      await p.goto(BASE + "builder/"); await p.waitForTimeout(700);
+      const viaWelcome = await p.evaluate(l => { const s = document.querySelector("[data-wlang]"); if (!s) return null; s.value = l; s.dispatchEvent(new Event("change")); return [document.getElementById("btnTheme").textContent, document.querySelector("[data-wtheme]").textContent]; }, l);
+      const viaCode = await p.evaluate(l => { setLang("en"); setLang(l); return document.getElementById("btnTheme").textContent; }, l);
+      const w = THEME[l][cs === "dark" ? 0 : 1];
+      check(viaWelcome && viaWelcome[0] === w && viaWelcome[1].replace(/\s+/g, " ").trim() === w && viaCode === w, `theme button, ${cs}, opened in English then ${l}: « ${w} » in the header and on the welcome screen, and after setLang — ${JSON.stringify([viaWelcome, viaCode])}`);
+      await ctx.close();
+    } }
+
   check(errors.length === 0, "no page error" + (errors.length ? " — " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close(); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });
