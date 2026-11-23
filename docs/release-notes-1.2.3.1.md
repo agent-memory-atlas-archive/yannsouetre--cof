@@ -10,6 +10,7 @@ Thank you to the people who tried 1.2.3 in its first days and told us what went 
 
 - **The builder opens in your language.** It opened in French for everyone. It now follows your browser's language (French, English, German, Spanish, Japanese or Chinese; English otherwise), and remembers a language you pick. The home pages open the builder and the player in the language of the page. The builder and the player share this choice: a language picked in one is the language of the other.
 - **Imported conversations go to the right character.** With several characters in a file, « Import conversations » attached every conversation to the current character. Each conversation now goes to the character of the same name; one that matches no character goes to the current one, and the page says so.
+- **« Export the .cof » of one preset writes a valid file.** The elements a kept memory cites (a place, an object) stay in the file, and the window says how many; never an intimate or nude one for a « Minor » preset.
 - **Deleting a preset is easy to find**: a labelled « 🗑 Delete this preset » button, and a line explaining why a character's only preset cannot be deleted.
 - **`cof pack` no longer packs a `.git` folder.** A character kept in git was packed with its whole history. Version-control and system files (`.git`, `.hg`, `.svn`, `.DS_Store`, `Thumbs.db`, macOS `._` files…) are now left out, and the command says what it left out. `cof validate` warns about a file that still carries them, and refuses a folder whose manifest points to a file hidden under such a name (the packed file would miss it).
 - **The command line accepts any age.** `cof memory add --age`, `cof psyche add --since-age` / `--until-age` / `--age` and `cof import --age` refused ages above 200 (10 000 for the import), while the format has no upper limit. Any number of years, 0 or more, is accepted now — and on the import page too.
@@ -32,6 +33,7 @@ Thank you to the people who tried 1.2.3 in its first days and told us what went 
 ## The command line and the validator
 
 - `cof validate` now refuses a face, body, character sheet or reference set without an age when the character is human-shaped, even when no preset uses it (it was a warning); the builder says the same in its Checks. A picture stored in a `description` variant gets a warning. The published examples and the files of 1.2.3 are unaffected.
+- `cof validate` applies a real person's rules to a file that says both « fictional » and a real person's consent, as every other tool reads it (the contradiction itself stays a warning).
 - `cof extract` says which psyche nodes it leaves out (`--verbose` lists them).
 - When a character is given an adult age but its description suggests a minor (for example « a 16-year-old »), `cof draft build` and the builder's Checks now say so, as `cof import --age` already did. It is a warning, never a refusal; the memories are not read for it. The builder says it once per character (not once per preset) and has a box to narrow it to the description and the personality in case of false alerts.
 - `cli/README.md`, the PyPI page, is now in English; the French text is `cli/README.fr.md`.

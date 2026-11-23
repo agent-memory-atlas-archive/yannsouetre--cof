@@ -297,6 +297,29 @@ def _person_warnings(rep, who: str, rec: dict, consent) -> None:
                             "without a valid consent covering 'conversational-persona' it can be neither played nor exported (hard rule 2) — "
                             "a public figure is declared with `cof rights person --public`")
 
+def _read_as_real_view(manifest: dict) -> dict:
+    """A copy of `manifest` where each record that says both `fictional: true` and a real person's consent (selection.fiction_both,
+    = cofselect.js fictionBoth) reads `fictional: false`, `public_figure` absent — the protective reading every tool applies; the
+    manifest itself when there is none."""
+    from .selection import fiction_both
+    ids = manifest.get("identities") if isinstance(manifest.get("identities"), dict) else None
+    both = [i for i in (ids or {None: None}) if fiction_both(manifest, i)]
+    if not both:
+        return manifest
+    import copy
+    v = copy.deepcopy(manifest)
+    for i in both:
+        if i is None or (ids and i == v.get("default_identity")) or (ids and len(ids) == 1):
+            v["fictional"] = False
+            v.pop("public_figure", None)
+        if i is not None:
+            v["identities"][i]["fictional"] = False
+            v["identities"][i].pop("public_figure", None)
+            if v["identities"][i].get("consent") is None and len(ids) == 1:
+                v["identities"][i]["consent"] = (v.get("rights") or {}).get("consent")
+    return v
+
+
 HARD_UNCHECKED = ("hard rules (minors, real persons' consent) could not be checked: the manifest is too malformed for them ({}) — "
                   "fix the errors above; until then nothing that needs those rules (pack --force, merge) goes ahead")
 
@@ -451,6 +474,13 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True, _schema: boo
                     rep.errors.append(f"identities.{iid}.default_preset: unknown preset {dpi}")
                 elif dpi and preset_owner(manifest, dpi) != iid:
                     rep.errors.append(f"identities.{iid}.default_preset: preset {dpi} belongs to character {preset_owner(manifest, dpi)}")
+    # Lot 1 (1.2.3.1, review 5 F-2, hard rule 2): a record that says both `fictional: true` and a real person's consent is READ
+    # as a real non-public person by every tool; every real-person rule below applies to it, with the same errors and messages as
+    # with `fictional: false` (the contradiction itself stays the warning above). The rules read a view; the manifest returned
+    # (recompute, pack) is the file's own, unchanged.
+    manifest_own = manifest
+    manifest = _read_as_real_view(manifest)
+    ids = manifest.get("identities") or {}
     _character_rules(manifest, ids, rep)
     if ids and (manifest.get("rights") or {}).get("consent") is not None:
         did = manifest.get("default_identity") or next(iter(ids), None)
@@ -927,6 +957,7 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True, _schema: boo
 
     # KPIs
     comp = compute_completeness(manifest, src)
+    manifest = manifest_own                                   # F-2: the file's own manifest from here (recompute, pack)
     if recompute:
         now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         manifest["completeness"] = {**comp["file"], "computed_by": f"cof-cli/{__version__}", "computed_at": now}

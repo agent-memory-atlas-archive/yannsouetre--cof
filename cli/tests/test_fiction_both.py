@@ -75,3 +75,55 @@ def test_an_ordinary_file_says_nothing(tmp_path, capsys):
     shutil.copytree(EX, d)
     assert main(["validate", str(d)]) == 0
     assert WARN not in "".join(capsys.readouterr())
+
+
+# Review 5 (F-2, lot 1 of 1.2.3.1): the contradiction is never an error by itself, but a file READ as a real person gets every
+# real-person rule — same errors, same messages as the same file with `fictional: false`.
+def _explicit_self(d: Path) -> None:
+    m = json.loads((d / "manifest.json").read_text("utf-8"))
+    v = m["elements"]["memories"]["variants"]["ev5"]
+    v["nudity"] = True
+    v["age"] = {"value": 26, "unit": "years", "basis": "canonical"}
+    node_p = d / v["memory"]
+    node = json.loads(node_p.read_text("utf-8"))
+    node["explicit"] = "intimate"
+    node["who"] = [{"identity": "self", "shown": True}]
+    node["when"] = {"age": {"value": 26}}
+    node_p.write_text(json.dumps(node, ensure_ascii=False, indent=1), "utf-8")
+    tc = m.setdefault("tags", {}).setdefault("content", [])
+    for t_ in ("nudity", "sexual"):
+        if t_ not in tc:
+            tc.append(t_)
+    (d / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=1), "utf-8")
+
+
+def _errors(d: Path, capsys) -> tuple[int, list[str]]:
+    rc = main(["validate", str(d)])
+    out = "".join(capsys.readouterr())
+    return rc, sorted(l.strip() for l in out.splitlines() if l.strip().startswith("ERROR"))
+
+
+def test_read_as_real_person_gets_the_real_person_rules(tmp_path, capsys):
+    b = both(tmp_path / "b", GOOD)
+    _explicit_self(b)
+    r = both(tmp_path / "r", GOOD)
+    m = json.loads((r / "manifest.json").read_text("utf-8"))
+    m["identities"]["id1"]["fictional"] = False
+    m["fictional"] = False
+    (r / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=1), "utf-8")
+    _explicit_self(r)
+    rc_b, err_b = _errors(b, capsys)
+    rc_r, err_r = _errors(r, capsys)
+    assert rc_r != 0 and any("never allowed without their explicit consent" in e for e in err_r), err_r
+    assert rc_b == rc_r and err_b == err_r, (err_b, err_r)
+    main(["validate", str(b)])
+    assert WARN in "".join(capsys.readouterr())           # the contradiction is still said, as a warning
+
+
+def test_the_contradiction_alone_is_never_an_error_and_the_file_is_unchanged(tmp_path, capsys):
+    d = both(tmp_path, GOOD)
+    before = json.loads((d / "manifest.json").read_text("utf-8"))
+    rc, err = _errors(d, capsys)
+    assert rc == 0 and not err, err
+    after = json.loads((d / "manifest.json").read_text("utf-8"))
+    assert after["identities"]["id1"]["fictional"] is True and after["fictional"] is True and after["identities"]["id1"]["consent"] == before["identities"]["id1"]["consent"]
