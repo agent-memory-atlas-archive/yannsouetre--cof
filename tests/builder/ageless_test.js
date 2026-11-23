@@ -182,12 +182,12 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const errs = await page.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
     await page.evaluate(() => setMode("advanced")); dialogs.length = 0; await page.evaluate(() => $("#btnBuild").click()); await page.waitForTimeout(400);
     const al = dialogs.find(d => /^Corrigez d'abord/.test(d)) || "";
-    check(al === "Corrigez d'abord les erreurs de structure (étape 7) : " + errs[0] + (errs.length > 1 ? " (+ " + (errs.length - 1) + " autre" + (errs.length > 2 ? "s" : "") + ")" : ""), "R3: « Construire » refused says the first error (" + errs.length + " in all): " + al);
+    check(al === "Corrigez d'abord les erreurs (étape 7 · Contrôles) : " + errs[0] + (errs.length > 1 ? " (+ " + (errs.length - 1) + " autre" + (errs.length > 2 ? "s" : "") + ")" : ""), "R3: « Construire » refused says the first error (" + errs.length + " in all): " + al);
     await page.evaluate(() => { setLang("en"); $("#btnBuild").click(); }); await page.waitForTimeout(400);
-    const en = dialogs.filter(d => /^Fix the structure errors first/.test(d)).pop() || "";
-    check(en.startsWith("Fix the structure errors first (step 7): ") && en.length > 45, "R3 (en): " + en);
+    const en = dialogs.filter(d => /^Fix the errors first/.test(d)).pop() || "";
+    check(en.startsWith("Fix the errors first (step 7 · Checks): ") && en.length > 45, "R3 (en): " + en);
     const many = await page.evaluate(() => [3, 2].map(k => structErrText(Array.from({ length: k }, (_, i) => ({ sev: "error", msg: "E" + i })).concat([{ sev: "minor", msg: "M" }]))));
-    check(many[0] === "Fix the structure errors first (step 7): E0 (+ 2 others)" && many[1] === "Fix the structure errors first (step 7): E0 (+ 1 other)", "R3: « (+ n others) » counts the errors only " + JSON.stringify(many));
+    check(many[0] === "Fix the errors first (step 7 · Checks): E0 (+ 2 others)" && many[1] === "Fix the errors first (step 7 · Checks): E0 (+ 1 other)", "R3: « (+ n others) » counts the errors only " + JSON.stringify(many));
     await page.evaluate(() => { setLang("fr"); setMode("easy"); }); dialogs.length = 0; }
   await page.evaluate(() => setLang("en")); await page.evaluate(() => setMode("easy")); await page.click("#e_build"); await page.waitForTimeout(200);
   eb = await ebState();
