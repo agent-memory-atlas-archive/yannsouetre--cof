@@ -163,7 +163,8 @@ const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
 
   /* ======================= P2 — a « Mineur » chosen by the author never reads « adult » ======================= */
   if (want("P2")) {
-    const READS = l => `« Mineur », sans âge saisi : ${l} porte l'âge 30, le fichier serait donc lu « Adulte ». Saisissez l'âge du preset (moins de 18 ans) ou corrigez cet élément.`;
+    const READS = l => `Aucun âge n'est déclaré pour ce preset, mais « ${l} » porte l'âge 30 : le fichier serait lu « Adulte ». Choisissez « Adulte » si c'est le cas, ou saisissez l'âge du preset.`;   /* review 2 of lot 1, T-2: both ways out */
+    const LINE = l => `« ${l} » porte l'âge 30 : choisissez « Adulte » si c'est le cas, ou saisissez l'âge du preset.`;
     const refusedBuild = async p => { p.dialogs.length = 0; await p.evaluate(() => { window.__dl.length = 0; go("build"); document.getElementById("btnBuild").click(); });
       for (let i = 0; i < 20 && !p.dialogs.some(d => /^Corrigez d'abord/.test(d)); i++) { await p.waitForTimeout(250); await p.evaluate(() => { const b = document.querySelector("#dlg.on .dbtns .primary"); if (b && !/Construire/.test(document.querySelector("#dlg.on h3")?.textContent || "")) b.click(); }); }
       return p.dialogs.some(d => /^Corrigez d'abord/.test(d)) && await p.evaluate(() => !window.__dl.some(b => b.type === "application/vnd.cof.character+zip")); };
@@ -173,25 +174,25 @@ const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
     await p.evaluate(async b64 => { const pv = addVariant("posture", { kind: "photo", label: "Pose" }); variants("posture")[pv].nudity = true; S.presets.default.slots.posture = [pv];
       await onFiles("posture", pv, variants("posture")[pv], "image", [new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], "pose.png", { type: "image/png" })]); }, PNG64);
     await presets(p); let s = await seg(p, "default"); let e = await errs(p);
-    check(s.on === "minor" && s.lines.includes(READS("le souvenir « ⁨Bureau⁩ »")), "P2 B3: the screen stays « Mineur » and says the memory would make the file read « Adulte », and the way out " + JSON.stringify(s.lines));
-    check(e.some(m => m === "Preset default : " + READS("le souvenir « ⁨Bureau⁩ »")), "P2 B3: the Checks refuse it, naming the memory " + JSON.stringify(e.filter(m => /Mineur/.test(m))));
+    check(s.on === "minor" && s.lines.includes(LINE("⁨Bureau⁩")), "P2 B3: the screen stays « Mineur » and says the memory would make the file read « Adulte », and the way out " + JSON.stringify(s.lines));
+    check(e.some(m => m === "Preset default : " + READS("⁨Bureau⁩")), "P2 B3: the Checks refuse it, naming the memory " + JSON.stringify(e.filter(m => /Mineur/.test(m))));
     check(e.some(m => /preset « Mineur », sans âge déclaré : il applique ou propose un élément nu ou intime \(posture\./.test(m)), "P2 B3: the nude check treats « Mineur » as a minor's whatever age the memory carries (the « known age » no longer counts memories)");
     check(await refusedBuild(p), "P2 B3: « Construire » is refused, nothing written");
     await p.evaluate(() => { S.presets.default.slots.posture = []; }); await presets(p);
     await typeAge(p, "default", "15"); e = await errs(p);
-    check(!e.some(m => /le fichier serait donc lu « Adulte »/.test(m)) && (await seg(p, "default")).on === "minor", "P2 the way out: the preset's age typed under 18 — no refusal, « Mineur »");
+    check(!e.some(m => /le fichier serait lu « Adulte »/.test(m)) && (await seg(p, "default")).on === "minor", "P2 the way out: the preset's age typed under 18 — no refusal, « Mineur »");
     await typeAge(p, "default", ""); await click(p, "default", "adult"); e = await errs(p);
-    check(!e.some(m => /le fichier serait donc lu « Adulte »/.test(m)) && (await seg(p, "default")).on === "adult", "P2 « Adulte » chosen instead: no refusal " + JSON.stringify([await seg(p, "default"), await dlgText(p), p.dialogs.slice(-2), e.slice(0, 2)]));
+    check(!e.some(m => /le fichier serait lu « Adulte »/.test(m)) && (await seg(p, "default")).on === "adult", "P2 « Adulte » chosen instead: no refusal " + JSON.stringify([await seg(p, "default"), await dlgText(p), p.dialogs.slice(-2), e.slice(0, 2)]));
     await close(p);
     /* the same through inheritance, and with a psyche picture */
     p = await newPage(); await named(p, "Iris Vale"); await presets(p); await click(p, "default", "minor"); await p.click("#btnAddPreset"); await p.waitForTimeout(250);
     await memPic(p, 30, { when: 30, label: "Bureau", preset: "preset2" }); await p.evaluate(() => { S.memPresets.default = []; }); await presets(p);
     e = await errs(p); s = await seg(p, "preset2");
-    check(s.on === "minor" && e.some(m => m === "Preset preset2 : " + READS("le souvenir « ⁨Bureau⁩ »")), "P2 a child of « Mineur » listing an adult memory picture: refused " + JSON.stringify(e.slice(0, 2)));
+    check(s.on === "minor" && e.some(m => m === "Preset preset2 : " + READS("⁨Bureau⁩")), "P2 a child of « Mineur » listing an adult memory picture: refused " + JSON.stringify(e.slice(0, 2)));
     await close(p);
     p = await newPage(); await named(p, "Iris Vale"); await presets(p); await click(p, "default", "minor"); await psyPic(p, 30, { label: "Patience" }); await presets(p);
     e = await errs(p);
-    check(e.some(m => m === "Preset default : " + READS("le nœud de psyché « ⁨Patience⁩ »")), "P2 a psyche picture at 30 in « Mineur »: refused, the node named " + JSON.stringify(e.slice(0, 2)));
+    check(e.some(m => m === "Preset default : " + READS("⁨Patience⁩")), "P2 a psyche picture at 30 in « Mineur »: refused, the node named " + JSON.stringify(e.slice(0, 2)));
     await close(p);
   }
 
@@ -383,7 +384,7 @@ const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
     await p.evaluate(() => { S.presets.default._ageUnreadable = "16"; renderPresets(); }); p.dialogs.length = 0; await click(p, "default", "adult");
     check(p.dialogs.length === 1 && p.dialogs[0] === "« Adulte » refusé : l'âge écrit dans le fichier est illisible (« 16 ») — indiquez un âge explicite.", "M3 the alert when « Adulte » is clicked names the state with the control's word " + JSON.stringify(p.dialogs));
     const K = ["une image d'un souvenir montre le personnage mineur : l'âge le plus bas l'emporte", "une image de la psyché montre le personnage mineur : l'âge le plus bas l'emporte", "le fichier lirait ce preset « Mineur » : l'âge le plus bas l'emporte",
-      "« Mineur », sans âge saisi : {e} porte l'âge {a}, le fichier serait donc lu « Adulte ». Saisissez l'âge du preset (moins de 18 ans) ou corrigez cet élément.", "le souvenir « {l} »", "le nœud de psyché « {l} »", "la déclinaison « {l} »",
+      "Aucun âge n'est déclaré pour ce preset, mais « {e} » porte l'âge {a} : le fichier serait lu « Adulte ». Choisissez « Adulte » si c'est le cas, ou saisissez l'âge du preset.", "« {e} » porte l'âge {a} : choisissez « Adulte » si c'est le cas, ou saisissez l'âge du preset.",
       "« {n} », preset « {p} » : déclaré « Adulte » par défaut. En construisant, vous confirmez cette déclaration.", "« {n} », preset « {p} » : déclaré « Adulte » par défaut. En exportant, vous confirmez cette déclaration.",
       "« {n} », preset « {p} » et ses images : déclarés « Adulte » par défaut. En construisant, vous confirmez cette déclaration.", "« {n} », preset « {p} » et ses images : déclarés « Adulte » par défaut. En exportant, vous confirmez cette déclaration.",
       "« {n} », preset « {p} » et ses images : déclarés « Adulte » par défaut. Ce preset contient du contenu intime : vérifiez que cette déclaration est juste, elle est sous votre responsabilité.",

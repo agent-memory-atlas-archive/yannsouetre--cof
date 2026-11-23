@@ -78,6 +78,27 @@ const SHORT = "déclaré « Adulte » par défaut";
     await close(p);
   }
 
+  /* ======================= T-2: a file that declares no age, an adult memory — both ways out ======================= */
+  if (want("T2")) {
+    const src = path.join(WORK, "noage-src"), f = path.join(WORK, "noage.cof");
+    fs.rmSync(src, { recursive: true, force: true }); fs.cpSync(path.join(ROOT, "tests", "fixtures", "memories"), src, { recursive: true });
+    const mp = path.join(src, "manifest.json"), m = JSON.parse(fs.readFileSync(mp, "utf8")); delete m.presets.default.age_override; fs.writeFileSync(mp, JSON.stringify(m, null, 1));
+    const pk = spawnSync("python3", ["-m", "cof_cli.cli", "pack", src, "-o", f], { encoding: "utf8", cwd: path.join(ROOT, "cli") }); check(pk.status === 0 && fs.existsSync(f), "T2 fixture: tests/fixtures/memories without its preset age, packed " + pk.stderr.slice(-200));
+    const p = await newPage(); await p.setInputFiles("#fileOpen", f); await p.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await p.waitForTimeout(800);
+    await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); go("presets"); }); await p.waitForTimeout(300);
+    const label = await p.evaluate(() => S.memories.m3.label || "m3");
+    const lines = await p.evaluate(() => [...document.querySelectorAll('#presetList .variant[data-pid="default"] [data-agelines] p')].map(x => x.textContent));
+    const LINE = `« ⁨${label}⁩ » porte l'âge 29 : choisissez « Adulte » si c'est le cas, ou saisissez l'âge du preset.`;
+    const MSG = `Preset default : Aucun âge n'est déclaré pour ce preset, mais « ⁨${label}⁩ » porte l'âge 29 : le fichier serait lu « Adulte ». Choisissez « Adulte » si c'est le cas, ou saisissez l'âge du preset.`;
+    check(lines.includes(LINE), "T2 the line under the control gives both ways out: « " + LINE + " » " + JSON.stringify(lines));
+    check((await errs(p)).includes(MSG), "T2 the Checks: « " + MSG + " »");
+    await p.click('#presetList .variant[data-pid="default"] [data-agecls="adult"]'); await p.waitForTimeout(300);
+    check(!(await errs(p)).some(x => /serait lu « Adulte »/.test(x)), "T2 one click on « Adulte »: no refusal any more");
+    await start(p, "cof"); await press(p, "ok"); await settle(p); const bl = await blobs(p); const cof = bl.find(b => /zip/.test(b.type));
+    if (cof) { const o = path.join(WORK, "t2.cof"); fs.writeFileSync(o, Buffer.from(cof.b64, "base64")); const wt = cliRead(o, path.join(ROOT, "cli")); check(wt.default === 18, "T2 rebuilt « Adulte » (no age invented: the file reads " + wt.default + ")"); fs.unlinkSync(o); } else check(false, "T2 not rebuilt");
+    await close(p);
+  }
+
   /* ======================= 2. the walker ======================= */
   if (want("W")) {
     let combos = 0, writes = 0;
