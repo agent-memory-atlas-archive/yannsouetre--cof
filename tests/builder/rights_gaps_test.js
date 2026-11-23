@@ -5,6 +5,9 @@
    n° 2: « Fictif ? » at step 1 leads — a fictional character gets no consent block (one line says where to change it), a real one gets it;
    a file that says both « fictional » and a real person's consent is read as a real person by the builder (step 1 unanswered, an error
    naming both answers until answered), the player (said in its refusal or its notes) and the explorer (a badge).
+   n° 3: licences of files the author did not make — a card's picture imported in the builder is LicenseRef-Unknown (as `cof import`),
+   a file the author adds takes the default of the Rights step, the window before writing counts the files under an unknown licence,
+   the Rights step shows an opened file's own default; the 9 examples and 3 samples rebuilt unchanged keep every licence, consent and origin.
    Usage: node tests/builder/rights_gaps_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -13,6 +16,7 @@ const OWN_WORK = !process.argv[3];
 const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-rightsgaps-")));
 fs.mkdirSync(WORK, { recursive: true });
 let ok = true;
+const want = n => !process.env.COF_ONLY || process.env.COF_ONLY.split(",").includes(String(n));   // COF_ONLY=1,3: only those sections (a quick rerun)
 const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok = ok && !!cond; };
 const py = (args, cwd) => spawnSync(process.env.PYTHON || "python3", args, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });
 function packed(name, ex, edit) {
@@ -51,7 +55,13 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     if (got !== "dlg") return null;
     if (keepAll) await page.evaluate(() => document.querySelectorAll("#dlg.on [data-wkeep]").forEach(c => { if (!c.checked) c.click(); }));
     await page.click("#dlg.on .dbtns .primary");
-    await page.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 90000 });
+    for (let i = 0; i < 300 && !(await page.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))); i++) {
+      if (alerts.length > a0) return null;
+      await page.waitForTimeout(300);
+      const more = await page.evaluate(() => { const b = document.querySelector("#dlg.on .dbtns .primary"); return b && !b.disabled ? (b.click(), true) : (document.querySelector("#dlg.on") ? document.querySelector("#dlg.on").innerText.slice(0, 300) : false); });
+      if (typeof more === "string" && i > 20) { console.log("     (window stays: " + more.replace(/\s+/g, " ") + ")"); return null; }
+    }
+    if (!(await page.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip")))) return null;
     const b64 = await page.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
     fs.writeFileSync(out, Buffer.from(b64, "base64")); return out;
   };
@@ -61,7 +71,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   const setConsent = (page, scope, granted) => page.evaluate(([scope, granted]) => { for (const o of document.getElementById("c_scope").options) o.selected = scope.includes(o.value); document.getElementById("c_scope").dispatchEvent(new Event("change")); const g = document.getElementById("c_granted"); g.value = granted; g.dispatchEvent(new Event("input")); }, [scope, granted]);
 
   // ======== n° 1 — a consent the author did not enter is never written ========================================================
-  {
+  if (want(1)) {
     let page = await newPage();
     await openCof(page, CLARA);
     await makeReal(page, false);
@@ -114,7 +124,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   }
 
   // ======== n° 2 — « Fictif : oui » and « Personne réelle : oui » at the same time ==========================================
-  {
+  if (want(2)) {
     let page = await newPage();
     await openCof(page, CLARA);
     await page.evaluate(() => go("rights"));
@@ -192,6 +202,70 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const vb = await vp.evaluate(() => ({ person: document.querySelector("#main .badges [data-person]").dataset.person, both: (document.querySelector("#main .badges [data-both]") || {}).textContent || "" }));
     check(vb.person === "private" && /fictif et personne réelle dans le fichier : lu comme une personne réelle/.test(vb.both), "n° 2: the explorer — a real non-public person, and a badge says why " + JSON.stringify(vb));
     await vctx.close();
+  }
+
+  // ======== n° 3 — licences of files the author did not make =================================================================
+  if (want(3)) {
+    const CARD = path.join(ROOT, "tests", "fixtures", "platform-import", "caitools-card.png");
+    let page = await newPage("?nowelcome&lang=fr");
+    await page.evaluate(() => setMode("advanced"));
+    const cb64 = fs.readFileSync(CARD).toString("base64");                // the path a dropped or opened card takes (routeFiles → importCardFile)
+    page.evaluate(async b64 => { const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], "caitools-card.png", { type: "image/png" }); await importCardFile(f); }, cb64).catch(() => {});
+    for (let i = 0; i < 40 && !(await page.evaluate(() => S.assets.length)); i++) await page.waitForTimeout(300);
+    await page.waitForTimeout(800);
+    for (let i = 0; i < 4; i++) { if (await page.$("#dlg.on")) { await page.click("#dlg.on .dbtns .primary"); await page.waitForTimeout(600); } }
+    let st = await page.evaluate(() => ({ lic: S.assets.map(a => [a.role, a.license]), field: document.getElementById("r_license").value }));
+    check(st.lic.length >= 1 && st.lic.every(x => x[1] === "LicenseRef-Unknown") && st.field === "CC-BY-4.0", "n° 3: a card imported in the builder — its picture is LicenseRef-Unknown, the default field untouched " + JSON.stringify(st));
+    await page.evaluate(() => go("rights"));
+    const hint = await page.textContent("#r_licenseHint");
+    check(/^Pour les fichiers que vous ajoutez\. Les fichiers déjà là gardent la leur : LicenseRef-Unknown \(\d+\)\.$/.test(hint), "n° 3: the line under « Licence par défaut » says what the files already there carry: " + hint);
+    // a file the author adds himself: the default
+    await page.evaluate(async () => { const fv = addVariant("appearance", { kind: "body", label: "mine", age: 30, age_basis: "apparent" }); const c = document.createElement("canvas"); c.width = c.height = 64; c.getContext("2d").fillRect(0, 0, 64, 64); const b = await new Promise(r => c.toBlob(r, "image/png")); await onFiles("appearance", fv, variants("appearance")[fv], "image", [new File([b], "body.front.png", { type: "image/png" })]); });
+    st = await page.evaluate(() => S.assets.map(a => [a.role, a.license, a._name || ""]));
+    check(st.filter(x => x[1] === "CC-BY-4.0").length === 1, "n° 3: a file the author adds in this session takes the default licence " + JSON.stringify(st));
+    const plan = await page.evaluate(async () => (await writePlan("cof")).lines);
+    const ul = plan.filter(l => /licence inconnue \(LicenseRef-Unknown\)/.test(l));
+    check(ul.length === 1 && /^\d+ fichiers? venus? d'une carte ou d'un fichier sans licence part(ent)? sous une licence inconnue/.test(ul[0]), "n° 3: the window before writing says how many files go out under an unknown licence: " + JSON.stringify(ul));
+    // build it (declared adult as the card's adult reading requires) and compare with cof import
+    await page.evaluate(() => { for (const v of Object.values(variants("appearance"))) if (v.age === undefined || v.age === null || v.age === "") { v.age = 30; v.age_basis = "apparent"; } });   /* an invented adult: the card's face given an apparent age */
+    await page.evaluate(() => go("presets")); await page.evaluate(() => { const b = document.querySelector('#presetList [data-agecls="adult"]'); if (b) b.click(); }); await page.waitForTimeout(600);
+    for (let i = 0; i < 3; i++) { if (await page.$("#dlg.on")) { await page.click("#dlg.on .dbtns .primary"); await page.waitForTimeout(500); } }
+    const out = await build(page, path.join(WORK, "n3-card.cof"));
+    if (out) {
+      const m = manifestOf(out);
+      const lic = Object.fromEntries(m.assets.map(a => [a.id, a.license]));
+      const imported = m.assets.filter(a => a.role === "view" && a.license === "LicenseRef-Unknown");
+      check(imported.length >= 1 && m.assets.filter(a => a.role === "view" && a.license === "CC-BY-4.0").length === 1 && (!lic.thumbnail || ["LicenseRef-Unknown", "CC-BY-4.0"].includes(lic.thumbnail)), "n° 3: written — the card's picture LicenseRef-Unknown, the author's own CC-BY-4.0 " + JSON.stringify(lic));
+      const ci = path.join(WORK, "n3-cli"); fs.rmSync(ci, { recursive: true, force: true });
+      const r = py(["-m", "cof_cli.cli", "import", CARD, "-o", ci, "--age", "30", "--apparent"]);
+      const mc = r.status === 0 ? JSON.parse(fs.readFileSync(path.join(ci, "manifest.json"), "utf8")) : { assets: [] };
+      check(mc.assets.length >= 1 && mc.assets.every(a => a.license === "LicenseRef-Unknown"), "n° 3: cof import writes the same card LicenseRef-Unknown — the builder and the command line agree " + JSON.stringify(mc.assets.map(a => a.license)));
+      fs.rmSync(ci, { recursive: true, force: true });
+    } else check(false, "n° 3: the card's build goes ahead " + alerts.slice(-1));
+    await page.close();
+    // the 9 examples and the 3 samples, rebuilt unchanged: no licence, consent or origin changes; the field shows the file's default
+    const files = fs.readdirSync(path.join(ROOT, "spec", "examples")).filter(d => /^\d\d-/.test(d)).map(d => ["ex " + d, packed("rt-" + d, d)]).concat(fs.readdirSync(path.join(ROOT, "viewer", "samples")).filter(f => f.endsWith(".cof")).map(f => { const c = path.join(WORK, "rt-" + f); fs.copyFileSync(path.join(ROOT, "viewer", "samples", f), c); return ["sample " + f, c]; }));
+    /* per character (a 1.0 file's root is its default character): fictional, public figure, consent (a single character's root record is its own) */
+    const chars = m => { const ids = m.identities && Object.keys(m.identities).length ? m.identities : { [m.default_identity || "id1"]: { fictional: m.fictional, public_figure: m.public_figure } }; const one = Object.keys(ids).length === 1; return Object.fromEntries(Object.entries(ids).map(([k, I]) => [k, [I.fictional, I.public_figure || null, I.consent || (one && m.rights && m.rights.consent) || null]])); };
+    const pick = m => ({ lic: Object.fromEntries((m.assets || []).filter(a => a.id !== "thumbnail").map(a => [a.id, a.license])), consent: JSON.stringify(Object.values(chars(m)).map(x => x[2])), origin: JSON.stringify([Object.values(chars(m)).map(x => x.slice(0, 2)), m.tags && m.tags.ip]) });
+    let same = 0; const diffs = [];
+    for (const [name, f] of files) {
+      const src = manifestOf(f);
+      page = await newPage();
+      await openCof(page, f);
+      const field = await page.evaluate(() => document.getElementById("r_license").value);
+      const counts = {}; for (const a of src.assets || []) if (a.id !== "thumbnail") counts[a.license] = (counts[a.license] || 0) + 1;
+      const top = Object.entries(counts).sort((x, y) => y[1] - x[1])[0];
+      if (top && field !== top[0]) diffs.push(name + ": field " + field + " ≠ " + top[0]);
+      const o = await build(page, path.join(WORK, "rt-out.cof"), true);
+      if (!o) { diffs.push(name + ": build refused " + (alerts.slice(-1)[0] || "").slice(0, 160)); await page.close(); continue; }
+      const a = pick(src), b = pick(manifestOf(o));
+      const lostLic = Object.entries(a.lic).filter(([k, v]) => k in b.lic && b.lic[k] !== v);
+      if (lostLic.length || a.consent !== b.consent || a.origin !== b.origin) diffs.push(name + ": " + JSON.stringify({ lostLic, consent: a.consent !== b.consent ? [a.consent, b.consent] : undefined, origin: a.origin !== b.origin ? [a.origin, b.origin] : undefined }));
+      else same++;
+      await page.close();
+    }
+    check(same === files.length && !diffs.length, `n° 3: ${same} of ${files.length} examples and samples rebuilt unchanged keep every licence, consent and origin; the field shows the file's own default ` + JSON.stringify(diffs));
   }
 
   check(!errors.length, "no page error " + errors.slice(0, 3).join(" | "));
