@@ -201,7 +201,9 @@ function expect(out, c) {
   }
   if (c === "r2-public") return {
     // the fixture's explicit memory makes the file one a public figure cannot have without the `intimate` scope: the checks refuse it
-    btnBuild: [REFUSED, /Corrigez d'abord les erreurs/], btnToPlayer: [REFUSED, /Corrigez d'abord les erreurs/], btnExportPng: [ALLOWED, /publique/i], btnExportSoul: [ALLOWED, /publique/i],
+    // merge of the rights audit into lot 1 (2.b): every output refuses in the same cases as the Checks — the card and SOUL.md too (they were
+    // written without the memory before)
+    btnBuild: [REFUSED, /Corrigez d'abord les erreurs/], btnToPlayer: [REFUSED, /Corrigez d'abord les erreurs/], btnExportPng: [REFUSED, /Export refusé : les contrôles/], btnExportSoul: [REFUSED, /Export refusé : les contrôles/],
     btnChars: [REFUSED, /Export refusé : les contrôles/], btnPresetsTags: [REFUSED, /Export refusé : les contrôles/],
     btnSend: [DROPPED, /public/i], btnIllustrate: [REFUSED, /likeness|ressemblance|consent/i], btnExpMd: [ALLOWED, /person_status/], btnExpJsonl: [ALLOWED, null],
     btnLived: [KEPT, null, "re-saves the user's file; the new members are searched"],
