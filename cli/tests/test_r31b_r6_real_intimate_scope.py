@@ -40,7 +40,12 @@ def test_intimate_memory_of_a_real_person_needs_the_scope_intimate(tmp_path, cap
 def test_what_stays_valid(tmp_path):
     ok = real_with_intimate_memory(tmp_path / "b", ["conversational-persona", "likeness-image", "intimate"])
     assert not [e for e in errors(ok) if NEW in e]
-    fic = real_with_intimate_memory(tmp_path / "c", [], fictional=True)
+    # corrections after the merge (item 8, review 5 F-2): a file that says `fictional: true` AND carries a real person's consent is read
+    # as a real person by every tool, the validator included — the rule applies to it; a fictional character without that record stays valid
+    both = real_with_intimate_memory(tmp_path / "c", ["conversational-persona"], fictional=True)
+    assert [e for e in errors(both) if NEW in e]
+    fic = real_with_intimate_memory(tmp_path / "c2", ["conversational-persona"], fictional=True)
+    m = load(fic); m["rights"]["consent"] = None; save(fic, m)
     assert not [e for e in errors(fic) if NEW in e]
     nud = real_with_intimate_memory(tmp_path / "d", ["conversational-persona", "likeness-image", "nudity"], explicit="nudity")
     assert not [e for e in errors(nud) if NEW in e]                          # explicit « nudity »: the scope nudity covers it (§ 9.2)
