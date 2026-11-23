@@ -721,7 +721,7 @@ def flagged_young_line(m: dict, pairs: list[tuple[str, str]]) -> list[str]:
     out = []
     for iid, vids in by.items():
         name = (((m.get("identities") or {}).get(iid) or {}).get("name") or m.get("name") or iid or "?")
-        out.append(f"{len(vids)} conversation(s) mentioning sexual content are not listed in the minor or unknown-age presets of “{name}”. "
+        out.append(f"{len(vids)} conversation(s) mentioning sexual content are not listed in the presets of “{name}” that are a minor's or have no age in the file (treated as a minor). "
                    f"If the flag is wrong, remove it on the conversation concerned: the tag {SEXUAL_MENTION_TAG} in its memory.json "
                    f"({', '.join(sorted(vids)[:5])}{'…' if len(vids) > 5 else ''}), then list it again in the preset's slots.memories.")
     return out

@@ -185,7 +185,7 @@ const server = http.createServer((q, r) => {
   assert.strictEqual(usel.excluded["psyche/taste1"], "inappropriate-minor", "an unknown age is a minor for `inappropriate` nodes");
   const usys = await page.evaluate(async () => window.__player.buildSystem(window.__player.selectionFor("taste")));
   assert.ok(!usys.includes("INAPPROPRIATE-NODE") && /HARD RULE: the age of the character is unknown/.test(usys));
-  assert.ok(/not known/.test(await page.textContent("#notices")), "the unknown-age warning is shown");
+  assert.ok(/No age in the file: this preset is treated as a minor/.test(await page.textContent("#notices")), "the unknown-age warning is shown");
   await say(page, "Let's kiss in bed, undress for me.");
   assert.strictEqual(await page.$eval("#btnIllustrate", b => b.disabled), true);
   assert.deepStrictEqual(await page.evaluate(() => window.__img), []);
@@ -783,8 +783,8 @@ print(json.dumps(out, sort_keys=True))`, OUT], { encoding: "utf-8" });
     await pg.evaluate(() => { const m = window.__player.P.cof.manifest; m.presets.default.permissions_override = { allowSexualUsage: true }; });   // Clara alone could, the scene cannot
     await pg.selectOption("#selIdentity", "__group"); await pg.click("#btnGrpStart"); await pg.waitForFunction(() => window.__player.P.group);
     assert.strictEqual(await pg.evaluate(() => window.__player.P.group.minorScene), true);
-    assert.ok(/Martien: a minor or of unknown age in this group — the whole conversation is treated as with a minor/.test(await pg.textContent("#notices")), "the interface says why");
-    assert.ok(await pg.$eval("#btnIllustrate", b => b.disabled && /a participant of the group is a minor/.test(b.title)), "Illustrate off");
+    assert.ok(/Martien: “Minor” or no age in the file \(treated as a minor\) in this group — the whole conversation is treated as with a minor/.test(await pg.textContent("#notices")), "the interface says why");
+    assert.ok(await pg.$eval("#btnIllustrate", b => b.disabled && /a participant of the group is “Minor” or has no age in the file/.test(b.title)), "Illustrate off");
     await pg.click("#btnSettings"); assert.ok(await pg.$eval("#togExplicit", e => e.disabled && !e.checked), "explicit off and locked"); await pg.click("#dlgSettings [data-close].btn");
     await pg.evaluate(() => { window.__player.P.flags.explicit = true; });   // even forced on, the scene keeps it out
     await spyComplete(pg);

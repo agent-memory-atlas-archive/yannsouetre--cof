@@ -353,7 +353,7 @@ for cat in ("memories", "psyche"):
     assert.ok(s && s.first && s.inView && s.lines.some(l => l.rule && /minor in this preset/.test(l.text)), "minor preset: " + JSON.stringify(s));
     await page.ctx.close();
     const p2 = await newPage(); await open(p2, NOAGE); s = await atStart(p2);
-    assert.ok(s && s.first && s.inView && s.lines.some(l => l.rule && /age of this preset is not known/.test(l.text)), "unknown age: " + JSON.stringify(s));
+    assert.ok(s && s.first && s.inView && s.lines.some(l => l.rule && /No age in the file: this preset is treated as a minor/.test(l.text)), "unknown age: " + JSON.stringify(s));
     await p2.ctx.close();
     const p3 = await newPage(); await p3.setInputFiles("#fileOpen", PUB); await p3.waitForSelector("#dlgConfirm.on", { timeout: 30000 });
     assert.ok(/real public person/.test(await p3.textContent("#cfText")), "the confirmation before talking to a real public person stays");

@@ -1362,7 +1362,7 @@ def _age_rules(manifest: dict, pid: str | None, res: dict, perms_all: dict, rep:
     elif pa is None and eff_perms.get("allowSexualUsage"):
         # 1.2.3.1 (hard rule 1): no known age = a minor's for the tools (the exports, the player, the builder's « Mineur »); a warning, not an
         # error, so that a file valid in 1.2.3 stays valid
-        rep.warnings.append(f"{label}: effective allowSexualUsage with no known age — the tools treat this preset as a minor's (hard rule 1); "
+        rep.warnings.append(f"{label}: effective allowSexualUsage with no age in the file — treated as a minor (hard rule 1); "
                             "declare an adult age (or « adult, no specific age ») or set it to false")
 
 
@@ -1629,7 +1629,7 @@ def _memory_rules(manifest: dict, src: Path, rep: "Report") -> None:
     for pid_, vid_ in flagged_young_listings(manifest, nodes)[:20]:
         a_, l_ = preset_age(manifest, pid_), preset_life_age(manifest, pid_)
         why_ = (f"a preset under {ADULT} (age {min(x for x in (a_, l_) if x is not None):g})" if any(x is not None and x < ADULT for x in (a_, l_))
-                else "a preset of unknown age (treated as a minor's)")
+                else "a preset with no age in the file (treated as a minor)")
         rep.errors.append(f"presets.{pid_}: lists memories.{vid_}, a conversation flagged as mentioning sexual content (tag {SEXUAL_MENTION_TAG}), "
                           f"in {why_} — hard rule 1: unlist it (cof memory unlist <file> {vid_} --preset {pid_}), or remove the tag if the flag is wrong")
 

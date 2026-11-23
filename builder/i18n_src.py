@@ -1754,6 +1754,8 @@ W2 = {
 # review of lot 1 (M2): a typed age — a negative number refused, anything unreadable refused (a decimal comma is read as a decimal)
 "Âge refusé : un âge ne peut pas être négatif.": ("Age refused: an age cannot be negative.", "Alter abgelehnt: Ein Alter kann nicht negativ sein.", "Edad rechazada: una edad no puede ser negativa.", "年龄被拒绝：年龄不能为负数。", "年齢を受け付けません：年齢は負の数にできません。"),
 "Âge illisible : saisissez un nombre, par exemple 34 ou 34,5.": ("Unreadable age: type a number, for example 34 or 34.5.", "Unlesbares Alter: Geben Sie eine Zahl ein, zum Beispiel 34 oder 34,5.", "Edad ilegible: escriba un número, por ejemplo 34 o 34,5.", "年龄无法识别：请输入数字，例如 34 或 34.5。", "年齢を読み取れません：数字を入力してください（例：34、34.5）。"),
+# review of lot 1 (M3): one term per notion — the refusal when « Adulte » is clicked on the control (Presets step, Mode simple, guided card)
+"« Adulte » refusé : {why} — indiquez un âge explicite.": ("“Adult” refused: {why} — give an explicit age.", "„Erwachsen“ abgelehnt: {why} — geben Sie ein ausdrückliches Alter an.", "«Adulto» rechazado: {why} — indique una edad explícita.", "“成年”被拒绝：{why}——请填写明确的年龄。", "「成人」は拒否されました：{why} — 明示的な年齢を入力してください。"),
 }
 
 

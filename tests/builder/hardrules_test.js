@@ -136,7 +136,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.evaluate(() => go("presets")); await p.waitForTimeout(300);
     const tick = async key => { p.__dialogs.length = 0; await p.evaluate(k => { const b = document.querySelector(`[data-ageseg="${k}"] [data-agecls="adult"]`); if (!b.disabled) b.click();   /* lot 1 of 1.2.3.1: the control « Adulte » holds the old box's declaration */ }, key); await p.waitForTimeout(400); return p.__dialogs.slice(); };
     let dg = await tick("p:default");
-    check(dg.length === 1 && /« Adulte, sans âge précis » refusé : l'âge écrit dans le fichier est illisible \(« 16 »\)/   /* r32 T2 */.test(dg[0]) && await p.evaluate(() => !S.presets.default._ageless && S.presets.default.age_override === undefined), "R7 f12: « Adulte, sans âge précis » refused with the reason (" + dg.join() + ")");
+    check(dg.length === 1 && /« Adulte » refusé : l'âge écrit dans le fichier est illisible \(« 16 »\)/   /* r32 T2; review of lot 1, M3: the control's own word */.test(dg[0]) && await p.evaluate(() => !S.presets.default._ageless && S.presets.default.age_override === undefined), "R7 f12: « Adulte, sans âge précis » refused with the reason (" + dg.join() + ")");
     await p.evaluate(() => { S.presets.default.age_override = 25; renderPresets(); }); await p.waitForTimeout(200);
     L = await lines();
     check(!L.length, "R7 f12: an age typed — the line goes");

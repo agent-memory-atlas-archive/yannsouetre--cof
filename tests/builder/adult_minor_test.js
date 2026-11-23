@@ -307,8 +307,8 @@ const SENT = n => `« ${n} », preset « Défaut » : déclaré « Adulte » par
     for (const [k, f] of [["minor", built["minor-noage"]], ["adult", built["adult-default"]]]) {
       await pl.setInputFiles("#fileOpen", f); await pl.waitForFunction(() => window.__player.P.cof && window.__player.P.gate && !window.__player.P.busy, null, { timeout: 60000 }); await pl.waitForTimeout(500);
       res[k] = await pl.evaluate(() => ({ unknown: !!window.__player.P.gate.ageUnknown, adult: !!window.__player.P.gate.adult, minor: !!window.__player.P.gate.minor, notes: (window.__player.P.gate.notes || []).map(x => x.text), illu: (document.querySelector("#illuOff") || {}).textContent || "", dis: !!(document.querySelector("#btnIllustrate") || {}).disabled })); }
-    check(res.minor.unknown && !res.minor.adult && res.minor.notes.some(x => /n'est pas connu/.test(x)) && res.minor.dis, "player, « Mineur, sans âge »: the unknown-age gate and note as in 1.2.3, Illustrate off " + JSON.stringify(res.minor).slice(0, 300));
-    check(res.adult.adult && !res.adult.unknown && !res.adult.notes.some(x => /n'est pas connu/.test(x)), "player, « Adulte, sans âge »: the adult gate, no unknown-age note " + JSON.stringify(res.adult).slice(0, 300));
+    check(res.minor.unknown && !res.minor.adult && res.minor.notes.some(x => /Sans âge dans le fichier : ce preset est traité comme un mineur/.test(x)) && res.minor.dis, "player, « Mineur, sans âge »: the unknown-age gate and note as in 1.2.3, Illustrate off " + JSON.stringify(res.minor).slice(0, 300));
+    check(res.adult.adult && !res.adult.unknown && !res.adult.notes.some(x => /Sans âge dans le fichier/.test(x)), "player, « Adulte, sans âge »: the adult gate, no unknown-age note " + JSON.stringify(res.adult).slice(0, 300));
     console.log("info player Illustrer — minor: « " + res.minor.illu.trim() + " » (disabled " + res.minor.dis + "); adult: « " + res.adult.illu.trim() + " » (disabled " + res.adult.dis + ")");
     await close(pl); }
 

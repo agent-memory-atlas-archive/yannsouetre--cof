@@ -73,7 +73,7 @@ def test_import_flags_the_conversation_and_an_unknown_age_preset_does_not_list_i
     assert "ev1" not in _slots(out) and "ev2" in _slots(out) and "ep1" in _slots(out), _slots(out)
     lines = [x for x in text.splitlines() if "mentioning sexual content are not listed" in x]
     assert len(lines) == 1, text
-    assert ("1 conversation(s) mentioning sexual content are not listed in the minor or unknown-age presets of “Wren Calloway”. "
+    assert ("1 conversation(s) mentioning sexual content are not listed in the presets of “Wren Calloway” that are a minor's or have no age in the file (treated as a minor). "   # review of lot 1, M4
             "If the flag is wrong, remove it on the conversation concerned") in lines[0] and "mentions:sexual" in lines[0] and "(ev1)" in lines[0]
     rep = Report(); validate_dir(out, rep)
     assert not rep.errors, rep.errors
@@ -102,7 +102,7 @@ def test_removing_the_flag_brings_the_conversation_back(tmp_path, capsys):
     m["presets"]["default"]["slots"]["memories"].append("ev1")       # the author lists it again in the unknown-age preset…
     (out / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2), "utf-8")
     rep = Report(); validate_dir(out, rep)
-    assert any("memories.ev1, a conversation flagged as mentioning sexual content" in e and "unknown age" in e for e in rep.errors), rep.errors
+    assert any("memories.ev1, a conversation flagged as mentioning sexual content" in e and "no age in the file" in e for e in rep.errors), rep.errors   # review of lot 1, M4
     _tag(out, "ev1", on=False)                                        # …after removing the wrong flag: valid
     rep = Report(); validate_dir(out, rep)
     assert not [e for e in rep.errors if "flagged" in e], rep.errors
@@ -133,7 +133,7 @@ def test_validate_error_in_an_unknown_age_preset(tmp_path):
     (d / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2), "utf-8")
     rep = Report(); validate_dir(d, rep)
     errs = [e for e in rep.errors if "flagged as mentioning sexual content" in e]
-    assert len(errs) == 1 and errs[0].startswith("presets.unk: lists memories.ev2") and "unknown age (treated as a minor's)" in errs[0], rep.errors
+    assert len(errs) == 1 and errs[0].startswith("presets.unk: lists memories.ev2") and "a preset with no age in the file (treated as a minor)" in errs[0], rep.errors
 
 
 # ---- cof merge, cof extract ------------------------------------------------------------------------------------------------
@@ -160,7 +160,7 @@ def test_merge_keeps_flagged_conversations_out_of_young_presets(tmp_path, capsys
     by = {p: set(preset_memories(m, p)) & flagged for p in m["presets"]}
     assert all(not by[p] for p in by if p.endswith("12")), by
     assert any(by[p] for p in by if p.endswith("default") or p == "default"), "the adult preset keeps it " + json.dumps({k: sorted(v) for k, v in by.items()})
-    assert "note: 1 conversation(s) mentioning sexual content are not listed in the minor or unknown-age presets of “Clara Mercier”" in text, text
+    assert "note: 1 conversation(s) mentioning sexual content are not listed in the presets of “Clara Mercier” that are a minor's or have no age in the file (treated as a minor)" in text, text
 
 
 def test_extract_of_a_minor_preset_leaves_the_flagged_conversation_out(tmp_path, capsys):

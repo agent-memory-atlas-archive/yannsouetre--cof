@@ -25,7 +25,7 @@ def allow_sexual(d: Path, where="file") -> None:
     (d / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2), "utf-8")
 
 
-WARN = "effective allowSexualUsage with no known age — the tools treat this preset as a minor's (hard rule 1)"
+WARN = "effective allowSexualUsage with no age in the file — treated as a minor (hard rule 1)"   # review of lot 1, M4: the builder's words
 
 
 def test_no_age_and_sexual_usage_warns_not_errors(tmp_path, capsys):

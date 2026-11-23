@@ -361,7 +361,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
       await q.evaluate(() => { const d = document.querySelector(".dlg.on"); if (d) d.classList.remove("on"); });
       await q.setInputFiles("#fileOpen", out); await q.waitForFunction(() => window.__player.P.cof && window.__player.P.gate, null, { timeout: 60000 }); await q.waitForTimeout(400);
       const g = await q.evaluate(() => ({ unknown: window.__player.P.gate.ageUnknown, minor: window.__player.P.gate.minor, notes: (window.__player.P.gate.notes || []).map(x => x.text).join(" | ") }));
-      check(!g.unknown && !g.minor && !/âge n'est pas connu/.test(g.notes), "A10: opened in the player, the bird is not treated as a minor; « Illustrer » not refused for its age (" + g.notes.slice(0, 120) + ")");
+      check(!g.unknown && !g.minor && !/Sans âge dans le fichier/.test(g.notes), "A10: opened in the player, the bird is not treated as a minor; « Illustrer » not refused for its age (" + g.notes.slice(0, 120) + ")");
       await ctx.close(); }
     /* a young non-human: as « mineur » (age asked, under 18) */
     p = await open({ q: "?guide" });

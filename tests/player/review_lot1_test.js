@@ -137,7 +137,7 @@ const server = http.createServer((q, r) => {
   for (const vp of VPS) {
     const page = await newPage(vp);
     for (const L of LENS) {
-      for (const [kind, re, ack] of [["minor", /is a minor in this preset/], ["unknown", /age of this preset is not known/], ["public", /real public person/i, true]]) {
+      for (const [kind, re, ack] of [["minor", /is a minor in this preset/], ["unknown", /No age in the file: this preset is treated as a minor/], ["public", /real public person/i, true]]) {
         await open(page, F[kind + L], ack);
         const v = await ruleView(page);
         assert.ok(v.greet >= L - 200, kind + L + ": the long greeting is shown " + v.greet);
@@ -151,7 +151,7 @@ const server = http.createServer((q, r) => {
       await page.evaluate(() => window.__player.startGroup(["default", "m1-default"])); await page.waitForTimeout(400);
       const v = await ruleView(page);
       assert.ok(v.greet >= L - 200 && v.overflow, "group" + L + ": the long group greeting is shown " + JSON.stringify(v));
-      assert.ok(v.rules.some(r => /minor or of unknown age in this group/.test(r.text)), "group rule line " + JSON.stringify(v.rules));
+      assert.ok(v.rules.some(r => /“Minor” or no age in the file \(treated as a minor\) in this group/.test(r.text)), "group rule line " + JSON.stringify(v.rules));
       allIn(v, `group with a minor ${L} at ${vp.width}×${vp.height}`);
     }
     ok(`F1 ${vp.width}×${vp.height}: with greetings of 3 300 and 7 000 characters, every rule line (minor, unknown age, real public person, group with a minor) is in view at opening`);

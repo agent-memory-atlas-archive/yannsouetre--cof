@@ -71,12 +71,12 @@ const server = http.createServer((q, r) => {
   let page = await newPage();
   await open(page, F.unknown);
   let s = await state(page);
-  assert.ok(s.unknown && s.notes.some(x => /n'est pas connu/.test(x) && /builder/i.test(x) && /Adulte, sans âge précis/.test(x)), JSON.stringify(s));
+  assert.ok(s.unknown && s.notes.some(x => /Sans âge dans le fichier/.test(x) && /builder/i.test(x) && /« Adulte »/.test(x)), JSON.stringify(s));
   ok("unknown age: the note says where to declare it (the builder), in one line");
 
   await open(page, F.ageless);
   s = await state(page);
-  assert.ok(s.adult && !s.unknown && s.age === 18 && /adulte \(âge non précisé\)/.test(s.sub) && !/18 ans/.test(s.sub) && !s.notes.some(x => /n'est pas connu/.test(x)), JSON.stringify(s));
+  assert.ok(s.adult && !s.unknown && s.age === 18 && /adulte \(âge non précisé\)/.test(s.sub) && !/18 ans/.test(s.sub) && !s.notes.some(x => /Sans âge dans le fichier/.test(x)), JSON.stringify(s));
   ok("ageless adult: header « adulte (âge non précisé) », never « 18 ans »; the gate is adult");
   const labels = await page.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { window.__player.setLang ? window.__player.setLang(l) : null; return null; }));
   void labels;

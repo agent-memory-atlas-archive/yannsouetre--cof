@@ -96,8 +96,8 @@ const server = http.createServer((q, r) => {
 
 const EN = {
   flag: "Flagged at import: this conversation mentions sexual content.", exp: "This conversation is marked explicit.", intim: "This conversation has words that look intimate.",
-  minor: "This preset is a minor's: it cannot be resumed here.", unknown: "The age of this preset is not known, so it is treated as a minor's: it cannot be resumed here.",
-  group: "A participant is a minor or of unknown age, so the whole conversation is treated as with a minor: it cannot be resumed here.",
+  minor: "This preset is “Minor”: it cannot be resumed here.", unknown: "No age in the file: this preset is treated as a minor, so it cannot be resumed here.",   // review of lot 1, M4: the builder's words
+  group: "A participant is “Minor” or has no age in the file (treated as a minor), so the whole conversation is treated as with a minor: it cannot be resumed here.",
 };
 
 (async () => {

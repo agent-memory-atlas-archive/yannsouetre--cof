@@ -375,6 +375,29 @@ const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
     await close(g);
   }
 
+  /* ======================= M3 — one term per notion; every new string in the six languages ======================= */
+  if (want("M3")) {
+    let p = await newPage(); await named(p, "Iris Vale"); await presets(p); await click(p, "default", "minor");
+    await p.evaluate(() => { S.presets.default._ageUnreadable = "16"; renderPresets(); }); p.dialogs.length = 0; await click(p, "default", "adult");
+    check(p.dialogs.length === 1 && p.dialogs[0] === "« Adulte » refusé : l'âge écrit dans le fichier est illisible (« 16 ») — indiquez un âge explicite.", "M3 the alert when « Adulte » is clicked names the state with the control's word " + JSON.stringify(p.dialogs));
+    const K = ["une image d'un souvenir montre le personnage mineur : l'âge le plus bas l'emporte", "une image de la psyché montre le personnage mineur : l'âge le plus bas l'emporte", "le fichier lirait ce preset « Mineur » : l'âge le plus bas l'emporte",
+      "« Mineur », sans âge saisi : {e} porte l'âge {a}, le fichier serait donc lu « Adulte ». Saisissez l'âge du preset (moins de 18 ans) ou corrigez cet élément.", "le souvenir « {l} »", "le nœud de psyché « {l} »", "la déclinaison « {l} »",
+      "« {n} », preset « {p} » : déclaré « Adulte » par défaut. En construisant, vous confirmez cette déclaration.", "« {n} », preset « {p} » : déclaré « Adulte » par défaut. En exportant, vous confirmez cette déclaration.",
+      "« {n} », preset « {p} » et ses images : déclarés « Adulte » par défaut. En construisant, vous confirmez cette déclaration.", "« {n} », preset « {p} » et ses images : déclarés « Adulte » par défaut. En exportant, vous confirmez cette déclaration.",
+      "« {n} », preset « {p} » et ses images : déclarés « Adulte » par défaut. Ce preset contient du contenu intime : vérifiez que cette déclaration est juste, elle est sous votre responsabilité.",
+      "Personne réelle : aucun choix par défaut. Choisissez « Adulte » si c'est le cas.", "Âge refusé : un âge ne peut pas être négatif.", "Âge illisible : saisissez un nombre, par exemple 34 ou 34,5.", "« Adulte » refusé : {why} — indiquez un âge explicite."];
+    const miss = await p.evaluate(K => K.filter(k => ["en", "de", "es", "zh", "ja"].some(l => !I18N[l][k] || I18N[l][k] === k)), K);
+    check(miss.length === 0, "M3 the " + K.length + " new strings exist in en, de, es, zh, ja " + JSON.stringify(miss));
+    const ph = await p.evaluate(K => K.map(k => (k.match(/\{\w+\}/g) || []).sort().join()).every((x, i) => ["en", "de", "es", "zh", "ja"].every(l => ((I18N[l][K[i]] || "").match(/\{\w+\}/g) || []).sort().join() === x)), K);
+    check(ph, "M3 … with their placeholders kept");
+    await close(p);
+    const pl = await newPage("/player/?lang=fr", { player: true });
+    const PK = ["ageUnknown", "illuOffUnknown", "grpMinorRule", "grpMinor", "grpIlluOff", "resTailMinor", "resTailUnknown", "resTailGroup", "resLeadIntimate"];
+    const pm = await pl.evaluate(PK => ["fr", "en", "de", "es", "zh", "ja"].flatMap(l => PK.filter(k => !(I18N[l] && typeof I18N[l][k] === "string")).map(k => l + ":" + k)).concat(["fr", "en"].flatMap(l => PK.filter(k => /inconnu|unknown age|not known/i.test(I18N[l][k] || "")).map(k => "old words " + l + ":" + k))), PK);
+    check(pm.length === 0, "M4 the player's notes and reasons, six languages, in the builder's words (no « âge inconnu ») " + JSON.stringify(pm));
+    await close(pl);
+  }
+
   if (PL) await close(PL);
   check(errors.length === 0, "no page error " + JSON.stringify(errors.slice(0, 3)));
   await browser.close(); server.close();
