@@ -119,6 +119,13 @@ PATTERNS = [
     r"‹(?:is|est|es)\s+(?:a\s+|une?\s+)?(?:minor|mineure?|menor)(?=\s*(?:[.,;:!?)\]]|$)|\s+(?:and|but|et|mais|y|pero|who|qui|que)›)",
     r"‹pas\s+encore\s+majeure?›",
     r"中学[一二三123]年生",
+    # addendum to review 6 (c): the everyday words for a teenager / a middle-school pupil, six languages (an alert, never a refusal)
+    r"‹(?:adolescente?s?|ados?|collegiens?|teenagers?|teenage\s+(?:girl|boy)|jugendliche[rn]?|gymnasiast(?:in)?|realschuler(?:in)?|hauptschuler(?:in)?|quinceanera|estudiante\s+de\s+secundaria|alumn[ao]\s+de\s+secundaria)›",
+    r"(?:ティーンエイジャー|青少年)",
+    r"‹(?:va|vais|vas|allait|est|suis|es|entre|rentre)\s+(?:encore\s+|toujours\s+|bientot\s+)?(?:au|en)\s+college›",
+    r"‹(?:goes|go|going|is|am|are)\s+(?:still\s+)?(?:to|in)\s+(?:middle|junior\s+high)\s+school›",
+    r"‹(?:geht|gehe|gehst|ist|bin)\s+(?:noch\s+)?(?:auf\s+die|in\s+die|zur)\s+(?:realschule|hauptschule|mittelschule|gesamtschule|grundschule)›",
+    r"‹(?:va|voy|vas|esta|estoy|sigue)\s+(?:todavia\s+|aun\s+)?(?:al|en\s+el)\s+(?:instituto|colegio)›",
 ]
 
 _NUMS = {"EN": "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen".split(),
