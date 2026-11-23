@@ -178,6 +178,60 @@ const SHORT = "déclaré « Adulte » par défaut";
     }
   }
 
+  /* ======================= T-B: a preset exported without its parent carries its effective age state ======================= */
+  if (want("TB")) {
+    let PL = null;
+    const gateOf = async f => { if (!PL) { const ctx = await browser.newContext({ locale: "fr-FR" }); await ctx.route(/^https?:\/\/(?!localhost)/, r => r.abort()); await ctx.addInitScript(() => { try { sessionStorage.setItem("cof-player-demo", "1"); } catch (e) { } }); PL = await ctx.newPage(); await PL.goto(BASE + "/player/?lang=fr"); await PL.waitForTimeout(600); }
+      await PL.setInputFiles("#fileOpen", f); await PL.waitForFunction(() => window.__player.P.cof && window.__player.P.gate && !window.__player.P.busy, null, { timeout: 60000 }); await PL.waitForTimeout(300);
+      return PL.evaluate(() => { const out = {}; for (const pid of Object.keys(window.__player.P.cof.manifest.presets || {})) { const g = window.__player.gateFor(pid); out[pid] = g.adult ? "adult" : "minor"; } return out; }); };
+    const VAL = (f, dir) => spawnSync("python3", ["-m", "cof_cli.cli", "validate", f], { encoding: "utf8", cwd: dir }).stdout;
+    const PARENTS = { typed15: p => p.evaluate(() => { S.presets.default.age_override = 15; S.presets.default._ageBasis = "declared"; delete S.presets.default._ageless; ageTouched("default"); }),
+      typed34: p => p.evaluate(() => { S.presets.default.age_override = 34; S.presets.default._ageBasis = "declared"; delete S.presets.default._ageless; ageTouched("default"); }),
+      adultChosen: p => p.evaluate(() => { presetAgeChoose("default", "minor"); return presetAgeChoose("default", "adult"); }),
+      adultDefault: async p => {}, minorNoAge: p => p.evaluate(() => presetAgeChoose("default", "minor")) };
+    const exportOne = async (p, how) => { await p.evaluate(h => { window.__dl.length = 0; if (h === "tag") { S.tags = [{ id: "solo", label: "Solo", presets: ["preset2"] }]; exportPresets(S.tags[0].presets, "Solo"); } else exportPresets(["preset2"], "P2"); }, how);
+      const d = await waitDlg(p); if (d) { if (!(await press(p, "ok"))) await press(p, "Annuler"); } await settle(p); const bl = await blobs(p); return { d, cof: bl.find(b => /zip/.test(b.type)) }; };
+    let n = 0;
+    for (const [pk, setParent] of Object.entries(PARENTS)) for (const child of ["untouched", "typed40", "sexual"]) for (const mem of [false, true]) for (const how of ["single", "tag"]) {
+      if (child === "sexual" && (mem || pk !== "adultChosen" && pk !== "adultDefault")) continue;   /* the review's case 2: an « Adulte » parent and an effective sexual usage */
+      if (how === "tag" && mem) continue;
+      const label = `${pk} / child ${child}${mem ? " + memory at 30" : ""} / ${how}`;
+      const p = await newPage(); await named(p); await p.evaluate(() => go("presets")); await setParent(p); await p.evaluate(() => renderPresets()); await p.click("#btnAddPreset"); await p.waitForTimeout(250);
+      if (child === "typed40") await p.evaluate(() => { const c = S.presets.preset2; ageTouched("preset2"); c.age_override = 40; c._ageBasis = "declared"; });
+      if (child === "sexual") await p.evaluate(() => { S.presets.preset2.permissions_override = { allowSexualUsage: true }; });
+      if (mem) { await personal(p, 30); await p.evaluate(() => { const vid = Object.keys(S.memories).pop(); S.memories[vid].node.visibility = "canon"; S.memPresets.default = []; S.memPresets.preset2 = [vid]; }); }
+      await p.evaluate(() => renderPresets());
+      if (pk === "adultDefault") { await start(p, "cof"); await press(p, "Annuler"); await settle(p); }   /* the default left untouched: its recall shows in the export window */
+      const screen = await p.evaluate(() => presetAgeState("preset2").cls); const errsBefore = await errs(p);
+      p.dialogs.length = 0; let r = await exportOne(p, how); n++;
+      if (!r.cof) {
+        /* refused: the reason must be true, and each way out must work when followed literally */
+        const said = [...p.dialogs, ...(r.d ? [r.d.gate] : []), ...errsBefore].join(" ");
+        const way = /Choisissez « Adulte » si c'est le cas, ou saisissez l'âge du preset/.test(said);
+        check(screen === "minor" && /Aucun âge n'est déclaré pour ce preset/.test(said) && await p.evaluate(() => ageHolder("preset2") === null), `TB ${label}: refused — the preset is « Mineur » with no age anywhere, so « Aucun âge n'est déclaré » is true ` + said.slice(0, 160));
+        if (way) for (const out of ["adult", "15"]) {
+          const q = await newPage(); await named(q); await q.evaluate(() => go("presets")); await setParent(q); await q.evaluate(() => renderPresets()); await q.click("#btnAddPreset"); await q.waitForTimeout(250);
+          if (mem) { await personal(q, 30); await q.evaluate(() => { const vid = Object.keys(S.memories).pop(); S.memories[vid].node.visibility = "canon"; S.memPresets.default = []; S.memPresets.preset2 = [vid]; }); }
+          if (out === "adult") await q.evaluate(() => { presetAgeChoose("preset2", "adult"); renderPresets(); }); else await q.evaluate(() => { const c = S.presets.preset2; ageTouched("preset2"); c.age_override = 15; c._ageBasis = "declared"; renderPresets(); });
+          const r2 = await exportOne(q, how); const f2 = path.join(WORK, "tb2.cof");
+          if (r2.cof) { fs.writeFileSync(f2, Buffer.from(r2.cof.b64, "base64")); const a = cliRead(f2, path.join(ROOT, "cli")).preset2; check(out === "adult" ? adult(a) : a === 15, `TB ${label}: the way out « ${out === "adult" ? "Choisissez « Adulte »" : "saisissez l'âge du preset"} » followed literally — exported, read ${a}`); fs.unlinkSync(f2); }
+          else check(false, `TB ${label}: the way out « ${out} » did not export ` + JSON.stringify(q.dialogs.slice(-1)));
+          await close(q);
+        }
+        await close(p); continue;
+      }
+      const f = path.join(WORK, "tb.cof"); fs.writeFileSync(f, Buffer.from(r.cof.b64, "base64"));
+      const wt = cliRead(f, path.join(ROOT, "cli")).preset2, rel = REL_CLI ? cliRead(f, REL_CLI).preset2 : undefined, pg = (await gateOf(f)).preset2;
+      const cl = a => adult(a) ? "adult" : "minor";
+      const v = VAL(f, path.join(ROOT, "cli"));
+      check(cl(wt) === screen && (!REL_CLI || cl(rel) === screen) && pg === screen && /^OK/m.test(v) && !/allowSexualUsage with no age/.test(v), `TB ${label}: screen « ${screen} » = this CLI ${wt} = 1.2.2 ${rel} = player ${pg}; cof validate OK, no « no age in the file » warning`);
+      if (pk === "adultDefault" && child === "untouched" && !mem) check(r.d && /« ⁨?Iris Vale⁩? », preset « ⁨?Preset 2⁩? » : déclaré « Adulte » par défaut|preset « Preset 2 »[^.]*déclaré « Adulte » par défaut/.test(r.d.b), `TB ${label}: the recall of the inherited untouched default shows in the export window for that preset ` + (r.d ? r.d.b.slice(-200) : ""));
+      fs.unlinkSync(f); await close(p);
+    }
+    console.log(`info T-B walker: ${n} exports`);
+    if (PL) await PL.context().close();
+  }
+
   /* ======================= 2. the walker ======================= */
   if (want("W")) {
     let combos = 0, writes = 0;
