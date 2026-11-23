@@ -407,7 +407,7 @@ H: the advanced header on one line at 1400, 1440 and 1600 px in six languages.
 ## Corrections after the merge of the rights audit (lot 1, « a screen says what the file contains »)
 
 ```
-COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [W2,X3,X3H,D4,P5,M7]
+COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [W2,X3,X3H,D4,P5,M7,F6]
 ```
 
 W2: « Le fichier contiendra : » names memories and a psyche only when the file holds them (a new character with nothing, memories only,
@@ -425,3 +425,7 @@ M7 (hard rule 1): no written preset « Adulte » — the fifth review's setups (
 Construire, « Ouvrir dans le player », « Exporter le .cof » and Mode simple: nothing nude, intimate or explicit written, the locked row
 and its line, both command lines validate without the « every preset is a minor » warning; an « Adulte » preset added: everything kept;
 the « Mineur » preset exported alone; a reopened file without any age (then « Adulte »: written). Fixture: `fixtures-fusion/setup1.js`.
+F6: the window's lines follow its boxes — the fifth review's scenarios (reverse, reverse with own lists, period, an « Adulte » preset with
+own lists) × Construire, « Exporter le .cof », « Ouvrir dans le player » × every combination of the boxes; after each toggle the per-preset
+line, the backstage line, the « Aucun preset écrit n'est « Adulte » » row and « Avec : » are compared with the file written
+(`fixtures-fusion/window_facts.py`: lists, ages, the validator's backstage warnings).

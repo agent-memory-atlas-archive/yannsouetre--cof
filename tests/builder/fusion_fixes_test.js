@@ -20,7 +20,13 @@
        validate without the « every preset is a minor » warning nor a backstage warning for those elements; one « Adulte » preset added:
        everything written as before; the « Mineur » preset exported alone from that character: left out; a reopened file without any
        age: left out, then « Adulte » chosen: written.
-   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7]. Exit code 1 on any failure. */
+   F6 (item 6, review 5 F-1 and m-2): the window's lines follow its boxes — for the review's scenarios (« reverse »: ticking the
+       personal memories brings in a picture at 8 and the only preset reads « Mineur »; « period »: a preset typed 15 whose own list is
+       a period holding an explicit moment; « adult-own »: an « Adulte » preset whose own lists leave the hidden elements in no preset)
+       × Construire, « Exporter le .cof », « Ouvrir dans le player » (its buildBlob) × every combination of the window's boxes: after each
+       toggle, the per-preset line, the backstage line, the « Aucun preset écrit n'est « Adulte » » row and « Avec : » are compared with
+       the file actually written (fixtures-fusion/window_facts.py: lists, ages, the validator's backstage warnings).
+   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -298,6 +304,62 @@ o.close()`, src, noage]);
     /* the five other languages */
     { const p = await newPage("?nowelcome", "en"); const tr = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); return [l, minorOnlyLine(1), minorOnlyLine(4)]; }));
       check(tr.every(([, a, b]) => a && b && !/souvenir/.test(a + b) && /4/.test(b)), "M7: the line in five other languages " + JSON.stringify(tr)); await p.context().close(); }
+  }
+
+  if (want("F6")) {
+    const PNG64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const PRE = `const P=S.presets;go("presets");P.default.label="Base";const png=()=>new Blob([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],{type:"image/png"});
+ const mem=(kind,label,age,extra,pic,nud)=>{memNew(kind);const vid=Object.keys(S.memories).pop();const m=S.memories[vid];m.label=label;m.node.gist.fr="TXT-"+label+".";if(age!=null){m.node.when={age:{value:age}};m.age=age;m.node.who=[{identity:"self",shown:true}]}Object.assign(m.node,extra||{});if(nud)m.nudity=true;if(pic){const pth="elements/memories/"+vid+"/a.png";S.memFiles.set(pth,png());m.media=[{id:"mm-"+vid,path:pth,mediaType:"image/png",age:age}]}return vid};
+ const psy=(label,extra)=>{const vid=psyNew("value");const n=S.psyche[vid];n.label=label;n.node.gist={fr:"TXT-"+label+"."};Object.assign(n.node,extra||{});return vid};
+ const typed=(pid,a)=>{ageTouched(pid);P[pid].age_override=a;delete P[pid]._ageless;P[pid]._ageBasis="declared"};`;
+    const SC = {   /* the fifth review's scenarios (p2.js), and m-2 (b) without the reopening */
+      "reverse": `presetAgeChoose("default","adult");const j=mem("moment","Journal",8,{visibility:"personal"},true);const x=mem("moment","Nuit",26,{explicit:"intimate"},false,true);psy("Calme");psy("Trouble",{risk:"inappropriate"});psy("Rage",{risk:"dangerous"});renderPresets();`,
+      "reverse-own": `presetAgeChoose("default","adult");const j=mem("moment","Journal",8,{visibility:"personal"},true);const x=mem("moment","Nuit",26,{explicit:"intimate"},false,true);const c=psy("Calme"),t=psy("Trouble",{risk:"inappropriate"}),r=psy("Rage",{risk:"dangerous"});S.memPresets.default=[j,x];S.psyPresets.default=[c,t,r];renderPresets();`,
+      "period": `typed("default",15);const ep=mem("period","Ete",null);S.memories[ep].node.when={start:{age:{value:10}},end:{age:{value:30}}};const a=mem("moment","Plage",12);const x=mem("moment","Nuit",26,{explicit:"intimate"},false,true);for(const v of [a,x])S.memories[v].node.links=[{type:"part-of",to:"memories/"+ep}];S.memPresets.default=[ep];P.grown={label:"Adulte",slots:{},rules:{}};typed("grown",34);renderPresets();`,
+      "adult-own": `presetAgeChoose("default","adult");const e=mem("moment","Ecole",null);const x=mem("moment","Nuit",26,{explicit:"intimate"},false,true);const c=psy("Calme");psy("Trouble",{risk:"inappropriate"});psy("Rage",{risk:"dangerous"});S.memPresets.default=[e];S.psyPresets.default=[c];renderPresets();`,
+    };
+    const readWin = p => p.evaluate(() => { const b = document.querySelector("#dlg.on .dbody"); if (!b) return null; const strip = x => x.replace(/[⁨⁩]/g, "");
+      const young = [...b.querySelectorAll("[data-wyoung]")].map(li => { const m = strip(li.textContent).match(/^Presets? (.*?) \(« Mineur »\) : (\d+) /); return m ? { names: [...m[1].matchAll(/« (.*?) »/g)].map(x => x[1]), n: +m[2] } : { bad: li.textContent }; });
+      const bs = b.querySelector("[data-wbackstage]:not([hidden])"); const mo = b.querySelector('[data-witem="minoronly"]:not([hidden])');
+      const avec = ((b.querySelector("[data-wcontains]") || {}).textContent || "").split("Avec :")[1] || "";
+      return { young, backstage: bs ? +((bs.textContent.match(/^(\d+)/) || [])[1] || 0) : 0, minorOnly: mo ? +((mo.textContent.match(/(\d+) souvenir/) || [0, 1])[1]) : null, avecHidden: /souvenirs explicites/.test(avec),
+        boxes: [...b.querySelectorAll("[data-wkeep]")].filter(c => !c.closest("[data-witem]").hidden).map(c => c.dataset.wkeep) }; });
+    let nWin = 0;
+    for (const [name, code] of Object.entries(SC)) for (const writer of ["cof", "part", "player"]) { if (process.env.F6_ONLY && !process.env.F6_ONLY.split(",").includes(name + ":" + writer)) continue;
+      const p0 = await newPage("?nowelcome"); await p0.evaluate(() => { setMode("advanced"); go("identity"); const I = S.identities[S.defaultIdentity] || S.identities[newIdentity()]; I.name = "Iris Vale"; renderIdentities(); });
+      await p0.evaluate(`((b64)=>{${PRE}${code}})(${JSON.stringify(PNG64)})`);
+      const open_ = async p => { await p.evaluate(() => { window.__dl.length = 0; window.open = () => ({ close() {}, postMessage() {}, closed: false }); });
+        await p.evaluate(w => { go("build"); if (w === "cof") document.getElementById("btnBuild").click(); else if (w === "player") document.getElementById("btnToPlayer").click(); else exportPresets(["default"], "X"); }, writer);
+        for (let i = 0; i < 4; i++) { const d = await waitDlg(p); if (!d) return null; if (/Le fichier contiendra/.test(d.body)) return d; await confirm(p); await p.waitForTimeout(300); } return null; };
+      if (!(await open_(p0))) { check(false, `F6 ${name}, ${writer}: no window`); await p0.context().close(); continue; }
+      const boxes = (await readWin(p0)).boxes; await p0.evaluate(() => document.querySelector("#dlg.on .dx")?.click()); await p0.waitForTimeout(300);
+      for (let mask = 0; mask < (1 << boxes.length); mask++) {
+        await p0.evaluate(() => { const c = document.getElementById("b_mem_droppers"); if (c) c.checked = true; setPurge(false, false); });   /* Construire keeps the window's choices in the Build step: each combination starts from the same step */
+        await open_(p0);
+        await p0.evaluate(([bx, mask]) => { bx.forEach((id, i) => { const c = document.querySelector(`#dlg.on [data-wkeep="${id}"]`); const want = !!(mask & (1 << i)); if (c && c.checked !== want) { c.click(); } }); }, [boxes, mask]);
+        await p0.waitForTimeout(200);
+        const W = await readWin(p0); nWin++;
+        if (!W) { check(false, `F6 ${name}, ${writer}, mask ${mask}: the window did not open (dialogs: ${p0.dialogs.slice(-2).join(" | ").slice(0, 300)})`); continue; }
+        if (await p0.evaluate(() => { const b = document.querySelector('#dlg.on .dbtns button.primary[data-v="true"]'); return !b || b.disabled; })) {   /* refused in the window (an author's own list naming such an element): nothing written, said there */
+          const said = await p0.evaluate(() => !!document.querySelector("#dlg.on [data-agegate]")); await p0.evaluate(() => document.querySelector("#dlg.on .dx")?.click()); await p0.waitForTimeout(300);
+          check(said, `F6 ${name}, ${writer}, boxes ${boxes.map((b, i) => b + "=" + ((mask >> i) & 1)).join(",")}: refused in the window, said, nothing written`); continue; }
+        await confirm(p0); await settle(p0);
+        if (writer === "player") await p0.evaluate(async () => { window.__dl.length = 0; try { const r = await buildBlob({ maxside: "0", fmt: "keep", loaded: "keep" }); window.__dl.push(r.blob); } catch (e) { window.__err = e.message; } });
+        const f = await saveBlob(p0, path.join(WORK, `f6-${name}-${writer}-${mask}.cof`));
+        const F = f ? JSON.parse(spawnSync(process.env.PYTHON || "python3", [path.join(__dirname, "fixtures-fusion", "window_facts.py"), f, path.join(ROOT, "cli")], { encoding: "utf8" }).stdout || "{}") : null;
+        await p0.evaluate(() => { if (typeof preWriteUndo === "function") try { preWriteUndo(S._preWrite); } catch (e) {} });
+        if (!F || !F.presets) { check(false, `F6 ${name}, ${writer}, boxes ${JSON.stringify(boxes)}=${mask}: no file written`); continue; }
+        const byLabel = Object.fromEntries(Object.values(F.presets).map(x => [x.label, x]));
+        const said = {}; for (const y of W.young) for (const nm of y.names || []) said[nm] = y.n;
+        const minors = Object.values(F.presets).filter(x => x.minor);
+        const okYoung = minors.every(x => (said[x.label] || 0) === x.outside) && Object.keys(said).every(nm => byLabel[nm] && byLabel[nm].minor);
+        const okMO = W.minorOnly === null ? !(minors.length === Object.keys(F.presets).length && !F.explicit && !F.intimate && W.minorOnly) : (minors.length === Object.keys(F.presets).length && !F.explicit && !F.intimate);
+        const okBS = W.backstage === F.backstage, okAvec = W.avecHidden === (F.explicit || F.intimate);
+        check(okYoung && okMO && okBS && okAvec && F.valid, `F6 ${name}, ${writer}, boxes ${boxes.map((b, i) => b + "=" + ((mask >> i) & 1)).join(",")}: the window's lines are the written file's ` + JSON.stringify({ W: { young: W.young, backstage: W.backstage, minorOnly: W.minorOnly, avec: W.avecHidden }, F }));
+      }
+      await p0.context().close();
+    }
+    console.log(`info F6: ${nWin} windows compared with their files`);
   }
 
   check(!errors.length, "no page error " + errors.slice(0, 3).join(" | "));
