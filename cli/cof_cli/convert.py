@@ -566,7 +566,7 @@ def memory_section(src: Path, manifest: dict, pid: str | None, keep_personal: bo
             mark.append("lived")
         if node.get("explicit"):
             mark.append("explicit: media withheld")
-        if node.get("factual") is True and ((manifest.get("identities") or {}).get(variant_owner(manifest, "memories", vid) or "") or {}).get("fictional") is False:
+        if node.get("factual") is True and _owner_real(manifest, variant_owner(manifest, "memories", vid)):   # review 6 F-5
             mark.append("factual")       # meaningful for a real person only (RFC 0002 § 4.2)
         label = str(rv.get("label") or vid)
         lines.append(f"### {label}  ·  {' · '.join(str(x) for x in mark)}")
@@ -750,13 +750,24 @@ def export_agent(src: Path, out: Path, preset: str | None = None, keep_personal:
 PSYCHE_IN_CARD_FIELD = "personality"     # the « Who she is » text goes after the card's own personality, never in place of it (RFC 0004 § 3 octies; same field as `cof psyche text --into-card`)
 
 
+def _owner_real(manifest: dict, iid: str | None, pid: str | None = None) -> bool:
+    """Review 6 F-5 (hard rule 2): is this character read as a real person — selection.owner_record, the one reading of `fictional`
+    (a « fictif » record that carries a real person's consent is a real non-public person)."""
+    from .model import preset_owner
+    from .selection import owner_record
+    if pid is not None:
+        iid = preset_owner(manifest, pid)
+    rec = owner_record(manifest, iid if iid is not None else manifest.get("default_identity"))
+    return isinstance(rec, dict) and rec.get("fictional") is False
+
+
 def _rights_line(manifest: dict, pid: str | None) -> str:
     """One line of text for creator_notes when the rights matter beyond the permissions (a real person, a licensed or derived
     character): the card's readers see creator_notes, never the prompt (SPEC § 5)."""
     from .model import effective_permissions, preset_identity
     ident = preset_identity(manifest, pid) or {}
     ip = (manifest.get("tags") or {}).get("ip") or {}
-    real = ident.get("fictional") is False
+    real = _owner_real(manifest, None, pid) if pid else _owner_real(manifest, manifest.get("default_identity"))      # review 6 F-5: the one reading (a « both » record is a real person)
     licensed = ip.get("original") is False or bool(ip.get("franchise")) or bool(ip.get("based_on"))
     if not (real or licensed):
         return ""
@@ -865,7 +876,7 @@ def preset_card(src: Path, manifest: dict, pid: str | None, keep_personal: bool 
     if who and info["psyche_left_out"]:
         cof["psyche_left_out"] = dict(info["psyche_left_out"])
     cof["preset"] = pid
-    cof["rights"] = {"permissions": effective_permissions(manifest, pid), "fictional": ident.get("fictional") is not False,
+    cof["rights"] = {"permissions": effective_permissions(manifest, pid), "fictional": not _owner_real(manifest, None, pid),   # review 6 F-5: the one reading
                      **({"ip": (manifest.get("tags") or {}).get("ip")} if ((manifest.get("tags") or {}).get("ip") or {}).get("original") is False else {})}
     ext["cof"] = cof
     line = _rights_line(manifest, pid)

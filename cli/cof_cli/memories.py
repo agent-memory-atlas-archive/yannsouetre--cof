@@ -237,7 +237,8 @@ def shows_other_real_person(manifest: dict, vid: str, node: dict, kept_identitie
             continue
         if iid in kept_identities:
             continue
-        if iid not in ids or (ids.get(iid) or {}).get("fictional") is False:      # unknown identity = no consent record = real for safety
+        from .selection import reads_as_real
+        if iid not in ids or ("fictional" in (ids.get(iid) or {}) and reads_as_real(ids.get(iid))):      # unknown identity = no consent record = real for safety; review 6 F-5: the one reading
             return True
     return False
 

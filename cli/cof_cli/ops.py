@@ -17,9 +17,13 @@ NOW = lambda: datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 def _ident_key(m: dict, ident: dict | None = None) -> tuple:
     """Same character = same name, nickname, fictional status and morphology class (a real and a fictional
     homonym, or two unrelated 'Marc' of different natures, stay distinct)."""
+    from .selection import reads_as_real
     i = ident or m
+    ids = m.get("identities") or {}
+    root_consent = (m.get("rights") or {}).get("consent") if (not ids or len(ids) == 1) else None   # a single character: the root record is its record
+    real = reads_as_real(i, root_consent) if ("fictional" in i or i.get("consent") or root_consent) else False   # review 6 F-5: « fictif » + a real person's consent is a real person
     return ((i.get("name") or "").strip().lower(), (i.get("nickname") or "").strip().lower(),
-            i.get("fictional") is not False, ((i.get("morphology") or {}).get("class") or "human"))
+            not real, ((i.get("morphology") or {}).get("class") or "human"))
 
 
 def _slug(s: str) -> str:
@@ -408,7 +412,8 @@ def relabel_departed_identities(dst: Path, m: dict, identities: dict) -> list[st
                 src = identities.get(i) or {}
                 w.pop("identity")
                 w.setdefault("label", {(src.get("language") or "en"): src.get("name") or i})
-                if src.get("fictional") is False:
+                from .selection import reads_as_real
+                if "fictional" in src and reads_as_real(src):   # review 6 F-5: one reading of `fictional`
                     w["real"] = True
                 changed = True
                 out.append(f"{cat}.{vid}: who: {i} is not in this file any more — kept as a person named {src.get('name') or i}")

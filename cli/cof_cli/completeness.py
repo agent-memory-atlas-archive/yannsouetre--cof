@@ -97,7 +97,8 @@ def compute_preset(manifest: dict, pid: str | None, src: Path | None = None) -> 
     rg = m.get("rights", {}) or {}
     assets = m.get("assets", [])
     s = 40 * bool(rg.get("permissions")) + 15 * (not assets or all(a.get("license") for a in assets))
-    needs_consent = (ident.get("fictional") is False) or any(a.get("role") == "voice-consent" for a in assets)
+    from .selection import reads_as_real
+    needs_consent = ("fictional" in ident and reads_as_real(ident, rg.get("consent"))) or any(a.get("role") == "voice-consent" for a in assets)
     s += 20 * (bool(rg.get("consent") or ident.get("consent")) if needs_consent else True)
     prov = m.get("provenance", {}) or {}
     s += 10 * bool(prov.get("source")) + 15 * bool(prov.get("c2pa") or prov.get("signatures"))

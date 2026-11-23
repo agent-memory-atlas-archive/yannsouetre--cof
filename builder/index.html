@@ -4041,15 +4041,18 @@ const COFSOUL = (() => {
     if (who && Object.keys(info.psyche_left_out).length) cof.psyche_left_out = Object.assign({}, info.psyche_left_out);
     cof.preset = pid;
     const ident = identityView(m, pid), ip = (m.tags || {}).ip || {};
-    cof.rights = Object.assign({ permissions: SI.effectivePermissions(m, pid), fictional: ident.fictional !== false }, ip.original === false ? { ip: (m.tags || {}).ip } : {});
+    cof.rights = Object.assign({ permissions: SI.effectivePermissions(m, pid), fictional: !ownerReal(m, pid) }   /* review 6 F-5: the one reading of `fictional` */, ip.original === false ? { ip: (m.tags || {}).ip } : {});
     ext.cof = cof;
     return info;
   }
   const pyStr = x => (x === undefined || x === null ? "None" : x === true ? "True" : x === false ? "False" : String(x));
+  /* review 6 F-5 (hard rule 2): a character is read as a real person through cofselect's ownerRecord — a « fictif » record that carries a
+     real person's consent too (= convert._owner_real) */
+  function ownerReal(m, pid) { const rec = SI.ownerRecord(m, SI.presetOwner(m, pid)); return !!rec && typeof rec === "object" && rec.fictional === false; }
   function presetIdentity(m, pid) { const iid = SI.presetOwner(m, pid), ids = m.identities || {}; if (iid && ids[iid]) return ids[iid]; const o = {}; for (const k of ["name", "nickname", "summary", "fictional", "public_figure", "morphology"]) o[k] = m[k]; return o; }
   function rightsLine(m, pid) {                                                    // convert._rights_line
     const ident = presetIdentity(m, pid) || {}, ip = (m.tags || {}).ip || {};
-    const real = ident.fictional === false, licensed = ip.original === false || !!ip.franchise || !!ip.based_on;
+    const real = ownerReal(m, pid), licensed = ip.original === false || !!ip.franchise || !!ip.based_on;
     if (!(real || licensed)) return "";
     const p = SI.effectivePermissions(m, pid);
     const bits = ["commercial use: " + pyStr(p.commercialUsage), "redistribution: " + (p.allowRedistribution ? "yes" : "no"), "modification: " + pyStr(p.modification), "credit: " + pyStr(p.creditNotation), "AI training: " + pyStr(p.allowTraining)];

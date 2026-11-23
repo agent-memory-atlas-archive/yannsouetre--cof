@@ -439,6 +439,16 @@ def _record(holder: dict, consent, public_figure):
     return UNRESOLVED
 
 
+def reads_as_real(holder: dict, consent=None) -> bool:
+    """Review 6 F-5 (hard rule 2): the one reading of a record's `fictional` — True for `fictional: false`, for `fictional: true` next to a
+    real person's consent (audit n° 2: read as a real non-public person) and for an unresolved record (the safe side); `consent`: the
+    record's consent when it does not hold its own (a single-character file's rights.consent)."""
+    if not isinstance(holder, dict):
+        return True
+    r = _record(holder, holder.get("consent") if holder.get("consent") is not None else consent, holder.get("public_figure"))
+    return r == UNRESOLVED or r.get("fictional") is False
+
+
 def owner_record(manifest: dict, iid: str | None, *, fallback_root: bool = True):
     """The record that rules consent for character `iid`: {"fictional", "consent"} from identities[iid] (a single-character
     file's consent may sit in rights.consent); a file without identities: the root (manifest.fictional, rights.consent).
