@@ -99,7 +99,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const vid = addVariant("appearance", { kind: "face" }); const v = variants("appearance")[vid];
     /* merge into lot 1 (2.b): the card exports refuse in the same cases as the Checks — the portrait gets a file of its own (a file shared with
        a variant not marked nude is an error) and the preset's primary image stays the unmarked one (a nude primary image is an error) */
-    const a2 = Object.assign({}, a, { id: a.id + "-x", path: a.path.replace(/(\.\w+)$/, "-x$1") }); S.files.set(a2.path, S.files.get(a.path)); S.assets.push(a2); window.__shared = a.id;
+    const a2 = Object.assign({}, a, { id: a.id + "-x", path: a.path.replace(/(\.\w+)$/, "-x$1"), sha256: undefined }); S.files.set(a2.path, new Blob([S.files.get(a.path), new Uint8Array([0])], { type: a.mediaType || "image/jpeg" }));   /* review 6 R-B / R-C: a picture of its own — the same bytes would make the unmarked variant carry a nude picture (an error in the Checks) */ S.assets.push(a2); window.__shared = a.id;
     v.images = [a2.id]; v.age = 29; v.age_basis = "declared";
     const pid = Object.keys(S.presets).find(k => first(resolved(k), "personality")?.kind === "card"); const P = S.presets[pid]; P.slots = P.slots || {}; P.slots.appearance = [vid].concat(resolveSlots(pid).appearance || []);
     window.__face = vid; S.defaultPreset = pid; P.primary_image = a.id; return { adult: pid, face: !!planCardFace(), age: presetAge(pid) }; });
