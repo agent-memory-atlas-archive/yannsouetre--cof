@@ -74,7 +74,7 @@ const WRITERS = ["cof", "part:young", "part:both"];
   /* ======================= W: the walker ======================= */
   if (want("W")) {
     let nWritten = 0, nWin = 0;
-    for (const age of AGES) for (const [kname, kind] of Object.entries(KINDS)) {
+    for (const age of (process.env.ML_AGES ? process.env.ML_AGES.split(",").map(x => x === "Mineur" ? x : +x) : AGES)) for (const [kname, kind] of Object.entries(KINDS)) { if (process.env.ML_KIND && process.env.ML_KIND !== kind) continue;
       const combos = age === 15 ? COMBOS.slice(0, 2) : COMBOS;
       const p = await newPage(); const { vid, cat } = await setup(p, age, kind); const tag = `« Jeune » ${age === "Mineur" ? "« Mineur »" : "typed " + age}, ${kname}`;
       const st = await p.evaluate(([vid, cat]) => { const C = runChecks(); const L = cat === "memories" ? memHeld("young") : psyPresetList("young").list; const A = cat === "memories" ? memHeld("default") : psyPresetList("default").list;
@@ -84,14 +84,22 @@ const WRITERS = ["cof", "part:young", "part:both"];
       for (const w of WRITERS) for (const combo of combos) {
         const lbl = `${tag}, ${w}, keep ${JSON.stringify(combo)}`;
         p.dialogs.length = 0; await start(p, w); const d = await waitDlg(p); if (!d) { check(false, `${lbl}: no window ` + JSON.stringify(p.dialogs)); continue; }
-        await setBoxes(p, combo); const d2 = await dlgOpen(p); const mm = LEFT.exec(d2.b.replace(/\s+/g, " ")); nWin++;
-        check(mm && mm[1] === "1" && !d2.okDis, `${lbl}: the window says one element is left out of « Jeune », « Confirmer » enabled`);
+        await setBoxes(p, combo); const d2 = await dlgOpen(p); const txt = d2.b.replace(/\s+/g, " "); const mm = LEFT.exec(txt); nWin++;
+        /* corrections after the merge: item 6 — what a box removes from the file is not « left out of a list »; item 7 — with « Jeune »
+           written alone (no « Adulte » preset written), nude, intimate or explicit content is not written at all: one locked row says it */
+        const has = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#dlg.on [data-wkeep]")].map(c => [c.dataset.wkeep, true])));
+        const allMinor = w === "part:young", removed = (kind === "mem:nudity" || kind === "mem:intimate" || kind === "psy:nude") ? !!has.intimate && !combo.intimate : kind.startsWith("psy:") && kind !== "psy:nude" ? !!has.dangerous && !combo.dangerous : false;
+        const by7 = allMinor && (kind.startsWith("mem:") || kind === "psy:nude") && !(removed && kind !== "psy:nude");
+        const row7 = await p.evaluate(() => { const r = document.querySelector('#dlg.on [data-witem="minoronly"]:not([hidden])'); return !!r && /Aucun preset écrit n'est « Adulte » : 1 souvenir, image ou conversation nu, intime ou explicite n'est pas écrit\./.test(r.textContent); });
+        const expect = by7 ? "row" : removed ? "none" : "line";
+        check((expect === "row" ? row7 && !mm : expect === "line" ? mm && mm[1] === "1" && !row7 : !mm && !row7) && !d2.okDis, `${lbl}: the window says ${expect === "row" ? "that it is not written (no « Adulte » preset written)" : expect === "line" ? "one element is left out of « Jeune »" : "nothing about it (a box removes it from the file)"}, « Confirmer » enabled` + (process.env.ML_DEBUG ? " " + JSON.stringify({ txt: txt.slice(0, 900), okDis: d2.okDis }) : ""));
         await press(p, "ok"); await settle(p); const b64 = await blob(p);
         if (!b64) { check(false, `${lbl}: nothing written ` + JSON.stringify(p.dialogs.slice(-1))); continue; }
         nWritten++; const f = path.join(WORK, "m.cof"); fs.writeFileSync(f, Buffer.from(b64, "base64")); const m = readM(f);
         const listOf = (pid, slot) => { let q = pid; const seen = new Set(); while (q && m.presets[q] && !seen.has(q)) { seen.add(q); const s = m.presets[q].slots || {}; if (Array.isArray(s[slot])) return s[slot]; q = m.presets[q].extends; } return []; };
         const inFile = !!(m.elements?.[cat]?.variants || {})[vid];
-        check(!listOf("young", cat).includes(vid), `${lbl}: the written « Jeune » does not list ${cat}.${vid}` + (inFile ? " (it stays in the file)" : " (not in the file)"));
+        if (allMinor && kind === "psy:nude" && inFile) { const v = m.elements.psyche.variants[vid]; check(!v.nudity && !(v.media || []).length && listOf("young", cat).includes(vid), `${lbl}: item 7 — its picture not written, the node (no longer nude) back in « Jeune »'s list`); }
+        else check(!listOf("young", cat).includes(vid) && !(allMinor && kind.startsWith("mem:") && inFile), `${lbl}: the written « Jeune » does not list ${cat}.${vid}` + (inFile ? " (it stays in the file)" : " (not in the file)"));
         if (m.presets.default && inFile) check(listOf("default", cat).includes(vid), `${lbl}: the adult preset still lists it`);
         for (const [nm, dir] of [["this CLI", path.join(ROOT, "cli")]].concat(REL_CLI ? [["1.2.2", REL_CLI]] : [])) { const v = VAL(f, dir); const E = v.split("\n").filter(x => /ERROR/.test(x)); check(!E.length && /^OK/m.test(v), `${lbl}: cof validate (${nm}) — no error ` + E.slice(0, 2).join(" | ")); }
         fs.unlinkSync(f);
@@ -134,7 +142,11 @@ const WRITERS = ["cof", "part:young", "part:both"];
       m = base(); m.elements.appearance.variants.b.estimated = false; m.rights.permissions.allowSexualUsage = true; out.sexual = ageMinorRuleMsgs(m);
       m = base(); delete m.elements.appearance.variants.b.age; m.elements.appearance.variants.b.estimated = false; m.elements.appearance.variants.b.nudity = true; out.noage = ageMinorRuleMsgs(m);
       m = base(); m.elements.appearance.variants.b.age.value = 30; m.elements.appearance.variants.b.estimated = false; m.presets.y.slots.appearance.push("i"); out.adult = ageMinorRuleMsgs(m);
+      /* corrections after the merge (item 7): with no « Adulte » preset in the manifest, the safety net adds its own lines for the
+         intimate variant « i » (left in no preset by these manifests): the port's lines are read apart from them, and the net is checked */
+      for (const k of Object.keys(out)) { out[k + "7"] = out[k].filter(x => /^Aucun preset écrit n'est « Adulte »/.test(x)); out[k] = out[k].filter(x => !/^Aucun preset écrit n'est « Adulte »/.test(x)); }
       return out; });
+    check(R.estimated7.some(x => /appearance\.i est nu, intime ou explicite — jamais écrit pour un personnage mineur/.test(x)) && R.adult7.length === 0, "G item 7: no « Adulte » preset and an intimate variant in the manifest — the safety net refuses it; with an adult preset, nothing " + JSON.stringify([R.estimated7, R.adult7]));
     check(R.estimated.length === 1 && /morphologie estimée appearance\.b interdite sous 18 ans \(âge 15\)/.test(R.estimated[0]), "G port: estimated morphology under 18 " + JSON.stringify(R.estimated));
     check(R.intimate.some(x => /appearance\.i montre de la nudité dans un preset de moins de 18 ans/.test(x)) && R.intimate.some(x => /déclinaison intime appearance\.i dans un preset de moins de 18 ans/.test(x)), "G port: intimate and nudity under 18 " + JSON.stringify(R.intimate));
     check(R.sexual.length === 1 && /usage sexuel autorisé dans un preset de moins de 18 ans \(âge 15\)/.test(R.sexual[0]), "G port: effective allowSexualUsage under 18 " + JSON.stringify(R.sexual));
@@ -162,17 +174,21 @@ const WRITERS = ["cof", "part:young", "part:both"];
       const d2 = await dlgOpen(p); check(/Case cochée = gardé dans le fichier\./.test(d2.b.replace(/\s+/g, " ")), `B ${lbl}: the sentence about the boxes is still there`);
       return p;
     };
-    let p = await run("every preset « Mineur », box ticked (default)", true, "cof", null, 1);
-    if (p) { await press(p, "ok"); await settle(p); const b64 = await blob(p);
+    /* corrections after the merge (item 7, hard rule 1): when no written preset is « Adulte », the intimate memory is not written at
+       all — one locked row says it, instead of the backstage line (never two lines for one fact) */
+    const row7 = p => p.evaluate(() => { const r = document.querySelector('#dlg.on [data-witem="minoronly"]:not([hidden])'); return r ? r.textContent : ""; });
+    let p = await run("every preset « Mineur », box ticked (default)", true, "cof", null, 0);
+    if (p) { const r7 = await row7(p); check(/Aucun preset écrit n'est « Adulte » : 1 souvenir, image ou conversation nu, intime ou explicite n'est pas écrit\./.test(r7), "B every preset « Mineur »: item 7 — the locked row says it is not written « " + r7.slice(0, 160) + " »");
+      await press(p, "ok"); await settle(p); const b64 = await blob(p);
       if (b64) { const f = path.join(WORK, "b.cof"); fs.writeFileSync(f, Buffer.from(b64, "base64")); const m = readM(f); const mems = Object.keys(m.elements?.memories?.variants || {});
         const listed = new Set(); for (const q of Object.values(m.presets)) for (const v of ((q.slots || {}).memories || [])) listed.add(v);
         const back = mems.filter(v => !listed.has(v));
-        check(back.length === 1, `B every preset « Mineur »: the written file holds the memory in no preset's list, as the window said (${back.join(",")})`);
-        const v = VAL(f, path.join(ROOT, "cli")); check(/^OK/m.test(v) && !/ERROR/.test(v) && /is backstage: referenced by no preset/.test(v), "B every preset « Mineur »: cof validate OK and says backstage"); fs.unlinkSync(f); }
+        check(back.length === 0 && !((m.tags || {}).content || []).some(x => x === "nudity" || x === "sexual"), `B every preset « Mineur »: the written file does not hold the intimate memory, nor nudity / sexual in tags.content (${back.join(",")})`);
+        const v = VAL(f, path.join(ROOT, "cli")); check(/^OK/m.test(v) && !/ERROR/.test(v) && !/memories\.\w+ is backstage/.test(v), "B every preset « Mineur »: cof validate OK, no backstage memory"); fs.unlinkSync(f); }
       else check(false, "B every preset « Mineur »: written");
       await p.context().close(); }
     p = await run("every preset « Mineur », « intimate » unticked", true, "cof", { intimate: false }, 0); if (p) await p.context().close();
-    p = await run("« Mineur » preset exported alone", false, "part:young", null, 1); if (p) await p.context().close();
+    p = await run("« Mineur » preset exported alone", false, "part:young", null, 0); if (p) { const r7 = await row7(p); check(/Aucun preset écrit n'est « Adulte » : 1 souvenir/.test(r7), "B « Mineur » preset exported alone: item 7 — the locked row « " + r7.slice(0, 120) + " »"); await p.context().close(); }
     p = await run("adult and « Mineur » presets, Construire", false, "cof", null, 0); if (p) await p.context().close();
     p = await run("adult preset exported with the « Mineur » one", false, "part:both", null, 0); if (p) await p.context().close();
     const p2 = await newPage(); const en = await p2.evaluate(() => { const k = YOUNG_BACKSTAGE_LINE; const out = {}; for (const l of ["en", "de", "es", "zh", "ja"]) { setLang(l); out[l] = tp(k, { c: 2 }); } setLang("fr"); return out; });

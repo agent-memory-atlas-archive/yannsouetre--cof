@@ -386,8 +386,9 @@ inappropriate psyche nodes) × Construire and « Exporter le .cof » (the minor 
 boxes: the screen and the Checks (« à relire ») leave it out of the minor preset, the window says so, every file is validated by both
 command lines with no error and the adult preset keeps it. N: the author's own list naming one is an error, nothing written. G: the last
 gate refuses a manifest whose minor preset lists one (the left-out switched off), and each ported rule of cof validate. B (merge of the
-rights audit): when no written preset lists the element (every preset « Mineur », or the minor preset exported alone) the window says it is
-backstage, following the boxes; the file written holds it in no list and validates.
+rights audit, then corrections after the merge, item 7): when every written preset is « Mineur » (or the minor preset is exported alone)
+the intimate memory is not written at all and one locked row says it; the file validates with no backstage memory. W follows items 6 and
+7: what a box removes is not « left out of a list », and with « Jeune » written alone the locked row replaces the per-preset line.
 
 age_gate_test.js section R4 (fourth review of lot 1): F-1, an export's « keep » choices apply to its file and never change the Build
 step's boxes; m-4, nothing left to undo after a successful write; m-5, the export recall names the exported presets only and says where
