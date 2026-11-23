@@ -346,7 +346,7 @@ key events and by paste, in each age field. M3: the words, the new strings in fi
 ## The last gate before writing (second review of lot 1)
 
 ```
-COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/age_gate_test.js [repo-root] [work-dir] [R,T2,T3,MIN,TA,TB,M,R4,W]
+COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/age_gate_test.js [repo-root] [work-dir] [R,T2,T3,MIN,TA,TB,M,R4,REV,F,DR,E,W]
 ```
 
 R: the reviewer's reproductions (a personal memory / a dangerous psyche node at 30 kept in « Construire le .cof ? » for a « Mineur »
@@ -355,6 +355,13 @@ T2: a file with no age and a memory at 29 — both ways out, one click on « Adu
 psyche, random draw, source) through the one parser, « 1 7 », above 150, a refused entry kept. MIN: m-1, m-3, m-4, m-6. W: the walker —
 « Mineur » and untouched-default presets × every combination of every box of every window (Construire, part export, PNG, SOUL) ×
 confirm / cancel, in the advanced mode, Mode simple and the guided mode; every .cof written read back with both command lines.
+Merge of the rights audit into lot 1: DR — every writer (Construire, « Ouvrir dans le player », Mode simple, « Exporter le .cof », PNG,
+SOUL.md) under the rights audit's errors (« fictif » + a real person, a partial consent, a consent date, a Big Five value, a psyche date, a
+relation's age) and the last gate's minor rules (a preset typed 15 listing an intimate variant): refused, said once, nothing written or
+sent; the same characters answered: written, every .cof valid with both command lines (the reference errors of « Exporter le .cof » on
+example 10 — older than this lot, not a hard rule — are logged, not failed). E — the card exports: a card's picture under
+LicenseRef-Unknown said once in the PNG window (not in SOUL.md's), a minor preset with intimate content refused once before any window.
+F — a card export of an adult with an intimate variant and a face works (no « échec »).
 
 
 ## Exporting some presets of a file with several characters (fourth review of lot 1, B-1)
@@ -371,14 +378,16 @@ lines validate the file.
 ## Nothing nude, intimate, flagged or risk-marked in a minor preset (fourth review of lot 1, B-2)
 
 ```
-COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/minor_list_test.js [repo-root] [work-dir] [W,N,G]
+COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/minor_list_test.js [repo-root] [work-dir] [W,N,G,B]
 ```
 
 W: minor presets (typed 12, 15, 17, « Mineur ») × six forbidden kinds (nude, intimate and flagged memories; nude, dangerous and
 inappropriate psyche nodes) × Construire and « Exporter le .cof » (the minor preset alone, with the adult one) × the window's « keep »
 boxes: the screen and the Checks (« à relire ») leave it out of the minor preset, the window says so, every file is validated by both
 command lines with no error and the adult preset keeps it. N: the author's own list naming one is an error, nothing written. G: the last
-gate refuses a manifest whose minor preset lists one (the left-out switched off), and each ported rule of cof validate.
+gate refuses a manifest whose minor preset lists one (the left-out switched off), and each ported rule of cof validate. B (merge of the
+rights audit): when no written preset lists the element (every preset « Mineur », or the minor preset exported alone) the window says it is
+backstage, following the boxes; the file written holds it in no list and validates.
 
 age_gate_test.js section R4 (fourth review of lot 1): F-1, an export's « keep » choices apply to its file and never change the Build
 step's boxes; m-4, nothing left to undo after a successful write; m-5, the export recall names the exported presets only and says where
