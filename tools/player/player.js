@@ -1679,7 +1679,7 @@ function updateButtons() {
   $("#inputBar").hidden = !on; $("#side").hidden = !on; $("#sideHandle").hidden = !on; $("#main").classList.toggle("solo", !on);
   $("#inp").disabled = !on || P.busy;
   $("#btnSend").disabled = !on || (P.busy && !P.abort) || P.livedBusy;
-  { const stop = P.busy && P.abort; $("#sendLbl").textContent = stop ? t("stop") : t("send"); $("#sendIc").innerHTML = icoSvg(stop ? "stop" : "send"); }   // E34: icon + word (lot 1: drawn icons)
+  { const stop = P.busy && P.abort; $("#sendLbl").textContent = stop ? t("stop") : t("send"); }   // owner's test of 23 Nov. (P1): the word only, no icon, in both states
   const talked = P.msgs.some(x => x.role === "user");
   $("#btnLived").disabled = !on || !talked || locked();
   const off = illuOff();
@@ -3750,6 +3750,6 @@ async function benchZip() {   // stored entries only: the files are already comp
   download(new Blob([...parts, ...central, new Uint8Array(eocd.buffer)], { type: "application/zip" }), "cof-player-bench-" + new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-") + ".zip");
 }
 window.__bench = { get busy() { return BENCH.busy; }, get done() { return BENCH.done; }, get turns() { return BENCH.turns; }, get steps() { return BENCH.steps; }, get files() { return BENCH.files; }, report: () => benchReport() };
-window.__player = { greetingOf, userIn, proposeLived, itemHtml, memMediaItems, renderPanel, P, participantKind, kindNotice, CONTEXT_BLOCKS, openCof, writeLived, transcriptMd, chatJsonl, parseTranscript, parseJsonl, resumeFrom, convExisting, savedConversations, prepareConv, selectionFor, buildSystem, gateFor, labelOne, intimateHint, mdEsc, boundary: () => BOUNDARY,
+window.__player = { updateButtons, greetingOf, userIn, proposeLived, itemHtml, memMediaItems, renderPanel, P, participantKind, kindNotice, CONTEXT_BLOCKS, openCof, writeLived, transcriptMd, chatJsonl, parseTranscript, parseJsonl, resumeFrom, convExisting, savedConversations, prepareConv, selectionFor, buildSystem, gateFor, labelOne, intimateHint, mdEsc, boundary: () => BOUNDARY,
   memMediaBlock, memMediaItems, nudeAssets, primaryImage, referenceImages, turnMedia, evokedMedia, applyMode, currentMode, startGroup, I18N };   // tests
 if (BENCH_ON) benchMount();   // L8: player/?bench

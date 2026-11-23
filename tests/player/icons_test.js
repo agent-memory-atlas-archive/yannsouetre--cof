@@ -21,7 +21,7 @@ const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); ok
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
 const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
 const HEAD = { btnHome: "🏠", btnOpen: "📂", btnSettings: "⚙", btnLived: "🕰️" };   // the header: emoji, as before b563496 (18fabf3)
-const WANT = { btnIllustrate: "illustrate", btnExport: "export", btnResume: "resume", btnRestart: "restart", btnSend: "send", btnFold: "fold", sideHandle: "unfold" };
+const WANT = { btnIllustrate: "illustrate", btnExport: "export", btnResume: "resume", btnRestart: "restart", btnFold: "fold", sideHandle: "unfold" };
 const EMOJI = /[\u{1F300}-\u{1FAFF}☀-➿←-⇿■-◿]/u;
 
 (async () => {
@@ -55,7 +55,7 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}☀-➿←-⇿■-◿]/u;
   check(info.theme === null && info.thIc && info.thIc[0] === "☀️" && !info.thIc[1] && info.files === 0, "the theme button keeps its emoji (dark theme: « ☀️ Light »); no picture file in a button " + JSON.stringify(info.thIc));
   check(info.pads.ill[0] === info.pads.ex[0] + 4 && info.pads.ill[1] === info.pads.ex[1] + 4 && info.pads.ill[2] === info.pads.ex[2], "« Illustrate »: 4 px more padding each side than its neighbours, same height " + JSON.stringify(info.pads));
   const grey = info.style.filter(s => s.id !== "ico-illustrate");
-  check(grey.length >= 7 && grey.every(s => s.chip && s.vb === "0 0 24 24" && s.strokes.every(c => c === "#353d3b") && s.fills.every(c => c === "#353d3b" || c === "#e3e8e6")), "one style: every symbol but « Illustrate » sits on the same grey chip, drawn in the same dark grey (" + grey.map(s => s.id.slice(4)).join(", ") + ")");
+  check(grey.length >= 5 && grey.every(s => s.chip && s.vb === "0 0 24 24" && s.strokes.every(c => c === "#353d3b") && s.fills.every(c => c === "#353d3b" || c === "#e3e8e6")), "one style: every symbol but « Illustrate » (send and stop gone, owner 23 Nov.) sits on the same grey chip, drawn in the same dark grey (" + grey.map(s => s.id.slice(4)).join(", ") + ")");
   check(/rx="6"/.test(info.chip) && /fill="#e3e8e6"/.test(info.chip), "the chip: a light grey rounded square (" + info.chip + ")");
   { const il = info.style.find(s => s.id === "ico-illustrate"); check(il && !il.chip && il.fills.length >= 4, "« Illustrate » is the coloured one: " + (il ? il.fills.join(" ") : "missing")); }
 
@@ -81,8 +81,23 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}☀-➿←-⇿■-◿]/u;
   check(await L.p.evaluate(() => !document.querySelector("#ico-home,#ico-open,#ico-settings,#ico-memory,#ico-light,#ico-dark")), "the unused header symbols are gone from the sprite");
   // Send ⇄ Stop
   await p.evaluate(() => { window.__player.P.busy = true; window.__player.P.abort = new AbortController(); window.__player.updateButtons && window.__player.updateButtons(); });
-  const stop = await p.evaluate(() => document.querySelector("#sendIc use") && document.querySelector("#sendIc use").getAttribute("href"));
-  if (stop !== null) check(stop === "#ico-stop" || stop === "#ico-send", "Send / Stop: a drawn icon either way (" + stop + ")");
+  /* owner's test of 23 Nov. (P1): « Send » and « Stop » show their word only — no drawn icon — and keep their accessible name */
+  const sendNow = () => p.evaluate(() => { const b = document.getElementById("btnSend"); return { svg: !!b.querySelector("svg, .ic"), text: b.textContent.trim() }; });
+  const stopS = await sendNow(); await p.evaluate(() => { window.__player.P.busy = false; window.__player.P.abort = null; window.__player.updateButtons && window.__player.updateButtons(); }); const sendS = await sendNow();
+  check(!stopS.svg && stopS.text === "Stop" && !sendS.svg && sendS.text === "Send" && await p.getByRole("button", { name: "Send", exact: true }).count() === 1, "Send / Stop: the word only, no icon, in both states; the accessible name kept " + JSON.stringify([stopS, sendS]));
+  check(await p.evaluate(() => !document.querySelector("#ico-send,#ico-stop")), "the send and stop symbols are gone from the sprite");
+  /* owner's test of 23 Nov. (P1): « Transparent | Immersive », two symmetric segments; the « ? » its own round button just to the right; the
+     selected segment in the header's « Integrate as a memory » green, readable — dark and light */
+  for (const [S_, scheme] of [[{ p }, "dark"], [L, "light"]]) { const q = S_.p;
+    for (const mode of ["transparent", "immersive"]) { await q.click(`#modeSeg [data-mode=${mode}]`); await q.waitForTimeout(150);
+      const g = await q.evaluate(() => { const seg = document.getElementById("modeSeg"), B = [...seg.querySelectorAll("[data-mode]")], info = document.getElementById("modeInfo"), lived = document.getElementById("btnLived");
+        const cs = e => getComputedStyle(e), r = e => e.getBoundingClientRect(), on = B.find(b => b.getAttribute("aria-checked") === "true");
+        const lum = c => { const m = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
+        const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+        return { w: B.map(b => Math.round(r(b).width)), pad: B.map(b => cs(b).paddingLeft + "/" + cs(b).paddingRight), rad: [cs(B[0]).borderTopLeftRadius, cs(B[1]).borderTopRightRadius], inSeg: seg.contains(info),
+          infoRight: Math.round(r(info).left - r(seg).right), round: cs(info).borderRadius, infoW: Math.round(r(info).width), infoH: Math.round(r(info).height), bg: cs(on).backgroundColor, ink: cs(on).color, lived: cs(lived).backgroundColor, contrast: ratio(cs(on).backgroundColor, cs(on).color) }; });
+      check(g.w[0] === g.w[1] && g.pad[0] === g.pad[1] && g.rad[0] === g.rad[1] && parseFloat(g.rad[0]) > 100 && !g.inSeg && g.infoRight >= 2 && g.infoRight <= 10 && g.round === "50%" && g.infoW === g.infoH && g.bg === g.lived && g.contrast >= 4.5,
+        `${scheme}, ${mode} selected: the two segments have the same width, padding and rounded end; the « ? » round, just to the right, outside the pill; the selected green = « Integrate as a memory » (${g.bg}), contrast ${g.contrast.toFixed(1)} ` + JSON.stringify(g)); } }
   { const M = await open("light", 390, 844);   // the phone: the header's emoji buttons keep their height (the drawn icons' line-height:0 flattened them)
     const hs = await M.p.evaluate(() => ["btnHome", "btnOpen", "btnSettings", "btnLived", "btnTheme"].map(id => Math.round(document.getElementById(id).getBoundingClientRect().height)));
     check(hs.every(h => h >= 26), "390 px: the header's emoji buttons are not flattened (heights " + hs.join(", ") + " px)"); await M.ctx.close(); }

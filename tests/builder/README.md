@@ -452,5 +452,7 @@ one red line with its count and « Les décocher » under the « Adulte | Mineur
 click elsewhere keeps it; « Adulte » again: an ordinary ticked memory; a click on it unticks it. Never written in that preset.
 B: 40 memories, 12 red (2 inside a period, which shows « 🚫 2 ») and 5 orange (« Mineur » without an age, adult ages): two lines with
 counts, never names; the Checks name three then « et 2 autres »; each « Les décocher » in one step; the list written equals the items
-shown ticked. C: card B5, one memory — its named line, in the warning colour. D: a red psyche node.
+shown ticked. C: card B5, one memory — its named line, in the warning colour. D: a red psyche node. SEG (owner, 23 Nov.): the
+« Adulte | Mineur » control's two segments are symmetric, the selected one in the player's calmer green (dark and light; Presets step
+and Mode simple), readable.
 L: the new strings in five languages.

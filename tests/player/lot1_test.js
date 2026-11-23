@@ -208,7 +208,7 @@ const newMems = (file) => { const r = spawnSync("python3", ["-c", NEWMEM, CLARA,
     /* lot 1 (owner's review of 22 Nov.): the buttons under the input, Send and Fold carry drawn icons (a symbol of the page's sprite —
        tests/player/icons_test.js checks the drawings); the header keeps its emoji (owner, 22 Nov. 16:44: « put them back ») */
     const BTN = { btnOpen: ["📂", "Open a .cof"], btnSettings: ["⚙", "Settings"], btnLived: ["🕰️", "Integrate as a memory"], btnIllustrate: ["#ico-illustrate", "Illustrate"], btnExport: ["#ico-export", "Export the conversation"],
-      btnResume: ["#ico-resume", "Resume a conversation"], btnRestart: ["#ico-restart", "Start over"], btnSend: ["#ico-send", "Send"], btnFold: ["#ico-fold", "Fold"] };
+      btnResume: ["#ico-resume", "Resume a conversation"], btnRestart: ["#ico-restart", "Start over"], btnSend: ["", "Send"], btnFold: ["#ico-fold", "Fold"] };
     for (const [w, h] of [[1400, 900], [1024, 768], [390, 844]]) {
       const page = await newPage({ vp: { width: w, height: h } }); await open(page); await say(page, "Hello Clara.");
       await page.click("#sideHandle");
@@ -219,7 +219,7 @@ const newMems = (file) => { const r = spawnSync("python3", ["-c", NEWMEM, CLARA,
         if (id === "btnFold" && w <= 900) continue;   // the phone's open panel: below the conversation
         assert.strictEqual(await page.getByRole("button", { name: word, exact: true }).count(), 1, `${w}px: the accessible name « ${word} » (icon not read)`);
       }
-      const lay = await page.evaluate(() => { const row = el => { const ks = [...el.children].filter(c => c.getClientRects().length && getComputedStyle(c).position !== "absolute" && c.id !== "modeSeg");   /* E35 (lot 1): the mode choice may take its own line where the row is short */ const cy = ks.map(k => { const r = k.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b); return cy.length ? 1 + cy.filter((y, i) => i && y - cy[i - 1] > 12).length : 0; };   // rows by vertical centre
+      const lay = await page.evaluate(() => { const row = el => { const ks = [...el.children].filter(c => c.getClientRects().length && getComputedStyle(c).position !== "absolute" && c.id !== "modeSeg" && !c.classList.contains("modewrap"));   /* owner 23 Nov. (P1): the choice and its « ? » in one wrapper */   /* E35 (lot 1): the mode choice may take its own line where the row is short */ const cy = ks.map(k => { const r = k.getBoundingClientRect(); return (r.top + r.bottom) / 2; }).sort((a, b) => a - b); return cy.length ? 1 + cy.filter((y, i) => i && y - cy[i - 1] > 12).length : 0; };   // rows by vertical centre
         const tools = document.querySelector(".tools"), acts = document.querySelector(".acts");
         return { tools: row(tools), acts: row(acts), toolsOver: tools.scrollWidth > tools.clientWidth + 1, page: document.documentElement.scrollWidth <= innerWidth,
           lblShown: getComputedStyle(document.querySelector("#btnExport .lbl")).position !== "absolute" }; });

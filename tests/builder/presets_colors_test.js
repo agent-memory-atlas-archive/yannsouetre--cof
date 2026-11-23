@@ -139,6 +139,24 @@ const H = `const mem=(label,o)=>{memNew(o&&o.period?"period":"moment");const vid
     await p.context().close();
   }
 
+  /* ---- SEG: the « Adulte | Mineur » control, two symmetric segments, the selected one in the player's calmer green (owner, 23 Nov.) ---- */
+  for (const scheme of ["dark", "light"]) {
+    const p = await page(); await p.emulateMedia({ colorScheme: scheme });
+    const seg = sel => p.evaluate(sel => { const g = document.querySelector(sel); if (!g || !g.getClientRects().length) return null; const B = [...g.querySelectorAll("[data-agecls]")], on = B.find(b => b.getAttribute("aria-checked") === "true"), cs = e => getComputedStyle(e), r = e => e.getBoundingClientRect();
+      const lum = c => { const m = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
+      const x = lum(cs(on).backgroundColor), y = lum(cs(on).color);
+      return { w: B.map(b => Math.round(r(b).width)), pad: B.map(b => cs(b).paddingLeft), rad: [cs(B[0]).borderTopLeftRadius, cs(B[1]).borderTopRightRadius], bg: cs(on).backgroundColor, ink: cs(on).color, contrast: (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }; }, sel);
+    const good = g => g && g.w[0] === g.w[1] && g.pad[0] === g.pad[1] && g.rad[0] === g.rad[1] && parseFloat(g.rad[0]) > 100 && g.bg === "rgb(76, 194, 168)" && g.ink === "rgb(5, 32, 27)" && g.contrast >= 4.5;
+    await p.evaluate(async () => { setMode("advanced"); await presetAgeChoose("default", "adult"); go("presets"); renderPresets(); });
+    let g = await seg('#presetList .variant[data-pid="default"] [data-ageseg]');
+    check(good(g), `SEG ${scheme}, Presets step, « Adulte » selected: symmetric segments, the calmer green, readable ` + JSON.stringify(g));
+    await p.evaluate(() => presetAgeChoose("default", "minor")); await p.evaluate(() => renderPresets()); g = await seg('#presetList .variant[data-pid="default"] [data-ageseg]');
+    check(good(g), `SEG ${scheme}, Presets step, « Mineur » selected ` + JSON.stringify(g));
+    await p.evaluate(() => { setMode("easy"); renderEasy(); }); await p.waitForTimeout(200); g = await seg("#e_agelessSlot [data-ageseg]");
+    check(good(g), `SEG ${scheme}, Mode simple: the same control ` + JSON.stringify(g));
+    await p.context().close();
+  }
+
   /* ---- L: six languages ---- */
   {
     const p = await page();
