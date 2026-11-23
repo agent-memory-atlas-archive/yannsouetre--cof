@@ -39,8 +39,11 @@
        variant listed by the « Mineur » preset of a second character is an error in the Checks before the last gate.
    C1 (review 6 F-1): review 5's character with no adult preset (mode minor): the PNG card and SOUL.md + IDENTITY.md are written and hold
        nothing nude, intimate or explicit (they were refused since item 7's safety net).
+   MX (review 6 m-1 to m-3): no sentence about boxes when the window shows no box; one fact once (the locked row, not also the
+       cited-element line) and « 1 élément gardé parce qu'un souvenir gardé le cite. »; two nodes only « à risque »: « 2 nœuds de psyché
+       à risque laissés hors de sa liste ».
    L6 (R-B, F-6): for every preset of the test characters, the lists shown in the Presets step are the lists written.
-   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6,F4,RB,L6,RA,RC,C1]. Exit code 1 on any failure. */
+   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6,F4,RB,L6,RA,RC,C1,MX]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -487,6 +490,17 @@ o.close()`, src, noage]);
       const txt = [].concat(...card.map(g => g.txt));
       check(card.length && txt.includes("TXT-Calme") && !txt.some(x => /TXT-(Nuit|Bain|Chat|Peau)/.test(x)) && !r.dialogs.some(d => /Rien n'a été écrit/.test(d)), `C1 ${act}: written for a character with no adult preset, nothing intimate inside ` + JSON.stringify([got.map(g => g.type + " " + g.size + " " + g.txt.join(",")), r.dialogs.map(d => d.slice(0, 160))]));
       await p.context().close(); }
+  }
+
+  if (want("MX")) {
+    { const { p, x } = await r6setup("extpart"); const r = await r6write(p, "part", [x.k]); const w = r.wins.find(w => /Le fichier contiendra/.test(w.text)) || {};
+      check(w.row && !w.boxes.length && w.def === null, "MX m-1: only the locked row, no box — no sentence about boxes " + JSON.stringify([w.boxes, w.def])); await p.context().close(); }
+    { const { p, x } = await r6setup("cite"); const r = await r6write(p, "part", [x.k]); const w = r.wins.find(w => /Le fichier contiendra/.test(w.text)) || {};
+      check(w.row && !/cités? par un souvenir gardé/.test(w.text) && /(^|\n)1 élément gardé parce qu'un souvenir gardé le cite\.($|\n)/.test(w.text) && r.F && r6valid(r.F), "MX m-2: one fact once (no cited-element line beside the locked row), « … le cite » for one; written and valid " + JSON.stringify(w.text && w.text.slice(0, 900))); await p.context().close(); }
+    { const { p } = await r6setup("base"); const r = await r6write(p, "build"); const w = r.wins.find(w => /Le fichier contiendra/.test(w.text)) || {};
+      check(/Preset « ⁨?Base⁩? » \(« Mineur »\) : 2 nœuds de psyché à risque laissés hors de sa liste — rien de tel n'est écrit dans un preset « Mineur »\./.test(w.text || ""), "MX m-3: two nodes only « à risque » — the line names that kind " + JSON.stringify((w.text || "").match(/Preset[^\n]*/))); await p.context().close(); }
+    const p = await newPage("?nowelcome", "en"); const tr = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); return [l, t(PART_KEPT_LINE_1), tp(YOUNG_RISK_LINE, { p: "A", c: 2 }), tp(YOUNG_RISK_LINES, { p: "A, B", c: 1 })]; }));
+    check(tr.every(([, a, b, c]) => a && b && c && !/élément|nœud/.test(a + b + c)), "MX: the new lines in five other languages " + JSON.stringify(tr)); await p.context().close();
   }
 
   if (want("L6")) {

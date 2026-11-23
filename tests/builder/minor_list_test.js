@@ -30,7 +30,9 @@ const READ = `import sys, json, zipfile
 z = zipfile.ZipFile(sys.argv[1]); print(z.read("manifest.json").decode("utf-8"))`;
 const readM = f => JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", READ, f], { encoding: "utf8" }).stdout);
 const VAL = (f, dir) => { const r = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "validate", f], { encoding: "utf8", cwd: dir }); return (r.stdout || "") + (r.stderr || ""); };
-const LEFT = /Preset « ⁨?Jeune⁩? » \(« Mineur »\) : (\d+) souvenirs? ou nœuds? de psyché nus?, intimes?, signalés? ou à risque laissés? hors de sa liste/;   /* corrections after the merge (item 5): singular and plural agree */
+/* review 6 m-4: the exact singular and plural forms (item 5), and the risk-only form (m-3); the count is in the first group that matched */
+const LEFT = /Preset « ⁨?Jeune⁩? » \(« Mineur »\) : (?:(1) souvenir ou nœud de psyché nu, intime, signalé ou à risque laissé|([2-9]|\d\d+) souvenirs ou nœuds de psyché nus, intimes, signalés ou à risque laissés|(1) nœud de psyché à risque laissé|([2-9]|\d\d+) nœuds de psyché à risque laissés) hors de sa liste/;
+const leftN = mm => mm && (mm[1] || mm[2] || mm[3] || mm[4]);
 
 /* the forbidden kinds: a memory or a psyche node of the character, lived at 27 or 30 (an adult's) */
 const KINDS = {
@@ -89,10 +91,10 @@ const WRITERS = ["cof", "part:young", "part:both"];
            written alone (no « Adulte » preset written), nude, intimate or explicit content is not written at all: one locked row says it */
         const has = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#dlg.on [data-wkeep]")].map(c => [c.dataset.wkeep, true])));
         const allMinor = w === "part:young", removed = (kind === "mem:nudity" || kind === "mem:intimate" || kind === "psy:nude") ? !!has.intimate && !combo.intimate : kind.startsWith("psy:") && kind !== "psy:nude" ? !!has.dangerous && !combo.dangerous : false;
-        const by7 = allMinor && (kind.startsWith("mem:") || kind === "psy:nude") && !(removed && kind !== "psy:nude");
+        const by7 = allMinor && (kind.startsWith("mem:") || kind === "psy:nude");   /* review 6 F-4: the locked row replaces the « intimate » box, which then has no effect */
         const row7 = await p.evaluate(() => { const r = document.querySelector('#dlg.on [data-witem="minoronly"]:not([hidden])'); return !!r && /Aucun preset écrit n'est « Adulte » : 1 souvenir, image ou conversation nu, intime ou explicite n'est pas écrit\./.test(r.textContent); });
         const expect = by7 ? "row" : removed ? "none" : "line";
-        check((expect === "row" ? row7 && !mm : expect === "line" ? mm && mm[1] === "1" && !row7 : !mm && !row7) && !d2.okDis, `${lbl}: the window says ${expect === "row" ? "that it is not written (no « Adulte » preset written)" : expect === "line" ? "one element is left out of « Jeune »" : "nothing about it (a box removes it from the file)"}, « Confirmer » enabled` + (process.env.ML_DEBUG ? " " + JSON.stringify({ txt: txt.slice(0, 900), okDis: d2.okDis }) : ""));
+        check((expect === "row" ? row7 && !mm : expect === "line" ? leftN(mm) === "1" && (kind === "psy:dangerous" || kind === "psy:inappropriate" ? !!mm[3] : !!mm[1]) && !row7 : !mm && !row7) && !d2.okDis, `${lbl}: the window says ${expect === "row" ? "that it is not written (no « Adulte » preset written)" : expect === "line" ? "one element is left out of « Jeune »" : "nothing about it (a box removes it from the file)"}, « Confirmer » enabled` + (process.env.ML_DEBUG ? " " + JSON.stringify({ txt: txt.slice(0, 900), okDis: d2.okDis }) : ""));
         await press(p, "ok"); await settle(p); const b64 = await blob(p);
         if (!b64) { check(false, `${lbl}: nothing written ` + JSON.stringify(p.dialogs.slice(-1))); continue; }
         nWritten++; const f = path.join(WORK, "m.cof"); fs.writeFileSync(f, Buffer.from(b64, "base64")); const m = readM(f);
@@ -136,7 +138,7 @@ const WRITERS = ["cof", "part:young", "part:both"];
     }
     /* each rule of the port, on a manifest (the validator's wording in the builder's words) */
     const p = await newPage();
-    const R = await p.evaluate(() => { const base = () => ({ cof_version: "1.2", default_identity: "id1", identities: { id1: { name: "X" } }, rights: { permissions: {} }, elements: { appearance: { variants: { b: { kind: "body", age: { value: 15, unit: "years", basis: "declared" }, estimated: true }, i: { kind: "intimate", age: { value: 30, unit: "years" }, nudity: true } } } }, presets: { y: { slots: { appearance: ["b"] } } } });
+    const R = await p.evaluate(() => { _cofWrite = true;   /* review 6 F-1: the safety net judges a .cof being written */ const base = () => ({ cof_version: "1.2", default_identity: "id1", identities: { id1: { name: "X" } }, rights: { permissions: {} }, elements: { appearance: { variants: { b: { kind: "body", age: { value: 15, unit: "years", basis: "declared" }, estimated: true }, i: { kind: "intimate", age: { value: 30, unit: "years" }, nudity: true } } } }, presets: { y: { slots: { appearance: ["b"] } } } });
       const out = {}; let m = base(); out.estimated = ageMinorRuleMsgs(m);
       m = base(); m.presets.y.slots.appearance.push("i"); out.intimate = ageMinorRuleMsgs(m);
       m = base(); m.elements.appearance.variants.b.estimated = false; m.rights.permissions.allowSexualUsage = true; out.sexual = ageMinorRuleMsgs(m);
@@ -144,6 +146,7 @@ const WRITERS = ["cof", "part:young", "part:both"];
       m = base(); m.elements.appearance.variants.b.age.value = 30; m.elements.appearance.variants.b.estimated = false; m.presets.y.slots.appearance.push("i"); out.adult = ageMinorRuleMsgs(m);
       /* corrections after the merge (item 7): with no « Adulte » preset in the manifest, the safety net adds its own lines for the
          intimate variant « i » (left in no preset by these manifests): the port's lines are read apart from them, and the net is checked */
+      _cofWrite = false;
       for (const k of Object.keys(out)) { out[k + "7"] = out[k].filter(x => /^Aucun preset écrit n'est « Adulte »/.test(x)); out[k] = out[k].filter(x => !/^Aucun preset écrit n'est « Adulte »/.test(x)); }
       return out; });
     check(R.estimated7.some(x => /appearance\.i est nu, intime ou explicite — jamais écrit pour un personnage mineur/.test(x)) && R.adult7.length === 0, "G item 7: no « Adulte » preset and an intimate variant in the manifest — the safety net refuses it; with an adult preset, nothing " + JSON.stringify([R.estimated7, R.adult7]));
