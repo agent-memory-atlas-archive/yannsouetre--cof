@@ -9,7 +9,11 @@
    2. A walker: for a « Mineur » preset and an untouched-default preset, every combination of every box of every window before writing
       (Construire, « Exporter le .cof », PNG card, SOUL.md), confirmed and cancelled, in the advanced mode, Mode simple and the guided mode;
       the bytes written are read back with this CLI and the released 1.2.2 CLI (COF_REL_CLI), the invariants asserted on them.
-   Usage: node tests/builder/age_gate_test.js [repo-root] [work-dir] [sections: R,W]. Exit code 1 on any failure. */
+   3. (merge of the rights audit into lot 1, 2.b and 2.e) DR: every writer under the rights audit's errors and the last gate's minor
+      rules — refused, said once, nothing written; answered, written and valid. E: the card exports — the unknown licence of a card's
+      picture said once, a minor preset with intimate content refused once before any window. F (2.f): an adult's intimate
+      variant and a face — the card exports work (no « échec »).
+   Usage: node tests/builder/age_gate_test.js [repo-root] [work-dir] [sections: R,T2,T3,MIN,TA,TB,R4,M,REV,F,DR,E,W]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -317,6 +321,23 @@ const SHORT = "déclaré « Adulte » par défaut";
     await setBoxes(p, { personal: true }); await press(p, "ok"); await settle(p); const bl = await blobs(p); const cof = bl.find(b => /zip/.test(b.type));
     if (cof) { const f = path.join(WORK, "rev.cof"); fs.writeFileSync(f, Buffer.from(cof.b64, "base64")); const a = cliRead(f, path.join(ROOT, "cli")).default; check(a !== null && a < 18, "REV written as said: the file reads a minor's"); fs.unlinkSync(f); } else check(false, "REV not written");
     await close(p);
+  }
+
+  /* ======================= F: a card export of a character with an intimate variant (merge of the rights audit, 2.f) ======================= */
+  /* assetIntimate called .includes on the Set assetIdsOf returns: every PNG / SOUL.md export of a character with an intimate or nude variant
+     and a face failed with « échec : assetIdsOf(...).includes is not a function » (since 1.2.3). An adult (30): the window, then written. */
+  const fireK = (p, w) => p.evaluate(w => { window.__dl.length = 0; if (w === "cof") { go("build"); document.getElementById("btnBuild").click(); } else document.getElementById(w === "png" ? "btnExportPng" : "btnExportSoul").click(); }, w);
+  const window_minorI = async (p, age) => { await named(p); await p.evaluate(async ([b64, age]) => { const bl = () => new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: "image/png" });
+      const f = addVariant("appearance", { kind: "face", label: "Visage", age, age_basis: "declared" }); await onFiles("appearance", f, variants("appearance")[f], "image", [new File([bl()], "face.front.png", { type: "image/png" })]);
+      const i = addVariant("appearance", { kind: "intimate", label: "Intime", age: 30, age_basis: "declared", nudity: true }); await onFiles("appearance", i, variants("appearance")[i], "image", [new File([bl()], "intimate.png", { type: "image/png" })]);
+      go("presets"); const P = S.presets.default; P.slots = P.slots || {}; P.slots.appearance = [f, i]; ageTouched("default"); P.age_override = age; P._ageBasis = "declared"; delete P._ageless; renderPresets(); }, [PNG64, age]);
+    await p.waitForTimeout(400); for (let i = 0; i < 3; i++) { if (await p.$("#dlg.on")) { await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(400); } } p.dialogs.length = 0; };
+  if (want("F")) {
+    for (const w of ["png", "soul"]) {
+      const p = await newPage(); await window_minorI(p, 30); await fireK(p, w); const d2 = await waitDlg(p); if (d2) { await press(p, "ok"); } await settle(p);
+      check(!!d2 && !p.dialogs.some(x => /échec|is not a function/.test(x)) && (await blobs(p)).length > 0, `F an adult (30) with an intimate variant and a face, ${w}: the window, then written — ${JSON.stringify(p.dialogs.map(x => x.slice(0, 120)))}`);
+      await close(p);
+    }
   }
 
   /* ======================= 2. the walker ======================= */
