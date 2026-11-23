@@ -5153,17 +5153,20 @@ function greetingOf(pid, card) {
   const m = M(), pr = (m.presets[pid] || {}).prompts || {}, lang = presetLang(pid), name = identityView(pid).name || m.name || "";
   let g = textIn(pr.greeting, lang);
   if (!g && card) { const d = isObj(card.data) ? card.data : card; if (typeof d.first_mes === "string") g = d.first_mes; }
-  return userIn(String(g || "").replace(/\{\{char\}\}/gi, name)).trim();
+  return userIn(String(g || "").replace(/\{\{char\}\}/gi, name), lang).trim();
 }
 /* P22 (lot 1 of 1.2.4): {{user}} becomes the interface's « you » with a capital only at the start of a sentence (« En voyant entrer vous »,
-   « Vous entrez… »); German keeps « Sie », the polite form, always capitalised; Chinese and Japanese have no case */
-function userIn(text) {
-  const w = t("you");
+   « Vous entrez… »); German keeps « Sie », the polite form, always capitalised; Chinese and Japanese have no case.
+   Usability pass of lot 1 (item 8): the word is the CONVERSATION's — the language of the preset that speaks (« You » in an English
+   greeting, « Vous » in a French one) — when the player has that language; otherwise the interface's, as before */
+function userIn(text, lang) {
+  const L = String(lang || "").toLowerCase().split("-")[0], own = L && I18N[L] && typeof I18N[L].you === "string" ? L : LANG;
+  const w = (I18N[own] || {}).you || t("you");
   return text.replace(/\{\{user\}\}/gi, (m, at, all) => {
     const pre = all.slice(0, at).replace(/[ \t\u00a0"'«»“”‘’*_(\[—–-]+$/u, "");
     const start = pre === "" || /[.!?…\n]$/.test(pre);
-    if (LANG === "de") return w;
-    return start ? w.charAt(0).toLocaleUpperCase(LANG) + w.slice(1) : w.charAt(0).toLocaleLowerCase(LANG) + w.slice(1);
+    if (own === "de") return w;
+    return start ? w.charAt(0).toLocaleUpperCase(own) + w.slice(1) : w.charAt(0).toLocaleLowerCase(own) + w.slice(1);
   });
 }
 
@@ -5703,7 +5706,7 @@ async function startGroup(pids) {
   for (const p of members) {                         // the cards' group-only greetings, when present
     const { card } = await personalityText(p); const d = card && isObj(card.data) ? card.data : card || {};
     const gg = Array.isArray(d.group_only_greetings) ? d.group_only_greetings.find(x => typeof x === "string" && x.trim()) : null;
-    if (gg) P.msgs.push({ role: "assistant", speaker: p, greeting: true, at: nowUTC(), content: userIn(gg.replace(/\{\{char\}\}/gi, speakerName(p))).trim() });   // M6: the {{user}} casing of the other greetings (P22)
+    if (gg) P.msgs.push({ role: "assistant", speaker: p, greeting: true, at: nowUTC(), content: userIn(gg.replace(/\{\{char\}\}/gi, speakerName(p)), presetLang(p)).trim() });   // M6: the {{user}} casing of the other greetings (P22)
   }
   placeNotes(true);
   fillSelectors(); await renderHeader(); renderNotices(); renderInputHint(); renderMsgs(); renderPanel(); updateButtons(); refreshExplicitToggle();

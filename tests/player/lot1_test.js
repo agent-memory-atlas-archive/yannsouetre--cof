@@ -306,10 +306,19 @@ const newMems = (file) => { const r = spawnSync("python3", ["-c", NEWMEM, CLARA,
     const got = await page.evaluate(cs => { const keep = LANG, out = {}; for (const [l, list] of Object.entries(cs)) { LANG = l; out[l] = list.map(([a]) => window.__player.userIn(a)); } LANG = keep; return out; }, cases);
     for (const [l, list] of Object.entries(cases)) assert.deepStrictEqual(got[l], list.map(x => x[1]), l);
     // through the greeting itself (the preset's prompt), in French
-    const g = await page.evaluate(() => { const keep = LANG; LANG = "fr"; const P = window.__player.P, pr = P.cof.manifest.presets[P.pid]; const prev = pr.prompts; pr.prompts = Object.assign({}, prev, { greeting: { en: "En voyant entrer {{user}}, {{char}} pose son crayon." } });
+    const g = await page.evaluate(() => { const keep = LANG; LANG = "fr"; const P = window.__player.P, pr = P.cof.manifest.presets[P.pid]; const prev = pr.prompts; pr.prompts = Object.assign({}, prev, { greeting: { en: "When {{user}} walk in, {{char}} puts down her pencil." } });   /* item 8: an English greeting under a French interface takes the English word */
       const r = window.__player.greetingOf(P.pid); pr.prompts = prev; LANG = keep; return r; });
-    assert.strictEqual(g, "En voyant entrer vous, Clara Mercier pose son crayon.");
+    assert.strictEqual(g, "When you walk in, Clara Mercier puts down her pencil.");
+    // usability pass of lot 1 (item 8): the word is the CONVERSATION's language, whatever the interface (« Vous, is it? » was wrong)
+    const W = { en: "You", fr: "Vous", de: "Sie", es: "Tú", zh: "你", ja: "あなた" };
+    const conv = await page.evaluate(() => { const keep = LANG, out = {}; for (const ui of ["en", "fr", "de", "es", "zh", "ja"]) { LANG = ui; out[ui] = {}; for (const cl of ["en", "fr", "de", "es", "zh", "ja", "en-GB", "it"]) out[ui][cl] = [window.__player.userIn("{{user}}, is it?", cl), window.__player.userIn("Hello, {{user}}.", cl)]; } LANG = keep; return out; });
+    for (const ui of Object.keys(conv)) for (const cl of ["en", "fr", "de", "es", "zh", "ja"]) { const w = W[cl], low = cl === "de" ? w : w.charAt(0).toLocaleLowerCase(cl) + w.slice(1); assert.deepStrictEqual(conv[ui][cl], [w + ", is it?", "Hello, " + low + "."], ui + " / " + cl); }
+    for (const ui of Object.keys(conv)) { assert.deepStrictEqual(conv[ui]["en-GB"], ["You, is it?", "Hello, you."], ui + " / en-GB"); const w = W[ui], low = ui === "de" ? w : w.charAt(0).toLocaleLowerCase(ui) + w.slice(1); assert.deepStrictEqual(conv[ui].it, [w + ", is it?", "Hello, " + low + "."], ui + " / it (no player language: the interface's word, as before)"); }
+    const g2 = await page.evaluate(() => { const keep = LANG; LANG = "fr"; const P = window.__player.P, m = P.cof.manifest, pr = m.presets[P.pid]; const prev = pr.prompts; const pv = Object.values((m.elements.personality || {}).variants || {}); const lv = pv.map(v => v.language);
+      pv.forEach(v => { v.language = "en"; }); pr.prompts = Object.assign({}, prev, { greeting: { en: "{{user}}, is it? {{char}} looks up." } }); const r = window.__player.greetingOf(P.pid); pr.prompts = prev; pv.forEach((v, i) => { v.language = lv[i]; }); LANG = keep; return { r, n: pv.length }; });
+    assert.ok(g2.n > 0 && g2.r === "You, is it? Clara Mercier looks up.", JSON.stringify(g2));
     await page.ctx.close();
+    ok("item 8: the default word for the user follows the conversation's language (« You, is it? » in an English greeting under a French interface; six languages × six; a language the player lacks keeps the interface's word)");
     ok("P22: {{user}} gets a capital only at the start of a sentence (« En voyant entrer vous, … », « Vous voilà… », after « . », an opening quote or an asterisk); English and Spanish alike; German keeps the polite « Sie »; Chinese and Japanese unchanged");
   }
 
