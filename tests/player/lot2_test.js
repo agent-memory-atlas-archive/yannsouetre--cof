@@ -100,6 +100,16 @@ const transcript = (name, preset, userText) => {
     assert.ok(sa.err === "" && sa.users.includes(flagged), "an adult preset is unchanged: " + JSON.stringify(sa));
     await adult.ctx.close();
     ok("E19: the reason in French; an adult preset resumes the same conversation as before");
+    /* review 2 of lot 1 (T-1): the tools' hard-rule keyword pass (COFDRAFT.sexualHits) on every message, besides the « Illustrer » list */
+    const PH = ["That night they made love by the fire.", "He felt horny all evening.", "She reached orgasm.", "They watched porn together.", "Let us do some nsfw roleplay.", "She gave him a blowjob.", "Ils ont fait l'amour toute la nuit.", "Elle a couché avec lui hier soir."];
+    const jsonl = (name, text) => { const f = path.join(WORK, name + ".chat.jsonl"); fs.writeFileSync(f, [JSON.stringify({ user_name: "You", character_name: "Clara Mercier" }), JSON.stringify({ name: "Clara Mercier", is_user: false, mes: "Hello." }), JSON.stringify({ name: "You", is_user: true, mes: text })].join("\n") + "\n"); return f; };
+    const young = await newPage(); await open(young, minor);
+    for (const [i, ph] of PH.entries()) {
+      const y = await resume(young, jsonl("ph-y" + i, ph)); assert.ok(/words that look intimate/.test(y.err) && !y.users.includes(ph), "refused in a 12-year preset: " + ph + " " + JSON.stringify(y));
+      const adultP = await newPage(); await open(adultP); const a = await resume(adultP, jsonl("ph-a" + i, ph)); assert.ok(a.err === "" && a.users.includes(ph), "resumed in the adult preset: " + ph + " " + JSON.stringify(a)); await adultP.ctx.close();
+    }
+    await young.ctx.close();
+    ok("T-1 (review 2): the eight phrases of the review are refused in a young preset (the same reason) and resumed in an adult one");
   }
 
   assert.deepStrictEqual(errors, [], "no page error");

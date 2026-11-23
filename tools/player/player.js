@@ -2444,7 +2444,11 @@ function resPids(pr) {
    conversation flagged at import, one marked explicit, and — a loaded transcript or JSONL carries no flag — one whose text the
    intimate-word hint flags (intimateHint, the check every other path of a young preset passes): from the file's own saved
    conversations (listed, disabled, the reason under it) and from « Reprendre depuis un fichier » alike. */
-function resIntimateText(pr) { return !!(pr && Array.isArray(pr.msgs) && pr.msgs.some(x => x && x.who !== "[note]" && intimateHint(String(x.text || "").slice(0, RES_MAX_TEXT)))); }
+/* review 2 of lot 1 (T-1): the hint above is the « Illustrer » word list; the hard-rule keyword pass of the tools (COFDRAFT.sexualHits,
+   tools/shared/cofdraft.js = cof-cli draft.sexual_hits, the pass the builder runs on a minor's texts) reads every message too — « made love »,
+   « blowjob », « fait l'amour », « couché avec lui »… */
+const resHits = s => intimateHint(s) || (typeof COFDRAFT !== "undefined" && COFDRAFT.sexualHits(s).length > 0);
+function resIntimateText(pr) { return !!(pr && Array.isArray(pr.msgs) && pr.msgs.some(x => x && x.who !== "[note]" && resHits(String(x.text || "").slice(0, RES_MAX_TEXT)))); }
 function resYoungBlock(pr, c, pidsIn) {
   const why = c && c.flagged ? "resLeadFlag" : c && c.explicit ? "resLeadExplicit" : resIntimateText(pr) ? "resLeadIntimate" : null;
   if (!why) return null;
@@ -2500,6 +2504,10 @@ async function resumeFrom(pr, origin) {
   }
   if (unknown.size) return say(t("resNoMatch", { names: short(unknown) }));
   if (!seenUser) return say(t("resEmpty"));
+  if (!origin.own && typeof fm.conversation === "string" && fm.conversation) {   // review 2 of lot 1 (T-1): a transcript of a conversation of this file takes its flag
+    const same = (await savedConversations()).find(c => c && c.parsed && c.parsed.fm && c.parsed.fm.conversation === fm.conversation);
+    if (same && (same.flagged || same.explicit)) origin = Object.assign({}, origin, { flagged: origin.flagged || same.flagged, explicit: origin.explicit || same.explicit });
+  }
   { const yb = resYoungBlock(pr, origin, pids); if (yb) return say(yb); }   // hard rule 1 (1.2.3.1; review of lot 1, F2), whatever called it: flagged, explicit, or intimate words
   if (origin.explicit) {                              // a conversation marked explicit: only where explicit content is allowed, and with the choice on
     const g = pids.length > 1 ? groupGate(pids) : gateFor(pids[0]);

@@ -15,7 +15,7 @@ import pathlib, re, sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT / "tools/player/template.html"
 OUT = ROOT / "player/index.html"
-INLINE_OK = ("tools/shared/cofai.js", "tools/shared/cofselect.js", "tools/player/player.js")
+INLINE_OK = ("tools/shared/cofai.js", "tools/shared/cofselect.js", "tools/shared/cofdraft.js", "tools/player/player.js")   # cofdraft: COFDRAFT.sexualHits, the hard-rule keyword pass (review 2 of lot 1, T-1)
 
 
 # the kit portraits the player shows when a character has no picture of its own (ED-15): one per morphology (and, for humans,

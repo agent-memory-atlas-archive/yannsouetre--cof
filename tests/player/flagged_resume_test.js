@@ -36,8 +36,8 @@ m = json.load(open(os.path.join(d, "manifest.json"), encoding="utf-8"))
 def put(p, data):
     os.makedirs(os.path.dirname(os.path.join(d, p)), exist_ok=True)
     open(os.path.join(d, p), "w", encoding="utf-8").write(data if isinstance(data, str) else json.dumps(data, ensure_ascii=False))
-def conv(vid, label, lines, tags, extra_v=None, extra_n=None):
-    tr = "---\\ncof_transcript: 1\\nsource: import:sillytavern/jsonl\\ncharacter: Clara Mercier\\nuser_persona: Sam\\n---\\n"
+def conv(vid, label, lines, tags, extra_v=None, extra_n=None, cid=None):
+    tr = "---\\ncof_transcript: 1\\nsource: import:sillytavern/jsonl\\n" + ("conversation: %s\\n" % cid if cid else "") + "character: Clara Mercier\\nuser_persona: Sam\\n---\\n"
     for i, x in enumerate(lines):
         tr += "\\n## %d · %s · undated\\n> %s\\n" % (i + 1, "Sam" if i % 2 else "Clara Mercier", x)
     p = "elements/memories/%s/chat-1.md" % vid
@@ -55,7 +55,7 @@ def conv(vid, label, lines, tags, extra_v=None, extra_n=None):
 conv("evf", "The kitten at the vet", ["The vet says we cannot tell the kitten's sex yet.", "Then we wait.", "We wait, and we name it later."], ["sillytavern", "imported", "mentions:sexual"])
 conv("evp", "The orchard", ["The orchard needs pruning before the frost.", "Can I help?", "Bring the ladder, then."], ["sillytavern", "imported"])
 conv("evi", "The sketches", ["Show me your sketches.", "Tell me the naked truth about them.", "They are not finished."], ["imported"])   # review of lot 1, F2: no flag, no mark, an intimate word
-conv("evx", "A marked conversation", ["The light on the river was lovely.", "It was.", "Let us walk back."], ["imported"], {"nudity": True}, {"explicit": "nudity"})
+conv("evx", "A marked conversation", ["The light on the river was lovely.", "It was.", "Let us walk back."], ["imported"], {"nudity": True}, {"explicit": "nudity"}, "cofp-00000000000000aa")
 exec(code)
 json.dump(m, open(os.path.join(d, "manifest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 sys.path.insert(0, sys.argv[5])
@@ -151,6 +151,10 @@ const EN = {
       const said = await page.evaluate(async () => { const all = await window.__player.savedConversations(); const c = all.find(x => x.flagged); const r = await window.__player.resumeFrom(c.parsed, { name: c.label, own: true, explicit: c.explicit, flagged: c.flagged }); return [r, document.querySelector("#resMsg").textContent]; });
       assert.deepStrictEqual(said, [false, EN.flag + " " + EN.minor], "resumeFrom itself refuses: " + JSON.stringify(said));
       ok("minor's preset: neither a click on the disabled item nor resumeFrom called directly resumes it (the same reason)");
+      /* review 2 of lot 1 (T-1): a transcript loaded from a file whose conversation id is a marked conversation of this file takes its mark */
+      const same = await page.evaluate(async () => { const pr = window.__player.parseTranscript("---\ncof_transcript: 1\nconversation: cofp-00000000000000aa\nuser_persona: Sam\n---\n\n## 1 · Clara Mercier · undated\n> The light on the river was lovely.\n\n## 2 · Sam · undated\n> It was.\n"); const r = await window.__player.resumeFrom(pr, { name: "x.transcript.md", own: false, explicit: false }); return [r, document.querySelector("#resMsg").textContent]; });
+      assert.deepStrictEqual(same, [false, EN.exp + " " + EN.minor], "a loaded transcript of a marked conversation: " + JSON.stringify(same));
+      ok("minor's preset: a transcript loaded from a file with the id of a conversation of this file marked explicit is refused with that reason");
       await close(page);
       const sel = await page.evaluate(() => window.__player.selectionFor("the kitten at the vet", "en-12"));
       assert.strictEqual(sel.excluded["memories/evf"], "inappropriate-minor", JSON.stringify(sel.excluded));
