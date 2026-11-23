@@ -52,7 +52,7 @@ const SHORT = "déclaré « Adulte » par défaut";
   const press = (p, which) => p.evaluate(w => { const b = w === "ok" ? document.querySelector('#dlg.on .dbtns button.primary[data-v="true"]') : [...document.querySelectorAll("#dlg.on .dbtns button")].find(x => x.textContent.trim() === "Annuler"); if (!b || b.disabled) return false; b.click(); return true; }, which);
   const blobs = p => p.evaluate(async () => { const out = []; for (const b of window.__dl) { if (!/zip|png|markdown/.test(b.type)) continue; const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); out.push({ type: b.type, b64: btoa(s) }); } return out; });
   /* start a write of `kind`; returns the window seen (or null) */
-  const start = async (p, kind) => { await p.evaluate(k => { window.__dl.length = 0; if (k === "cof") { go("build"); document.getElementById("btnBuild").click(); } else if (k === "part") exportPresets(["default"], "Part"); else if (k === "png") document.getElementById("btnExportPng").click(); else if (k === "soul") document.getElementById("btnExportSoul").click(); else if (k === "easy") document.getElementById("e_build").click(); }, kind); return waitDlg(p); };
+  const start = async (p, kind) => { await p.evaluate(k => { window.__dl.length = 0; if (k === "cof") { go("build"); document.getElementById("btnBuild").click(); } else if (k === "part") exportPresets([window.__partPid || "default"], "Part"); else if (k === "png") document.getElementById("btnExportPng").click(); else if (k === "soul") document.getElementById("btnExportSoul").click(); else if (k === "easy") document.getElementById("e_build").click(); }, kind); return waitDlg(p); };
   const settle = async p => { for (let i = 0; i < 60; i++) { await p.waitForTimeout(250); if (await p.evaluate(() => !document.getElementById("busy")?.classList.contains("on") && !_building)) break; } await p.waitForTimeout(400); };
 
   /* ======================= 1. the reviewer's reproductions ======================= */
@@ -162,6 +162,20 @@ const SHORT = "déclaré « Adulte » par défaut";
     const sp = await p.evaluate(() => { const out = []; for (const l of ["ja", "zh"]) for (const [k, v] of Object.entries(I18N[l])) if (/(Mineur|Adulte|âge|preset)/.test(k) && (/[」”] [぀-鿿]|[぀-鿿] [「“]/.test(v) || /\{[el]\}[」”]? [぀-鿿]/.test(v))) out.push(l + ": " + v); return out; });
     check(sp.length === 0, "m-6 no stray space beside a quoted name in ja / zh " + JSON.stringify(sp.slice(0, 3)));
     await close(p);
+  }
+
+  /* ======================= T-A: a preset added with « + Ajouter un preset », exported alone ======================= */
+  if (want("TA")) {
+    for (const parent of ["adult", "minor"]) {
+      const p = await newPage(); await named(p); await p.evaluate(c => { go("presets"); presetAgeChoose("default", c); renderPresets(); }, parent); await p.click("#btnAddPreset"); await p.waitForTimeout(300); await p.evaluate(() => { window.__partPid = "preset2"; });
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        const d = await start(p, "part"); check(!!d, `TA parent « ${parent} », attempt ${attempt}: « Exporter le .cof ? » opens`); await press(p, "ok"); await settle(p);
+        const bl = await blobs(p); check(bl.some(b => /zip/.test(b.type)) && !p.dialogs.some(x => /n'a pas été confirmé/.test(x)), `TA parent « ${parent} », attempt ${attempt}: the new preset exported alone is written (no « recommencez et confirmez-le ») ` + JSON.stringify(p.dialogs.slice(-1)));
+        p.dialogs.length = 0;
+      }
+      check(await p.evaluate(() => !S.presets.preset2.age_override && S.presets.preset2.extends === "default"), `TA parent « ${parent} »: the gate invented nothing on the builder's own preset`);
+      await close(p);
+    }
   }
 
   /* ======================= 2. the walker ======================= */
