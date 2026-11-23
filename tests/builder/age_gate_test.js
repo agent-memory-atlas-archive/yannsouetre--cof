@@ -99,6 +99,44 @@ const SHORT = "déclaré « Adulte » par défaut";
     await close(p);
   }
 
+  /* ======================= T-3 / m-2: every remaining age field through the one parser ======================= */
+  if (want("T3")) {
+    const NEG = "Âge refusé : un âge ne peut pas être négatif.", BAD = "Âge illisible : saisissez un nombre, par exemple 34 ou 34,5.", HIGH = "Plus de 150 ans : vérifiez cet âge (une créature peut être très âgée).";
+    const keys = async (p, sel, v) => { await p.fill(sel, ""); await p.focus(sel); await p.keyboard.type(v, { delay: 15 }); await p.dispatchEvent(sel, "change"); await p.waitForTimeout(250); };
+    const msg = (p, sel) => p.evaluate(sel => { const el = document.querySelector(sel); const m = el && el.nextElementSibling; return m && m.hasAttribute("data-ageerr") ? m.textContent : ""; }, sel);
+    const fieldCase = async (label, p, sel, read, redraw) => {
+      await keys(p, sel, "17,9"); let a = await read(); check(a === 17.9 && !(await msg(p, sel)), `T3 ${label}: « 17,9 » is 17.9 ` + JSON.stringify(a));
+      await keys(p, sel, "1 7"); a = await read(); check(a === undefined && (await msg(p, sel)) === BAD, `T3 ${label}: « 1 7 » refused (not 17) ` + JSON.stringify(a));
+      await keys(p, sel, "200"); a = await read(); check(a === 200 && (await msg(p, sel)) === HIGH, `T3 ${label}: « 200 » kept, with « ${HIGH} » ` + JSON.stringify(a));
+      await keys(p, sel, "-3"); a = await read(); check(a === undefined && (await msg(p, sel)) === NEG, `T3 ${label}: « -3 » refused ` + JSON.stringify(a));
+      if (redraw) { await p.evaluate(redraw); await p.waitForTimeout(400); const v = await p.evaluate(sel => (document.querySelector(sel) || {}).value, sel);
+        check(v === "-3" && (await msg(p, sel)) === NEG, `T3 ${label}: the refused entry stays visible with its message after the step is drawn again ` + JSON.stringify(v)); }
+    };
+    let p = await newPage(); await named(p);
+    const ev = await p.evaluate(() => { memNew("moment"); const vid = Object.keys(S.memories).pop(); go("memories"); renderMemories(); return vid; }); await p.waitForTimeout(300);
+    await fieldCase("a memory's lived age", p, `#memList [data-vid="${ev}"] [data-mw="age"]`, () => p.evaluate(v => S.memories[v].node.when?.age?.value, ev), () => { go("identity"); go("memories"); renderMemories(); });
+    const ep = await p.evaluate(() => { memNew("period"); const vid = Object.keys(S.memories).pop(); go("memories"); renderMemories(); return vid; }); await p.waitForTimeout(300);
+    await fieldCase("a period's « from » age", p, `#memList [data-vid="${ep}"] [data-mw="from.age"]`, () => p.evaluate(v => S.memories[v].node.when?.from?.age?.value, ep));
+    await fieldCase("a period's « to » age", p, `#memList [data-vid="${ep}"] [data-mw="to.age"]`, () => p.evaluate(v => S.memories[v].node.when?.to?.age?.value, ep));
+    const nv = await p.evaluate(() => { const vid = psyNew("value"); go("psyche"); renderPsyche(); return vid; }); await p.waitForTimeout(300);
+    await fieldCase("a psyche node's « depuis » age", p, `[data-vid="${nv}"] [data-ps="age"]`, () => p.evaluate(v => S.psyche[v].node.since?.age?.value, nv), () => { go("identity"); go("psyche"); renderPsyche(); });
+    await fieldCase("a psyche node's « jusqu'à » age", p, `[data-vid="${nv}"] [data-pu="age"]`, () => p.evaluate(v => S.psyche[v].node.until?.age?.value, nv));
+    await close(p);
+    /* the random draw's age; the draw does not start on a refused age */
+    p = await newPage("/builder/"); await p.evaluate(() => { if (!welcomeIsOn()) welcomeOpen(0); welcomeGo("create"); }); await p.click("#welcome [data-whow=random]"); await p.click("#welcome [data-wstart]"); await p.waitForTimeout(200);
+    const rd = () => p.evaluate(() => { const ap = ageParse(AS.rnd.age); return ap.err || ap.v === null ? undefined : ap.v; });
+    await fieldCase("the random draw's age", p, "#aRndAge", rd);
+    await p.click("#welcome [data-astart]"); await p.waitForTimeout(600);
+    check(await p.evaluate(() => /un âge ne peut pas être négatif/.test(document.querySelector("#welcome").textContent) && !document.querySelector("#welcome [data-afinish]")), "T3 the random draw does not start on a refused age, its message shown");
+    await close(p);
+    /* the source's age (« D'après une source »), when the page offers it */
+    p = await newPage("/builder/"); await p.evaluate(() => { if (!welcomeIsOn()) welcomeOpen(0); welcomeGo("create"); });
+    try { await p.click("#welcome [data-whow=source]", { timeout: 3000 }); await p.click("#welcome [data-wstart]", { timeout: 3000 }); await p.waitForTimeout(300); } catch (e) { }
+    if (await p.$("#welcome [data-asrcage]")) await fieldCase("the source's age", p, "#welcome [data-asrcage]", () => p.evaluate(() => { const ap = ageParse(AS.srcAge); return ap.err || ap.v === null ? undefined : ap.v; }));
+    else console.log("info the source's age field is not shown before a source is chosen: checked through ageParse only");
+    await close(p);
+  }
+
   /* ======================= 2. the walker ======================= */
   if (want("W")) {
     let combos = 0, writes = 0;
