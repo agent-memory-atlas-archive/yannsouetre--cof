@@ -320,7 +320,7 @@ an age writes nothing. The Presets step's control « Adulte | Mineur » (radio g
 | Style attendu »: « Adulte » by default on a new preset (untouched mark), « Mineur » and its line, a typed age decides and locks, emptied
 the author chooses, « + Ajouter un preset » shows its parent's state, « Mineur » on a child of an adult preset asks for an age, an image
 under 18 locks « Mineur » (no number shown), a text that suggests a minor keeps the default away and « Adulte » asks « Personnage mineur
-? ». The recall in « Construire le .cof ? », « Ouvrir dans le player ? », PNG and SOUL.md (sexual usage), none without intimate content,
+? ». The recall in « Construire le .cof ? », « Ouvrir dans le player ? », PNG and SOUL.md (sexual usage), the short sentence without intimate content,
 cleared once confirmed; an intimate variant in a « Mineur » preset refused (new words, no « âge inconnu »), a typed age under 18 wins.
 Three states built, valid with this CLI and the released 1.2.2 CLI, reopened alike (a loaded file never gets the default); a card
 import and a merge keep what they declare; the random draw keeps its D4 sentence. Mode guidé: the shape (« humain » / « non humain »,
@@ -328,3 +328,18 @@ import and a merge keep what they declare; the random draw keeps its D4 sentence
 default kept by « Valider » and recalled, the shape and the age independent, the minor-signal question → « Mineur », human and
 non-human write the same data). Mode simple: the control instead of the box. The player opens a « Mineur, sans âge » file and an
 « Adulte, sans âge » file as in 1.2.3 (gate, notes, « Illustrer »). The new strings in five other languages.
+
+## The fixes after the review of « Adulte | Mineur » (lot 1 of 1.2.3.1, hard rule 1)
+
+```
+COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/age_review_test.js [repo-root] [work-dir] [P1,P2,P3,P4,P5,M1,M2,M3]
+```
+
+P1: some twenty states (the review's eight, memory and psyche pictures under and over 18, inheritance, the B2 way out, Mode simple,
+card import, random draw, guided mode) are built and each preset's screen state is compared with `model.preset_age` of this CLI, of the
+released 1.2.2 CLI and with the player's gate on the built file. P2: « Mineur » without an age and an adult memory / node / image is
+refused (Checks and « Construire »), the nude check ignores memories' ages. P3: the recall in every window before writing and in Mode
+simple (cancel writes nothing, confirm clears the marks, the mark survives a change of mode). P4: photos' default age follows the
+default. P5: a real person never gets the default. M1: a child detached from a « Mineur » parent. M2: « 17,9 », « -3 », unreadable, by
+key events and by paste, in each age field. M3: the words, the new strings in five languages, the player's strings, Spanish « usted ».
+
