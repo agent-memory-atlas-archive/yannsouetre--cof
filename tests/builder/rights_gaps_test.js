@@ -11,6 +11,9 @@
    n° 5 / n° 6: one term for `original: false` with no work named — « non original — œuvre non précisée » — in the builder (step 1, the
    import bar), the player (header, refusal), the explorer (next to the licence mark) and the import page; « original » with a work
    still typed: the Checks' line, word for word, under the control at step 1, the work kept.
+   n° 12 / n° 13 and the other free fields of the identity, rights and psyche steps: a consent date is a date, a Big Five value stays in 0–1
+   and an emptied box writes nothing, a psyche date is YYYY[-MM[-DD]], a relation's « since » age is not negative — a message next to the
+   field, an error in the Checks, never a file the validator refuses.
    Usage: node tests/builder/rights_gaps_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -322,6 +325,71 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     // the import page
     const ip = fs.readFileSync(path.join(ROOT, "import", "index.html"), "utf8");
     check(ip.includes("Non cochée : " + NU + " (tags.ip.original faux)") && !ip.includes("origine inconnue") && ip.includes("Unticked: not original — work not specified"), "n° 5: the import page, the same term (French source, English shown by default)");
+  }
+
+  // ======== n° 12 / n° 13 — free fields that the validator would refuse =====================================================
+  if (want(5)) {
+    let page = await newPage();
+    await openCof(page, CLARA);
+    await makeReal(page, false);
+    const pdf = path.join(WORK, "proof5.pdf"); fs.writeFileSync(pdf, "%PDF-1.4\n% test proof\n%%EOF\n");
+    await page.setInputFiles("#c_proof", pdf); await page.waitForTimeout(300);
+    await setConsent(page, ["conversational-persona"], "hier");
+    await page.fill("#c_expires", "demain");
+    let msg = await page.evaluate(() => [...document.querySelectorAll("#consentFs [data-fieldmsg]")].map(x => x.textContent));
+    check(msg.length === 2 && msg.every(x => /^Date attendue : AAAA-MM-JJ, un jour qui existe/.test(x)) && /« hier »/.test(msg[0]) && /« demain »/.test(msg[1]), "n° 12: a consent date typed as free text — a message next to each field " + JSON.stringify(msg));
+    let is = await issues(page);
+    const cd = is.filter(i => i[2] === "consent-date");
+    check(cd.length === 2 && cd.every(i => i[0] === "error") && /« Accordé le » n'est pas une date \(« hier »\)/.test(cd[0][1]) && /« Expire le » n'est pas une date \(« demain »\)/.test(cd[1][1]), "n° 12: the Checks — an error for each date the validator would refuse " + JSON.stringify(cd));
+    check(!(await build(page, path.join(WORK, "n12.cof"))), "n° 12: nothing written");
+    await page.evaluate(() => go("rights"));
+    await setConsent(page, ["conversational-persona"], "2026-02-30");
+    check((await issues(page)).some(i => i[2] === "consent-date" && /2026-02-30/.test(i[1])), "n° 12: a day that does not exist (30 February) is refused too");
+    await setConsent(page, ["conversational-persona"], "2026-10-01"); await page.fill("#c_expires", "2029-10-01");
+    msg = await page.evaluate(() => [...document.querySelectorAll("#consentFs [data-fieldmsg]")].length);
+    let out = await build(page, path.join(WORK, "n12-ok.cof"));
+    check(msg === 0 && !!out && validate(out).status === 0, "n° 12: real dates — the messages go, the file is written and validates");
+    // Big Five
+    await page.evaluate(() => { go("elements"); curCat = "personality"; renderTabs(); renderPanel(); });
+    const vid = await page.evaluate(() => { const el = document.querySelector('[data-big5="openness"]'); return el ? el.closest(".variant").dataset.vid : null; });
+    await page.evaluate(() => { const d = document.querySelector('[data-big5="openness"]').closest("details"); if (d) d.open = true; });
+    const setB5 = (v, x) => page.evaluate(([v, x]) => { const el = document.querySelector(`.variant[data-vid="${v}"] [data-big5="openness"]`); el.value = x; el.dispatchEvent(new Event("input", { bubbles: true })); }, [v, x]);   /* the box sits in a folded card: typed through its own event */
+    await setB5(vid, "1.7");
+    msg = await page.evaluate(v => (document.querySelector(`.variant[data-vid="${v}"] [data-big5="openness"]`).nextElementSibling || {}).textContent || "", vid);
+    is = await issues(page);
+    check(/^Une valeur entre 0 et 1/.test(msg) && is.some(i => i[2] === "big5-range" && i[0] === "error" && /« openness » : 1\.7/.test(i[1])), "n° 13: a Big Five value out of bounds — a message next to the box, an error in the Checks " + JSON.stringify([msg, is.filter(i => i[2] === "big5-range")]));
+    check(!(await build(page, path.join(WORK, "n13-oob.cof"))), "n° 13: nothing written");
+    await page.evaluate(() => { go("elements"); renderPanel(); const d = document.querySelector('[data-big5="openness"]').closest("details"); if (d) d.open = true; });
+    await setB5(vid, "");
+    out = await build(page, path.join(WORK, "n13-empty.cof"));
+    if (out) {
+      const ps = py(["-c", "import sys,zipfile,json\nz=zipfile.ZipFile(sys.argv[1])\nfor n in z.namelist():\n  if n.endswith('psyche.json') and '/personality/' in n: print(n, json.dumps(json.loads(z.read(n)).get('traits',{}).get('big5')))", out]).stdout;
+      check(/big5/.test(ps) || ps.trim().length > 0, "n° 13: the personality's psyche.json is written");
+      check(!/"openness"/.test(ps.split("\n").filter(l => l.includes("/" + vid + "/")).join("")), "n° 13: an emptied box writes nothing (no « openness: 0 ») " + ps.trim().slice(0, 300));
+      check(validate(out).status === 0, "n° 13: that file validates");
+    } else check(false, "n° 13: the build after emptying the box goes ahead");
+    await page.close();
+    // a psyche date, a relation's « since » age
+    page = await newPage();
+    await openCof(page, CLARA);
+    await page.evaluate(() => { go("psyche"); renderPsyche(); });
+    const pv = await page.evaluate(() => { const el = document.querySelector('[data-ps="date"]'); if (!el) return null; el.closest("details") && (el.closest("details").open = true); el.value = "hier"; el.dispatchEvent(new Event("change")); return [el.closest("[data-vid]") && el.closest("[data-vid]").dataset.vid, (el.nextElementSibling || {}).textContent || ""]; });
+    is = await issues(page);
+    check(pv && /^Date attendue : AAAA, AAAA-MM ou AAAA-MM-JJ/.test(pv[1]) && is.some(i => i[0] === "error" && /« Depuis \(date\) » n'est pas une date/.test(i[1]) && /« hier »/.test(i[1])), "psyche step: a date typed as free text — a message next to the field, an error in the Checks " + JSON.stringify([pv, is.filter(i => /n'est pas une date/.test(i[1]))]));
+    check(!(await build(page, path.join(WORK, "psy-date.cof"))), "psyche step: nothing written (the validator would refuse « hier »)");
+    await page.close();
+    page = await newPage();
+    const DUO = packed("duo5", "11-duo-clara-martien");
+    await openCof(page, DUO);
+    await page.evaluate(() => { go("identity"); const I = S.identities[S.defaultIdentity]; I.relations = I.relations || []; if (!I.relations.length) I.relations.push({ to: Object.keys(S.identities).find(k => k !== S.defaultIdentity), type: "friend", label: "" }); renderIdentities(); });
+    const setRs = x => page.evaluate(x => { const el = document.querySelector("#step-identity [data-rsince]"); el.value = x; el.dispatchEvent(new Event("input", { bubbles: true })); }, x);   /* the relation row sits in a folded card */
+    await setRs("-3");
+    const rs = await page.evaluate(() => (document.querySelector("#step-identity [data-rsince]").nextElementSibling || {}).textContent || "");
+    is = await issues(page);
+    check(/^Un âge de 0 ou plus/.test(rs) && is.some(i => i[2] === "relation-since" && i[0] === "error"), "identity step: a negative « since » age of a relation — a message, an error " + JSON.stringify([rs, is.filter(i => i[2] === "relation-since")]));
+    await setRs("12");
+    check(!(await issues(page)).some(i => i[2] === "relation-since"), "identity step: 12 — accepted");
+    await page.close();
   }
 
   check(!errors.length, "no page error " + errors.slice(0, 3).join(" | "));
