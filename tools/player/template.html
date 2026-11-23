@@ -45,6 +45,8 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 .who .phwrap{display:flex;flex-direction:column;align-items:center;gap:1px;flex:none}.who .phtag{font:600 9px/1 var(--body);color:var(--mint);opacity:.85;white-space:nowrap;max-width:64px;overflow:hidden;text-overflow:ellipsis}
 .who b{display:block;font:700 18px/1.15 var(--display);color:#f0ede6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .who small{display:block;color:#a9b8b3;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* merge of the rights audit into lot 1 (2.d): the licence mark is never cut — the summary shrinks first, with an ellipsis */
+.who small#charSub:has(span){display:flex;align-items:baseline;min-width:0;white-space:normal}#charSub .cs-mark{flex:0 1 auto;white-space:normal}#charSub .cs-sum{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#charSub .cs-rest{flex:0 100 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* the summary goes first, then the age; the mark wraps rather than being cut (its narrowest is its longest word) */
 .bar-top select{font-family:var(--body);width:auto;max-width:100%;background:#0d1312;color:#eef3f1;border:1px solid #2f3d3a;padding:6px 8px;font-size:13.5px;min-width:0}
 .pre{display:flex;align-items:center;gap:6px;font-size:12px;color:#a9b8b3;font-family:var(--mono);letter-spacing:.04em;min-width:0;max-width:100%}
 .pre select{max-width:min(205px,60vw)}
@@ -238,7 +240,8 @@ fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0 0;padding
 @media (max-width:600px){   /* UX-19: at 390 px the header is about a third of its former height */
  header.bar-top{padding:6px 10px;gap:6px 8px;row-gap:6px}
  .bar-top .who .ph,.bar-top .phwrap .ph{width:34px;height:34px;font-size:15px}
- .bar-top #charSub,.bar-top .pmark{display:none}
+ .bar-top #charSub:not([data-ipmark]),.bar-top .pmark{display:none}
+ .bar-top #charSub[data-ipmark] .cs-sum,.bar-top #charSub[data-ipmark] .cs-rest{display:none}.bar-top #charSub[data-ipmark]{overflow:visible}   /* 2.d: on a phone the licence mark stays, on its own line under the name, wrapped, never cut */
  .bar-top .pre label{display:none}.bar-top .pre select{padding:3px 6px;font-size:13px}
  .bar-top .tools{gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;width:100%}.bar-top .tools::-webkit-scrollbar{display:none}
  .bar-top .who{flex:0 1 auto;min-width:0}.bar-top #charName{font-size:16px}.bar-top #preWrap,.bar-top #idWrap{flex:1 1 40%;min-width:0}.bar-top .pre select{max-width:100%;width:100%}

@@ -1581,8 +1581,19 @@ async function renderHeader() {
   $("#charName").textContent = P.group ? t("grpActive", { names: P.group.members.map(speakerName).join(", ") }) : name;
   const age = P.gate.age !== null ? Math.floor(P.gate.age) : null;
   const ageless = age === 18 && SI.presetAgeless(m, P.pid);       // « adult, no specific age » (1.2.3): never « 18 »
-  const bits = [(() => { const ip = (P.cof && P.cof.manifest && P.cof.manifest.tags && P.cof.manifest.tags.ip) || {}; const w = [ip.franchise, ip.based_on].filter(x => typeof x === "string" && x.trim()).map(x => x.trim()).join(" — "); return w ? t("licensedBy", { w }) : ip.original === false ? t("ipUnnamed") : ""; })(), iv.summary ? String(iv.summary).split(" / ")[0].slice(0, 90) : "", ageless ? t("agelessAdult") : age !== null ? t("ageYears", { n: age }) : "", iv.fictional === false || P.gate.real ? "" : t("fictional")].filter(Boolean);   /* audit n° 5: a non-original character with no work named says so, in the tools' one term; the licence mark comes first, so that a long summary never hides it */   /* A4 (lot 15): the licence named in the header line (display only) */
-  $("#charSub").textContent = P.group ? P.group.members.map(p => (m.presets[p] || {}).label || p).join(" · ") : bits.join(" · ");
+  /* audit n° 5: a non-original character with no work named says so, in the tools' one term; A4 (lot 15): the licence named in the header line
+     (display only). Merge of the rights audit into lot 1 (2.d): the line is three pieces — the licence mark (never cut), the summary (it shrinks
+     first, with an ellipsis), the age and « fictional »; on a phone only the mark stays, on its own line under the name (template.html) */
+  const ipMark = (() => { const ip = (P.cof && P.cof.manifest && P.cof.manifest.tags && P.cof.manifest.tags.ip) || {}; const w = [ip.franchise, ip.based_on].filter(x => typeof x === "string" && x.trim()).map(x => x.trim()).join(" — "); return w ? t("licensedBy", { w }) : ip.original === false ? t("ipUnnamed") : ""; })();
+  const subSum = iv.summary ? String(iv.summary).split(" / ")[0].slice(0, 90) : "";
+  const subRest = [ageless ? t("agelessAdult") : age !== null ? t("ageYears", { n: age }) : "", iv.fictional === false || P.gate.real ? "" : t("fictional")].filter(Boolean);
+  { const sub = $("#charSub"); sub.removeAttribute("data-ipmark"); sub.removeAttribute("title");
+    if (P.group) sub.textContent = P.group.members.map(p => (m.presets[p] || {}).label || p).join(" · ");
+    else { sub.textContent = ""; let first = true; const piece = (cls, txt) => { const e = document.createElement("span"); e.className = cls; e.textContent = (first ? "" : " · ") + txt; first = false; sub.appendChild(e); };
+      if (ipMark) { piece("cs-mark", ipMark); sub.setAttribute("data-ipmark", ""); }
+      if (subSum) piece("cs-sum", subSum);
+      if (subRest.length) piece("cs-rest", subRest.join(" · "));
+      if (sub.textContent) sub.title = sub.textContent; } }   /* the whole line in the tooltip, the summary being cut first */
   $("#charSub").removeAttribute("data-t");
   const ph = $("#portrait"), pi = primaryImage(P.pid), tag = $("#portraitTag");
   ph.textContent = name.slice(0, 1).toUpperCase(); ph.classList.remove("kit"); ph.removeAttribute("title"); if (tag) { tag.hidden = true; tag.textContent = ""; }

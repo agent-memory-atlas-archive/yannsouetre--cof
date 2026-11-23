@@ -4,7 +4,8 @@
    capped at 180 px (its full text in its tooltip) and the character's line shrinks first; every word stays. Checked with Clara Mercier
    and the Demo provider, and with a long provider line (OpenRouter and a long model name): every visible item of the header sits on one
    row, no horizontal scroll, every button keeps its word. At 390 px (phone) the header is unchanged: icons only, the words kept as
-   accessible names. Usage: node tests/player/header_test.js [repo-root]. Exit code 1 on any failure. */
+   accessible names. The licence / origin mark is never cut: the summary shrinks first; on a phone the mark has its own line under the
+   name (merge of the rights audit into lot 1, 2.d). Usage: node tests/player/header_test.js [repo-root]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http");
 const { chromium } = require("playwright");
@@ -52,6 +53,33 @@ const HOME = { fr: "Accueil", en: "Home", de: "Start", es: "Inicio", ja: "ホー
     check(s.sw <= s.cw && s.words.length >= 4 && s.words.every(w => w.t && !w.shown), `390 px, ${l}: icons only, every word kept as the accessible name, no horizontal scroll (${s.height} px high)`);
     await ctx.close();
   }
+  // merge of the rights audit into lot 1 (2.d): the licence / origin mark is never cut — the summary shrinks first (ellipsis); on a phone the
+  // mark stays, on its own line under the name. A copy of example 10 with a long summary, as a licensed character and as « non original — œuvre non précisée »
+  { const { spawnSync } = require("child_process"), os = require("os");
+    const W = fs.mkdtempSync(path.join(os.tmpdir(), "cof-hdrmark-"));
+    const mk = (name, ip) => { const d = path.join(W, name); fs.cpSync(path.join(ROOT, "spec", "examples", "10-clara-mercier"), d, { recursive: true }); const mp = path.join(d, "manifest.json"); const m = JSON.parse(fs.readFileSync(mp, "utf8"));
+      m.tags = m.tags || {}; m.tags.ip = ip; m.rights.permissions.avatarPermission = "everyone";   /* played: the header as in a conversation */ const longS = "Graphiste indépendante qui vit entre deux villes, passionnée de typographie ancienne, de randonnée en montagne et de cuisine du marché, toujours un carnet à la main";
+      for (const I of Object.values(m.identities || {})) I.summary = longS; m.summary = longS; fs.writeFileSync(mp, JSON.stringify(m, null, 1));
+      const out = path.join(W, name + ".cof"); const r = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "pack", d, "-o", out, "--force"], { encoding: "utf8", cwd: path.join(ROOT, "cli") }); if (r.status !== 0) throw new Error(r.stderr); return out; };
+    const files = { licensed: [mk("lic", { original: false, franchise: "Les Chroniques d'une saga au titre long", based_on: null }), /^personnage sous licence : Les Chroniques d'une saga au titre long$/], unnamed: [mk("unn", { original: false, franchise: null, based_on: null }), /^non original — œuvre non précisée$/] };
+    const measure = p => p.evaluate(() => { const sub = document.getElementById("charSub"), mk = sub.querySelector(".cs-mark"), sm = sub.querySelector(".cs-sum"); const vis = e => !!e && e.offsetParent !== null && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0;
+      const r = mk && mk.getBoundingClientRect(), sr = sub.getBoundingClientRect(), nr = document.getElementById("charName").getBoundingClientRect();
+      return { text: sub.textContent, mark: mk ? mk.textContent : "", markVis: vis(mk), markWhole: !!mk && mk.scrollWidth <= Math.ceil(mk.getBoundingClientRect().width) + 1 && r.right <= Math.ceil(sr.right) + 1 && r.right <= document.documentElement.clientWidth,
+        sumVis: vis(sm), sumCut: !!sm && sm.scrollWidth > sm.clientWidth + 1, under: !!r && r.top >= nr.bottom - 2, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }; });
+    for (const [k, [f, re]] of Object.entries(files)) for (const [w, h] of [[1400, 900], [390, 844]]) {
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: "dark", locale: "fr-FR" }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+      const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+      await p.goto(BASE + "player/?lang=fr"); await p.waitForTimeout(400); await p.setInputFiles("#fileOpen", f);
+      await p.waitForFunction(() => window.__player && window.__player.P.cof, null, { timeout: 60000 }); await p.waitForTimeout(500);
+      if (await p.$("#dlgSetup.on")) { await p.click("#btnSuDemo"); await p.waitForTimeout(700); }
+      const s = await measure(p);
+      if (process.env.HDR_DEBUG) { console.log(JSON.stringify(s)); await p.screenshot({ path: path.join(process.env.HDR_DEBUG, `hdr-${k}-${w}.png`) }); }
+      if (w === 1400) check(re.test(s.mark.replace(/^ · /, "")) && s.markVis && s.markWhole && s.sumCut && s.sw <= s.cw, `licence mark, ${k}, 1400 px: « ${s.mark} » whole and visible (wrapped if it must), the summary cut first (ellipsis), no horizontal scroll`);
+      else check(re.test(s.mark) && s.markVis && s.markWhole && s.under && !s.sumVis && s.sw <= s.cw, `licence mark, ${k}, 390 px: « ${s.mark} » visible, whole, on its own line under the name; the summary hidden as before; no horizontal scroll`);
+      check(s.text.startsWith(s.mark) && s.text.includes("Graphiste indépendante"), `licence mark, ${k}, ${w} px: the line's text unchanged (mark · summary · age), for the tooltip and the readers`);
+      await ctx.close();
+    }
+    fs.rmSync(W, { recursive: true, force: true }); }
   check(errors.length === 0, "no page error" + (errors.length ? " — " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });
