@@ -44,8 +44,10 @@
        à risque laissés hors de sa liste ».
    NW (addendum to review 6, b): the « Nudité sans parties génitales » window names a memory (« Ce souvenir … ») and a psyche node's
        picture (« L'image de ce nœud de psyché … »), a variant as before; six languages.
+   EX (review 6, verification): the 9 examples and 3 samples opened and rebuilt by Construire lose no element (R-A / R-B remove nothing
+       from them).
    L6 (R-B, F-6): for every preset of the test characters, the lists shown in the Presets step are the lists written.
-   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6,F4,RB,L6,RA,RC,C1,MX,NW]. Exit code 1 on any failure. */
+   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6,F4,RB,L6,RA,RC,C1,MX,NW,EX]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -519,6 +521,18 @@ o.close()`, src, noage]);
       await p.context().close(); }
     const p = await newPage("?nowelcome", "en"); const tr = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); return [l, t("Ce souvenir montre de la nudité sans parties génitales visibles (poitrine, fesses…). Ce qui compte comme nudité varie selon les pays : vous en êtes responsable."), t("L'image de ce nœud de psyché montre de la nudité sans parties génitales visibles (poitrine, fesses…). Ce qui compte comme nudité varie selon les pays : vous en êtes responsable.")]; }));
     check(tr.every(([, a, b]) => a && b && !/souvenir|nœud/.test(a + b)), "NW: five other languages " + JSON.stringify(tr)); await p.context().close();
+  }
+
+  if (want("EX")) {
+    const files = fs.readdirSync(path.join(ROOT, "spec", "examples")).filter(d => /^\d\d-/.test(d)).map(d => ["ex " + d, pack(d, path.join(WORK, "ex-" + d + ".cof"))])
+      .concat(fs.readdirSync(path.join(ROOT, "viewer", "samples")).filter(f => f.endsWith(".cof")).map(f => ["sample " + f, path.join(ROOT, "viewer", "samples", f)]));
+    const els = f => { const m = readM(f); return Object.entries(m.elements || {}).flatMap(([c, e]) => Object.keys(e.variants || {}).map(v => c + "." + v)).sort(); };
+    for (const [name, file] of files) {
+      const p = await newPage("?nowelcome"); await p.setInputFiles("#fileOpen", file); await p.waitForFunction(() => S.loadedManifest, null, { timeout: 90000 }); await p.waitForTimeout(800);
+      const r = await r6write(p, "build"); const a = els(file), b = r.file ? els(r.file) : [];
+      const lost = a.filter(x => !b.includes(x));
+      check(r.file && !lost.length, `EX ${name}: rebuilt by Construire, no element lost (${a.length} elements)` + (lost.length ? " — lost " + lost.join(", ") : "") + (r.file ? "" : " — not written " + JSON.stringify(r.dialogs.slice(0, 1))));
+      await p.context().close(); }
   }
 
   if (want("L6")) {
