@@ -407,8 +407,13 @@ H: the advanced header on one line at 1400, 1440 and 1600 px in six languages.
 ## Corrections after the merge of the rights audit (lot 1, « a screen says what the file contains »)
 
 ```
-node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [W2]
+COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [W2,X3,X3H]
 ```
 
 W2: « Le fichier contiendra : » names memories and a psyche only when the file holds them (a new character with nothing, memories only,
 psyche only, both) in Mode simple, Construire and « Exporter le .cof » of a preset; the file written holds what the sentence names.
+X3: every preset of the 9 examples and 3 samples exported alone (« Exporter le .cof »): validated by both command lines; the window's
+count « {n} élément(s) gardé(s) parce qu'un souvenir gardé les cite. » equals the cited elements the file holds outside the preset's
+lists; every kept memory and node file says what it said in the original (a link to a node of a character not exported aside). The
+two-character file's memories whose `who` names the character not exported are logged (LOG), not failed: an open decision of the owner.
+X3H: the element a memory cites marked nude — left out with its reference for a preset typed 12, kept for the adult preset.

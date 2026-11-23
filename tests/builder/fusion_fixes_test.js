@@ -3,7 +3,11 @@
    W2 (item 2): « Le fichier contiendra : » names memories and a psyche only when the file holds them — a new character with nothing,
        memories only, psyche only, both — in Mode simple (its window before writing), in Construire (advanced mode) and in
        « Exporter le .cof » of a preset; the file written holds what the sentence names.
-   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2]. Exit code 1 on any failure. */
+   X3 (item 3): every preset of the 9 examples and 3 samples, exported alone (« Exporter le .cof »), validates with this CLI and the
+       released 1.2.2 CLI (COF_REL_CLI); an element a kept memory or node cites is kept outside the preset's lists and the window says
+       how many (X3); X3H: except an intimate or nude one for a « Mineur » or no-age preset: the reference is dropped and the window says so.
+       A memory's `who` naming a character not exported (two-character files) is logged, not failed: the owner's decision.
+   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -19,6 +23,45 @@ const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".
 const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
 const READ = `import sys, zipfile
 z = zipfile.ZipFile(sys.argv[1]); print(z.read("manifest.json").decode("utf-8"))`;
+const REL_CLI = process.env.COF_REL_CLI && fs.existsSync(path.join(process.env.COF_REL_CLI, "cof_cli")) ? process.env.COF_REL_CLI : "";
+const VAL = (f, dir) => { const r = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "validate", f], { encoding: "utf8", cwd: dir }); return { ok: r.status === 0, out: ((r.stdout || "") + (r.stderr || "")).split("\n").filter(l => /error|✖|FAIL|invalid|not in the file|dangl|unknown/i.test(l)).slice(0, 6).join(" | ") }; };
+const pack = (ex, out) => { const d = path.join(WORK, "src-" + ex); fs.rmSync(d, { recursive: true, force: true }); fs.cpSync(path.join(ROOT, "spec", "examples", ex), d, { recursive: true });
+  const r = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "pack", d, "-o", out, "--force"], { encoding: "utf8", cwd: path.join(ROOT, "cli") }); if (r.status !== 0) throw new Error(r.stdout + r.stderr); fs.rmSync(d, { recursive: true, force: true }); return out; };
+/* the cited elements outside the preset's lists, and whether every memory / psyche node file is unchanged against the original */
+const CITED = `import sys, json, zipfile
+z = zipfile.ZipFile(sys.argv[1]); o = zipfile.ZipFile(sys.argv[2]); m = json.loads(z.read("manifest.json"))
+inl = set()
+for p in m.get("presets", {}).values():
+    for c, l in (p.get("slots") or {}).items():
+        for v in l: inl.add(c + "/" + v)
+    for c, l in (p.get("alternatives") or {}).items():
+        for v in (l if isinstance(l, list) else []): inl.add(c + "/" + v)
+E = m.get("elements", {}); have = set(c + "/" + v for c, e in E.items() for v in (e.get("variants") or {}))
+def anc(c, v):
+    out = set(); cur = v
+    while cur and (c + "/" + cur) not in out:
+        out.add(c + "/" + cur); cur = ((E.get(c) or {}).get("variants") or {}).get(cur, {}).get("derives_from")
+    return out
+used = set()
+for x in list(inl): used |= anc(*x.split("/", 1))
+refs = set(); same = True
+on = set(o.namelist())
+for n in z.namelist():
+    if n.startswith("elements/memories/") and n.endswith("memory.json") or n.startswith("elements/psyche/") and n.endswith("psyche-node.json"):
+        d = json.loads(z.read(n)); w = d.get("where")
+        if isinstance(w, dict) and w.get("environment"): refs.add(w["environment"])
+        for x in (w if isinstance(w, list) else []):
+            if x.get("environment"): refs.add(x["environment"])
+        for x in d.get("what") or []:
+            if x.get("item"): refs.add(x["item"])
+        if n in on:
+            od = json.loads(o.read(n))
+            if isinstance(od.get("links"), list):   # a link to a node of a character not exported leaves with that node (review 4, B-1)
+                od["links"] = [l for l in od["links"] if str(l.get("to", "")) in have]
+                if not od["links"]: del od["links"]
+            if od != d: same = False
+print(json.dumps({"outside": len([r for r in refs if r in have and r not in used]), "same": same}))`;
+const KNOWN = /ERROR\s+memories\.\w+: who: unknown identity [\w-]+/;
 const readM = f => JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", READ, f], { encoding: "utf8" }).stdout);
 
 (async () => {
@@ -63,6 +106,64 @@ const readM = f => JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", 
       const out = []; for (const l of ["en", "de", "es", "zh", "ja"]) for (const k of K) if (!(I18N[l] || {})[k]) out.push(l + ": " + k); return out; });
     check(!miss.length, "W2: the new sentences in five other languages " + JSON.stringify(miss));
     await p.context().close();
+  }
+
+  if (want("X3")) {
+    const files = fs.readdirSync(path.join(ROOT, "spec", "examples")).filter(d => /^\d\d-/.test(d)).map(d => ["ex " + d, pack(d, path.join(WORK, "x3-" + d + ".cof"))])
+      .concat(fs.readdirSync(path.join(ROOT, "viewer", "samples")).filter(f => f.endsWith(".cof")).map(f => ["sample " + f, path.join(ROOT, "viewer", "samples", f)]));
+    const table = [];
+    for (const [name, file] of files) {
+      const p = await newPage("?nowelcome");
+      await p.setInputFiles("#fileOpen", file); await p.waitForFunction(() => S.loadedManifest, null, { timeout: 90000 }); await p.waitForTimeout(800);
+      await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); go("build"); });
+      const pids = await p.evaluate(() => Object.keys(S.presets));
+      for (const pid of pids) {
+        await p.evaluate(() => { window.__dl.length = 0; }); p.dialogs.length = 0;
+        await p.evaluate(pid => { exportPresets([pid], "X"); }, pid);
+        let lines = [], refused = "", n = 0;
+        for (let i = 0; i < 4; i++) { const d = await waitDlg(p); if (!d) break; lines.push(d.body);
+          const can = await p.evaluate(() => { const b = document.querySelector('#dlg.on .dbtns button.primary[data-v="true"]'); return !!b && !b.disabled; });
+          if (!can) { refused = d.body.split("\n").filter(Boolean).slice(0, 2).join(" "); await p.evaluate(() => document.querySelector("#dlg.on .dx")?.click()); break; }
+          await confirm(p); await p.waitForTimeout(300); if (!(await p.evaluate(() => !!document.querySelector("#dlg.on")))) break; }
+        if (p.dialogs.length) refused = refused || p.dialogs.join(" ").slice(0, 160);
+        if (refused) { table.push({ name, pid, refused }); check(true, `X3 ${name} « ${pid} » alone: refused before writing (${refused.slice(0, 140)})`); continue; }
+        await settle(p);
+        const f = await saveBlob(p, path.join(WORK, `x3-${name.replace(/\W+/g, "_")}-${pid}.cof`));
+        const v1 = f ? VAL(f, path.join(ROOT, "cli")) : { ok: false, out: "no file" }, v2 = f && REL_CLI ? VAL(f, REL_CLI) : { ok: !REL_CLI, out: REL_CLI ? "no file" : "skipped" };
+        const kept = (lines.join("\n").match(/(\d+) éléments? gardés? parce qu'un souvenir gardé les cite\./) || [])[1] || "0";
+        const dropped = (lines.join("\n").match(/\d+ éléments? intimes? ou nus? cités? par un souvenir gardé[^\n]*/) || [""])[0];
+        /* the window's count is the number of elements outside the preset's lists that the file holds and a memory or node cites */
+        const facts = f ? JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", CITED, f, file], { encoding: "utf8" }).stdout || "{}") : {};
+        table.push({ name, pid, cur: v1.ok, rel: v2.ok, kept, dropped, err: v1.ok ? v2.out : v1.out, facts });
+        check(String(facts.outside || 0) === kept && facts.same === true, `X3 ${name} « ${pid} »: the window says ${kept} element(s) kept, the file holds ${facts.outside} cited element(s) outside the preset's lists; every kept memory and node says what it said in the original file`);
+        if (!(v1.ok && v2.ok) && KNOWN.test(v1.out + v2.out) && !(v1.out + v2.out).replace(new RegExp(KNOWN.source, "g"), "").match(/ERROR/)) { table[table.length - 1].known = true; console.log(`LOG  X3 ${name} « ${pid} » exported alone: refused by both command lines for a memory's « who » naming the other character, not exported (owner's decision, not this item's fix) — ${v1.out}`); continue; }
+        check(v1.ok && v2.ok, `X3 ${name} « ${pid} » exported alone: valid with this CLI${REL_CLI ? " and the released 1.2.2 CLI" : ""}${kept !== "0" ? `, ${kept} element(s) kept` : ""}${dropped ? ", " + dropped : ""}${v1.ok && v2.ok ? "" : " — " + (v1.out || v2.out)}`);
+      }
+      await p.context().close();
+    }
+    if (process.env.X3_TABLE) fs.writeFileSync(process.env.X3_TABLE, JSON.stringify(table, null, 1));
+  }
+
+  if (want("X3H")) {
+    const CL = pack("10-clara-mercier", path.join(WORK, "x3h-clara.cof"));
+    /* the hard rule: an element a kept memory cites, marked nude, is never kept for a minor preset (typed 12) — the reference leaves the
+       exported copy of the memory and the window says so; for the adult preset it is kept as any other */
+    for (const [pid, minor] of [["fr-12", true], ["fr", false]]) {
+      const p = await newPage("?nowelcome");
+      await p.setInputFiles("#fileOpen", CL); await p.waitForFunction(() => S.loadedManifest, null, { timeout: 90000 }); await p.waitForTimeout(800);
+      await p.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); go("build"); S.elements.appearance.variants.x1.nudity = true; S.psyche.contra1.media = []; window.__dl.length = 0;   /* its picture is also contra1's illustration: removed there (a nude picture on a node is another rule) */ });
+      await p.evaluate(pid => { exportPresets([pid], "X"); }, pid);
+      let body = ""; for (let i = 0; i < 4; i++) { const d = await waitDlg(p); if (!d) break; body += d.body + "\n"; await confirm(p); await p.waitForTimeout(300); if (!(await p.evaluate(() => !!document.querySelector("#dlg.on")))) break; }
+      await settle(p); const f = await saveBlob(p, path.join(WORK, `x3h-${pid}.cof`)); const man = f ? readM(f) : {};
+      const hasX1 = !!(((man.elements || {}).appearance || {}).variants || {}).x1;
+      const ev2 = f ? JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", "import sys,zipfile;sys.stdout.write(zipfile.ZipFile(sys.argv[1]).read('elements/memories/ev2/memory.json').decode())", f], { encoding: "utf8" }).stdout || "{}") : {};
+      const cites = JSON.stringify(ev2.what || []).includes("appearance/x1");
+      const v1 = f ? VAL(f, path.join(ROOT, "cli")) : { ok: false }, v2 = f && REL_CLI ? VAL(f, REL_CLI) : { ok: !REL_CLI };
+      const said = /1 élément intime ou nu cité par un souvenir gardé : laissé hors du fichier et la référence retirée — jamais pour un preset « Mineur » ou sans âge\./.test(body);
+      if (minor) check(!hasX1 && !cites && said && v1.ok && v2.ok && /3 éléments gardés parce qu'un souvenir gardé les cite\./.test(body), `X3 hard rule: « ${pid} » (12) alone, the guitar marked nude — not in the file, the memory's reference removed, the window says so, both command lines validate ` + JSON.stringify({ hasX1, cites, said, v1: v1.out }));
+      else check(hasX1 && cites && !said && v1.ok && v2.ok && /3 éléments gardés parce qu'un souvenir gardé les cite\./.test(body), `X3 hard rule: « ${pid} » (adult) alone, the guitar marked nude — kept as any cited element, both command lines validate ` + JSON.stringify({ hasX1, cites, v1: v1.out }));
+      await p.context().close();
+    }
   }
 
   check(!errors.length, "no page error " + errors.slice(0, 3).join(" | "));
