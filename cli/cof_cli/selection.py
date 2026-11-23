@@ -428,6 +428,10 @@ def _record(holder: dict, consent, public_figure):
     refused, never read as fictional — except `consent.subject_is_real_person is True` with `fictional` absent, which reads
     as real (cofselect.js `record`)."""
     f = holder.get("fictional")
+    if f is True and isinstance(consent, dict) and consent.get("subject_is_real_person") is True:
+        # audit n° 2 (lot 1 of 1.2.3.1, hard rule 2): `fictional: true` next to a real person's consent (an older file, another
+        # tool) is read the protective way — a real non-public person; `both` lets each tool say it (cofselect.js `record`)
+        return {"fictional": False, "consent": consent, "public_figure": None, "both": True}
     if isinstance(f, bool):
         return {"fictional": f, "consent": consent, "public_figure": public_figure}
     if "fictional" not in holder and isinstance(consent, dict) and consent.get("subject_is_real_person") is True:
@@ -454,8 +458,15 @@ def owner_record(manifest: dict, iid: str | None, *, fallback_root: bool = True)
     if not fallback_root:
         return None
     if isinstance(manifest.get("fictional"), bool):
-        return {"fictional": manifest["fictional"], "consent": root_consent, "public_figure": manifest.get("public_figure")}
+        return _record(manifest, root_consent, manifest.get("public_figure"))
     return UNRESOLVED
+
+
+def fiction_both(manifest: dict, iid: str | None) -> bool:
+    """True when character `iid`'s record says both « fictional » and « real person » — read as a real person (audit n° 2;
+    cofselect.js `fictionBoth`)."""
+    rec = owner_record(manifest, iid)
+    return isinstance(rec, dict) and rec.get("both") is True
 
 
 def _consent_scope(manifest: dict, iid: str | None) -> list[str] | None:

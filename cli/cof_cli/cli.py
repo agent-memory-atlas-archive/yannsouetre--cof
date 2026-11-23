@@ -212,12 +212,22 @@ def cmd_diff(a):
     return 0 if same else 1
 
 
+def _fiction_both_ids(m: dict) -> list:
+    """The characters whose record says both `fictional: true` and a real person's consent — every tool reads them as real
+    persons (audit n° 2, lot 1 of 1.2.3.1; selection.fiction_both); `cof info` says so next to `fictional`."""
+    from .selection import fiction_both
+    ids = m.get("identities") if isinstance(m.get("identities"), dict) and m.get("identities") else {None: None}
+    return [i or "(root)" for i in ids if fiction_both(m, i)]
+
+
 def cmd_info(a):
     m = read_manifest(a.cof)
     c = m.get("completeness") or compute_completeness(m)
     print(json.dumps({"name": m.get("name"), "id": m.get("id"), "cof": m.get("cof"), "age": {p: preset_age(m, p) for p in (m.get("presets") or {})},
                       **({"age_label": lab} if (lab := {p: "adult (age not stated)" for p in (m.get("presets") or {}) if preset_age(m, p) == 18 and preset_ageless(m, p)}) else {}),
-                      "fictional": m.get("fictional"), "size_class": m.get("size_class"), "thumbnail": m.get("thumbnail"),
+                      "fictional": m.get("fictional"),
+                      **({"read_as_real_person": both} if (both := _fiction_both_ids(m)) else {}),   # audit n° 2: « fictional » and a real person's consent
+                      "size_class": m.get("size_class"), "thumbnail": m.get("thumbnail"),
                       "completeness": c["file"] if isinstance(c, dict) and "file" in c else c, "coverage": m.get("coverage"),
                       "presets": {k: {kk: vv for kk, vv in {"label": v.get("label"), "identity": v.get("identity"), "extends": v.get("extends"), "slots": v.get("slots"),
                                           "alternatives": v.get("alternatives"), "primary_image": v.get("primary_image"),

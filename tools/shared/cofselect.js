@@ -520,8 +520,11 @@
   /* r31 R8: `fictional` decides only when it is a boolean; a record whose `fictional` is anything else (a string, null, a number, or
    * absent) is UNRESOLVED — refused, never read as fictional — except a `consent.subject_is_real_person === true` with `fictional`
    * absent, which reads as real (selection._record) */
+  /* audit n° 2 (lot 1 of 1.2.3.1, hard rule 2): `fictional: true` next to a consent that says `subject_is_real_person: true` (an older
+   * file, another tool) is read the protective way — a real non-public person, `both` set so that each tool says it (selection._record) */
   function record(holder, consent, pub) {
     const f = get(holder, "fictional");
+    if (f === true && isObj(consent) && get(consent, "subject_is_real_person") === true) return { fictional: false, consent, public_figure: null, both: true };
     if (typeof f === "boolean") return { fictional: f, consent, public_figure: pub };
     if (!has(holder, "fictional") && isObj(consent) && get(consent, "subject_is_real_person") === true) return { fictional: false, consent, public_figure: pub };
     return UNRESOLVED;
@@ -539,9 +542,11 @@
       return record(ident, own, get(ident, "public_figure"));
     }
     if (!fallbackRoot) return null;
-    if (typeof get(m, "fictional") === "boolean") return { fictional: m.fictional, consent: rootConsent, public_figure: get(m, "public_figure") };
+    if (typeof get(m, "fictional") === "boolean") return record(m, rootConsent, get(m, "public_figure"));
     return UNRESOLVED;
   }
+  /* true when character `iid`'s record says both « fictional » and « real person » (read as a real person, audit n° 2) */
+  function fictionBoth(m, iid) { const rec = ownerRecord(m, iid); return isObj(rec) && rec.both === true; }
   function consentScope(m, iid) {                       // null: fictional; [] when unresolved (PA-06)
     const rec = ownerRecord(m, iid);
     if (rec === UNRESOLVED) return [];
@@ -1131,7 +1136,7 @@
     return lines.map(l => l.split(PY_WS).filter(Boolean).join(" ")).join("\n");   // one line per item: no text of the file starts a line of its own
   }
 
-  return { version: "1.2.3.1", WEIGHTS, SEXUAL_MENTION_TAG, mentionsSexual, select, personUse, personStatus, personLine, renderCompact, nodePaths, parseJson, mulberry32, fold, tokens, shortClause,
+  return { version: "1.2.3.1", WEIGHTS, SEXUAL_MENTION_TAG, mentionsSexual, select, personUse, personStatus, personLine, fictionBoth, renderCompact, nodePaths, parseJson, mulberry32, fold, tokens, shortClause,
     _internal: { resolveVariant, resolvePresetSlots, presetAge, presetLifeAge, presetAgeless, isAgelessAge, youngPreset, livedOutOfReach, presetOwner, effectivePermissions, consentScope, consentExpired,
-      consentProblem, ownerRecord, consentDate, personStatus, personUse, personLine, clamp100, gistText, presetLanguage, timeline, defaultPresetId, ageValue, labelIn } };
+      consentProblem, ownerRecord, fictionBoth, consentDate, personStatus, personUse, personLine, clamp100, gistText, presetLanguage, timeline, defaultPresetId, ageValue, labelIn } };
 });

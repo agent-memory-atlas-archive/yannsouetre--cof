@@ -2,6 +2,9 @@
 /* Builder — the gaps between the screens and the file on rights and consent (audit of 23 Nov. 2026, lot 1 of 1.2.3.1; hard rules 2 and 3).
    n° 1: a consent the author did not enter is never written — nothing entered: no consent record (a real person WITHOUT consent, its
    protections), the Checks say no scope and no date; a scope without a date, or a date without a scope: refused, the missing answer named.
+   n° 2: « Fictif ? » at step 1 leads — a fictional character gets no consent block (one line says where to change it), a real one gets it;
+   a file that says both « fictional » and a real person's consent is read as a real person by the builder (step 1 unanswered, an error
+   naming both answers until answered), the player (said in its refusal or its notes) and the explorer (a badge).
    Usage: node tests/builder/rights_gaps_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -22,6 +25,9 @@ function packed(name, ex, edit) {
 const manifestOf = f => JSON.parse(py(["-c", "import sys,zipfile;sys.stdout.write(zipfile.ZipFile(sys.argv[1]).read('manifest.json').decode())", f]).stdout);
 const validate = f => py(["-m", "cof_cli.cli", "validate", f]);
 const CLARA = packed("clara", "10-clara-mercier");
+const GOOD = { subject_is_real_person: true, scope: ["conversational-persona"], granted: "2026-01-01", proof: [{ type: "other", uri: "https://example.org/proof" }] };
+const BOTH = packed("both", "10-clara-mercier", m => { m.identities.id1.consent = GOOD; m.rights.consent = GOOD; });
+const BOTH_NUDE = packed("both-nude", "10-clara-mercier", m => { const c = Object.assign({}, GOOD, { scope: ["nudity"] }); m.identities.id1.consent = c; m.rights.consent = c; });
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
 const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
 (async () => {
@@ -105,6 +111,87 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const langs = await page.evaluate(() => { const out = []; for (const l of ["en", "de", "es", "zh", "ja"]) { setLang(l); for (const k of ["Consentement de « {n} » : aucune portée accordée, aucune date d'accord — le fichier n'aura aucun consentement. C'est une personne réelle sans consentement, avec les protections qui vont avec.", "Consentement de « {n} » : « Portée accordée » est vide — choisissez au moins une portée (le format l'exige ; COF n'en choisit pas à votre place), ou videz les autres champs du consentement.", "Consentement de « {n} » : « Accordé le » est vide — saisissez la date de l'accord (AAAA-MM-JJ) ; COF n'invente pas cette date."]) out.push([l, t(k) !== k && t(k).includes("{n}")]); } setLang("fr"); return out; });
     check(langs.every(x => x[1]), "n° 1: the three lines in five other languages " + JSON.stringify(langs.filter(x => !x[1])));
     await page.close();
+  }
+
+  // ======== n° 2 — « Fictif : oui » and « Personne réelle : oui » at the same time ==========================================
+  {
+    let page = await newPage();
+    await openCof(page, CLARA);
+    await page.evaluate(() => go("rights"));
+    let r = await page.evaluate(() => ({ real: document.getElementById("c_real").value, realShown: !document.getElementById("c_real").closest("div").hidden && document.getElementById("c_real").offsetParent !== null, scopeShown: document.getElementById("c_scope").offsetParent !== null, line: (document.getElementById("c_fictLine") || {}).textContent || "", lineShown: !!document.getElementById("c_fictLine") && !document.getElementById("c_fictLine").hidden }));
+    check(r.real === "no" && !r.realShown && !r.scopeShown && r.lineShown && /« Clara Mercier » est déclaré fictif \(étape 1, « Fictif \? »\) : pas de consentement de personne réelle à enregistrer/.test(r.line), "n° 2: a fictional character — no consent block, no second « Personne réelle ? » control, one line says where to change it " + JSON.stringify(r));
+    await page.evaluate(() => go("identity"));
+    await page.selectOption('#step-identity [data-i="fictional"]', "false");
+    await page.waitForTimeout(300); await page.evaluate(() => { const b = [...document.querySelectorAll("#dlg.on .dbtns button")].find(x => /Plus tard/.test(x.textContent)); if (b) b.click(); });
+    await page.evaluate(() => go("rights"));
+    r = await page.evaluate(() => ({ real: document.getElementById("c_real").value, scopeShown: document.getElementById("c_scope").offsetParent !== null, grantedShown: document.getElementById("c_granted").offsetParent !== null, lineShown: !document.getElementById("c_fictLine").hidden }));
+    check(r.real === "yes" && r.scopeShown && r.grantedShown && !r.lineShown, "n° 2: declared a real person at step 1 — the consent block is offered " + JSON.stringify(r));
+    await setConsent(page, ["conversational-persona", "nudity"], "2026-10-01");
+    await page.evaluate(() => go("identity"));
+    await page.selectOption('#step-identity [data-i="fictional"]', "true"); await page.waitForTimeout(200);
+    let is = await issues(page);
+    check(is.some(i => i[2] === "consent-fictional" && /le consentement saisi à l'étape Droits ne sera pas écrit/.test(i[1])), "n° 2: back to fictional with a consent typed — the Checks say it will not be written");
+    let out = await build(page, path.join(WORK, "n2-fict.cof"));
+    if (out) { const m = manifestOf(out); check(m.identities.id1.fictional === true && !m.identities.id1.consent && !m.rights.consent, "n° 2: a fictional character never gets a consent written beside « fictional: true »"); }
+    else check(false, "n° 2: the fictional build goes ahead");
+    await page.close();
+
+    // a file that says both: the builder
+    page = await newPage();
+    await openCof(page, BOTH);
+    await page.evaluate(() => go("identity"));
+    r = await page.evaluate(() => { const s = document.querySelector('#step-identity [data-i="fictional"]'); return { value: s.value, first: s.options[0].textContent, hint: (document.querySelector("#step-identity [data-both-hint]") || {}).textContent || "", fict: S.identities.id1.fictional }; });
+    check(r.value === "" && r.first === "— à choisir —" && r.fict === false && /il est lu comme une personne réelle/.test(r.hint), "n° 2: a file with both — read as a real person, « Fictif ? » left unanswered, a line under it " + JSON.stringify(r));
+    is = await issues(page);
+    const both = is.filter(i => i[2] === "fiction-both");
+    check(both.length === 1 && both[0][0] === "error" && /« Fictif : oui » et « personne réelle »/.test(both[0][1]) && /« non » garde le consentement, « oui » le retire/.test(both[0][1]), "n° 2: the Checks — an error naming both answers " + JSON.stringify(both));
+    check(!(await build(page, path.join(WORK, "n2-both.cof"))), "n° 2: the Build is refused until it is answered");
+    await page.evaluate(() => go("identity"));
+    await page.selectOption('#step-identity [data-i="fictional"]', "false");
+    await page.waitForTimeout(300); await page.evaluate(() => { const b = [...document.querySelectorAll("#dlg.on .dbtns button")].find(x => /Plus tard/.test(x.textContent)); if (b) b.click(); });
+    is = await issues(page);
+    check(!is.some(i => i[2] === "fiction-both") && await page.evaluate(() => !document.querySelector('#step-identity [data-i="fictional"] option[value=""]') && !document.querySelector("#step-identity [data-both-hint]")), "n° 2: « non » answered — the error and the line go");
+    out = await build(page, path.join(WORK, "n2-real.cof"));
+    if (out) { const m = manifestOf(out); check(m.identities.id1.fictional === false && JSON.stringify(m.identities.id1.consent.scope) === '["conversational-persona"]' && m.identities.id1.consent.granted === "2026-01-01", "n° 2: « non » — written a real person, the consent kept as the file had it"); }
+    else check(false, "n° 2: the build after « non » goes ahead");
+    await page.close();
+    page = await newPage();
+    await openCof(page, BOTH);
+    await page.evaluate(() => go("identity"));
+    await page.selectOption('#step-identity [data-i="fictional"]', "true"); await page.waitForTimeout(200);
+    out = await build(page, path.join(WORK, "n2-fict2.cof"));
+    if (out) { const m = manifestOf(out); check(m.identities.id1.fictional === true && !m.identities.id1.consent && !m.rights.consent, "n° 2: « oui » — written fictional, the consent removed (as the line said)"); }
+    else check(false, "n° 2: the build after « oui » goes ahead");
+    const langs = await page.evaluate(() => { const out = []; for (const l of ["en", "de", "es", "zh", "ja"]) { setLang(l); for (const k of ["Le fichier dit à la fois « Fictif : oui » et « personne réelle » (il porte un consentement de personne réelle) : il est lu comme une personne réelle. Choisissez la réponse à « Fictif ? » : « non » garde le consentement, « oui » le retire.", "— à choisir —", "« {n} » est déclaré fictif (étape 1, « Fictif ? ») : pas de consentement de personne réelle à enregistrer. Pour une personne réelle, changez la réponse à l'étape 1.", "« {n} » est déclaré fictif : le consentement saisi à l'étape Droits ne sera pas écrit. Pour une personne réelle, changez la réponse à l'étape 1, « Fictif ? »."]) out.push([l, k.slice(0, 20), t(k) !== k]); } setLang("fr"); return out; });
+    check(langs.every(x => x[2]), "n° 2: the builder's new lines in five other languages " + JSON.stringify(langs.filter(x => !x[2])));
+    await page.close();
+
+    // the player: refused (the consent lacks « conversational-persona ») and says why; allowed with a valid consent, and says it
+    const playerOpen = async (file) => {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: "fr-FR" });
+      await ctx.addInitScript(() => { try { sessionStorage.setItem("cof-player-demo", "1"); } catch (e) { } });
+      const p = await ctx.newPage(); p.on("pageerror", e => errors.push("player: " + e.message));
+      await p.route(u => !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(u.toString()) && !/^(data|blob):/.test(u.toString()), rr => rr.abort());
+      await p.goto(`http://127.0.0.1:${server.address().port}/player/`);
+      await p.setInputFiles("#fileOpen", file); await p.waitForFunction(() => window.__player.P.cof && window.__player.P.gate, null, { timeout: 60000 }); await p.waitForTimeout(400);
+      return p;
+    };
+    let pp = await playerOpen(BOTH_NUDE);
+    let pr = await pp.evaluate(() => ({ refusal: (document.getElementById("refusal") || {}).textContent || "", real: window.__player.P.gate.real, sub: document.getElementById("charSub").textContent }));
+    check(pr.real && /Le fichier dit à la fois que Clara Mercier est fictif et que Clara Mercier est une personne réelle/.test(pr.refusal) && /personne réelle non publique/.test(pr.refusal) && !/fictif/.test(pr.sub.replace(/^.*?·/, "")), "n° 2: the player — read as a real person, refused (no « conversational-persona »), and says why " + JSON.stringify(pr));
+    await pp.context().close();
+    pp = await playerOpen(BOTH);
+    pr = await pp.evaluate(() => ({ notes: window.__player.P.gate.notes.map(n => n.text).join(" | "), block: window.__player.P.gate.block, real: window.__player.P.gate.real }));
+    check(pr.real && !pr.block && /Le fichier dit à la fois/.test(pr.notes), "n° 2: the player — with a valid consent, played as a real person with consent, and the note says it " + JSON.stringify(pr));
+    await pp.context().close();
+    // the explorer
+    const vctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "fr-FR" });
+    const vp = await vctx.newPage(); vp.on("pageerror", e => errors.push("explorer: " + e.message));
+    await vp.goto(`http://127.0.0.1:${server.address().port}/viewer/?lang=fr`); await vp.setInputFiles("#file", BOTH);
+    await vp.waitForSelector("#main .badges [data-person]", { timeout: 60000 });
+    const vb = await vp.evaluate(() => ({ person: document.querySelector("#main .badges [data-person]").dataset.person, both: (document.querySelector("#main .badges [data-both]") || {}).textContent || "" }));
+    check(vb.person === "private" && /fictif et personne réelle dans le fichier : lu comme une personne réelle/.test(vb.both), "n° 2: the explorer — a real non-public person, and a badge says why " + JSON.stringify(vb));
+    await vctx.close();
   }
 
   check(!errors.length, "no page error " + errors.slice(0, 3).join(" | "));

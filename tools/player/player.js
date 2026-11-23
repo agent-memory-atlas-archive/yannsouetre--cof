@@ -82,6 +82,7 @@ const I18N = { en: {
   "illuIntimateConfirm": "This scene may be intimate. The author allows sexual use of this adult character and you turned explicit content on: illustrate it anyway? The provider's own rules still apply.",
   "illuConfirmYes": "Illustrate",
   "realUnresolved": "The character of this preset cannot be resolved (its identity is not in the file, and the file does not say it is fictional): it is treated as a real person without consent.",
+  "realBoth": "The file says both that {name} is fictional and that {name} is a real person (it carries a real person's consent): read as a real person, with the protections that go with it.",
   "realFictionUnreadable": "The file does not say readably whether {name} is a fictional character (its “fictional” field is neither true nor false): it is treated as a real person without consent.",
   "realNoGranted": "{name} is a real person, and the consent in the file has no valid date of grant (“granted”).",
   "realExpBad": "{name} is a real person whose consent end date (“expires”) cannot be read: it counts as expired.",
@@ -182,6 +183,7 @@ const I18N = { en: {
   "illuIntimateConfirm": "Cette scène est peut-être intime. L'auteur autorise l'usage sexuel de ce personnage adulte et vous avez activé le contenu explicite : l'illustrer quand même ? Les règles du fournisseur s'appliquent toujours.",
   "illuConfirmYes": "Illustrer",
   "realUnresolved": "Le personnage de ce preset est introuvable (son identité n'est pas dans le fichier, et le fichier ne dit pas qu'il est fictif) : il est traité comme une personne réelle sans consentement.",
+  "realBoth": "Le fichier dit à la fois que {name} est fictif et que {name} est une personne réelle (il porte un consentement de personne réelle) : lu comme une personne réelle, avec les protections qui vont avec.",
   "realFictionUnreadable": "Le fichier ne dit pas de façon lisible si {name} est un personnage fictif (son champ « fictional » ne vaut ni true ni false) : il est traité comme une personne réelle sans consentement.",
   "realNoGranted": "{name} est une personne réelle, et le consentement du fichier n'a pas de date d'octroi valide (« granted »).",
   "realExpBad": "{name} est une personne réelle dont la date de fin de consentement (« expires ») est illisible : il compte comme expiré.",
@@ -273,6 +275,7 @@ const I18N = { en: {
   "illuIntimateConfirm": "Diese Szene ist vielleicht intim. Der Autor erlaubt sexuelle Nutzung dieser erwachsenen Figur und Sie haben explizite Inhalte eingeschaltet: trotzdem illustrieren? Die Regeln des Anbieters gelten weiterhin.",
   "illuConfirmYes": "Illustrieren",
   "realUnresolved": "Die Figur dieses Presets lässt sich nicht auflösen (ihre Identität fehlt in der Datei, und die Datei sagt nicht, dass sie fiktiv ist): Die Figur wird wie eine reale Person ohne Einwilligung behandelt.",
+  "realBoth": "Die Datei sagt zugleich, dass {name} fiktiv ist und dass {name} eine reale Person ist (sie enthält die Einwilligung einer realen Person): als reale Person gelesen, mit den Schutzregeln, die dazugehören.",
   "realFictionUnreadable": "Die Datei sagt nicht lesbar, ob {name} eine fiktive Figur ist (ihr Feld „fictional“ ist weder true noch false): Die Figur wird wie eine reale Person ohne Einwilligung behandelt.",
   "realNoGranted": "{name} ist eine reale Person, und die Einwilligung in der Datei hat kein gültiges Erteilungsdatum („granted“).",
   "realExpBad": "{name} ist eine reale Person, deren Ablaufdatum der Einwilligung („expires“) unlesbar ist: Die Einwilligung gilt als abgelaufen.",
@@ -364,6 +367,7 @@ const I18N = { en: {
   "illuIntimateConfirm": "Esta escena puede ser íntima. El autor permite el uso sexual de este personaje adulto y activaste el contenido explícito: ¿ilustrarla de todos modos? Las reglas del proveedor siguen aplicándose.",
   "illuConfirmYes": "Ilustrar",
   "realUnresolved": "El personaje de este preset no se puede resolver (su identidad no está en el archivo y el archivo no dice que sea ficticio): se trata como una persona real sin consentimiento.",
+  "realBoth": "El archivo dice a la vez que {name} es ficticio y que {name} es una persona real (contiene el consentimiento de una persona real): se lee como una persona real, con las protecciones que ello conlleva.",
   "realFictionUnreadable": "El archivo no dice de forma legible si {name} es un personaje ficticio (su campo «fictional» no es ni true ni false): se trata como una persona real sin consentimiento.",
   "realNoGranted": "{name} es una persona real, y el consentimiento del archivo no tiene una fecha de concesión válida («granted»).",
   "realExpBad": "{name} es una persona real cuya fecha de fin del consentimiento («expires») no se puede leer: cuenta como expirado.",
@@ -455,6 +459,7 @@ const I18N = { en: {
   "illuIntimateConfirm": "这个场景可能涉性。作者允许此成人角色用于性相关用途，且你已开启露骨内容：仍要生成插图吗？服务商自己的规则仍然适用。",
   "illuConfirmYes": "生成插图",
   "realUnresolved": "无法确定此预设的角色（文件中没有其身份，文件也未说明它是虚构的）：按没有同意的真实人物处理。",
+  "realBoth": "文件同时说 {name} 是虚构的，又说 {name} 是真实人物（其中有真实人物的同意记录）：按真实人物读取，相应的保护措施都会适用。",
   "realFictionUnreadable": "文件没有以可读的方式说明 {name} 是否为虚构角色（其“fictional”字段既不是 true 也不是 false）：按没有同意的真实人物处理。",
   "realNoGranted": "{name} 是真实人物，文件中的同意没有有效的授予日期（“granted”）。",
   "realExpBad": "{name} 是真实人物，其同意的截止日期（“expires”）无法读取：视为已过期。",
@@ -546,6 +551,7 @@ const I18N = { en: {
   "illuIntimateConfirm": "この場面は性的かもしれません。作者はこの成人キャラクターの性的な利用を許し、あなたは露骨な内容を有効にしています：それでも挿絵を作りますか？プロバイダー自身のルールは引き続き適用されます。",
   "illuConfirmYes": "挿絵を作る",
   "realUnresolved": "このプリセットのキャラクターを特定できません（その身元がファイルになく、架空であるとも書かれていません）：同意のない実在の人物として扱います。",
+  "realBoth": "ファイルは {name} が架空だとも実在の人物だとも述べています（実在の人物の同意記録があります）：実在の人物として読み込み、それに伴う保護を適用します。",
   "realFictionUnreadable": "{name} が架空のキャラクターかどうか、ファイルからは読み取れません（「fictional」が true でも false でもありません）：同意のない実在の人物として扱います。",
   "realNoGranted": "{name} は実在の人物で、ファイルの同意に有効な付与日（「granted」）がありません。",
   "realExpBad": "{name} は実在の人物で、同意の終了日（「expires」）が読めません：失効として扱います。",
@@ -1458,6 +1464,7 @@ function gateFor(pid) {
   else if (pv === "warn") { g.publicWarn = true; g.notes.push({ pub: true, rule: true, text: t("realPublicNote", { name }) }); }
   else if (st === "public") g.notes.push({ ok: true, text: t("realPublicOk", { name }) });
   else if (g.real) g.notes.push({ ok: true, text: t("realOk") });
+  if (SI.fictionBoth(m, owner)) { const bt = t("realBoth", { name }); if (g.block) g.block = bt + " " + g.block; else g.notes.push({ rule: true, text: bt }); }   /* audit n° 2 (hard rule 2): « fictional » and a real person's consent — read as a real person, and said */
   g.likeness = use("images")[0] !== "refused";                    // the person's own images shown (PA-05): a public figure's with the banner
   g.illustrate = use("generated-image")[0] === "allowed";         // an image generated from their likeness: consent `likeness-image`, public or not
   const intimateOk = !g.real || (use("persona")[0] === "allowed" && use("intimate")[0] === "allowed");
