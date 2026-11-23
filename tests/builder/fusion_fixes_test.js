@@ -30,8 +30,10 @@
    RB (R-B, whole elements): a variant derived from a nude one leaves with it (all « Mineur », and the « tout public » purge of an adult);
        a nude psyche node of a character with no adult preset is not written at all, text included; a node that carries a nude variant's
        picture is such content too; both command lines validate.
+   RA (R-A, per character): a file with an adult character A and a character B whose presets are all « Mineur » — A's content written
+       as before, none of B's; the window's row names B; « Exporter le .cof » of B alone: none of B's, the row unnamed.
    L6 (R-B, F-6): for every preset of the test characters, the lists shown in the Presets step are the lists written.
-   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6,RB,L6]. Exit code 1 on any failure. */
+   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6,RB,L6,RA]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -255,7 +257,7 @@ const readM = f => JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", 
       const out = (v1.stdout || "") + (v1.stderr || "");
       return { mem: mv, peau: peau ? { media: !!(peau.media || []).length, nudity: !!peau.nudity } : null, content: (m.tags || {}).content || [], chat: /chat-1\.md/.test(names), pics: (names.match(/\/a\.png/g) || []).length,
         ok: v1.status === 0 && v2.status === 0, minorWarn: /every preset is a minor/.test(out), backstageHidden: /(ev[0-9]+|val[0-9]+) is backstage/.test(out) ? (out.match(/elements\.\w+\.\w+ is backstage/g) || []) : [], err: out.split("\n").filter(l => /ERROR/.test(l)).slice(0, 3) }; };
-    const left = F => !F.mem.some(l => /Nuit|Bain|Chat/.test(l)) && F.mem.includes("Ecole") && F.peau && !F.peau.media && !F.peau.nudity && !F.content.includes("nudity") && !F.content.includes("sexual") && !F.chat && F.pics === 0 && F.ok && !F.minorWarn;
+    const left = F => !F.mem.some(l => /Nuit|Bain|Chat/.test(l)) && F.mem.includes("Ecole") && F.peau === null &&   /* review 6 R-B: the nude node is not written at all, text included */ !F.content.includes("nudity") && !F.content.includes("sexual") && !F.chat && F.pics === 0 && F.ok && !F.minorWarn;
     const kept = F => ["Nuit", "Bain", "Chat"].every(l => F.mem.includes(l)) && F.peau && F.peau.media && F.content.includes("nudity") && F.chat && F.ok;
     const setup = async (mode, extra) => { const p = await newPage("?nowelcome"); await p.evaluate(() => { setMode("advanced"); go("identity"); const I = S.identities[S.defaultIdentity] || S.identities[newIdentity()]; I.name = "Iris Vale"; renderIdentities(); });
       await p.evaluate(`(${SETUP1})(${JSON.stringify([PNG64, mode])})`);
@@ -276,7 +278,7 @@ const readM = f => JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", 
         else { await p.evaluate(() => { setMode("easy"); }); await p.waitForTimeout(400); win = await runWin(p, () => document.getElementById("e_build").click()); }
         f = await saveBlob(p, path.join(WORK, `m7-${mode}-${writer}.cof`)); const F = f ? fileFacts(f) : null;
         if (writer !== "simple") check(win && win.row && !win.row.box && win.row.hint === LINE4 && !/\(« Mineur »\) : [3-9] /.test(win.body) && !/(^|\n)[3-9] souvenirs ou nœuds de psyché gardés dans le fichier : en coulisses/.test(win.body), `M7 ${mode}, ${writer}: the window locks the row, one line « ${win && win.row ? win.row.hint : "?"} », no per-preset or backstage line for those four (« Rage » and « Trouble », dangerous and inappropriate, stay said as before)`);
-        check(F && left(F) && !F.backstageHidden.some(x => /ev[234]\b|val2\b/.test(x)), `M7 ${mode}, ${writer}: nothing nude, intimate or explicit written (Nuit, Bain, Chat gone with the transcript and picture; Peau's text kept without its picture), tags.content ${F && F.content.join(",")}, both command lines validate, no « every preset is a minor » warning ` + JSON.stringify(F));
+        check(F && left(F) && !F.backstageHidden.some(x => /ev[234]\b|val2\b/.test(x)), `M7 ${mode}, ${writer}: nothing nude, intimate or explicit written (Nuit, Bain, Chat gone with the transcript and picture; Peau not written at all — review 6 R-B), tags.content ${F && F.content.join(",")}, both command lines validate, no « every preset is a minor » warning ` + JSON.stringify(F));
         await p.context().close();
       }
     }
@@ -409,6 +411,18 @@ o.close()`, src, noage]);
       const all = r.F ? [].concat(...Object.values(r.F.all)) : [];
       check(!r.F ? true : !all.includes("Reve") && !all.includes("NuOutfit"), "RB psypicMinor: the node « Reve » carries the nude variant's picture — such content, never written for a character with no adult preset " + JSON.stringify(r.F ? r.F.all : r.dialogs));
       await p.context().close(); }
+  }
+
+  if (want("RA")) {
+    const B = /^(BeaNuit|BeaBain|BeaPeau|BeaIntime)$/;
+    for (const act of ["build", "player", "part"]) {
+      const { p, x } = await r6setup("twochar"); const r = await r6write(p, act, act === "part" ? [x.k] : null);
+      const all = r.F ? [].concat(...Object.values(r.F.all)) : [], win = r.wins.find(w => /Le fichier contiendra/.test(w.text)) || {};
+      if (act === "part") check(r.F && !all.some(l => B.test(l)) && r6valid(r.F) && /🔒 Aucun preset écrit n'est « Adulte » : 4 souvenirs/.test(win.row || ""), `RA twochar, « Exporter le .cof » of B alone: none of B's such content, the row « ${win.row} », both command lines validate ` + JSON.stringify(r.F && r.F.all));
+      else check(r.F && ["Nuit", "Bain", "Peau"].every(l => all.includes(l)) && !all.some(l => B.test(l)) && (r.F.content || []).includes("nudity") && r6valid(r.F) && /🔒 Bea Lund : aucun preset écrit n'est « Adulte » — 4 souvenirs, images ou conversations nus, intimes ou explicites ne sont pas écrits\./.test(win.row || "") && win.boxes.includes("intimate"), `RA twochar, ${act}: A's content written as before (Nuit, Bain, Peau; tags nudity), none of B's; the row names B « ${win.row} »; A's box still there ${JSON.stringify(win.boxes)}; both command lines validate ` + JSON.stringify(r.F && [r.F.all, r.F.content]));
+      await p.context().close(); }
+    const p = await newPage("?nowelcome", "en"); const tr = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); return [l, t(MINOR_ONLY_NAMED_1), t(MINOR_ONLY_NAMED)]; }));
+    check(tr.every(([, a, b]) => a && b && !/souvenir/.test(a + b) && /\{c\}/.test(a) && /\{n\}/.test(b)), "RA: the named line in five other languages " + JSON.stringify(tr)); await p.context().close();
   }
 
   if (want("L6")) {

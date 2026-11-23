@@ -408,7 +408,7 @@ H: the advanced header on one line at 1400, 1440 and 1600 px in six languages.
 ## Corrections after the merge of the rights audit (lot 1, « a screen says what the file contains »)
 
 ```
-COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [W2,X3,X3H,D4,P5,M7,F6,RB,L6]
+COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [W2,X3,X3H,D4,P5,M7,F6,RB,L6,RA]
 ```
 
 W2: « Le fichier contiendra : » names memories and a psyche only when the file holds them (a new character with nothing, memories only,
@@ -433,3 +433,4 @@ line, the backstage line, the « Aucun preset écrit n'est « Adulte » » row a
 RB, L6 (review 6, R-B): whole elements — a derived variant follows its nude parent (also in « tout public »), a nude node of a character
 with no adult preset is not written at all, a node carrying a nude variant's picture is such content; every written preset lists what the
 Presets step shows. Scenarios: `fixtures-fusion/review6_scenarios.js` (+ `png.js`); files read by `fixtures-fusion/file_facts.py`.
+RA (review 6, R-A): two characters — the adult's content written, none of the « Mineur » character's; the row names it.
