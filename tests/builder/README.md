@@ -343,3 +343,16 @@ simple (cancel writes nothing, confirm clears the marks, the mark survives a cha
 default. P5: a real person never gets the default. M1: a child detached from a « Mineur » parent. M2: « 17,9 », « -3 », unreadable, by
 key events and by paste, in each age field. M3: the words, the new strings in five languages, the player's strings, Spanish « usted ».
 
+## The last gate before writing (second review of lot 1)
+
+```
+COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/age_gate_test.js [repo-root] [work-dir] [R,T2,T3,MIN,W]
+```
+
+R: the reviewer's reproductions (a personal memory / a dangerous psyche node at 30 kept in « Construire le .cof ? » for a « Mineur »
+preset: refused in the window, « Confirmer » disabled; buildBlob's gate refuses without the window; an unconfirmed default refused).
+T2: a file with no age and a memory at 29 — both ways out, one click on « Adulte » rebuilds. T3: the remaining age fields (memory, period,
+psyche, random draw, source) through the one parser, « 1 7 », above 150, a refused entry kept. MIN: m-1, m-3, m-4, m-6. W: the walker —
+« Mineur » and untouched-default presets × every combination of every box of every window (Construire, part export, PNG, SOUL) ×
+confirm / cancel, in the advanced mode, Mode simple and the guided mode; every .cof written read back with both command lines.
+
