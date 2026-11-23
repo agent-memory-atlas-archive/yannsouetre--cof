@@ -10,7 +10,7 @@
    The walker: minor presets (typed 12, 15, 17, « Mineur ») × each forbidden kind × each writer (Construire, « Exporter le .cof » of the
    minor preset alone and with the adult one) × the window's « keep » boxes; every file written is validated with this CLI and the released
    1.2.2 CLI (COF_REL_CLI) with no error, and the screen said what was left out.
-   Usage: node tests/builder/minor_list_test.js [repo-root] [work-dir] [sections: W,N,G]. Exit code 1 on any failure. */
+   Usage: node tests/builder/minor_list_test.js [repo-root] [work-dir] [sections: W,N,G,B]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -143,6 +143,41 @@ const WRITERS = ["cof", "part:young", "part:both"];
     const en = await p.evaluate(() => { setLang("en"); return [t("{e} montre de la nudité dans un preset de moins de 18 ans (âge {a}) — aucune nudité sous 18 ans."), tp("Preset « {p} » (« Mineur ») : {c} souvenir(s) ou nœud(s) de psyché nus, intimes, signalés ou à risque laissés hors de sa liste — rien de tel n'est écrit dans un preset « Mineur ».", { p: "Kid", c: 2 })]; });
     check(/shows nudity in a preset under 18/.test(en[0]) && /2 nude, intimate, flagged or risk-marked memories or psyche nodes left out/.test(en[1]), "G the English strings " + JSON.stringify(en));
     await p.context().close();
+  }
+
+  /* ======================= B: what no written preset lists (merge of the rights audit, 2.a) ======================= */
+  /* « Case cochée = gardé dans le fichier » stays true for an element left out of a minor preset's list; when NO written preset lists it
+     (every preset « Mineur », or the minor preset exported alone) the window says where it is — backstage, in no preset — and the line
+     follows the boxes (unticked « intimate »: the explicit memory without media leaves the file, the line goes). */
+  if (want("B")) {
+    const BS = /(\d+) souvenirs? ou nœuds? de psyché gardés? dans le fichier : en coulisses — dans aucun preset écrit \(conservés?, jamais appliqués? ni proposés?\)\./;
+    const bsLine = p => p.evaluate(() => { const e = document.querySelector("#dlg.on [data-wbackstage]"); return e && !e.hidden ? e.textContent : ""; });
+    const run = async (lbl, allMinor, w, combo, wantN) => {
+      const p = await newPage(); await setup(p, "Mineur", "mem:intimate");
+      if (allMinor) { const cls = await p.evaluate(async () => { const P = S.presets.default; delete P.age_override; delete P._ageBasis; await presetAgeChoose("default", "minor"); renderPresets(); return presetAgeState("default").cls; }); check(cls === "minor", `B ${lbl}: « default » is « Mineur » too (${cls})`); }
+      await start(p, w); const d = await waitDlg(p); if (!d) { check(false, `B ${lbl}: no window`); await p.context().close(); return null; }
+      if (combo) await setBoxes(p, combo);
+      const l = await bsLine(p); const mm = BS.exec(l);
+      check(wantN ? (mm && mm[1] === String(wantN)) : !l, `B ${lbl}: ${wantN ? "the window says " + wantN + " element backstage" : "no backstage line"} — « ${l} »`);
+      const d2 = await dlgOpen(p); check(/Case cochée = gardé dans le fichier\./.test(d2.b.replace(/\s+/g, " ")), `B ${lbl}: the sentence about the boxes is still there`);
+      return p;
+    };
+    let p = await run("every preset « Mineur », box ticked (default)", true, "cof", null, 1);
+    if (p) { await press(p, "ok"); await settle(p); const b64 = await blob(p);
+      if (b64) { const f = path.join(WORK, "b.cof"); fs.writeFileSync(f, Buffer.from(b64, "base64")); const m = readM(f); const mems = Object.keys(m.elements?.memories?.variants || {});
+        const listed = new Set(); for (const q of Object.values(m.presets)) for (const v of ((q.slots || {}).memories || [])) listed.add(v);
+        const back = mems.filter(v => !listed.has(v));
+        check(back.length === 1, `B every preset « Mineur »: the written file holds the memory in no preset's list, as the window said (${back.join(",")})`);
+        const v = VAL(f, path.join(ROOT, "cli")); check(/^OK/m.test(v) && !/ERROR/.test(v) && /is backstage: referenced by no preset/.test(v), "B every preset « Mineur »: cof validate OK and says backstage"); fs.unlinkSync(f); }
+      else check(false, "B every preset « Mineur »: written");
+      await p.context().close(); }
+    p = await run("every preset « Mineur », « intimate » unticked", true, "cof", { intimate: false }, 0); if (p) await p.context().close();
+    p = await run("« Mineur » preset exported alone", false, "part:young", null, 1); if (p) await p.context().close();
+    p = await run("adult and « Mineur » presets, Construire", false, "cof", null, 0); if (p) await p.context().close();
+    p = await run("adult preset exported with the « Mineur » one", false, "part:both", null, 0); if (p) await p.context().close();
+    const p2 = await newPage(); const en = await p2.evaluate(() => { const k = YOUNG_BACKSTAGE_LINE; const out = {}; for (const l of ["en", "de", "es", "zh", "ja"]) { setLang(l); out[l] = tp(k, { c: 2 }); } setLang("fr"); return out; });
+    check(/^2 memories or psyche nodes kept in the file: backstage — in no written preset/.test(en.en) && ["de", "es", "zh", "ja"].every(l => en[l] && !/souvenir/.test(en[l]) && en[l].includes("2")), "B the line in five other languages " + JSON.stringify(en));
+    await p2.context().close();
   }
 
   check(!errors.length, "no page error " + JSON.stringify(errors.slice(0, 3)));
