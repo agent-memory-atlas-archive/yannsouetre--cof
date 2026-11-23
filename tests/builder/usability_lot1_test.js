@@ -42,6 +42,18 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     }
   }
   /* </item5> */
+  /* <item6> */
+  if (want("G6")) {
+    /* 6: « -3 », once, cleared as soon as corrected */
+    const g = await toShape(); await g.click('#welcome .gcur [data-gch="human"]'); await g.waitForTimeout(700);
+    await g.fill("#gq_age", "-3"); await g.dispatchEvent("#gq_age", "input"); await g.click("#welcome .gcur [data-gok]"); await g.waitForTimeout(300);
+    const n = () => g.evaluate(() => { const c = document.querySelector('#welcome .gcur[data-gcur="age"]'); if (!c) return -1; const txt = [...c.querySelectorAll("*")].filter(e => e.offsetParent !== null && !e.children.length).map(e => e.textContent).join("\n"); return (txt.match(/négatif/g) || []).length; });
+    check(await cur(g) === "age" && await n() === 1 && await g.evaluate(() => document.querySelector("#welcome .gcur .gerr").hidden), "6: « -3 » then « Valider »: the refusal is shown once, under the field; the error zone stays hidden");
+    await g.fill("#gq_age", ""); await g.dispatchEvent("#gq_age", "input"); await g.waitForTimeout(100); check(await n() === 0, "6: the field emptied — the refusal is gone at once");
+    await g.click('#welcome [data-gagecard] [data-agecls="minor"]'); await g.waitForTimeout(100); check(await n() === 0, "6: « Mineur » clicked — still no refusal anywhere");
+    await g.context().close();
+  }
+  /* </item6> */
 
 
   check(!errors.length, "no page error " + JSON.stringify(errors.slice(0, 3)));
