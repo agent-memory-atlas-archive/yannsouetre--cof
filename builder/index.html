@@ -4668,7 +4668,7 @@ function _renderPresets(){const L=$("#presetList");L.innerHTML="";const cards={}
     d.querySelectorAll("[data-ptag]").forEach(cb=>cb.onchange=()=>{const tg=S.tags.find(x=>x.id===cb.dataset.ptag);if(!tg)return;tg.presets=tg.presets.filter(x=>x!==pid);if(cb.checked)tg.presets.push(pid);renderPresets()});
     d.querySelectorAll("[data-prompt]").forEach(el=>el.oninput=()=>{p.prompts=p.prompts||{};if(el.value.trim()==="")delete p.prompts[el.dataset.prompt];else p.prompts[el.dataset.prompt]=el.value;if(!Object.keys(p.prompts).length)delete p.prompts});
     d.querySelectorAll("[data-ov]").forEach(el=>el.oninput=el.onchange=()=>{const k=el.dataset.ov;p.identity_override=p.identity_override||{};if(el.value.trim()==="")delete p.identity_override[k];else p.identity_override[k]=el.value;if(!Object.keys(p.identity_override).length)delete p.identity_override;if(k==="gender"){const g=d.querySelector("[data-ov=gender_label]");if(g)g.style.display=el.value==="other"?"block":"none"}});
-    d.querySelectorAll("[data-pk]").forEach(el=>el.onchange=el.oninput=()=>{const k=el.dataset.pk;if(k==="age_override"){ageTouched(pid);p._ageMsg=null;if(p._ageless){delete p._ageless;delete p._ageBasis;delete p._adultConfirmed}if(el.value==="")delete p.age_override;else p.age_override=Number(el.value);ageSegPaint(d,pid)}   /* lot 1 (1.2.3.1): a typed age decides; emptied, the author chooses (no age = « Mineur » until « Adulte » is chosen) */else if(el.value==="")delete p[k];else p[k]=el.value;if(k==="extends")renderPresets();if(k==="primary_image"){bindPrimary(d,pid);showConf(d,pid)}});
+    d.querySelectorAll("[data-pk]").forEach(el=>el.onchange=el.oninput=()=>{const k=el.dataset.pk;if(k==="age_override"){ageTouched(pid);p._ageMsg=null;if(p._ageless){delete p._ageless;delete p._ageBasis;delete p._adultConfirmed}if(el.value==="")delete p.age_override;else p.age_override=Number(el.value);{const a=p.age_override;agePhotoDefaults(pid,a!==undefined&&!isNaN(Number(a))&&Number(a)>=ADULT)}ageSegPaint(d,pid)}   /* lot 1 (1.2.3.1): a typed age decides; emptied, the author chooses (no age = « Mineur » until « Adulte » is chosen) */else if(el.value==="")delete p[k];else p[k]=el.value;if(k==="extends")renderPresets();if(k==="primary_image"){bindPrimary(d,pid);showConf(d,pid)}});
     libBind(d,pid);subBind(d,pid);
     d.querySelectorAll("[data-tri]").forEach(b=>b.onclick=()=>{const cat=b.dataset.cat,vid=b.dataset.tri;const st=triState(pid,cat,vid);setTri(pid,cat,vid,st==="none"?"offer":st==="offer"?"def":"none");refreshTri(d,pid,cat);showConf(d,pid)});
     bindPrimary(d,pid);
@@ -6915,10 +6915,14 @@ function ageDefaultSync(){for(const [pid,p] of Object.entries(S.presets||{})){if
     const holds=p.age_override!==undefined&&p.age_override!==null&&p.age_override!=="";if(holds&&!(p._ageless&&Number(p.age_override)===18)){delete p._ageNew;delete p._ageSig;continue}   /* an age written by something else: no longer the default */
     const iid=ownerP(pid);const q=agelessSignalQuote(iid);const va=variantAgeOf(pid);const pic=ageReadOf(pid).pic;
     const off=ageParent(pid)||q||(va!==null&&va<ADULT)||variantAgeOf(pid,true,true)!==null||(pic!==null&&pic[0]<ADULT);   /* a parent, a text that suggests a minor, an image under 18, or images that carry a real age (theirs decides): no default */
-    if(off){if(holds){delete p.age_override;delete p._ageless;delete p._ageBasis}if(q)p._ageSig=q;else delete p._ageSig}
+    if(off){if(holds){delete p.age_override;delete p._ageless;delete p._ageBasis}if(q)p._ageSig=q;else delete p._ageSig;agePhotoDefaults(pid,false)}
     else{delete p._ageSig;if(!holds){p.age_override=18;p._ageless=true;p._ageBasis="declared"}}}}
 /* the author acted on the age of this preset: it is his own declaration from now on */
 function ageTouched(pid){const p=S.presets[pid];if(!p)return;delete p._ageNew;delete p._ageSig}
+/* review of lot 1 (B2, F3, P4): a photo's adult age that came from the preset's untouched default (v._ageNew: Mode simple, the guided mode)
+   is part of that default, not a declaration — kept and confirmed when the author makes the preset « Adulte », taken away when he makes it
+   « Mineur » (the photo then needs its represented age, as any human-shaped image: the Checks ask for it) */
+function agePhotoDefaults(pid,keep){for(const v of ageDefaultImgs(pid)){if(keep)delete v._ageNew;else{delete v.age;delete v.age_basis;delete v._ageless;delete v._ageNew;delete v._adultConfirmed}}}
 /* « Adulte » or « Mineur » chosen on the control (or in Mode simple through easyAgeSet): the protections of the old box, unchanged */
 async function presetAgeChoose(pid,cls){const p=S.presets[pid];if(!p)return false;const st=presetAgeState(pid);if(!st||st.lock||st.cls===cls&&!st.def&&!st.sig)return false;
   const iid=p.identity&&S.identities[p.identity]?p.identity:ownerP(pid);
@@ -6926,10 +6930,10 @@ async function presetAgeChoose(pid,cls){const p=S.presets[pid];if(!p)return fals
     const why=unr?t("l'âge écrit dans le fichier est illisible (« {v} »)").replace("{v}",()=>unr):agelessRefusal(iid,variantAgeOf(pid));
     if(why){alert(ageFmt("« Adulte, sans âge précis » refusé : {why} — indiquez un âge explicite.",{why}));return false}
     const q=agelessSignalQuote(iid);if(q){const r=await adultQuestion(q,{withAge:false});if(!r)return false;p._adultConfirmed=q}
-    ageTouched(pid);p.age_override=18;p._ageless=true;p._ageBasis="declared";p._ageMsg=null}
+    ageTouched(pid);p.age_override=18;p._ageless=true;p._ageBasis="declared";p._ageMsg=null;agePhotoDefaults(pid,true)}
   else{const par=ageParent(pid);ageTouched(pid);
     if(par){const ps=presetAgeState(par);if(ps&&ps.cls==="adult"&&(p.age_override===undefined||p._ageless)){p._ageMsg=par;return "need-age"}}   /* « Mineur » without an age would take the parent's adult age back */
-    delete p.age_override;delete p._ageless;delete p._ageBasis;delete p._adultConfirmed;p._ageMsg=null}
+    delete p.age_override;delete p._ageless;delete p._ageBasis;delete p._adultConfirmed;p._ageMsg=null;agePhotoDefaults(pid,false)}
   if(typeof markDirty==="function")markDirty();return true}
 var AGE_NH_YOUNG="Pour un robot, une créature ou une entité, l'âge compte en maturité, pas en années d'existence. Si ce n'est pas un enfant, videz l'âge, choisissez « Adulte » et écrivez son ancienneté dans la description.";
 var AGE_NH_SHAPES=["quadruped","avian","aquatic","mechanical","amorphous","other"];   /* SPEC § 2.2: not human-shaped (a class missing or unknown reads as human-shaped) */
@@ -6968,7 +6972,7 @@ function ageIntimate(pid){const r=resolvedAll(pid);if((r.appearance||[]).some(v=
   const p=S.presets[pid]||{};const eff={...permsOf(ownerP(pid)),...(p.permissions_override||{})};if(eff.allowSexualUsage===true)return true;
   try{for(const vid of memHeld(pid)){const m=S.memories[vid];if(m&&(m.nudity===true||m.node?.explicit))return true}for(const vid of psyPresetList(pid).list){const n=S.psyche[vid];if(n&&(n.nudity===true||n.node?.explicit))return true}}catch(e){}
   return false}
-function ageDefaultImgs(pid){const r=resolvedAll(pid);const out=[];for(const cat of AGE_CATS)for(const v of r[cat]||[])if(v&&v._ageNew)out.push(v);return out}   /* photos that follow the preset's untouched default (P4) */
+function ageDefaultImgs(pid){const r=resolvedAll(pid);const out=[];for(const cat of AGE_CATS)for(const v of r[cat]||[]){const o=v&&S.elements[cat]?.variants?.[v._id];if(o&&o._ageNew&&!out.includes(o))out.push(o)}return out}   /* the variants themselves (resolvedAll gives resolved copies) */   /* photos that follow the preset's untouched default (P4) */
 function ageRecallList(){ageDefaultSync();const out=[];for(const pid of Object.keys(S.presets||{})){if(S._planOnly&&!S._planOnly.has(ownerP(pid)))continue;const st=presetAgeState(pid);
     if(!st||st.cls!=="adult"||!st.def||st.lock)continue;out.push({pid,src:st.src,intimate:ageIntimate(pid),imgs:ageDefaultImgs(pid).length>0,n:(S.identities[ownerP(pid)]||{}).name||t("(sans nom)"),p:(S.presets[pid]||{}).label||pid})}return out}
 function ageRecallHtml(L,kind){const exp=kind==="part"||kind==="png"||kind==="soul";return (L||[]).map(x=>{const k=x.intimate?(x.imgs?"« {n} », preset « {p} » et ses images : déclarés « Adulte » par défaut. Ce preset contient du contenu intime : vérifiez que cette déclaration est juste, elle est sous votre responsabilité.":"« {n} », preset « {p} » : déclaré « Adulte » par défaut. Ce preset contient du contenu intime : vérifiez que cette déclaration est juste, elle est sous votre responsabilité.")
@@ -8373,8 +8377,8 @@ async function gApplyAge(){const p=gP(),iid=S.defaultIdentity;if(!p)return true;
     p.age_override=18;p._ageless=true;p._ageBasis="declared"}
   gImgAges();return true}
 /* the images added here carry the declared age (a human-form image always has one in COF): the declared age, or « adulte, sans âge précis » */
-function gImgAges(){const p=gP()||{};for(const v of Object.values(S.elements.appearance?.variants||{})){if(!v||!v._guided)continue;
-  if(typeof p.age_override==="number"&&!p._ageless){v.age=p.age_override;v.age_basis="declared";delete v._ageless}else if(p._ageless){v.age=18;v.age_basis="declared";v._ageless=true}else if(gTxt(v._gAge)!==""){v.age=Number(v._gAge);v.age_basis="apparent";delete v._ageless}else{delete v.age;delete v._ageless}}}
+function gImgAges(){const p=gP()||{};const def=!!(p._ageNew&&p._ageless);for(const v of Object.values(S.elements.appearance?.variants||{})){if(!v||!v._guided)continue;
+  if(typeof p.age_override==="number"&&!p._ageless){v.age=p.age_override;v.age_basis="declared";delete v._ageless;delete v._ageNew}else if(p._ageless){v.age=18;v.age_basis="declared";v._ageless=true;if(def)v._ageNew=true;else delete v._ageNew}else if(gTxt(v._gAge)!==""){v.age=Number(v._gAge);v.age_basis="apparent";delete v._ageless;delete v._ageNew}else{delete v.age;delete v._ageless;delete v._ageNew}}}   /* review of lot 1 (B2, P4): under the untouched default the photos follow it, marked as it is (recalled « et ses images », taken away by « Mineur ») */
 /* voice: the advanced mode's « Voix décrite » variant (timbre, speech_style) and « Échantillons audio » (onFiles … "sample"), Mode simple's check */
 function gVoiceV(make){const e=Object.entries(S.elements.voice?.variants||{}).find(([k,v])=>v&&v.kind==="described"&&v._guided);if(e)return e[1];if(!make)return null;const vid=addVariant("voice",{kind:"described",_guided:true});gSlot("voice",vid);return variants("voice")[vid]}
 function gVoiceSamples(){return Object.entries(S.elements.voice?.variants||{}).filter(([k,v])=>v&&v.kind==="samples"&&v._guided)}

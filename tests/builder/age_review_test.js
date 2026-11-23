@@ -241,6 +241,52 @@ const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
     fs.unlinkSync(path.join(WORK, "p3-t1.cof")); await close(p);
   }
 
+  /* ======================= P4 — a photo's default age is part of the default ======================= */
+  if (want("P4")) {
+    const easyPhoto = async (name) => { const p = await newPage(); await p.evaluate(() => setMode("easy")); await p.fill("#e_name", name || "Lina Moreau"); await p.dispatchEvent("#e_name", "input");
+      await p.setInputFiles("#e_file", { name: "lina.png", mimeType: "image/png", buffer: PNG }); await p.waitForTimeout(900); return p; };
+    const photos = p => p.evaluate(() => Object.values(S.elements.appearance?.variants || {}).filter(v => ["face", "body", "reference-set", "character-sheet"].includes(v.kind)).map(v => ({ age: v.age, al: !!v._ageless, nw: !!v._ageNew })));
+    /* B2 (T2b): Mode simple, a photo → advanced → « Mineur » → sexual usage */
+    let p = await easyPhoto(); await p.evaluate(() => trySetMode("advanced")); await presets(p);
+    let s = await seg(p, "default");
+    check(s.on === "adult" && s.dis.length === 0 && s.lines.includes("Choix par défaut : vérifiez-le.") && !s.lines.some(l => /l'âge des images de ce preset décide/.test(l)), "P4 the photo's default age does not lock the control (still « Choix par défaut ») " + JSON.stringify(s));
+    await click(p, "default", "minor"); s = await seg(p, "default"); let ph = await photos(p);
+    check(s.on === "minor" && ph.every(v => v.age === undefined && !v.al && !v.nw), "P4 B2: « Mineur » clicked → the screen says « Mineur », the photo lost its default age " + JSON.stringify({ s, ph }));
+    await p.evaluate(() => { S.perms.allowSexualUsage = true; }); let e = await errs(p);
+    check(e.some(m => /doit déclarer un âge représenté/.test(m)) && e.some(m => /usage sexuel autorisé alors que le preset est « Mineur », sans âge/.test(m)), "P4 B2: the Checks ask for the photo's age and refuse the sexual usage — nothing written as « adult » " + JSON.stringify(e.slice(0, 3)));
+    await p.evaluate(() => { S.perms.allowSexualUsage = false; for (const v of Object.values(S.elements.appearance.variants)) { v.age = 30; v.age_basis = "apparent"; } }); await presets(p);
+    { const out = path.join(WORK, "p4-b2-30.cof"); await compare("(P4) B2 then the photo's age 30 typed by the author (his: it decides)", p, out, { default: "adult" }); fs.unlinkSync(out); }
+    await close(p);
+    /* an age typed on a photo by the author behaves as today: it decides and locks */
+    p = await easyPhoto(); await p.fill("#e_age", "25"); await p.dispatchEvent("#e_age", "input"); await p.evaluate(() => trySetMode("advanced")); await presets(p); s = await seg(p, "default");
+    check(s.on === "adult" && s.dis.join() === "minor" && s.lines.some(l => /l'âge des images de ce preset décide/.test(l)), "P4 a photo age typed by the author: his — « Adulte », locked, as before " + JSON.stringify(s.lines));
+    await close(p);
+    /* the recall covers the photos: « et ses images »; confirming clears their mark too */
+    p = await easyPhoto(); await p.evaluate(() => { window.__dl.length = 0; document.getElementById("e_build").click(); }); await p.waitForTimeout(1500);
+    let dt = await dlgText(p);
+    check(dt && dt.b.includes("« Lina Moreau », preset « Défaut » et ses images : déclarés « Adulte » par défaut. En construisant, vous confirmez cette déclaration."), "P4 the recall says « et ses images » when photos follow the default " + JSON.stringify(dt && dt.b.slice(-260)));
+    await answer(p, "Confirmer et construire"); const f = await grab(p, path.join(WORK, "p4-easy.cof")); ph = await photos(p);
+    check(ph.every(v => v.age === 18 && v.al && !v.nw) && await p.evaluate(() => !S.presets.default._ageNew), "P4 confirmed: the photos keep « adulte, sans âge précis », their mark cleared " + JSON.stringify(ph));
+    fs.unlinkSync(f); await close(p);
+    /* guided mode (T7g): a photo added under the default carries its mark; « Mineur » in the advanced mode takes it away */
+    const g = await newPage("/builder/?guide"); await g.fill("#gq_name", "Iris Vale"); await g.press("#gq_name", "Enter"); await g.waitForTimeout(250); await g.click('#welcome .gcur [data-gch="human"]'); await g.waitForTimeout(250);
+    await g.click("#welcome .gcur [data-gok]"); await g.waitForTimeout(250);
+    await g.evaluate(async b64 => { const vid = addVariant("appearance", { kind: "face", label: "Visage", _guided: true }); gSlot("appearance", vid); await onFiles("appearance", vid, variants("appearance")[vid], "image", [new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], "face.png", { type: "image/png" })]); gImgAges(); }, PNG64);
+    ph = await photos(g); check(ph.length === 1 && ph[0].age === 18 && ph[0].al && ph[0].nw, "P4 guided: a photo under the untouched default follows it, marked " + JSON.stringify(ph));
+    await g.evaluate(() => gOpenAdvanced("presets")); await g.waitForTimeout(400); await presets(g); await click(g, "default", "minor");
+    s = await seg(g, "default"); ph = await photos(g);
+    check(s.on === "minor" && ph[0].age === undefined && (await errs(g)).some(m => /doit déclarer un âge représenté/.test(m)), "P4 guided → « Mineur »: « Mineur » on screen, the photo's default age taken away, the Checks ask for it " + JSON.stringify(ph));
+    await close(g);
+    /* a typed preset age under 18 takes the photos' default away too; « Adulte » chosen keeps and confirms it */
+    p = await easyPhoto(); await p.evaluate(() => trySetMode("advanced")); await presets(p); await typeAge(p, "default", "16"); ph = await photos(p);
+    check(ph.every(v => v.age === undefined), "P4 a preset age under 18 typed: the photos' default age goes " + JSON.stringify(ph)); await close(p);
+    p = await easyPhoto(); await p.evaluate(() => trySetMode("advanced")); await presets(p); await click(p, "default", "minor"); await click(p, "default", "adult"); ph = await photos(p);
+    check((await seg(p, "default")).on === "adult" && ph.every(v => v.age === undefined), "P4 « Mineur » then « Adulte »: the photo needs its own age now (the default is gone), the preset is « Adulte » " + JSON.stringify(ph)); await close(p);
+    p = await easyPhoto(); await p.evaluate(() => trySetMode("advanced")); await presets(p); await click(p, "default", "minor"); await p.evaluate(() => { S.presets.default.age_override = 18; S.presets.default._ageless = true; S.presets.default._ageNew = true; for (const v of Object.values(S.elements.appearance.variants)) { v.age = 18; v._ageless = true; v._ageNew = true; v.age_basis = "declared"; } }); await presets(p);
+    await click(p, "default", "adult"); ph = await photos(p);
+    check(ph.every(v => v.age === 18 && v.al && !v.nw), "P4 « Adulte » chosen on the default: the photos keep their age, now confirmed " + JSON.stringify(ph)); await close(p);
+  }
+
   if (PL) await close(PL);
   check(errors.length === 0, "no page error " + JSON.stringify(errors.slice(0, 3)));
   await browser.close(); server.close();
