@@ -448,8 +448,8 @@ function presetOwner(pid){return inherited(pid,"identity")||defaultIdentity()}
 function variantOwner(cat,vid){const v=resolveVariant(cat,vid);return (v&&v.identity)||defaultIdentity()}
 function identityOf(iid){const I=ids()[iid];const R=I?{...I}:{name:M.name,nickname:M.nickname,summary:M.summary,fictional:M.fictional,public_figure:M.public_figure,morphology:M.morphology,consent:(M.rights||{}).consent};
   /* audit n° 2 (lot 1 of 1.2.3.1, hard rule 2; = COFSELECT ownerRecord): « fictional » next to a real person's consent is read as a real non-public person;
-     merge into lot 1 (2.c, owner's brief): shown exactly as a real person without consent — the same badges, nothing more, nothing less */
-  const c=R.consent||(I&&Object.keys(ids()).length===1?(M.rights||{}).consent:null);if(R.fictional===true&&c&&typeof c==="object"&&c.subject_is_real_person===true){R.fictional=false;R.public_figure=null;R.consent=null;R._both=true}return R}   /* _both: one neutral line next to the badges says why (corrections after the merge, item 1) */
+     merge into lot 1 (2.c) showed it as a real person without consent; the owner corrected it (item 1'): as the player, with the consent recorded */
+  const c=R.consent||(I&&Object.keys(ids()).length===1?(M.rights||{}).consent:null);if(R.fictional===true&&c&&typeof c==="object"&&c.subject_is_real_person===true){R.fictional=false;R.public_figure=null;R.consent=c;R._both=true}return R}   /* corrections after the merge (item 1'): shown as the player shows it — a real person WITH the consent the file records (its scopes as recorded), and one neutral line next to the badges says why */
 const markW=m=>m==="factual"?tr("factual"):(tr("markV")||{})[m]||m;   /* a mark shows the reader's word for the identifier */
 const permVal=(k,v)=>k==="commercialUsage"?{personalNonProfit:tr("nonProfit"),personalProfit:tr("personalProfit"),corporation:tr("corporation")}[v]||v:((tr("permV")||{})[k]||{})[v]||v;   /* an enumerated right shown as words (the identifier when unknown) */
 function rightsSummary(pm){
