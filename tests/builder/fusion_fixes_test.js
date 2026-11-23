@@ -16,7 +16,7 @@
    M7 (item 7, hard rule 1): when no written preset is « Adulte » (the fifth review's setup: one preset « Mineur », typed 10 or without
        any age, with an explicit memory, a nude memory picture, a conversation flagged as sexual, a nude psyche picture, a dangerous and an
        inappropriate node), nothing nude, intimate or explicit is written — Construire, « Ouvrir dans le player » (its buildBlob), « Exporter
-       le .cof », Mode simple —, the window locks the row with one line, `tags.content` says neither nudity nor sexual, both command lines
+       le .cof », Mode simple (its window too: review 6 F-2) —, the window locks the row with one line, `tags.content` says neither nudity nor sexual, both command lines
        validate without the « every preset is a minor » warning nor a backstage warning for those elements; one « Adulte » preset added:
        everything written as before; the « Mineur » preset exported alone from that character: left out; a reopened file without any
        age: left out, then « Adulte » chosen: written.
@@ -282,7 +282,7 @@ const readM = f => JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", 
           await p.evaluate(async () => { window.__dl.length = 0; try { const r = await buildBlob({ maxside: "0", fmt: "keep", loaded: "keep" }); window.__dl.push(r.blob); } catch (e) { window.__err = e.message; } }); }   /* the blob the player receives: the same buildBlob */
         else { await p.evaluate(() => { setMode("easy"); }); await p.waitForTimeout(400); win = await runWin(p, () => document.getElementById("e_build").click()); }
         f = await saveBlob(p, path.join(WORK, `m7-${mode}-${writer}.cof`)); const F = f ? fileFacts(f) : null;
-        if (writer !== "simple") check(win && win.row && !win.row.box && win.row.hint === LINE4 && !/\(« Mineur »\) : [3-9] /.test(win.body) && !/(^|\n)[3-9] souvenirs ou nœuds de psyché gardés dans le fichier : en coulisses/.test(win.body), `M7 ${mode}, ${writer}: the window locks the row, one line « ${win && win.row ? win.row.hint : "?"} », no per-preset or backstage line for those four (« Rage » and « Trouble », dangerous and inappropriate, stay said as before)`);
+        check(win && win.row && !win.row.box && win.row.hint === LINE4 && !/\(« Mineur »\) : [3-9] /.test(win.body) && !/(^|\n)[3-9] souvenirs ou nœuds de psyché gardés dans le fichier : en coulisses/.test(win.body), `M7 ${mode}, ${writer}: the window locks the row, one line « ${win && win.row ? win.row.hint : "?"} », no per-preset or backstage line for those four (« Rage » and « Trouble », dangerous and inappropriate, stay said as before)`);
         check(F && left(F) && !F.backstageHidden.some(x => /ev[234]\b|val2\b/.test(x)), `M7 ${mode}, ${writer}: nothing nude, intimate or explicit written (Nuit, Bain, Chat gone with the transcript and picture; Peau not written at all — review 6 R-B), tags.content ${F && F.content.join(",")}, both command lines validate, no « every preset is a minor » warning ` + JSON.stringify(F));
         await p.context().close();
       }
