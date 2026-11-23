@@ -4,7 +4,8 @@
    protections), the Checks say no scope and no date; a scope without a date, or a date without a scope: refused, the missing answer named.
    n° 2: « Fictif ? » at step 1 leads — a fictional character gets no consent block (one line says where to change it), a real one gets it;
    a file that says both « fictional » and a real person's consent is read as a real person by the builder (step 1 unanswered, an error
-   naming both answers until answered), the player (said in its refusal or its notes) and the explorer (a badge).
+   naming both answers until answered), the player (said in its refusal or its notes) and the explorer (exactly as a real person without
+   consent: merge into lot 1, 2.c).
    n° 3: licences of files the author did not make — a card's picture imported in the builder is LicenseRef-Unknown (as `cof import`),
    a file the author adds takes the default of the Rights step, the window before writing counts the files under an unknown licence,
    the Rights step shows an opened file's own default; the 9 examples and 3 samples rebuilt unchanged keep every licence, consent and origin.
@@ -40,6 +41,7 @@ const GOOD = { subject_is_real_person: true, scope: ["conversational-persona"], 
 const BOTH = packed("both", "10-clara-mercier", m => { m.identities.id1.consent = GOOD; m.rights.consent = GOOD; });
 const UNNAMED = packed("unnamed", "10-clara-mercier", m => { m.tags.ip = { original: false, franchise: null, based_on: null }; m.rights.permissions.avatarPermission = "everyone"; });
 const UNNAMED_OA = packed("unnamed-oa", "10-clara-mercier", m => { m.tags.ip = { original: false, franchise: null, based_on: null }; m.rights.permissions.avatarPermission = "onlyAuthor"; });
+const REAL_NC = packed("real-nc", "10-clara-mercier", m => { m.identities.id1.fictional = false; delete m.identities.id1.consent; m.rights.consent = null; });   /* a real non-public person without consent (2.c) */
 const BOTH_NUDE = packed("both-nude", "10-clara-mercier", m => { const c = Object.assign({}, GOOD, { scope: ["nudity"] }); m.identities.id1.consent = c; m.rights.consent = c; });
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
 const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
@@ -203,13 +205,16 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     pr = await pp.evaluate(() => ({ notes: window.__player.P.gate.notes.map(n => n.text).join(" | "), block: window.__player.P.gate.block, real: window.__player.P.gate.real }));
     check(pr.real && !pr.block && /Le fichier dit à la fois/.test(pr.notes), "n° 2: the player — with a valid consent, played as a real person with consent, and the note says it " + JSON.stringify(pr));
     await pp.context().close();
-    // the explorer
+    // the explorer — merge into lot 1 (2.c, owner's brief): « fictif » + a real person's consent is shown exactly as a real person
+    // without consent (the same badges, the same things shown or hidden: the whole rendered page compared), nothing more, nothing less
     const vctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "fr-FR" });
     const vp = await vctx.newPage(); vp.on("pageerror", e => errors.push("explorer: " + e.message));
-    await vp.goto(`http://127.0.0.1:${server.address().port}/viewer/?lang=fr`); await vp.setInputFiles("#file", BOTH);
-    await vp.waitForSelector("#main .badges [data-person]", { timeout: 60000 });
-    const vb = await vp.evaluate(() => ({ person: document.querySelector("#main .badges [data-person]").dataset.person, both: (document.querySelector("#main .badges [data-both]") || {}).textContent || "" }));
-    check(vb.person === "private" && /fictif et personne réelle dans le fichier : lu comme une personne réelle/.test(vb.both), "n° 2: the explorer — a real non-public person, and a badge says why " + JSON.stringify(vb));
+    const shown = async f => { await vp.goto(`http://127.0.0.1:${server.address().port}/viewer/?lang=fr`); await vp.setInputFiles("#file", f);
+      await vp.waitForSelector("#main .badges [data-person]", { timeout: 60000 }); await vp.waitForTimeout(800);
+      return vp.evaluate(() => ({ person: document.querySelector("#main .badges [data-person]").dataset.person, badges: [...document.querySelectorAll("#main .badges .badge")].map(b => (b.className + " " + b.textContent).replace(/\d+\/100/, "N/100")), html: document.getElementById("main").innerHTML.replace(/blob:[^"')\s]+/g, "blob:").replace(/\d+\/100/g, "N/100"), both: !!document.querySelector("#main [data-both]") })); };
+    const vb = await shown(BOTH), vr = await shown(REAL_NC);
+    check(vb.person === "private" && vb.badges.some(b => /^badge warn pas de consentement enregistré$/.test(b)) && !vb.badges.some(b => /consentement enregistré$/.test(b) && /\bok\b/.test(b)) && !vb.both, "n° 2: the explorer — a real non-public person without consent: « personne réelle non publique », « pas de consentement enregistré » " + JSON.stringify(vb.badges));
+    check(JSON.stringify(vb.badges) === JSON.stringify(vr.badges) && vb.html === vr.html, "n° 2: the explorer — exactly what it shows for a real person without consent (same badges, same page; the completeness score, computed by cof pack from the file, aside) " + JSON.stringify([vb.badges, vr.badges]));
     await vctx.close();
   }
 
