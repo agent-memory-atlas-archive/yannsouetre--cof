@@ -13,6 +13,7 @@
 const fs = require("fs"), path = require("path"), http = require("http"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
 const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+let window_alerts = [];   /* the alerts seen (merge into lot 1, 2.b: a card export refused by the Checks says it in one) */
 const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(require("os").tmpdir(), "cof-exports-")));
 const OWN_WORK = !process.argv[3];   // made here: removed when the run ends (it can weigh hundreds of MB); a folder given by the caller is kept
 process.on("exit", () => { if (OWN_WORK) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
@@ -34,7 +35,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const ctx = await browser.newContext({ viewport: opt.vp || { width: 1440, height: 900 }, colorScheme: opt.scheme || "light", deviceScaleFactor: 1 });
     await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
     await ctx.addInitScript(o => { try { localStorage.setItem("cof-lang", o.lang || "fr"); localStorage.setItem("cof-mode", "advanced"); } catch (e) {} window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; }, opt);
-    const page = await ctx.newPage(); page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => d.accept().catch(() => {}));
+    const page = await ctx.newPage(); page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => { (window_alerts = window_alerts || []).push(d.message()); d.accept().catch(() => {}); });
     await page.goto(URL0); await page.waitForTimeout(500);
     await page.setInputFiles("#fileOpen", clara); await page.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await page.waitForTimeout(800);
     await page.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); go("build"); }); return page;
@@ -95,9 +96,13 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   check(await p.evaluate(() => window.__dl.filter(b => b.type === "text/markdown").length === 2), "confirmed: SOUL.md and IDENTITY.md written");
   /* a card preset with a front portrait flagged nudity (Clara has none: one is made from one of her images) */
   const pick = await p.evaluate(() => { const a = S.assets.find(x => IMG_ROLES.has(x.role) && S.files.has(x.path)); a.subject = "head"; a.angle = "front";
-    const vid = addVariant("appearance", { kind: "face" }); const v = variants("appearance")[vid]; v.images = [a.id]; v.age = 29; v.age_basis = "declared";
+    const vid = addVariant("appearance", { kind: "face" }); const v = variants("appearance")[vid];
+    /* merge into lot 1 (2.b): the card exports refuse in the same cases as the Checks — the portrait gets a file of its own (a file shared with
+       a variant not marked nude is an error) and the preset's primary image stays the unmarked one (a nude primary image is an error) */
+    const a2 = Object.assign({}, a, { id: a.id + "-x", path: a.path.replace(/(\.\w+)$/, "-x$1") }); S.files.set(a2.path, S.files.get(a.path)); S.assets.push(a2); window.__shared = a.id;
+    v.images = [a2.id]; v.age = 29; v.age_basis = "declared";
     const pid = Object.keys(S.presets).find(k => first(resolved(k), "personality")?.kind === "card"); const P = S.presets[pid]; P.slots = P.slots || {}; P.slots.appearance = [vid].concat(resolveSlots(pid).appearance || []);
-    window.__face = vid; S.defaultPreset = pid; return { adult: pid, face: !!planCardFace(), age: presetAge(pid) }; });
+    window.__face = vid; S.defaultPreset = pid; P.primary_image = a.id; return { adult: pid, face: !!planCardFace(), age: presetAge(pid) }; });
   check(pick.face && pick.age === 29, "a card preset with a front portrait (" + JSON.stringify(pick) + ")");
   await p.evaluate(pid => { S.defaultPreset = pid; variants("appearance")[window.__face].nudity = true; window.__png = []; const o = toPng1024; toPng1024 = b => { window.__png.push(b === null ? "neutral" : "face"); return o(b); }; window.__dl.length = 0; }, pick.adult);
   await p.click("#btnExportPng"); await p.waitForSelector("#dlg.on [data-wcontains]"); d = await dlg(p);
@@ -110,11 +115,16 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await p.evaluate(() => { window.__png.length = 0; window.__dl.length = 0; }); await p.click("#btnExportPng"); await p.waitForSelector("#dlg.on [data-wcontains]");
   await p.check('#dlg [data-wkeep="intimate"]'); await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(800);
   check(await p.evaluate(() => window.__png.join() === "face"), "the box ticked (an adult): the portrait is written");
-  await p.evaluate(() => { variants("appearance")[window.__face].age = 12; });
-  await p.click("#btnExportPng"); await p.waitForSelector("#dlg.on [data-wcontains]"); d = await dlg(p);
-  const im = d.items.find(x => x.id === "intimate") || {};
-  check(im.on === false && im.dis && /Règle dure : jamais de nudité/.test(im.state), "a minor preset: the intimate portrait cannot be kept — the box is blocked, with the hard rule as reason");
-  await close(p);
+  /* merge into lot 1 (2.b, 2.e; this test asserted the old behaviour): a portrait at 12 flagged nudity is an error of the Checks — the card is
+     refused before any window, in one sentence, nothing written (the window's blocked box is no longer reached) */
+  await p.evaluate(() => { variants("appearance")[window.__face].age = 12; window.__dl.length = 0; }); window_alerts.length = 0;
+  await p.click("#btnExportPng"); await p.waitForTimeout(2500);
+  check(!(await p.$("#dlg.on")) && window_alerts.length === 1 && /^(Export refusé : les contrôles signalent des erreurs|Rien n'a été écrit\.)/.test(window_alerts[0]) && await p.evaluate(() => !window.__dl.length), "a minor portrait flagged nudity: the card refused before any window, said once — " + JSON.stringify(window_alerts.map(x => x.slice(0, 120))));
+  /* the shared file: an error of the Checks, the card refused the same way */
+  await p.evaluate(() => { const v = variants("appearance")[window.__face]; v.age = 29; window.__img = v.images; v.images = [window.__shared]; window.__dl.length = 0; }); window_alerts.length = 0;
+  await p.click("#btnExportPng"); await p.waitForTimeout(2500);
+  check(!(await p.$("#dlg.on")) && window_alerts.length === 1 && /^Export refusé : les contrôles signalent des erreurs/.test(window_alerts[0]) && await p.evaluate(() => !window.__dl.length), "a nude portrait sharing an unmarked file (an error of the Checks): the card refused, as « Construire »");
+  await p.evaluate(() => { variants("appearance")[window.__face].images = window.__img; go("build"); });
   await p.evaluate(() => { variants("appearance")[window.__face].age = 29; });
 
   /* 5. hard rules 2 and 3 refuse the card and SOUL.md */
