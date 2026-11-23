@@ -259,6 +259,20 @@ const SHORT = "déclaré « Adulte » par défaut";
     await close(p);
   }
 
+  /* ======================= item 5: the reverse case is said in the window ======================= */
+  if (want("REV")) {
+    const p = await newPage(); await named(p); await p.evaluate(() => { go("presets"); presetAgeChoose("default", "minor"); presetAgeChoose("default", "adult"); renderPresets(); });
+    await p.evaluate(b64 => { memNew("moment"); const vid = Object.keys(S.memories).pop(); const m = S.memories[vid]; m.label = "Vélo"; m.node.gist.fr = "Un souvenir."; m.node.when = { age: { value: 8 } }; m.node.who = [{ identity: "self", shown: true }]; m.age = 8; m.node.visibility = "personal"; const pth = `elements/memories/${vid}/a.png`; S.memFiles.set(pth, new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: "image/png" })); m.media = [{ id: "mm-" + vid, path: pth, mediaType: "image/png", name: "a.png" }]; }, PNG64);
+    let d = await start(p, "cof"); check(d && !/sera lu « Mineur »/.test(d.b), "REV « Adulte », a personal childhood picture left out: no line");
+    await setBoxes(p, { personal: true }); d = await dlgOpen(p);
+    const LINE = "Avec ce choix, le preset « ⁨Défaut⁩ » sera lu « Mineur » : « ⁨Vélo⁩ » montre le personnage avant ses 18 ans.";
+    check(d.b.includes(LINE) && !d.okDis && !d.gate, "REV kept by the box: « " + LINE + " », « Confirmer » enabled (no refusal)");
+    await setBoxes(p, { personal: false }); d = await dlgOpen(p); check(!/sera lu « Mineur »/.test(d.b), "REV unticked: the line goes");
+    await setBoxes(p, { personal: true }); await press(p, "ok"); await settle(p); const bl = await blobs(p); const cof = bl.find(b => /zip/.test(b.type));
+    if (cof) { const f = path.join(WORK, "rev.cof"); fs.writeFileSync(f, Buffer.from(cof.b64, "base64")); const a = cliRead(f, path.join(ROOT, "cli")).default; check(a !== null && a < 18, "REV written as said: the file reads a minor's"); fs.unlinkSync(f); } else check(false, "REV not written");
+    await close(p);
+  }
+
   /* ======================= 2. the walker ======================= */
   if (want("W")) {
     let combos = 0, writes = 0;
