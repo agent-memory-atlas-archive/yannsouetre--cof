@@ -5052,7 +5052,7 @@ function imgProbePump(){while(_probeRun<2&&_probeQ.length){const [b,done]=_probe
 function imgProbeRedraw(){try{if(MODE==="advanced"&&S._step==="checks"&&!welcomeIsOn())runChecks();
   if(typeof G==="object"&&welcomeIsOn()&&WSTEPS[_wcStep]?.id==="guide"&&GSECTIONS[G.sec]?.id==="file"&&!document.querySelector("#welcome").contains(document.activeElement&&document.activeElement.matches("input,textarea,select")?document.activeElement:null))gRender()}catch(e){}}
 function imgProbeLines(push){const want=[];for(const {a,b} of imgProbeTargets()){const r=IMG_PROBE.get(b);if(r===undefined)want.push(b);else if(r===false)push("error",imgUnreadableMsg(a),"img-unreadable")}if(want.length)imgProbeStart(want)}
-async function imgProbeWait(){const P=imgProbeStart(imgProbeTargets().map(x=>x.b).filter(b=>IMG_PROBE.get(b)!==true&&IMG_PROBE.get(b)!==false));if(P.length)await withBusy(t("Contrôles en cours…"),"",()=>Promise.all(P))}   /* the build buttons: every probe the checks need is done first */
+async function imgProbeWait(){const P=imgProbeStart(imgProbeTargets().map(x=>x.b).filter(b=>IMG_PROBE.get(b)!==true&&IMG_PROBE.get(b)!==false));if(P.length)await withBusy(t("Contrôles en cours…"),"",()=>Promise.all(P));await picHashWait();_such=null}   /* review 6: the pictures' content keys too (R-B, R-C) */   /* the build buttons: every probe the checks need is done first */
 /* R1 (r33): a build, an export or a hand-off to the player that fails says so in a window (and in the mode's log line), never only in the log line */
 function preWriteUndo(w){if(!w)return;const c=$("#b_mem_droppers");if(c&&w.droppers!==undefined)c.checked=w.droppers;const pf=(v=>({allAud:v==="allaud"||v==="both",noRisk:v==="norisk"||v==="both"}))(w.purge||"none");setPurge(pf.allAud,pf.noRisk);if(w.purge===undefined)S._purge=undefined}   /* the Build step's boxes as they were before the window */
 function buildFailed(e,sel){if(e&&e.ageGate&&S._preWrite){const w=S._preWrite;S._preWrite=null;preWriteUndo(w)}   /* review 3 of lot 1 (M-5): the window's choices undone, as for a cancel */const m=e&&e.ageGate?e.message:t("échec")+" : "+((e&&e.message)||String(e));const L=sel&&$(sel);if(L)L.textContent=m;console.error(e);alert(m)}
@@ -5560,7 +5560,6 @@ async function exportPresets(pids,suffix){try{await imgProbeWait()}catch(e){}if(
        node of the file. Each exported preset's on-screen lists are frozen first, while every character is still there, and the memories and
        nodes of the characters not exported leave the export (their media with them: only written entries carry media) */
     {const own=new Set(owners);const mOk=v=>own.has(memOwner(v)),pOk=v=>own.has(psyOwner(v));
-      S._rawPsy={};for(const pid of pids)try{S._rawPsy[pid]=psyPresetList(pid,true).list.filter(pOk)}catch(e){}   /* item 7: what the list would hold without the minor rule */
       for(const pid of pids){S.memPresets[pid]=memPresetList(pid).list.filter(mOk);S.psyPresets[pid]=psyPresetList(pid).list.filter(pOk)}
       S.memories=Object.fromEntries(Object.entries(keepMem).filter(([v])=>mOk(v)));S.psyche=Object.fromEntries(Object.entries(keepPsy||{}).filter(([v])=>pOk(v)));_ppm=null}
     for(const pid of pids){effAll[pid]=resolveSlots(pid);altAll[pid]=presetAlts(pid)}const np={};for(const pid of pids){const p=S.presets[pid];np[pid]=sel.has(p.extends)?{...p}:{...p,extends:undefined,slots:effAll[pid],alternatives:Object.keys(altAll[pid]).length?altAll[pid]:undefined,primary_image:explicitPrimary(pid)||undefined,...(ageCarry[pid]||{})}}
@@ -5573,7 +5572,7 @@ async function exportPresets(pids,suffix){try{await imgProbeWait()}catch(e){}if(
     const savedE=S.elements;S.elements={};for(const [cat,e] of Object.entries(savedE)){const vs={};for(const [vid,v] of Object.entries(e.variants))if(keepV.has(cat+":"+vid))vs[vid]=v;if(Object.keys(vs).length)S.elements[cat]={variants:vs}}
     const savedA=S.assets;const keepA=new Set();for(const [cat,e] of Object.entries(S.elements))for(const v of Object.values(e.variants))for(const id of assetIdsOf(v))keepA.add(id);S.assets=S.assets.filter(a=>{if(keepA.has(a.id)||(a.source&&keepA.has(a.source)))return true;const mm=(a.path||"").match(/^elements\/([^/]+)\/([^/]+)\//);return mm?keepV.has(mm[1]+":"+mm[2]):!a.source});
     const savedId=S.id;S.id=ulid();try{const {manifest,blob}=await withBusy(t("COF en construction…"),BUILD_SUB(),()=>buildBlob({maxside:$("#b_maxside").value,fmt:$("#b_imgfmt").value,loaded:$("#b_imgloaded").value}));download(blob,slug(manifest.name)+"-"+slug(suffix)+".cof");$("#buildLog").textContent=`« ${suffix} » ${t("exporté")} — ${pids.length} ${tp("preset(s)",null,pids.length)}, ${(blob.size/1e6).toFixed(2)} ${t("Mo")}.`}finally{S.elements=savedE;S.assets=savedA;S.id=savedId}}
-  catch(e){buildFailed(e,"#buildLog")}finally{S._rawPsy=null;S.presets=keep.presets;S.defaultPreset=keep.defaultPreset;S.tags=keep.tags;S.identities=keepIds;S.defaultIdentity=keepDI;S.perms=keepPerms;S.memPresets=keepMP;S.psyPresets=keepPP;S.memories=keepMem;S.psyche=keepPsy;_ppm=null;preWriteUndo(preW);S._preWrite=null}}   /* review 4 of lot 1 (F-1): « ces choix ne valent que pour le fichier exporté » — the Build step's boxes back as they were */
+  catch(e){buildFailed(e,"#buildLog")}finally{S.presets=keep.presets;S.defaultPreset=keep.defaultPreset;S.tags=keep.tags;S.identities=keepIds;S.defaultIdentity=keepDI;S.perms=keepPerms;S.memPresets=keepMP;S.psyPresets=keepPP;S.memories=keepMem;S.psyche=keepPsy;_ppm=null;preWriteUndo(preW);S._preWrite=null}}   /* review 4 of lot 1 (F-1): « ces choix ne valent que pour le fichier exporté » — the Build step's boxes back as they were */
 /* ---- Build : gestion des personnages / des presets & tags ---- */
 $("#btnChars").onclick=async()=>{const rows=Object.entries(S.identities).map(([i,I])=>`<tr><td><b>${esc(I.name||i)}</b>${i===S.defaultIdentity?` <span class="hint">(${t("par défaut")})</span>`:""}</td><td>${presetsOfChar(i).length} ${tp("preset(s)",null,presetsOfChar(i).length)}</td><td class="hint">${t(i!==S.defaultIdentity&&I.perms?"droits propres":"droits du fichier")}</td><td><button class="btn small" data-dv="x:${i}">${t("Exporter")}</button></td></tr>`).join("");
   const ids=Object.keys(S.identities);if(ids.length===1){const ps=presetsOfChar(ids[0]);if(ps.length)return exportPresets(ps,S.identities[ids[0]]?.name||ids[0]);return}
@@ -6101,7 +6100,7 @@ function presetYoungRun(pid){if(!_myg){_myg={};queueMicrotask(()=>{_myg=null})}r
 /* review 4 of lot 1 (B-2, hard rule 1): a preset of a minor (typed under 18, « Mineur », a picture under 18) never lists a nude, intimate,
    explicit or flagged memory, nor a nude or risk-marked psyche node — left out of its list as the flagged conversations are (the screen,
    the build, every writer); the « keep » boxes keep them in the file for the adult presets only */
-function memHidden(vid){const m=S.memories[vid];return !!m&&(m.nudity===true||!!m.node?.explicit||memFlagged(vid))}
+function memHidden(vid){const m=S.memories[vid];return !!m&&(m.nudity===true||!!m.node?.explicit||memFlagged(vid)||!!suchSets().memPic(vid))}   /* review 6 R-B: also a memory that carries a nude or intimate element's picture */
 let _mhd=null;function memAnyHidden(){if(_mhd===null){_mhd=Object.keys(S.memories).some(memHidden);queueMicrotask(()=>{_mhd=null})}return _mhd}
 const memKeptOut=pid=>pid&&memAnyHidden()&&presetYoungRun(pid)?memHidden:()=>false;
 function memPresetList(pid,raw){const own=ownerP(pid),ko=raw?()=>false:memKeptOut(pid);if(S.memPresets[pid])return {list:S.memPresets[pid].filter(v=>S.memories[v]&&!ko(v)),inherited:false};let q=S.presets[pid]?.extends;const seen=new Set();while(q&&S.presets[q]&&!seen.has(q)){seen.add(q);if(S.memPresets[q])return {list:S.memPresets[q].filter(v=>S.memories[v]&&!ko(v)),inherited:true};q=S.presets[q].extends}return {list:memCompact(memOrder(memAllOf(own).filter(v=>!ko(v))),lifeAge(pid)),inherited:false}}   // the full list only when it is the answer (it was built on every call)
@@ -6286,7 +6285,8 @@ function selfDescription(m){const ids=m.identities||{};const cast=Object.entries
 /* </shared:selfdesc> */
 /* "all audiences" at build: the intimate / nude variants leave with the files only they used (cof extract --all-audiences, ops.strip_intimate) */
 function stripIntimateBuild(manifest,entries){const E=manifest.elements||{};const gone=[],freed=new Set();const ids=v=>{const o=new Set();for(const k of ["images","derived","samples","clips","videos","files","media"])for(const x of v[k]||[])o.add(x);for(const en of v.engines||[])for(const x of en.files||[])o.add(x);for(const x of v.mesh?.textures||[])o.add(x);return o};
-  for(const [cat,e] of Object.entries(E)){if(cat==="memories")continue;for(const [vid,v] of Object.entries(e.variants||{})){if(!((cat==="appearance"&&v.kind==="intimate")||v.nudity===true))continue;for(const x of ids(v))freed.add(x);delete e.variants[vid];gone.push(cat+"."+vid);for(let i=entries.length-1;i>=0;i--)if(entries[i].name.startsWith(`elements/${cat}/${vid}/`))entries.splice(i,1);
+  for(const [cat,e] of Object.entries(E)){if(cat==="memories")continue;const nudeChain=(vid,seen=new Set())=>{const v=(e.variants||{})[vid];if(!v||seen.has(vid))return false;seen.add(vid);if((cat==="appearance"&&v.kind==="intimate")||v.nudity===true)return true;return v.derives_from?nudeChain(v.derives_from,seen):false};const nudeV=new Set(Object.keys(e.variants||{}).filter(vid=>nudeChain(vid)));   /* review 6 F-3: a variant derived from a nude one leaves with it */
+    for(const [vid,v] of Object.entries(e.variants||{})){if(!nudeV.has(vid))continue;for(const x of ids(v))freed.add(x);delete e.variants[vid];gone.push(cat+"."+vid);for(let i=entries.length-1;i>=0;i--)if(entries[i].name.startsWith(`elements/${cat}/${vid}/`))entries.splice(i,1);
       for(const p of Object.values(manifest.presets||{}))for(const key of ["slots","alternatives"])if(Array.isArray(p[key]?.[cat])){p[key][cat]=p[key][cat].filter(x=>x!==vid);if(!p[key][cat].length)delete p[key][cat]}}
     if(!Object.keys(e.variants||{}).length)delete E[cat]}
   /* no early return when nothing visual goes: allowSexualUsage and the content tags change all the same, like cof extract --all-audiences (ED-13) */
@@ -6380,7 +6380,7 @@ function psySync(){const mren=S._memRen||{};delete S._memRen;const amren=S._memM
   if(Object.keys(ren).length)for(const m of Object.keys(P.variants||{}).map(v0=>S.psyche[ren[v0]||v0]).filter(Boolean)){if(m.derives_from&&ren[m.derives_from])m.derives_from=ren[m.derives_from];for(const l of m.node.links||[]){const [c,tg]=psyRef(l.to);if(c==="psyche"&&ren[tg])l.to="psyche/"+ren[tg]}const a=m.node.about;if(a&&a.node){const [c,tg]=psyRef(a.node);if(c==="psyche"&&ren[tg])a.node="psyche/"+ren[tg]}}
   for(const [pid,pt] of Object.entries(S.passthrough.slots)){if(pt.psyche){const l=pt.psyche.map(x=>ren[x]||x).filter(x=>S.psyche[x]);const all=psyAllOf(ownerP(pid));S.psyPresets[pid]=l;if(l.length===all.length&&all.every(v=>l.includes(v))&&!S.presets[pid]?.extends)delete S.psyPresets[pid];delete pt.psyche;if(!Object.keys(pt).length)delete S.passthrough.slots[pid]}}
   for(const [path] of [...S.passthrough.files])if(path.startsWith("elements/psyche/"))S.passthrough.files.delete(path);psySeqInit();if(typeof memPersDefault==="function")memPersDefault()}
-function psyHidden(vid){const n=S.psyche[vid];return !!n&&(n.nudity===true||["inappropriate","dangerous"].includes(n.node?.risk))}
+function psyHidden(vid){const n=S.psyche[vid];return !!n&&(n.nudity===true||["inappropriate","dangerous"].includes(n.node?.risk)||!!suchSets().psyPic(vid))}   /* review 6 R-B */
 let _phd=null;function psyAnyHidden(){if(_phd===null){_phd=Object.keys(S.psyche||{}).some(psyHidden);queueMicrotask(()=>{_phd=null})}return _phd}
 const psyKeptOut=pid=>pid&&psyAnyHidden()&&presetYoungRun(pid)?psyHidden:()=>false;
 function psyPresetList(pid,raw){const own=ownerP(pid),ko=raw?()=>false:psyKeptOut(pid);if(S.psyPresets[pid])return {list:S.psyPresets[pid].filter(v=>S.psyche[v]&&!ko(v)),inherited:false};let q=S.presets[pid]?.extends;const seen=new Set();while(q&&S.presets[q]&&!seen.has(q)){seen.add(q);if(S.psyPresets[q])return {list:S.psyPresets[q].filter(v=>S.psyche[v]&&!ko(v)),inherited:true};q=S.presets[q].extends}return {list:psyOrder(psyAllOf(own)).filter(v=>!ko(v)),inherited:false}}
@@ -7122,48 +7122,89 @@ function ageMinorRuleMsgs(m){const SI=COFSELECT._internal,out=[];const P=(m&&m.p
     const tc=((m.tags||{}).content)||[];if(tc.includes("nudity")||tc.includes("sexual"))out.push(t("Aucun preset écrit n'est « Adulte », mais tags.content déclare « nudity » ou « sexual » — jamais pour un personnage mineur."))}
   return out}
 /* corrections after the merge (item 7, hard rule 1 — the owner's rule is about the character): when no written preset is « Adulte » (every
-   one « Mineur », typed under 18 or without an age), the file is a minor character's — what the rule covers is NOT written: nude, intimate
-   or explicit memories and conversations flagged as sexual (with their media and transcript), the pictures of nude psyche nodes (the node's
-   text stays: the validator's rule is about the picture), intimate or nude variants; `tags.content` then declares neither nudity nor sexual
-   and allowSexualUsage is « non ». As soon as one written preset is « Adulte », nothing changes. */
+   one « Mineur », typed under 18 or without an age), what the rule covers is NOT written; `tags.content` then declares neither nudity nor
+   sexual and allowSexualUsage is « non ». As soon as one written preset is « Adulte », nothing changes.
+   Review 6 (R-B): one definition of « such content », and whole elements — an element (memory, psyche node, variant, imported conversation)
+   is such content when it is marked nude, intimate or explicit (or flagged as sexual), OR carries a picture that is a nude or intimate one
+   (marked so, the same picture as a nude or intimate element's — the source in the builder's state, before any re-encoding — or a map
+   derived from one), OR derives (transitively) from such a variant. It is never listed in a « Mineur » or no-age preset, and when it is not
+   written it is not written at all — text included, nothing put back in a list; a variant derived from it goes with it. */
 const MINOR_ONLY_LINE_1="Aucun preset écrit n'est « Adulte » : 1 souvenir, image ou conversation nu, intime ou explicite n'est pas écrit. Pour le garder, déclarez un preset « Adulte ».",
   MINOR_ONLY_LINE="Aucun preset écrit n'est « Adulte » : {n} souvenirs, images ou conversations nus, intimes ou explicites ne sont pas écrits. Pour les garder, déclarez un preset « Adulte ».";
 const minorOnlyLine=n=>n===1?t(MINOR_ONLY_LINE_1):t(MINOR_ONLY_LINE).replace("{n}",n);
 function manifestMinorOnly(m){const SI=COFSELECT._internal,P=(m&&m.presets)||{},ids=Object.keys(P);if(!ids.length)return false;
   return ids.every(pid=>{const pa=SI.presetAge(m,pid),life=SI.presetLifeAge(m,pid);return (pa!==null&&pa<ADULT)||(life!==null&&life<ADULT)||(pa===null&&life===null)})}
 function stateMinorOnly(pids){return pids.length>0&&pids.every(pid=>{const st=presetAgeState(pid);return !st||st.cls!=="adult"})}
-/* what the rule leaves out of the file, read from the state (the window): [cat, vid] */
-function minorOnlyGone(pids){const own=new Set(pids.map(p=>ownerP(p))),out=[],mo=memBuildOpts();
-  for(const v of Object.keys(S.memories||{}))if(own.has(memOwner(v))&&memHidden(v)&&memKeptForBuild(v,mo))out.push(["memories",v]);
-  for(const v of Object.keys(S.psyche||{}))if(own.has(psyOwner(v))&&S.psyche[v].nudity===true)out.push(["psyche",v]);
-  for(const [cat,e] of Object.entries(S.elements||{})){if(cat==="memories"||cat==="psyche")continue;for(const [vid,x] of Object.entries(e.variants||{}))if(((cat==="appearance"&&x.kind==="intimate")||x.nudity===true)&&(!x.identity||own.has(x.identity)||!multiId()))out.push([cat,vid])}
+/* pictures are compared by content: a SHA-256 of the source bytes in the state (computed before writing — imgProbeWait — and in the
+   background for the Checks), the file's own sha256 for an asset not loaded */
+const PIC_HASH=new WeakMap(),PIC_HASH_P=new WeakMap();let _picRedraw=false;
+const isImgType=x=>/^image\//.test(String((x&&x.mediaType)||""))||/\.(png|jpe?g|webp|gif|avif)$/i.test(String((x&&x.path)||""));
+function picBlobs(){const L=[];for(const a of S.assets||[]){const b=S.files.get(a.path);if(b&&isImgType(a))L.push(b)}
+  for(const m of [...Object.values(S.memories||{}),...Object.values(S.psyche||{})])for(const a of m.media||[]){const b=S.memFiles&&S.memFiles.get(a.path);if(b&&isImgType(a))L.push(b)}return L.filter(b=>b instanceof Blob||ArrayBuffer.isView(b)||b instanceof ArrayBuffer)}
+function picHashOne(b){if(PIC_HASH.has(b))return Promise.resolve();if(!PIC_HASH_P.has(b))PIC_HASH_P.set(b,(async()=>{try{const buf=b instanceof Blob?await b.arrayBuffer():b;const d=await crypto.subtle.digest("SHA-256",buf);PIC_HASH.set(b,[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join(""))}catch(e){PIC_HASH.set(b,null)}})());return PIC_HASH_P.get(b)}
+async function picHashWait(){await Promise.all(picBlobs().filter(b=>!PIC_HASH.has(b)).map(picHashOne))}
+function picHashKick(){const L=picBlobs().filter(b=>!PIC_HASH.has(b));if(!L.length||_picRedraw)return;_picRedraw=true;Promise.all(L.map(picHashOne)).then(()=>{_picRedraw=false;_such=null;imgProbeRedraw()})}
+function picKeyAsset(a){if(!a)return null;const b=S.files.get(a.path);return (b&&PIC_HASH.get(b))||a.sha256||"asset:"+a.id}
+function picKeyMedia(a){if(!a)return null;const b=S.memFiles&&S.memFiles.get(a.path);return (b&&PIC_HASH.get(b))||a.sha256||"media:"+a.path}
+let _such=null;
+function suchSets(){if(_such)return _such;const keys=new Map();   /* picture key → the nude or intimate element that carries it (marked) */
+  const A=new Map((S.assets||[]).map(a=>[a.id,a]));const V=cat=>(S.elements[cat]||{}).variants||{};
+  const marked=(cat,vid,seen=new Set())=>{const v=V(cat)[vid];if(!v||seen.has(vid))return false;seen.add(vid);if(v.nudity===true||(cat==="appearance"&&v.kind==="intimate"))return true;return v.derives_from?marked(cat,v.derives_from,seen):false};
+  const vKeys=v=>{const o=[];for(const id of assetIdsOf(v)){const a=A.get(id);if(a&&isImgType(a))o.push(picKeyAsset(a))}for(const a of S.assets||[])if(a.source&&assetIdsOf(v).has(a.source))o.push(picKeyAsset(a));return o};
+  const mKeys=m=>(m.media||[]).filter(isImgType).map(picKeyMedia);
+  for(const cat of Object.keys(S.elements||{})){if(cat==="memories"||cat==="psyche")continue;for(const vid of Object.keys(V(cat)))if(marked(cat,vid))for(const k of vKeys(V(cat)[vid]))if(!keys.has(k))keys.set(k,cat+"/"+vid)}
+  for(const [v,m] of Object.entries(S.memories||{}))if(m.nudity===true)for(const k of mKeys(m))if(!keys.has(k))keys.set(k,"memories/"+v);
+  for(const [v,n] of Object.entries(S.psyche||{}))if(n.nudity===true)for(const k of mKeys(n))if(!keys.has(k))keys.set(k,"psyche/"+v);
+  const picOf=(ks,self)=>{for(const k of ks){const w=keys.get(k);if(w&&w!==self)return w}return null};   /* the element whose nude or intimate picture it carries */
+  const vSuch=(cat,vid,seen=new Set())=>{const v=V(cat)[vid];if(!v||seen.has(vid))return false;seen.add(vid);if(marked(cat,vid)||picOf(vKeys(v),cat+"/"+vid))return true;return v.derives_from?vSuch(cat,v.derives_from,seen):false};
+  const memPic=v=>{const m=(S.memories||{})[v];return m?picOf(mKeys(m),"memories/"+v):null},psyPic=v=>{const n=(S.psyche||{})[v];return n?picOf(mKeys(n),"psyche/"+v):null};
+  _such={keys,marked,vSuch,memPic,psyPic,vPic:(cat,vid)=>{const v=V(cat)[vid];return v&&!marked(cat,vid)?picOf(vKeys(v),cat+"/"+vid):null},
+    memSuch:v=>{const m=(S.memories||{})[v];return !!m&&(m.nudity===true||!!m.node?.explicit||memFlagged(v)||!!memPic(v))},
+    psySuch:v=>{const n=(S.psyche||{})[v];return !!n&&(n.nudity===true||!!psyPic(v))}};
+  queueMicrotask(()=>{_such=null});return _such}
+/* what the rule leaves out of the file, read from the state (the window): [cat, vid] — whole elements */
+function minorOnlyGone(pids){const own=new Set(pids.map(p=>ownerP(p))),out=[],mo=memBuildOpts(),X=suchSets();
+  for(const v of Object.keys(S.memories||{}))if(own.has(memOwner(v))&&X.memSuch(v)&&memKeptForBuild(v,mo))out.push(["memories",v]);
+  for(const v of Object.keys(S.psyche||{}))if(own.has(psyOwner(v))&&X.psySuch(v))out.push(["psyche",v]);
+  for(const [cat,e] of Object.entries(S.elements||{})){if(cat==="memories"||cat==="psyche")continue;for(const vid of Object.keys(e.variants||{}))if(X.vSuch(cat,vid)&&own.has(ownerV(cat,vid)))out.push([cat,vid])}
   return out}
-/* the same on the manifest about to be written (Construire, « Ouvrir dans le player », « Exporter le .cof », Mode simple) */
-function stripMinorOnly(manifest,entries){if(!manifestMinorOnly(manifest))return [];const E=manifest.elements||{},gone=[],dec=new TextDecoder();
+/* the same on the manifest about to be written (Construire, « Ouvrir dans le player », « Exporter le .cof », Mode simple): the whole
+   elements left out, read from the state (pictures compared by source), and what points at them */
+function stripElements(manifest,entries,gone){const E=manifest.elements||{},dec=new TextDecoder(),out=[];
   const readE=n=>{const e=entries.find(x=>x.name===n);if(!e)return null;try{return JSON.parse(typeof e.data==="string"?e.data:dec.decode(e.data))}catch(er){return null}};
   const writeE=(n,o)=>{const e=entries.find(x=>x.name===n);if(e)e.data=enc.encode(JSON.stringify(o,null,2)+"\n")};
-  const dropAssets=idsOrPaths=>{const k=new Set(idsOrPaths);const used=new Set();for(const [c,e] of Object.entries(E))for(const v of Object.values(e.variants||{}))for(const f of ["images","media","samples","clips","videos","files","derived"])for(const x of v[f]||[])used.add(x);
-    manifest.assets=(manifest.assets||[]).filter(a=>{if(!(k.has(a.id)||k.has(a.path))||used.has(a.id))return true;for(const pth of [a.path,a.transcript])if(pth){const i=entries.findIndex(en=>en.name===pth);if(i>=0)entries.splice(i,1)}return false})};
-  const mem=(E.memories||{}).variants||{},H=new Set();
-  for(const [vid,v] of Object.entries(mem)){const n=(v.memory&&readE(v.memory))||{};if(v.nudity===true||n.explicit||(Array.isArray(n.tags)&&n.tags.includes(SEXUAL_MENTION_TAG)))H.add(vid)}
-  for(const vid of H){const pre=`elements/memories/${vid}/`;delete mem[vid];gone.push("memories."+vid);for(let i=entries.length-1;i>=0;i--)if(entries[i].name.startsWith(pre))entries.splice(i,1);
-    manifest.assets=(manifest.assets||[]).filter(a=>!String(a.path||"").startsWith(pre));
-    for(const p of Object.values(manifest.presets||{}))for(const key of ["slots","alternatives"])if(Array.isArray(p[key]?.memories)){p[key].memories=p[key].memories.filter(x=>x!==vid);if(!p[key].memories.length)delete p[key].memories}}
-  if(H.size){for(const v of Object.values(mem))if(H.has(v.media_from))delete v.media_from;
-    for(const [cat,fld] of [["memories","memory"],["psyche","node"]])for(const v of Object.values((E[cat]||{}).variants||{})){const n=v[fld]&&readE(v[fld]);if(!n)continue;let ch=false;
-      if(Array.isArray(n.links)){const l=n.links.filter(x=>!H.has(String(x.to||"").replace(/^memories\//,"")) || !String(x.to||"").startsWith("memories/"));if(l.length!==n.links.length){ch=true;if(l.length)n.links=l;else delete n.links}}
-      if(n.about&&typeof n.about.node==="string"&&n.about.node.startsWith("memories/")&&H.has(n.about.node.slice(9))){delete n.about.node;if(!Object.keys(n.about).length)delete n.about;ch=true}
-      if(ch)writeE(v[fld],n)}
-    if(!Object.keys(mem).length)delete E.memories}
-  for(const [vid,v] of Object.entries((E.psyche||{}).variants||{}))if(v.nudity===true){const ids=[...(v.media||[]),...(v.images||[])];delete v.media;delete v.images;delete v.nudity;delete v.age;dropAssets(ids);   /* a node's age is its picture's (psyWrittenAge): it leaves with it */
-    {const n=v.node&&readE(v.node);if(n&&Array.isArray(n.who)&&n.who.some(w=>w&&w.shown)){n.who=n.who.map(w=>{if(!w||!w.shown)return w;const {shown,...r}=w;return r});writeE(v.node,n)}}   /* nobody is shown any more */
-    gone.push("psyche."+vid+" (image)");
-    /* its picture gone, the node is what the preset's list would hold without it (never backstage for that reason alone): back in the
-       written lists that held it before the minor rule left it out — unless another reason keeps it out (a risk mark) */
-    if(!["inappropriate","dangerous"].includes(((S.psyche||{})[vid]||{}).node?.risk))for(const [pid,p] of Object.entries(manifest.presets||{})){let raw=[];try{raw=(S._rawPsy&&S._rawPsy[pid])||(S.presets[pid]?psyPresetList(pid,true).list:[])}catch(e){}if(!raw.includes(vid))continue;const sl=p.slots=p.slots||{};if(Array.isArray(sl.psyche)){if(!sl.psyche.includes(vid))sl.psyche.push(vid)}else if(p.extends===undefined||!manifest.presets[p.extends])sl.psyche=[vid]}}
-  gone.push(...stripIntimateBuild(manifest,entries));   /* intimate or nude variants, allowSexualUsage, the content tags */
-  if(manifest.coverage&&H.size){manifest.coverage.elements=Object.keys(E);manifest.coverage.variants=Object.values(E).reduce((n,e)=>n+Object.keys(e.variants||{}).length,0)}
-  S._lastMinorOnly=gone;return gone}
+  const G=new Set([...gone].filter(k=>{const [c,v]=k.split("/");return !!((E[c]||{}).variants||{})[v]}));
+  for(let ch=true;ch;){ch=false;for(const [c,e] of Object.entries(E))for(const [v,x] of Object.entries(e.variants||{}))if(x.derives_from&&G.has(c+"/"+x.derives_from)&&!G.has(c+"/"+v)){G.add(c+"/"+v);ch=true}}   /* a derived variant follows its parent (review 6 F-3) */
+  if(!G.size)return out;
+  const freed=new Set();for(const k of G){const [c,v]=k.split("/");const x=E[c].variants[v];for(const f of ["images","media","samples","clips","videos","files","derived"])for(const id of x[f]||[])freed.add(id);for(const en of x.engines||[])for(const id of en.files||[])freed.add(id);
+    delete E[c].variants[v];out.push(c+"."+v);const pre=`elements/${c}/${v}/`;for(let i=entries.length-1;i>=0;i--)if(entries[i].name.startsWith(pre))entries.splice(i,1);manifest.assets=(manifest.assets||[]).filter(a=>!String(a.path||"").startsWith(pre))}
+  for(const [c,e] of Object.entries(E))if(!Object.keys(e.variants||{}).length)delete E[c];
+  const used=new Set();for(const e of Object.values(E))for(const x of Object.values(e.variants||{})){for(const f of ["images","media","samples","clips","videos","files","derived"])for(const id of x[f]||[])used.add(id);for(const en of x.engines||[])for(const id of en.files||[])used.add(id)}
+  for(let ch=true;ch;){ch=false;for(const a of manifest.assets||[])if(a.source&&freed.has(a.source)&&!freed.has(a.id)){freed.add(a.id);ch=true}}
+  manifest.assets=(manifest.assets||[]).filter(a=>{if(!freed.has(a.id)||used.has(a.id))return true;for(const pth of [a.path,a.transcript])if(pth){const i=entries.findIndex(en=>en.name===pth);if(i>=0)entries.splice(i,1)}return false});
+  for(const p of Object.values(manifest.presets||{})){for(const key of ["slots","alternatives"])if(p[key])for(const c of Object.keys(p[key]))if(Array.isArray(p[key][c])){p[key][c]=p[key][c].filter(x=>!G.has(c+"/"+x));if(!p[key][c].length)delete p[key][c]}if(p.primary_image&&freed.has(p.primary_image)&&!used.has(p.primary_image))delete p.primary_image}
+  const g=r=>G.has(String(r||""));
+  for(const [c,fld] of [["memories","memory"],["psyche","node"]])for(const x of Object.values((E[c]||{}).variants||{})){if(c==="memories"&&x.media_from&&G.has("memories/"+x.media_from))delete x.media_from;const n=x[fld]&&readE(x[fld]);if(!n)continue;const n0=JSON.stringify(n);
+    if(Array.isArray(n.links)){n.links=n.links.filter(l=>!g(l.to));if(!n.links.length)delete n.links}
+    if(n.about&&g(n.about.node)){delete n.about.node;if(!Object.keys(n.about).length)delete n.about}
+    if(n.where&&!Array.isArray(n.where)&&g(n.where.environment)){delete n.where.environment;if(!Object.keys(n.where).length)delete n.where}
+    if(Array.isArray(n.where)){n.where=n.where.map(w=>w&&g(w.environment)?(({environment,...r})=>r)(w):w).filter(w=>w&&Object.keys(w).length);if(!n.where.length)delete n.where}
+    if(Array.isArray(n.what)){n.what=n.what.map(w=>w&&g(w.item)?(({item,...r})=>r)(w):w).filter(w=>w&&Object.keys(w).length);if(!n.what.length)delete n.what}
+    if(JSON.stringify(n)!==n0)writeE(x[fld],n)}
+  if(manifest.coverage){manifest.coverage.elements=Object.keys(E);manifest.coverage.variants=Object.values(E).reduce((n,e)=>n+Object.keys(e.variants||{}).length,0)}
+  return out}
+/* nudity and sexual leave tags.content, allowSexualUsage turns « non », once nothing of the kind is left for `who` (identity ids; null: all) */
+function stripContentTags(manifest,who){const E=manifest.elements||{},SI=COFSELECT._internal,dec=new TextDecoder();
+  if(who===null||who===undefined){for(const r of [manifest.rights||{},...Object.values(manifest.identities||{}).map(i=>i.rights||{})])if(r.permissions&&"allowSexualUsage" in r.permissions)r.permissions.allowSexualUsage=false;for(const p of Object.values(manifest.presets||{}))if(p.permissions_override?.allowSexualUsage)p.permissions_override.allowSexualUsage=false}
+  else for(const iid of who){const I=(manifest.identities||{})[iid];if(I&&I.rights&&I.rights.permissions&&"allowSexualUsage" in I.rights.permissions)I.rights.permissions.allowSexualUsage=false}
+  let left=false;for(const [c,e] of Object.entries(E))for(const vid of Object.keys(e.variants||{})){const v=SI.resolveVariant(manifest,c,vid)||{};if(v.nudity===true||(c==="appearance"&&v.kind==="intimate"))left=true}
+  if(!left)for(const x of Object.values((E.memories||{}).variants||{}))if(x.nudity===true)left=true;
+  const tc=manifest.tags?.content;if(!left&&Array.isArray(tc)){for(const w of ["nudity","sexual"]){const i=tc.indexOf(w);if(i>=0)tc.splice(i,1)}if(!tc.length)tc.push("none")}}
+function stripMinorOnly(manifest,entries){if(!manifestMinorOnly(manifest))return [];const X=suchSets(),gone=new Set();
+  for(const v of Object.keys(S.memories||{}))if(X.memSuch(v))gone.add("memories/"+v);
+  for(const v of Object.keys(S.psyche||{}))if(X.psySuch(v))gone.add("psyche/"+v);
+  for(const [c,e] of Object.entries(S.elements||{})){if(c==="memories"||c==="psyche")continue;for(const vid of Object.keys(e.variants||{}))if(X.vSuch(c,vid))gone.add(c+"/"+vid)}
+  const out=stripElements(manifest,entries,gone);stripContentTags(manifest,null);S._lastMinorOnly=out;return out}
 function ageGateError(m,noRecall){const g=ageGateMsgs(m,noRecall);   /* noRecall: before the window, whose « Adulte » recall is confirmed in it */if(!g.length)return null;const e=new Error(t("Rien n'a été écrit.")+" "+g.join(" "));e.ageGate=true;return e}
 /* the window before writing tries its own boxes: the presets that a choice would make read « adult » while the author set them to « Mineur » */
 function ageGateTry(keep){const prev=S._ageOpts;try{const cur=memBuildOpts(),pf=purgeFlags();const in_=pid=>!(S._planOnly&&!S._planOnly.has(ownerP(pid)));const base={};for(const pid of Object.keys(S.presets||{}))if(in_(pid)){const s0=presetAgeState(pid);base[pid]=s0&&s0.cls}S._ageOpts={keepPers:"personal" in keep?!!keep.personal:cur.keepPers,allAud:"intimate" in keep?!keep.intimate:pf.allAud,noRisk:"dangerous" in keep?!keep.dangerous:pf.noRisk};

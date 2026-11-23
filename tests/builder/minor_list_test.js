@@ -98,8 +98,8 @@ const WRITERS = ["cof", "part:young", "part:both"];
         nWritten++; const f = path.join(WORK, "m.cof"); fs.writeFileSync(f, Buffer.from(b64, "base64")); const m = readM(f);
         const listOf = (pid, slot) => { let q = pid; const seen = new Set(); while (q && m.presets[q] && !seen.has(q)) { seen.add(q); const s = m.presets[q].slots || {}; if (Array.isArray(s[slot])) return s[slot]; q = m.presets[q].extends; } return []; };
         const inFile = !!(m.elements?.[cat]?.variants || {})[vid];
-        if (allMinor && kind === "psy:nude" && inFile) { const v = m.elements.psyche.variants[vid]; check(!v.nudity && !(v.media || []).length && listOf("young", cat).includes(vid), `${lbl}: item 7 — its picture not written, the node (no longer nude) back in « Jeune »'s list`); }
-        else check(!listOf("young", cat).includes(vid) && !(allMinor && kind.startsWith("mem:") && inFile), `${lbl}: the written « Jeune » does not list ${cat}.${vid}` + (inFile ? " (it stays in the file)" : " (not in the file)"));
+        /* review 6 (R-B, F-6): the written « Mineur » preset never lists it; with « Jeune » written alone, the whole element is not written */
+        check(!listOf("young", cat).includes(vid) && !(allMinor && (kind.startsWith("mem:") || kind === "psy:nude") && inFile), `${lbl}: the written « Jeune » does not list ${cat}.${vid}` + (inFile ? " (it stays in the file)" : " (not in the file)"));
         if (m.presets.default && inFile) check(listOf("default", cat).includes(vid), `${lbl}: the adult preset still lists it`);
         for (const [nm, dir] of [["this CLI", path.join(ROOT, "cli")]].concat(REL_CLI ? [["1.2.2", REL_CLI]] : [])) { const v = VAL(f, dir); const E = v.split("\n").filter(x => /ERROR/.test(x)); check(!E.length && /^OK/m.test(v), `${lbl}: cof validate (${nm}) — no error ` + E.slice(0, 2).join(" | ")); }
         fs.unlinkSync(f);

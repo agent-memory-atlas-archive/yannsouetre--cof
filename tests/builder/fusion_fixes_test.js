@@ -26,7 +26,12 @@
        × Construire, « Exporter le .cof », « Ouvrir dans le player » (its buildBlob) × every combination of the window's boxes: after each
        toggle, the per-preset line, the backstage line, the « Aucun preset écrit n'est « Adulte » » row and « Avec : » are compared with
        the file actually written (fixtures-fusion/window_facts.py: lists, ages, the validator's backstage warnings).
-   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6]. Exit code 1 on any failure. */
+   Review 6 (scenarios in fixtures-fusion/review6_scenarios.js, files read by fixtures-fusion/file_facts.py):
+   RB (R-B, whole elements): a variant derived from a nude one leaves with it (all « Mineur », and the « tout public » purge of an adult);
+       a nude psyche node of a character with no adult preset is not written at all, text included; a node that carries a nude variant's
+       picture is such content too; both command lines validate.
+   L6 (R-B, F-6): for every preset of the test characters, the lists shown in the Presets step are the lists written.
+   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6,RB,L6]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -360,6 +365,58 @@ o.close()`, src, noage]);
       await p0.context().close();
     }
     console.log(`info F6: ${nWin} windows compared with their files`);
+  }
+
+  /* ---------- review 6: a driver for the reviewer's scenarios ---------- */
+  const R6 = require(path.join(__dirname, "fixtures-fusion", "review6_scenarios.js"));
+  const R6SETUP = fs.readFileSync(path.join(__dirname, "fixtures-fusion", "setup1.js"), "utf8");
+  const R6PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  const r6facts = f => JSON.parse(spawnSync(process.env.PYTHON || "python3", [path.join(__dirname, "fixtures-fusion", "file_facts.py"), f, path.join(ROOT, "cli")].concat(REL_CLI ? [REL_CLI] : []), { encoding: "utf8" }).stdout || "null");
+  const r6setup = async (name, extra) => { const sc = R6[name]; const p = await newPage("?nowelcome");
+    await p.evaluate(() => { setMode("advanced"); go("identity"); const I = S.identities[S.defaultIdentity] || S.identities[newIdentity()]; I.name = "Iris Vale"; renderIdentities(); });
+    let ids = null; if (sc.mode) ids = await p.evaluate(`(${R6SETUP})(${JSON.stringify([R6PNG, sc.mode])})`);
+    let x = null; if (sc.js) x = await p.evaluate(`(([b64,ids])=>{${sc.js}})(${JSON.stringify([R6PNG, ids])})`);
+    if (extra) await p.evaluate(extra);
+    await p.waitForTimeout(300); return { p, x: x || {} }; };
+  const r6screen = p => p.evaluate(() => Object.fromEntries(Object.keys(S.presets).map(pid => [pid, { label: S.presets[pid].label || pid, memories: memPresetList(pid).list.map(v => S.memories[v].label), psyche: psyPresetList(pid).list.map(v => S.psyche[v].label) }])));
+  const r6write = async (p, act, pids, onWin) => { await p.evaluate(() => { window.__dl.length = 0; window.open = () => ({ close() {}, postMessage() {}, closed: false }); }); p.dialogs.length = 0;
+    await p.evaluate(([a, pids]) => { if (a === "simple") { setMode("easy"); document.getElementById("e_build").click(); return; } go("build"); if (a === "build") document.getElementById("btnBuild").click(); else if (a === "player") document.getElementById("btnToPlayer").click(); else if (a === "png") document.getElementById("btnExportPng").click(); else if (a === "soul") document.getElementById("btnExportSoul").click(); else { exportPresets(pids, "X"); } }, [act, pids || ["default"]]);
+    const wins = []; let refused = null;
+    for (let i = 0; i < 6; i++) { const d = await waitDlg(p); if (!d) break; if (onWin) await onWin(p, wins.length); await p.waitForTimeout(150);
+      wins.push(await p.evaluate(() => { const b = document.querySelector("#dlg.on .dbody"); const vis = e => !e.hidden && !e.closest("[hidden]"); const r = b.querySelector('[data-witem="minoronly"]');
+        return { text: b.innerText, row: r && vis(r) ? r.textContent.replace(/\s+/g, " ").trim() : null, boxes: [...b.querySelectorAll("[data-wkeep]")].filter(vis).map(c => c.dataset.wkeep), def: (() => { const x = b.querySelector("[data-wdefault]"); return x && vis(x) ? x.textContent : null; })() }; }));
+      if (await p.evaluate(() => { const b = document.querySelector('#dlg.on .dbtns button.primary[data-v="true"]'); return !b || b.disabled; })) { refused = "window"; await p.evaluate(() => document.querySelector("#dlg.on .dx")?.click()); break; }
+      await confirm(p); await p.waitForTimeout(300); if (!(await p.evaluate(() => !!document.querySelector("#dlg.on")))) break; }
+    await settle(p);
+    if (act === "player" && !refused) await p.evaluate(async () => { window.__dl.length = 0; try { const r = await buildBlob({ maxside: "0", fmt: "keep", loaded: "keep" }); window.__dl.push(r.blob); } catch (e) { window.__err = e.message; } });
+    const f = refused ? null : await saveBlob(p, path.join(WORK, `r6-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.cof`));
+    return { wins, refused, file: f, F: f ? r6facts(f) : null, dialogs: p.dialogs.slice(), log: await p.evaluate(() => [(document.getElementById("buildLog") || {}).textContent || "", (document.getElementById("e_log") || {}).innerText || ""].join(" | ")) }; };
+  const r6valid = F => F && F.val && Object.values(F.val).every(v => v.code === 0);
+
+  if (want("RB")) {
+    { const { p } = await r6setup("variant"); const r = await r6write(p, "build");
+      check(r.F && !(r.F.all.appearance || []).some(l => /NuOutfit|DeriveNu|Intime/.test(l)) && !Object.keys(r.F.derives).length && r6valid(r.F), "RB variant (all « Mineur »): the nude variant, the intimate one and the variant derived from the nude one are not written; both command lines validate " + JSON.stringify(r.F && [r.F.all, r.F.derives, r.F.val]));
+      await p.context().close(); }
+    { const { p } = await r6setup("derivAdult"); const r = await r6write(p, "build", null, async p => { await p.evaluate(() => { const c = document.querySelector('#dlg.on [data-wkeep="intimate"]'); if (c && c.checked) c.click(); }); });
+      check(r.F && !(r.F.all.appearance || []).some(l => /NuOutfit|DeriveNu/.test(l)) && r6valid(r.F), "RB derivAdult, « tout public »: the variant derived from the nude one leaves with it; both command lines validate " + JSON.stringify(r.F && [r.F.all, r.F.val]));
+      await p.context().close(); }
+    for (const sc of ["base", "noage"]) { const { p } = await r6setup(sc); const r = await r6write(p, "build");
+      const all = r.F ? [].concat(...Object.values(r.F.all)) : [];
+      check(r.F && !all.some(l => /^(Nuit|Bain|Chat|Peau)$/.test(l)) && !JSON.stringify(r.F.presets).includes("Peau") && r6valid(r.F), `RB ${sc}: Nuit, Bain, Chat and the nude node Peau are not written at all (Peau's text neither), no list holds them; both command lines validate ` + JSON.stringify(r.F && [r.F.all, r.F.presets]));
+      check(r.wins[0] && /4 souvenirs, images ou conversations nus, intimes ou explicites ne sont pas écrits/.test(r.wins[0].row || ""), `RB ${sc}: the window counts the four whole elements « ${r.wins[0] && r.wins[0].row} »`);
+      await p.context().close(); }
+    { const { p } = await r6setup("psypicMinor"); const r = await r6write(p, "build");
+      const all = r.F ? [].concat(...Object.values(r.F.all)) : [];
+      check(!r.F ? true : !all.includes("Reve") && !all.includes("NuOutfit"), "RB psypicMinor: the node « Reve » carries the nude variant's picture — such content, never written for a character with no adult preset " + JSON.stringify(r.F ? r.F.all : r.dialogs));
+      await p.context().close(); }
+  }
+
+  if (want("L6")) {
+    for (const [sc, act, pids] of [["base", "build"], ["noage", "build"], ["mixall", "build"], ["extpart", "build"], ["twochar", "build"], ["adultA", "build"], ["mixpart", "part"], ["extpart", "part"]]) {
+      const { p, x } = await r6setup(sc); const scr = await r6screen(p); const r = await r6write(p, act, act === "part" ? (x.pids || ["default"]) : null);
+      const bad = []; if (r.F) for (const [pid, w] of Object.entries(r.F.presets)) { const s_ = scr[pid]; if (!s_) continue; for (const c of ["memories", "psyche"]) { const a = JSON.stringify([...(s_[c] || [])].sort()), b = JSON.stringify([...((w.slots || {})[c] || [])].sort()); if (a !== b && !(b === "[]" && !(w.slots || {})[c] && a === "[]")) bad.push([pid, c, s_[c], (w.slots || {})[c]]); } }
+      check(r.F && !bad.length, `L6 ${sc}, ${act}: every written preset lists what the Presets step shows ` + JSON.stringify(r.F ? bad : r.dialogs));
+      await p.context().close(); }
   }
 
   check(!errors.length, "no page error " + errors.slice(0, 3).join(" | "));
