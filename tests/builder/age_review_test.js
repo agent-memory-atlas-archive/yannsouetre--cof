@@ -307,6 +307,29 @@ const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
     await close(p);
   }
 
+  /* ======================= M1 — a preset detached from a minor parent keeps « Mineur » ======================= */
+  if (want("M1")) {
+    const detach = async (p, pid) => { await p.evaluate(pid => { (S._fold = S._fold || {})["p:" + pid] = false; renderPresets(); }, pid); await p.selectOption(`#presetList .variant[data-pid="${pid}"] [data-pk="extends"]`, ""); await p.waitForTimeout(300); };
+    /* T4: an untouched child of a typed-15 parent, « Hérite de » set to « — » */
+    let p = await newPage(); await named(p, "Iris Vale"); await presets(p); await typeAge(p, "default", "15"); await p.click("#btnAddPreset"); await p.waitForTimeout(250);
+    await detach(p, "preset2"); let st = await pstate(p, "preset2"); let pr = await p.evaluate(() => JSON.parse(JSON.stringify(S.presets.preset2)));
+    check(st.cls === "minor" && pr.age_override === 15 && !pr._ageNew, "M1 T4: the child of a typed-15 parent, detached, keeps « Mineur » (the parent's age copied, no default) " + JSON.stringify({ st, pr }));
+    await close(p);
+    /* a child of « Mineur » without an age, detached; and its parent deleted */
+    p = await newPage(); await named(p, "Iris Vale"); await presets(p); await click(p, "default", "minor"); await p.click("#btnAddPreset"); await p.waitForTimeout(250);
+    await detach(p, "preset2"); st = await pstate(p, "preset2"); pr = await p.evaluate(() => JSON.parse(JSON.stringify(S.presets.preset2)));
+    check(st.cls === "minor" && pr.age_override === undefined && !pr._ageNew, "M1 a child of « Mineur » (no age), detached: « Mineur », never the default " + JSON.stringify({ st, pr }));
+    { const out = path.join(WORK, "m1.cof"); await compare("(M1) detached child of « Mineur »", p, out, { default: "minor", preset2: "minor" }); fs.unlinkSync(out); }
+    await close(p);
+    p = await newPage(); await named(p, "Iris Vale"); await presets(p); await click(p, "default", "minor"); await p.click("#btnAddPreset"); await p.waitForTimeout(250);
+    await p.evaluate(() => { S.defaultPreset = "preset2"; deletePreset("default"); renderPresets(); }); await presets(p);
+    st = await pstate(p, "preset2"); check(st.cls === "minor" && await p.evaluate(() => !S.presets.preset2._ageNew), "M1 a child of « Mineur » (no age) whose parent is deleted: « Mineur », never the default " + JSON.stringify(st));
+    await close(p);
+    /* unchanged: an untouched child of an adult parent made a root takes the default (adult_minor_test) */
+    p = await newPage(); await named(p, "Iris Vale"); await presets(p); await p.click("#btnAddPreset"); await p.waitForTimeout(250); await detach(p, "preset2");
+    st = await pstate(p, "preset2"); check(st.cls === "adult" && st.def, "M1 unchanged: the untouched child of an adult preset, detached, is « Adulte » by default (recalled before writing)"); await close(p);
+  }
+
   if (PL) await close(PL);
   check(errors.length === 0, "no page error " + JSON.stringify(errors.slice(0, 3)));
   await browser.close(); server.close();
