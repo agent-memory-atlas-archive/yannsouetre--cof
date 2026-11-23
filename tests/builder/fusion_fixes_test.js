@@ -420,7 +420,13 @@ o.close()`, src, noage]);
     let x = null; if (sc.js) x = await p.evaluate(`(([b64,ids])=>{${sc.js}})(${JSON.stringify([R6PNG, ids])})`);
     if (extra) await p.evaluate(extra);
     await p.waitForTimeout(300); return { p, x: x || {} }; };
-  const r6screen = p => p.evaluate(() => Object.fromEntries(Object.keys(S.presets).map(pid => [pid, { label: S.presets[pid].label || pid, memories: memPresetList(pid).list.map(v => S.memories[v].label), psyche: psyPresetList(pid).list.map(v => S.psyche[v].label) }])));
+  /* owner's test of 23 Nov.: « shown ticked » is a chip drawn ✓ — neither red (ticked, never written) nor unticked — in the Presets step's libraries, all rows */
+  const r6screen = p => p.evaluate(() => { const po = S._memPerOnly; S._memPerOnly = false; const out = Object.fromEntries(Object.keys(S.presets).map(pid => { const d = document.createElement("div");
+    d.innerHTML = (memAllOf(ownerP(pid)).length ? memSubChips(pid, memRowsOffered(pid).map(r => r.key)) : "") + (psyAllOf(ownerP(pid)).length ? psySubChips(pid, psyAllOf(ownerP(pid))) : "");
+    const shownM = [...d.querySelectorAll("[data-mrow]")].filter(b => b.dataset.state === "def" && !b.dataset.mslot.startsWith("~")).map(b => b.dataset.mslot).sort(), shownP = [...d.querySelectorAll("[data-prow]")].filter(b => b.dataset.state === "def").map(b => b.dataset.prow).sort();
+    const E = [...new Set(memExpand(memPresetList(pid).list, lifeAge(pid), pid))].sort(), Y = [...psyPresetList(pid).list].sort();
+    return [pid, { label: S.presets[pid].label || pid, memories: memPresetList(pid).list.map(v => S.memories[v].label), psyche: psyPresetList(pid).list.map(v => S.psyche[v].label), shownSame: shownM.join() === E.join() && shownP.join() === Y.join(), shown: [shownM, E, shownP, Y] }]; }));
+    S._memPerOnly = po; return out; });
   const r6write = async (p, act, pids, onWin) => { await p.evaluate(() => { window.__dl.length = 0; window.open = () => ({ close() {}, postMessage() {}, closed: false }); }); p.dialogs.length = 0;
     await p.evaluate(([a, pids]) => { if (a === "simple") { setMode("easy"); document.getElementById("e_build").click(); return; } go("build"); if (a === "build") document.getElementById("btnBuild").click(); else if (a === "player") document.getElementById("btnToPlayer").click(); else if (a === "png") document.getElementById("btnExportPng").click(); else if (a === "soul") document.getElementById("btnExportSoul").click(); else { exportPresets(pids, "X"); } }, [act, pids || ["default"]]);
     const wins = []; let refused = null;
@@ -539,7 +545,8 @@ o.close()`, src, noage]);
     for (const [sc, act, pids] of [["base", "build"], ["noage", "build"], ["mixall", "build"], ["extpart", "build"], ["twochar", "build"], ["adultA", "build"], ["mixpart", "part"], ["extpart", "part"]]) {
       const { p, x } = await r6setup(sc); const scr = await r6screen(p); const r = await r6write(p, act, act === "part" ? (x.pids || ["default"]) : null);
       const bad = []; if (r.F) for (const [pid, w] of Object.entries(r.F.presets)) { const s_ = scr[pid]; if (!s_) continue; for (const c of ["memories", "psyche"]) { const a = JSON.stringify([...(s_[c] || [])].sort()), b = JSON.stringify([...((w.slots || {})[c] || [])].sort()); if (a !== b && !(b === "[]" && !(w.slots || {})[c] && a === "[]")) bad.push([pid, c, s_[c], (w.slots || {})[c]]); } }
-      check(r.F && !bad.length, `L6 ${sc}, ${act}: every written preset lists what the Presets step shows ` + JSON.stringify(r.F ? bad : r.dialogs));
+      const notShown = Object.entries(scr).filter(([, x]) => !x.shownSame).map(([pid, x]) => [pid, x.shown]);
+      check(r.F && !bad.length && !notShown.length, `L6 ${sc}, ${act}: every written preset lists what the Presets step shows ticked (✓, neither red nor unticked) ` + JSON.stringify(r.F ? (bad.length ? bad : notShown) : r.dialogs));
       await p.context().close(); }
   }
 

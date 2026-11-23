@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+/* Owner's test of 23 Nov. 2026 (cards B5 and B6), Presets step: a ticked memory or psyche node that a « Mineur » preset never writes is
+   no longer shown unticked without a word. It keeps a red state (🚫, tooltip « Coché, mais jamais écrit dans un preset « Mineur ». »),
+   one generic red line with a count says it under the « Adulte | Mineur » control, with a button « Les décocher »; a click on a red item
+   unticks it; another click elsewhere keeps it; back to « Adulte » it is an ordinary ticked one. A period shows how many of its moments
+   are red. What is written does not change. The case of card B5 (« Mineur » without an age, ticked memories that carry an adult age): the
+   memories are orange with a sign, one orange line with a count (the single case keeps its named line), the same button, and the Checks
+   name at most three then « et {n} autres ». The lines that ask the author to do something are in the page's warning colour.
+     A one red memory (singular line, the window before writing says the same count, kept by another click, Adulte again, click unticks)
+     B 40 memories: 12 red (2 inside a period), 5 orange — the two lines, the period's count, the Checks' three names, « Les décocher »
+     C card B5: one memory with an adult age — the named line, orange, its button
+     D one red psyche node
+     L the new strings in en, de, es, zh, ja
+   Usage: node tests/builder/presets_colors_test.js [repo-root]. Exit code 1 on any failure. */
+const fs = require("fs"), path = require("path"), http = require("http");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+let ok = true, nOk = 0, nFail = 0;
+const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); if (cond) nOk++; else nFail++; ok = ok && !!cond; };
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); const b = fs.readFileSync(f); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(b); } catch (e) { s.writeHead(404); s.end(); } });
+
+const RED1 = "1 souvenir coché nu, intime, explicite ou signalé ne peut pas être rattaché à un preset « Mineur » : affiché en rouge, il n'est pas écrit.";
+const RED12 = "12 souvenirs cochés nus, intimes, explicites ou signalés ne peuvent pas être rattachés à un preset « Mineur » : affichés en rouge, ils ne sont pas écrits.";
+const REDPSY1 = "1 nœud de psyché coché nu ou à risque ne peut pas être rattaché à un preset « Mineur » : affiché en rouge, il n'est pas écrit.";
+const OR5 = "5 souvenirs cochés portent un âge supérieur à celui du preset : affichés en orange. Choisissez « Adulte » si c'est le cas, saisissez l'âge du preset, ou décochez-les.";
+const TIP = "Coché, mais jamais écrit dans un preset « Mineur ».";
+/* page helpers: H is evaluated before each scenario */
+const H = `const mem=(label,o)=>{memNew(o&&o.period?"period":"moment");const vid=Object.keys(S.memories).pop();const m=S.memories[vid];m.label=label;m.node.gist.fr="TXT-"+label+".";o=o||{};if(o.age){m.node.when={age:{value:o.age}};m.age=o.age}if(o.nude)m.nudity=true;if(o.in)m.node.links=[{type:"part-of",to:"memories/"+o.in}];return vid};
+  const base=async()=>{setMode("advanced");S.identities[S.defaultIdentity].name="Inès Morel";S.presets.default.label="Base";await presetAgeChoose("default","adult")};`;
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); const BASE = `http://localhost:${server.address().port}/`;
+  const browser = await chromium.launch(); const errors = [];
+  const page = async () => { const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, colorScheme: "dark" }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+    const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+    await p.goto(BASE + "builder/?lang=fr&nowelcome"); await p.waitForFunction(() => typeof presetAgeChoose === "function" && S.presets && S.presets.default); await p.waitForTimeout(400); return p; };
+  const show = p => p.evaluate(() => { go("presets"); S._fold = S._fold || {}; S._fold["pf:default:memories"] = false; S._fold["pf:default:psyche"] = false; S._memPerOnly = false; renderPresets(); });
+  /* every row of the two libraries, all pages (the page shows them by pages of a few dozen): the same chips the card draws */
+  const chips = p => p.evaluate(() => { const d = document.createElement("div"); d.innerHTML = memSubChips("default", memRowsOffered("default").map(r => r.key)) + psySubChips("default", Object.keys(S.psyche)); document.querySelector("#presetList .variant[data-pid=default]").appendChild(d); d.hidden = false;
+    const out = Object.fromEntries([...d.querySelectorAll("[data-mrow], [data-prow]")].map(b => {
+    const v = b.dataset.prow || b.dataset.mslot; const lab = (S.memories[v] || S.psyche[v] || {}).label || v;
+    return [lab, { state: b.dataset.state, dis: b.disabled, title: b.title, st: b.querySelector(".st").textContent, warn: b.hasAttribute("data-agewarn"), redn: +(b.querySelector("[data-redn]") || { dataset: {} }).dataset.redn || 0, orn: +(b.querySelector("[data-orn]") || { dataset: {} }).dataset.orn || 0, color: getComputedStyle(b).color, key: b.dataset.mslot || b.dataset.prow }]; })); d.remove(); return out; });
+  const lines = p => p.evaluate(() => { const box = document.querySelector('#presetList .variant[data-pid="default"] [data-agelines]'); const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
+    const rgb = c => { const d = document.createElement("i"); d.style.color = c; document.body.appendChild(d); const r = getComputedStyle(d).color; d.remove(); return r; };
+    return { lines: [...box.querySelectorAll("p")].map(x => ({ k: [...x.attributes].map(a => a.name).find(n => n.startsWith("data-age") || n === "data-nhyoung"), text: x.textContent, color: getComputedStyle(x).color, before: getComputedStyle(x, "::before").content })),
+      btns: [...box.querySelectorAll("[data-ageuntick]")].map(b => ({ kind: b.dataset.ageuntick, text: b.textContent })), warn: rgb(css("--warn")), err: rgb(css("--err")) }; });
+  const click = async (p, sel) => { await p.click(sel); await p.waitForTimeout(150); };
+  const chipSel = (lab) => `#presetList .variant[data-pid="default"] button.tri[title]:has-text("${lab}")`;
+
+  /* ---- A: one red memory ---- */
+  {
+    const p = await page();
+    await p.evaluate(async H => { await eval(`(async()=>{${H};await base();mem("Café du port");mem("Plage",{nude:true});mem("Gare de nuit")})()`); }, H);
+    await p.evaluate(() => presetAgeChoose("default", "minor")); await show(p);
+    let c = await chips(p), L = await lines(p);
+    check(c["Plage"] && c["Plage"].state === "red" && !c["Plage"].dis && c["Plage"].title === TIP && c["Plage"].st === "🚫" && c["Plage"].color === L.err, "A « Mineur »: the nude memory ticked by the author is red (🚫, its tooltip, clickable), not shown unticked " + JSON.stringify(c["Plage"]));
+    const red = L.lines.find(l => l.k === "data-agered");
+    check(red && red.text === RED1 && red.color === L.err && /🚫/.test(red.before) && L.btns.some(b => b.kind === "red" && b.text === "Les décocher"), "A one red line under the control, singular, red with its sign, and « Les décocher » " + JSON.stringify(L));
+    const w = await p.evaluate(() => ({ written: memPresetList("default").list.map(v => S.memories[v].label), raw: memPresetList("default", true).list.map(v => S.memories[v].label) }));
+    check(!w.written.includes("Plage") && w.raw.includes("Plage"), "A what is written does not change: never listed in this preset (the author's tick is kept) " + JSON.stringify(w));
+    /* the window before writing says the same count */
+    await p.evaluate(() => { go("build"); document.getElementById("btnBuild").click(); }); await p.waitForSelector("#dlg.on", { timeout: 15000 }); await p.waitForTimeout(300);
+    const win = await p.evaluate(() => document.querySelector("#dlg.on").innerText);
+    const m = /Preset « .Base. » \(« Mineur »\) : (\d+) souvenir|Aucun preset écrit n'est « Adulte » : (\d+) souvenir/.exec(win);   /* one character: the window says it once (review 6 m-2) */
+    check(m && (m[1] || m[2]) === "1", "A the window before writing counts the same: 1 (« " + (m ? m[0] : win.slice(0, 300)) + " »)");
+    await p.evaluate(() => { const b = document.querySelector("#dlg.on .dbtns button"); b && b.click(); }); await p.waitForTimeout(200);
+    await show(p);
+    await click(p, chipSel("Gare de nuit")); c = await chips(p);
+    const yl = await p.evaluate(() => runChecks().filter(i => i.code === "young-list-named").length);
+    check(c["Gare de nuit"].state === "none" && c["Plage"].state === "red" && yl === 1, "A a click on another memory keeps the red one (it was dropped silently); the preset's own list now names it: the Checks say so, as before this change " + JSON.stringify([c["Gare de nuit"].state, c["Plage"].state]));
+    await p.evaluate(() => presetAgeChoose("default", "adult")); await show(p); c = await chips(p); L = await lines(p);
+    check(c["Plage"].state === "def" && !L.lines.some(l => l.k === "data-agered"), "A back to « Adulte »: an ordinary ticked memory, no red line " + JSON.stringify(c["Plage"]));
+    await p.evaluate(() => presetAgeChoose("default", "minor")); await show(p);
+    await click(p, chipSel("Plage")); c = await chips(p); L = await lines(p);
+    check(c["Plage"].state === "none" && c["Plage"].dis && !L.lines.some(l => l.k === "data-agered") && !L.btns.length, "A a click on the red memory unticks it: neutral look, the line goes " + JSON.stringify([c["Plage"], L.lines.map(l => l.k)]));
+    await p.context().close();
+  }
+
+  /* ---- B: 40 memories, 12 red (2 in a period), 5 orange ---- */
+  {
+    const p = await page();
+    await p.evaluate(async H => { await eval(`(async()=>{${H};await base();const ep=mem("Été à Marseille",{period:true});mem("Calanque",{nude:true,in:ep});mem("Crique",{nude:true,in:ep});mem("Vieux-Port",{in:ep});
+      for(let i=1;i<=10;i++)mem("Nu "+i,{nude:true});for(let i=1;i<=5;i++)mem("Bureau "+i,{age:30+i});for(let i=1;i<=21;i++)mem("Moment "+i)})()`); }, H);
+    await p.evaluate(() => presetAgeChoose("default", "minor")); await show(p);
+    const L = await lines(p), c = await chips(p);
+    const nRed = Object.values(c).filter(x => x.state === "red").length, nOr = Object.values(c).filter(x => x.warn).length;
+    check(Object.keys(await p.evaluate(() => S.memories)).length === 40 && nRed === 12 && nOr === 5, `B 40 memories: 12 shown red, 5 shown orange (${nRed}, ${nOr})`);
+    const red = L.lines.find(l => l.k === "data-agered"), or = L.lines.find(l => l.k === "data-agereads");
+    check(red && red.text === RED12 && or && or.text === OR5 && or.color === L.warn && /⚠/.test(or.before), "B one red line and one orange line, each with its count, never a list of names " + JSON.stringify(L.lines));
+    check(L.btns.filter(b => b.text === "Les décocher").map(b => b.kind).join() === "orange,red", "B « Les décocher » under each line " + JSON.stringify(L.btns));
+    check(c["Été à Marseille"] && c["Été à Marseille"].redn === 2 && c["Été à Marseille"].state === "def", "B the period ticked with all its moments shows that 2 of them are red " + JSON.stringify(c["Été à Marseille"]));
+    check(c["Bureau 1"].warn && c["Bureau 1"].state === "def" && /Porte l'âge 31 : ce preset « Mineur » sans âge serait lu « Adulte »\./.test(c["Bureau 1"].title), "B an orange memory: ticked, its sign and tooltip " + JSON.stringify(c["Bureau 1"]));
+    const ck = await p.evaluate(() => runChecks().filter(i => i.code === "age-minor-reads-adult").map(i => i.msg));
+    check(ck.length === 1 && /mais 5 éléments cochés portent un âge adulte \(« .Bureau 1. » \(31\), « .Bureau 2. » \(32\), « .Bureau 3. » \(33\) et 2 autres\)/.test(ck[0]), "B the Checks name at most three, then « et 2 autres » " + JSON.stringify(ck));
+    const before = await p.evaluate(() => memPresetList("default").list.join());
+    await click(p, '#presetList .variant[data-pid="default"] [data-ageuntick="red"]');
+    let c2 = await chips(p), L2 = await lines(p);
+    check(!Object.values(c2).some(x => x.state === "red") && c2["Nu 1"].state === "none" && c2["Calanque"].state === "none" && !L2.lines.some(l => l.k === "data-agered") && L2.lines.some(l => l.k === "data-agereads"), "B « Les décocher » (red): all 12 unticked in one step, the red line goes, the orange one stays " + JSON.stringify([c2["Nu 1"], c2["Calanque"], L2.lines.map(l => l.k)]));
+    const after = await p.evaluate(() => { const E = new Set(memExpand(memPresetList("default").list, lifeAge("default"), "default")); return [...E].map(v => S.memories[v].label); });
+    check(after.length === 27 && !after.some(l => /^Nu |Calanque|Crique/.test(l)) && after.includes("Vieux-Port") && before.length > 0 && c2["Été à Marseille"].state === "part", "B what is written stays: the 27 other memories; the period that carried 2 red moments gives way (◐), its other moment stays ticked — as when one moment of a period is unticked by hand (" + after.length + ")");
+    await click(p, '#presetList .variant[data-pid="default"] [data-ageuntick="orange"]'); c2 = await chips(p); L2 = await lines(p);
+    const ck2 = await p.evaluate(() => runChecks().filter(i => i.code === "age-minor-reads-adult").length);
+    check(!Object.values(c2).some(x => x.warn) && c2["Bureau 1"].state === "none" && !L2.lines.some(l => l.k === "data-agereads") && ck2 === 0, "B « Les décocher » (orange): the 5 unticked, the orange line and the Checks error go");
+    /* review 6 (F-6), adapted: the list written equals the items shown ticked, neither red nor orange */
+    await p.evaluate(() => presetAgeChoose("default", "adult")); await p.evaluate(() => { S.memPresets.default = Object.keys(S.memories); presetAgeChoose("default", "minor"); }); await show(p);
+    const all = await chips(p);
+    const eq = await p.evaluate(shownL => { const shown = shownL.sort();
+      const E = [...new Set(memExpand(memPresetList("default").list, lifeAge("default"), "default"))].sort(); return { shown: shown.join(), E: E.join(), same: shown.join() === E.join() }; }, Object.values(all).filter(x => x.state === "def" && !String(x.key).startsWith("~") && !/^(val|bel|want)/.test(x.key)).map(x => x.key));
+    check(eq.same, "B the list written equals the items shown ticked (neither red nor orange-blocked) " + JSON.stringify(eq).slice(0, 300));
+    await p.context().close();
+  }
+
+  /* ---- C: card B5, one memory with an adult age ---- */
+  {
+    const p = await page();
+    await p.evaluate(async H => { await eval(`(async()=>{${H};await base();mem("Un matin à Lyon",{age:30});mem("Café du port")})()`); }, H);
+    await p.evaluate(() => presetAgeChoose("default", "minor")); await show(p);
+    const L = await lines(p), c = await chips(p); const or = L.lines.find(l => l.k === "data-agereads");
+    check(or && or.text === "« ⁨Un matin à Lyon⁩ » porte l'âge 30 : choisissez « Adulte » si c'est le cas, ou saisissez l'âge du preset." && or.color === L.warn && /⚠/.test(or.before), "C card B5: the line keeps naming the one memory, in the warning colour with its sign (it was grey) " + JSON.stringify(or));
+    check(c["Un matin à Lyon"].warn && L.btns.some(b => b.kind === "orange"), "C the memory is orange, « Les décocher » under the line");
+    const ns = L.lines.filter(l => l.k === "data-agenoage" || l.k === "data-ageinh");
+    check(ns.every(l => l.color !== L.warn), "C informative lines stay as they are " + JSON.stringify(ns));
+    await p.context().close();
+  }
+
+  /* ---- D: one red psyche node ---- */
+  {
+    const p = await page();
+    await p.evaluate(async H => { await eval(`(async()=>{${H};await base();for(const [l,nu] of [["Franchise",false],["Corps libre",true],["Curiosité",false]]){const v=psyNew("value");S.psyche[v].label=l;S.psyche[v].node.gist={fr:"TXT-"+l+"."};if(nu)S.psyche[v].nudity=true}})()`); }, H);
+    await p.evaluate(() => presetAgeChoose("default", "minor")); await show(p);
+    let c = await chips(p), L = await lines(p);
+    check(c["Corps libre"] && c["Corps libre"].state === "red" && !c["Corps libre"].dis && c["Corps libre"].title === TIP, "D a nude psyche node ticked: red, clickable, its tooltip " + JSON.stringify(c["Corps libre"]));
+    check((L.lines.find(l => l.k === "data-agered") || {}).text === REDPSY1, "D the line names a node " + JSON.stringify(L.lines));
+    await click(p, chipSel("Franchise")); c = await chips(p);
+    check(c["Franchise"].state === "none" && c["Corps libre"].state === "red", "D another click keeps the red node");
+    await click(p, chipSel("Corps libre")); c = await chips(p);
+    check(c["Corps libre"].state === "none" && c["Corps libre"].dis, "D a click on the red node unticks it (then it cannot be ticked in this preset)");
+    await p.context().close();
+  }
+
+  /* ---- L: six languages ---- */
+  {
+    const p = await page();
+    const miss = await p.evaluate(() => [AGE_RED_MEM_1, AGE_RED_MEM_N, AGE_RED_PSY_1, AGE_RED_ANY_N, AGE_ORANGE_MEM, AGE_ORANGE_ANY, AGE_RED_TIP, AGE_ORANGE_TIP, "Les décocher", "« {e} » ({a})", "{l} et {n} autres",
+      "Aucun âge n'est déclaré pour ce preset, mais {n} éléments cochés portent un âge adulte ({e}) : le fichier serait lu « Adulte ». Choisissez « Adulte » si c'est le cas, saisissez l'âge du preset, ou décochez-les.",
+      "{n} moment(s) coché(s) jamais écrit(s) dans un preset « Mineur »", "{n} moment(s) coché(s) avec un âge adulte : ce preset serait lu « Adulte »", "Nœud nu ou à risque : jamais rangé dans un preset « Mineur »."].flatMap(k => ["en", "de", "es", "zh", "ja"].filter(l => !(I18N[l] && I18N[l][k])).map(l => l + ":" + k.slice(0, 30))));
+    check(!miss.length, "L the new strings in en, de, es, zh, ja " + miss.join(", "));
+    const en = await p.evaluate(() => { setLang("en"); return [t(AGE_RED_MEM_N), t("Les décocher")]; });
+    check(en[0] === "{n} ticked nude, intimate, explicit or flagged memories cannot be attached to a “Minor” preset: shown in red, they are not written." && en[1] === "Untick them", "L English " + JSON.stringify(en));
+    await p.context().close();
+  }
+
+  check(!errors.length, "no page error " + errors.slice(0, 3).join(" | "));
+  await browser.close(); server.close();
+  console.log(`${nOk} ok, ${nFail} failed`); process.exit(ok ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -440,3 +440,17 @@ C1 (review 6 F-1): the PNG card and SOUL.md of review 5's « Mineur » character
 F4 (review 6 F-4): box sequences where the locked row appears or goes after a box changed — the window at confirmation is the file.
 MX (review 6 m-1 to m-3): no boxes' sentence without a box; one fact once and « … le cite » for one; the risk-only line.
 NW (addendum b): the nudity window names a memory and a psyche node's picture. EX: the 12 examples and samples rebuilt lose no element.
+
+## Presets step: why a ticked memory is not written (owner's test of 23 Nov., cards B5 and B6)
+
+```
+node tests/builder/presets_colors_test.js [repo-root]
+```
+
+A: in a « Mineur » preset a nude memory the author ticked is red (🚫, tooltip « Coché, mais jamais écrit dans un preset « Mineur ». »),
+one red line with its count and « Les décocher » under the « Adulte | Mineur » control; the window before writing counts the same; a
+click elsewhere keeps it; « Adulte » again: an ordinary ticked memory; a click on it unticks it. Never written in that preset.
+B: 40 memories, 12 red (2 inside a period, which shows « 🚫 2 ») and 5 orange (« Mineur » without an age, adult ages): two lines with
+counts, never names; the Checks name three then « et 2 autres »; each « Les décocher » in one step; the list written equals the items
+shown ticked. C: card B5, one memory — its named line, in the warning colour. D: a red psyche node.
+L: the new strings in five languages.
