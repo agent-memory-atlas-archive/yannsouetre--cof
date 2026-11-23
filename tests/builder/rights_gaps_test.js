@@ -8,6 +8,9 @@
    n° 3: licences of files the author did not make — a card's picture imported in the builder is LicenseRef-Unknown (as `cof import`),
    a file the author adds takes the default of the Rights step, the window before writing counts the files under an unknown licence,
    the Rights step shows an opened file's own default; the 9 examples and 3 samples rebuilt unchanged keep every licence, consent and origin.
+   n° 5 / n° 6: one term for `original: false` with no work named — « non original — œuvre non précisée » — in the builder (step 1, the
+   import bar), the player (header, refusal), the explorer (next to the licence mark) and the import page; « original » with a work
+   still typed: the Checks' line, word for word, under the control at step 1, the work kept.
    Usage: node tests/builder/rights_gaps_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -31,6 +34,8 @@ const validate = f => py(["-m", "cof_cli.cli", "validate", f]);
 const CLARA = packed("clara", "10-clara-mercier");
 const GOOD = { subject_is_real_person: true, scope: ["conversational-persona"], granted: "2026-01-01", proof: [{ type: "other", uri: "https://example.org/proof" }] };
 const BOTH = packed("both", "10-clara-mercier", m => { m.identities.id1.consent = GOOD; m.rights.consent = GOOD; });
+const UNNAMED = packed("unnamed", "10-clara-mercier", m => { m.tags.ip = { original: false, franchise: null, based_on: null }; m.rights.permissions.avatarPermission = "everyone"; });
+const UNNAMED_OA = packed("unnamed-oa", "10-clara-mercier", m => { m.tags.ip = { original: false, franchise: null, based_on: null }; m.rights.permissions.avatarPermission = "onlyAuthor"; });
 const BOTH_NUDE = packed("both-nude", "10-clara-mercier", m => { const c = Object.assign({}, GOOD, { scope: ["nudity"] }); m.identities.id1.consent = c; m.rights.consent = c; });
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
 const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
@@ -266,6 +271,57 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
       await page.close();
     }
     check(same === files.length && !diffs.length, `n° 3: ${same} of ${files.length} examples and samples rebuilt unchanged keep every licence, consent and origin; the field shows the file's own default ` + JSON.stringify(diffs));
+  }
+
+  // ======== n° 5 / n° 6 — non original, no work named; « original » with a work typed ======================================
+  if (want(4)) {
+    const NU = "non original — œuvre non précisée";
+    let page = await newPage();
+    await openCof(page, CLARA);
+    await page.evaluate(() => go("identity"));
+    await page.selectOption('#step-identity [data-i="ip"]', "franchise"); await page.waitForTimeout(150);
+    let h = await page.evaluate(() => { const x = document.querySelector("#step-identity [data-ip-hint]"); return x && !x.hidden ? x.textContent : ""; });
+    check(h === "Le fichier dira : « " + NU + " ».", "n° 5: step 1, a licensed character with no work — the one term under the control: " + h);
+    await page.fill('#step-identity [data-i="franchise"]', "Marvel"); await page.waitForTimeout(150);
+    h = await page.evaluate(() => { const x = document.querySelector("#step-identity [data-ip-hint]"); return x && !x.hidden ? x.textContent : ""; });
+    check(h === "", "n° 5: a work named — the named case keeps its wording (no line) " + JSON.stringify(h));
+    await page.selectOption('#step-identity [data-i="ip"]', "original"); await page.waitForTimeout(150);
+    h = await page.evaluate(() => { const x = document.querySelector("#step-identity [data-ip-hint]"); return x && !x.hidden ? x.textContent : ""; });
+    const chk = (await issues(page)).filter(i => i[2] === "ip-conflict").map(i => i[1]);
+    const kept = await page.inputValue('#step-identity [data-i="franchise"]');
+    check(chk.length === 1 && h === chk[0] && /le fichier sera donc déclaré « non original »/.test(h) && kept === "Marvel", "n° 6: « original » with a work still typed — under the control, the Checks' line word for word, the work kept: " + JSON.stringify({ h, chk, kept }));
+    const langs = await page.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); const r = [t("non original — œuvre non précisée"), t("Le fichier dira : « non original — œuvre non précisée »."), t("Non cochée : non original — œuvre non précisée (tags.ip.original faux) — les exports le signalent et le player ne l'incarne que si ses droits l'ouvrent à tous. Cochez si ce personnage est votre création.")]; setLang("fr"); return [l, r.every(x => !/œuvre non précisée/.test(x))]; }));
+    check(langs.every(x => x[1]), "n° 5: the builder's term in five other languages " + JSON.stringify(langs));
+    await page.close();
+    // the import bar of a card
+    page = await newPage();
+    await page.evaluate(() => setMode("advanced"));
+    await page.evaluate(async () => { const f = new File([JSON.stringify({ spec: "chara_card_v2", spec_version: "2.0", data: { name: "Lou Test", description: "Lou plays the cello.", personality: "calm", scenario: "", first_mes: "Hi.", mes_example: "", tags: [], creator: "x", character_version: "1", extensions: {} } })], "lou.json", { type: "application/json" }); await importCardFile(f); });
+    await page.waitForSelector("#importOrigin:not([hidden])", { timeout: 15000 });
+    const why = await page.textContent("#io_why");
+    check(why.includes("Non cochée : " + NU + " (tags.ip.original faux)") && !/origine inconnue/.test(why), "n° 5: the builder's import bar, the same term: " + why.slice(0, 90));
+    await page.close();
+    // the player: in the header (played: rights open to everyone) and in the refusal (only the author)
+    const pOpen = async (file) => { const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: "fr-FR" }); await ctx.addInitScript(() => { try { sessionStorage.setItem("cof-player-demo", "1"); } catch (e) { } }); const p = await ctx.newPage(); p.on("pageerror", e => errors.push("player: " + e.message)); await p.route(u => !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(u.toString()) && !/^(data|blob):/.test(u.toString()), rr => rr.abort()); await p.goto(`http://127.0.0.1:${server.address().port}/player/`); await p.setInputFiles("#fileOpen", file); await p.waitForFunction(() => window.__player.P.cof && window.__player.P.gate, null, { timeout: 60000 }); await p.waitForTimeout(500); return p; };
+    let pp = await pOpen(UNNAMED);
+    const sub = await pp.textContent("#charSub");
+    check(sub.includes(NU), "n° 5: the player's header, where a named work is shown: " + sub);
+    await pp.context().close();
+    pp = await pOpen(UNNAMED_OA);
+    const ref = await pp.evaluate(() => window.__player.P.gate.block || "");
+    check(ref.startsWith("Clara Mercier : " + NU + " ;"), "n° 5: the player's refusal, the same term: " + ref);
+    await pp.context().close();
+    // the explorer, next to the licence mark
+    const vctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "fr-FR" });
+    const vp = await vctx.newPage(); vp.on("pageerror", e => errors.push("explorer: " + e.message));
+    await vp.goto(`http://127.0.0.1:${server.address().port}/viewer/?lang=fr`); await vp.setInputFiles("#file", UNNAMED);
+    await vp.waitForSelector("#main .rsum", { timeout: 60000 });
+    const vb = await vp.evaluate(() => { const b = document.querySelector('#main .rsum [data-licensed="unnamed"]'); return b ? b.textContent : ""; });
+    check(vb === NU, "n° 5: the explorer, where it shows the licence mark: " + vb);
+    await vctx.close();
+    // the import page
+    const ip = fs.readFileSync(path.join(ROOT, "import", "index.html"), "utf8");
+    check(ip.includes("Non cochée : " + NU + " (tags.ip.original faux)") && !ip.includes("origine inconnue") && ip.includes("Unticked: not original — work not specified"), "n° 5: the import page, the same term (French source, English shown by default)");
   }
 
   check(!errors.length, "no page error " + errors.slice(0, 3).join(" | "));

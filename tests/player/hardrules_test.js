@@ -107,7 +107,7 @@ const server = http.createServer((q, r) => {
     ok("R4 f01: « Zorbland Chronicles » with original: true and avatarPermission onlyAuthor — refused with the « sous droits de tiers » sentence; the header names the licence");
     await open(pg, FX("f01b-control-original-false"));
     r = await st();
-    assert.ok(/personnage sous droits de tiers, et les droits du fichier/.test(r.block) && !/\(\?\)/.test(r.block), JSON.stringify(r));   /* r32 T3: no « (?) » when no work is named */
+    assert.ok(/non original — œuvre non précisée ; les droits du fichier/.test(r.block) && !/\(\?\)/.test(r.block), JSON.stringify(r));   /* r32 T3: no « (?) » when no work is named; audit n° 5 (lot 1 of 1.2.3.1): the tools' one term for it */
     ok("R4 control f01b (original: false, no franchise): refused as before, without « (?) » (r32 T3)");
     // the same file whose rights let anyone embody it: played, the licence still named
     const ev = path.join(WORK, "f01-everyone.cof");

@@ -42,7 +42,7 @@ const b64 = f => fs.readFileSync(f).toString("base64");
   await page.evaluate(() => go("elements"));
   const vid = await page.evaluate(() => { const v = addVariant("personality", { kind: "import" }); return v; });
   let t = await run(vid => importInto(vid, __f("png", "Wren_Calloway.png", "image/png")), vid, 1);
-  check(/third-party rights/.test(t[0]) && /needs an age/.test(t[0]), "card: the reader is told (rights, the avatar's age) — " + t[0].slice(0, 80));
+  check(/not original — work not specified/.test(t[0]) && /needs an age/.test(t[0]), "card: the reader is told (rights — audit n° 5: the one term of a non-original character with no work —, the avatar's age) — " + t[0].slice(0, 80));
   const st1 = await page.evaluate(vid => { const v = variants("personality")[vid]; const I = S.identities[S.defaultIdentity]; return { raw: v._raw.data, ip: I.ip, tags: I.tags, name: I.name, faces: Object.entries(variants("appearance")).filter(([, x]) => x.kind === "face").map(([k, x]) => [k, x.age]) }; }, vid);
   check(!("metadata" in st1.raw) && st1.raw.extensions?.cai_tools?.metadata?.tool?.name === "CAI Tools", "card: CAI Tools metadata moved to data.extensions.cai_tools");
   check(st1.ip === "franchise" && /imported-character-ai/.test(st1.tags) && /content-unreviewed/.test(st1.tags) && st1.name === "Wren Calloway", "card: third-party rights, tags, name (" + st1.tags + ")");
