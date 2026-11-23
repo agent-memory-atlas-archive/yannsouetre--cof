@@ -346,7 +346,7 @@ key events and by paste, in each age field. M3: the words, the new strings in fi
 ## The last gate before writing (second review of lot 1)
 
 ```
-COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/age_gate_test.js [repo-root] [work-dir] [R,T2,T3,MIN,W]
+COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/age_gate_test.js [repo-root] [work-dir] [R,T2,T3,MIN,TA,TB,M,R4,W]
 ```
 
 R: the reviewer's reproductions (a personal memory / a dangerous psyche node at 30 kept in « Construire le .cof ? » for a « Mineur »
@@ -379,3 +379,7 @@ inappropriate psyche nodes) × Construire and « Exporter le .cof » (the minor 
 boxes: the screen and the Checks (« à relire ») leave it out of the minor preset, the window says so, every file is validated by both
 command lines with no error and the adult preset keeps it. N: the author's own list naming one is an error, nothing written. G: the last
 gate refuses a manifest whose minor preset lists one (the left-out switched off), and each ported rule of cof validate.
+
+age_gate_test.js section R4 (fourth review of lot 1): F-1, an export's « keep » choices apply to its file and never change the Build
+step's boxes; m-4, nothing left to undo after a successful write; m-5, the export recall names the exported presets only and says where
+an inherited « Adulte » by default comes from.

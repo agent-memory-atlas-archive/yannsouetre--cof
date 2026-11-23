@@ -242,6 +242,42 @@ const SHORT = "déclaré « Adulte » par défaut";
     if (PL) await PL.context().close();
   }
 
+  /* ======================= review 4: F-1, m-4, m-5 ======================= */
+  if (want("R4")) {
+    /* F-1: an export's choices never change the Build step's boxes */
+    { const p = await newPage(); await named(p); await p.evaluate(() => { go("presets"); presetAgeChoose("default", "minor"); presetAgeChoose("default", "adult"); renderPresets(); }); await personal(p, 30); await risky(p, 30);
+      const before = await p.evaluate(() => ({ d: document.getElementById("b_mem_droppers").checked, pu: S._purge || null, f: purgeFlags() }));
+      const d = await start(p, "part"); check(!!d && d.boxes.includes("personal") && d.boxes.includes("dangerous"), "F-1: « Exporter le .cof ? » offers « personal » and « dangerous »");
+      await setBoxes(p, { personal: true, dangerous: true }); await press(p, "ok"); await settle(p);
+      const bl = await blobs(p); const after = await p.evaluate(() => ({ d: document.getElementById("b_mem_droppers").checked, pu: S._purge || null, f: purgeFlags(), pw: S._preWrite }));
+      let kept = false; if (bl.length) { const f = path.join(WORK, "f1.cof"); fs.writeFileSync(f, Buffer.from(bl[0].b64, "base64")); const m = JSON.parse(spawnSync("python3", ["-c", "import sys,zipfile;print(zipfile.ZipFile(sys.argv[1]).read('manifest.json').decode())", f], { encoding: "utf8" }).stdout); kept = Object.values(m.elements?.memories?.variants || {}).some(v => v.label === "Journal") && Object.values(m.elements?.psyche?.variants || {}).some(v => v.label === "Colère"); fs.unlinkSync(f); }
+      check(kept, "F-1: the exported file has the personal memory and the dangerous node (the window's choices apply to it)");
+      check(JSON.stringify([after.d, after.pu, after.f]) === JSON.stringify([before.d, before.pu, before.f]) && after.pw === null, `F-1: the Build step's boxes are as before the export ${JSON.stringify(before)} → ${JSON.stringify(after)}`);
+      const d2 = await start(p, "cof"); const k2 = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll("#dlg.on [data-wkeep]")].map(c => [c.dataset.wkeep, c.checked])));
+      check(d2 && k2.personal === !before.d && k2.dangerous === !before.f.noRisk, "F-1: the next « Construire » window proposes the Build step's own choices, not the export's " + JSON.stringify([k2, before]));
+      await press(p, "Annuler"); await settle(p); await close(p); }
+    /* m-4: S._preWrite cleared after a successful write — a later gate refusal reached without a window leaves the boxes alone */
+    { const p = await newPage(); await named(p); await p.evaluate(() => { go("presets"); presetAgeChoose("default", "minor"); presetAgeChoose("default", "adult"); renderPresets(); }); await personal(p, 30);
+      await start(p, "cof"); await setBoxes(p, { personal: true }); await press(p, "ok"); await settle(p);
+      const pw = await p.evaluate(() => S._preWrite); check(pw === null && (await blobs(p)).length === 1, "m-4: after a successful « Construire », nothing is left to undo (S._preWrite null)");
+      const r = await p.evaluate(() => { const c = document.getElementById("b_mem_droppers"); c.checked = true; setPurge(true, true); buildFailed(Object.assign(new Error("x"), { ageGate: true }), null); return { d: c.checked, f: purgeFlags() }; });
+      check(r.d === true && r.f.allAud && r.f.noRisk, "m-4: a gate refusal reached later without a window leaves the boxes the author set " + JSON.stringify(r));
+      await close(p); }
+    /* m-5: the export window's recall names the exported presets only, and says where an inherited default comes from */
+    { const p = await newPage(); await named(p); await p.evaluate(() => go("presets")); await p.click("#btnAddPreset"); await p.waitForTimeout(300);
+      await p.evaluate(() => { S.presets.preset2.label = "Kid"; renderPresets(); window.__partPid = "preset2"; });
+      const base = await p.evaluate(() => S.presets.default.label || "default");
+      const d = await start(p, "part"); const rec = await p.evaluate(() => [...document.querySelectorAll("#dlg.on [data-agerecall]")].map(e => [e.dataset.agerecall, e.textContent]));
+      check(rec.length === 1 && rec[0][0] === "preset2" && /preset « ⁨?Kid⁩? » : déclaré « Adulte » par défaut/.test(rec[0][1]) && rec[0][1].includes(`Le preset « Kid » hérite cette déclaration de « ${base} », qui n'est pas exporté.`), "m-5: exporting « Kid » alone, the recall names « Kid » only and says it inherits from the preset not exported — " + JSON.stringify(rec));
+      await press(p, "Annuler"); await settle(p);
+      const d2 = await start(p, "cof"); const rec2 = await p.evaluate(() => [...document.querySelectorAll("#dlg.on [data-agerecall]")].map(e => e.textContent));
+      check(rec2.length >= 1 && !rec2.some(x => /hérite cette déclaration/.test(x)), "m-5: the full build's recall is unchanged (no « hérite » sentence) " + JSON.stringify(rec2));
+      await press(p, "Annuler"); await settle(p);
+      const en = await p.evaluate(() => { setLang("en"); const s = t("Le preset « {p} » hérite cette déclaration de « {b} », qui n'est pas exporté."); setLang("fr"); return s; });
+      check(/^The preset “\{p\}” inherits this declaration from “\{b\}”, which is not exported\.$/.test(en), "m-5 (en): " + en);
+      await close(p); }
+  }
+
   /* ======================= M-1, M-5, M-3 ======================= */
   if (want("M")) {
     for (const theme of ["dark", "light"]) {
