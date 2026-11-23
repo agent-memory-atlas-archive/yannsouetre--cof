@@ -7,7 +7,10 @@
        released 1.2.2 CLI (COF_REL_CLI); an element a kept memory or node cites is kept outside the preset's lists and the window says
        how many (X3); X3H: except an intimate or nude one for a « Mineur » or no-age preset: the reference is dropped and the window says so.
        A memory's `who` naming a character not exported (two-character files) is logged, not failed: the owner's decision.
-   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H]. Exit code 1 on any failure. */
+   D4 (item 4): the empty date fields show the expected form (« AAAA-MM-JJ », each language's letters), never an example date: the
+       Rights step's « Accordé le » and « Expire le », a memory's « Date », a psyche node's « Depuis (date) » and « Jusqu'à (date) »; only the
+       placeholders change (rights_gaps_test.js n° 12 covers what a typed date writes).
+   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -162,6 +165,25 @@ const readM = f => JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", 
       const said = /1 élément intime ou nu cité par un souvenir gardé : laissé hors du fichier et la référence retirée — jamais pour un preset « Mineur » ou sans âge\./.test(body);
       if (minor) check(!hasX1 && !cites && said && v1.ok && v2.ok && /3 éléments gardés parce qu'un souvenir gardé les cite\./.test(body), `X3 hard rule: « ${pid} » (12) alone, the guitar marked nude — not in the file, the memory's reference removed, the window says so, both command lines validate ` + JSON.stringify({ hasX1, cites, said, v1: v1.out }));
       else check(hasX1 && cites && !said && v1.ok && v2.ok && /3 éléments gardés parce qu'un souvenir gardé les cite\./.test(body), `X3 hard rule: « ${pid} » (adult) alone, the guitar marked nude — kept as any cited element, both command lines validate ` + JSON.stringify({ hasX1, cites, v1: v1.out }));
+      await p.context().close();
+    }
+  }
+
+  if (want("D4")) {
+    const src = fs.readFileSync(path.join(ROOT, "builder", "index.html"), "utf8");
+    const ex = (src.match(/placeholder="[^"$]*\d{4}-\d\d[^"]*"/g) || []).concat(src.match(/placeholder="\$\{t\("ex\. \d{4}[^"]*"\)\}"/g) || []);
+    check(!ex.length, "D4: no date field of the builder has an example date as placeholder " + JSON.stringify(ex));
+    const WANT = { fr: ["AAAA-MM-JJ", "AAAA, AAAA-MM ou AAAA-MM-JJ"], en: ["YYYY-MM-DD", "YYYY, YYYY-MM or YYYY-MM-DD"], de: ["JJJJ-MM-TT", "JJJJ, JJJJ-MM oder JJJJ-MM-TT"], es: ["AAAA-MM-DD", "AAAA, AAAA-MM o AAAA-MM-DD"], zh: ["YYYY-MM-DD", "YYYY、YYYY-MM 或 YYYY-MM-DD"], ja: ["YYYY-MM-DD", "YYYY、YYYY-MM または YYYY-MM-DD"] };
+    for (const [l, [full, part]] of Object.entries(WANT)) {
+      const p = await newPage("?nowelcome", l);
+      await p.evaluate(() => { setMode("advanced"); go("identity"); const I = S.identities[S.defaultIdentity] || S.identities[newIdentity()]; I.name = "Inès Valmont"; renderIdentities(); memNew("moment"); psyNew("habit"); });
+      await p.evaluate(() => { go("memories"); }); await p.waitForTimeout(300);
+      const mph = await p.evaluate(() => (document.querySelector('[data-mw="date"]') || {}).placeholder || "");
+      await p.evaluate(() => { go("psyche"); }); await p.waitForTimeout(300);
+      const pph = await p.evaluate(() => [(document.querySelector('[data-ps="date"]') || {}).placeholder || "", (document.querySelector('[data-pu="date"]') || {}).placeholder || ""]);
+      await p.evaluate(() => { go("rights"); }); await p.waitForTimeout(300);
+      const rph = await p.evaluate(() => [document.getElementById("c_granted").placeholder, document.getElementById("c_expires").placeholder]);
+      check(rph[0] === full && rph[1] === full && mph === part && pph[0] === part && pph[1] === part, `D4 ${l}: « Accordé le », « Expire le » show ${full}; the memory and psyche dates show ${part} ` + JSON.stringify([rph, mph, pph]));
       await p.context().close();
     }
   }
