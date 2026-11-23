@@ -403,3 +403,12 @@ G5: guided mode, a double click on the shape leaves the age card open (its « Va
 G6: « -3 » then « Valider »: the refusal once, under the field, gone when the field is emptied.
 S: the build refusal in six languages.
 H: the advanced header on one line at 1400, 1440 and 1600 px in six languages.
+
+## Corrections after the merge of the rights audit (lot 1, « a screen says what the file contains »)
+
+```
+node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [W2]
+```
+
+W2: « Le fichier contiendra : » names memories and a psyche only when the file holds them (a new character with nothing, memories only,
+psyche only, both) in Mode simple, Construire and « Exporter le .cof » of a preset; the file written holds what the sentence names.
