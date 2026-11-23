@@ -35,8 +35,10 @@
    RC (R-C, m-5): the Checks give an error when a psyche node uses a nude variant's picture without being marked (images kept as they are,
        and re-encoded JPEG 1024 px), nothing is written; marked « nudité », it is written and both command lines validate; an intimate
        variant listed by the « Mineur » preset of a second character is an error in the Checks before the last gate.
+   C1 (review 6 F-1): review 5's character with no adult preset (mode minor): the PNG card and SOUL.md + IDENTITY.md are written and hold
+       nothing nude, intimate or explicit (they were refused since item 7's safety net).
    L6 (R-B, F-6): for every preset of the test characters, the lists shown in the Presets step are the lists written.
-   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6,RB,L6,RA,RC]. Exit code 1 on any failure. */
+   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6,RB,L6,RA,RC,C1]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -447,6 +449,16 @@ o.close()`, src, noage]);
       await p.context().close(); }
     const p = await newPage("?nowelcome", "en"); const tr = await p.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); return [l, t("{e} utilise une image qui montre de la nudité ou du contenu intime (la même que {w}) — marquez-le « nudité », ou utilisez une autre image.")]; }));
     check(tr.every(([, a]) => a && !/utilise/.test(a) && /\{e\}/.test(a) && /\{w\}/.test(a)), "RC: the error in five other languages " + JSON.stringify(tr)); await p.context().close();
+  }
+
+  if (want("C1")) {
+    for (const act of ["png", "soul"]) {
+      const { p } = await r6setup("base"); const r = await r6write(p, act);
+      const got = await p.evaluate(async () => { const o = []; for (const b of window.__dl) { if (/zip/.test(b.type) && b.type !== "application/zip") continue; const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); let dec = s; for (const m of s.matchAll(/tEXt(?:chara|ccv3)\0([A-Za-z0-9+\/=]+)/g)) { try { dec += decodeURIComponent(escape(atob(m[1]))); } catch (e) {} } o.push({ type: b.type, size: b.size, txt: [...new Set(dec.match(/TXT-\w+/g) || [])] }); }   /* the card's text lives base64-encoded in its tEXt chunks */ return o; });
+      const card = got.filter(g => act === "png" ? /image\/png/.test(g.type) && g.size > 200 : /zip|markdown|text/.test(g.type));
+      const txt = [].concat(...card.map(g => g.txt));
+      check(card.length && txt.includes("TXT-Calme") && !txt.some(x => /TXT-(Nuit|Bain|Chat|Peau)/.test(x)) && !r.dialogs.some(d => /Rien n'a été écrit/.test(d)), `C1 ${act}: written for a character with no adult preset, nothing intimate inside ` + JSON.stringify([got.map(g => g.type + " " + g.size + " " + g.txt.join(",")), r.dialogs.map(d => d.slice(0, 160))]));
+      await p.context().close(); }
   }
 
   if (want("L6")) {
