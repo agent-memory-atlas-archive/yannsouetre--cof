@@ -356,3 +356,14 @@ psyche, random draw, source) through the one parser, « 1 7 », above 150, a ref
 « Mineur » and untouched-default presets × every combination of every box of every window (Construire, part export, PNG, SOUL) ×
 confirm / cancel, in the advanced mode, Mode simple and the guided mode; every .cof written read back with both command lines.
 
+
+## Exporting some presets of a file with several characters (fourth review of lot 1, B-1)
+
+```
+COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/export_owner_test.js [repo-root] [work-dir]
+```
+
+Files with two and three characters: every single preset, a tag across characters, and each whole character exported through
+« Exporter le .cof ? ». Each exported preset lists exactly the memories and psyche nodes its screen listed (those of exported characters
+only); no memory, node or memory picture of a character not exported is in the file; the builder's state is unchanged; both command
+lines validate the file.
