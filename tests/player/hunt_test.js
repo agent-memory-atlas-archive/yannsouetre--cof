@@ -720,7 +720,7 @@ print(json.dumps({"slots": out, "explicit": ex, "content": m["tags"]["content"]}
     assert.ok(!(await pg.$eval("#btnGrpStart", b => b.disabled)));
     await pg.click("#btnGrpStart"); await pg.waitForFunction(() => window.__player.P.group);
     assert.ok(/Group: Clara Mercier, Martien/.test(await pg.textContent("#charName")));
-    assert.ok((await pg.textContent("#msgs")).includes("Martien salue tout le monde, et you aussi."), "the card's group-only greeting, {{user}} in the middle of a sentence in lower case (M6, review of lot 1)");
+    assert.ok((await pg.textContent("#msgs")).includes("Martien salue tout le monde, et vous aussi."), "the card's group-only greeting, {{user}} in the middle of a sentence in lower case (M6, review of lot 1), in the greeting's language (item 8: « vous » in a French greeting under an English interface)");
     await spyComplete(pg);
     await say(pg, "Hello both of you — how did you meet, by the Saône?").catch(() => { });
     assert.ok(await pg.isVisible("#spkBar") && /Who speaks:/.test(await pg.textContent("#spkBar")), "after the user's message: who speaks");
