@@ -14,6 +14,7 @@
    n° 12 / n° 13 and the other free fields of the identity, rights and psyche steps: a consent date is a date, a Big Five value stays in 0–1
    and an emptied box writes nothing, a psyche date is YYYY[-MM[-DD]], a relation's « since » age is not negative — a message next to the
    field, an error in the Checks, never a file the validator refuses.
+   n° 16: the window before writing says how its boxes stand (kept / left out), the defaults unchanged.
    Usage: node tests/builder/rights_gaps_test.js [repo-root] [work-dir]. Exit code 1 on any failure. */
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -389,6 +390,23 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(/^Un âge de 0 ou plus/.test(rs) && is.some(i => i[2] === "relation-since" && i[0] === "error"), "identity step: a negative « since » age of a relation — a message, an error " + JSON.stringify([rs, is.filter(i => i[2] === "relation-since")]));
     await setRs("12");
     check(!(await issues(page)).some(i => i[2] === "relation-since"), "identity step: 12 — accepted");
+    await page.close();
+  }
+
+  // ======== n° 16 — the window before writing says how its boxes stand =====================================================
+  if (want(6)) {
+    const page = await newPage();
+    const RISK = packed("risk", "10-clara-mercier", (m, d) => { const p = path.join(d, "elements", "psyche", "bel1", "psyche-node.json"); const n = JSON.parse(fs.readFileSync(p, "utf8")); n.risk = "dangerous"; fs.writeFileSync(p, JSON.stringify(n, null, 1)); });
+    await openCof(page, RISK);
+    await page.evaluate(() => { const k = Object.keys(S.psyche).find(x => x !== "bel1"); S.psyche[k].node.visibility = "personal"; });   /* a node made personal in this session: left out by default */
+    const P = await page.evaluate(async () => { const P = await writePlan("cof"); return { items: P.items.map(x => [x.id, x.kept, x.adj]), html: planHtml(P) }; });
+    const line = (P.html.match(/<p class="hint" data-wdefault>([^<]*)<\/p>/) || [])[1] || "";
+    const kept = P.items.filter(x => x[2] && x[1]).map(x => x[0]), left = P.items.filter(x => x[2] && !x[1]).map(x => x[0]);
+    check(kept.includes("dangerous") && left.includes("personal") && !/ce qui relève d'un choix est laissé de côté/.test(line) && /^Case cochée = gardé dans le fichier\. Par défaut, gardé : « Nœuds de psyché inappropriés ou dangereux »\. Laissé de côté : « Souvenirs et nœuds de psyché personnels/.test(line.replace(/&laquo;|&raquo;/g, "")), "n° 16: the sentence says what is kept and what is left out, as the boxes stand (defaults unchanged: dangerous kept, personal left out): " + line + " " + JSON.stringify(P.items));
+    const soul = await page.evaluate(async () => { const P = await writePlan("soul"); return ((planHtml(P).match(/<p class="hint" data-wdefault>([^<]*)<\/p>/) || [])[1] || "").replace(/&#39;/g, "'"); });
+    check(/Par défaut, ce qui relève d'un choix est laissé de côté ; cochez pour le garder\./.test(soul), "n° 16: SOUL.md, where every box starts unticked, keeps the sentence that is true there: " + soul);
+    const langs = await page.evaluate(() => ["en", "de", "es", "zh", "ja"].map(l => { setLang(l); const k = "Case cochée = gardé dans le fichier. Par défaut, gardé : {k}. Laissé de côté : {l}.", k2 = "Case cochée = gardé dans le fichier. Par défaut, tout est gardé ; décochez ce que vous voulez laisser de côté."; const r = t(k) !== k && t(k2) !== k2 && t(k).includes("{k}") && t(k).includes("{l}"); setLang("fr"); return [l, r]; }));
+    check(langs.every(x => x[1]), "n° 16: in five other languages " + JSON.stringify(langs));
     await page.close();
   }
 
