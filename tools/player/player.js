@@ -1586,13 +1586,15 @@ async function renderHeader() {
      first, with an ellipsis), the age and « fictional »; on a phone only the mark stays, on its own line under the name (template.html) */
   const ipMark = (() => { const ip = (P.cof && P.cof.manifest && P.cof.manifest.tags && P.cof.manifest.tags.ip) || {}; const w = [ip.franchise, ip.based_on].filter(x => typeof x === "string" && x.trim()).map(x => x.trim()).join(" — "); return w ? t("licensedBy", { w }) : ip.original === false ? t("ipUnnamed") : ""; })();
   const subSum = iv.summary ? String(iv.summary).split(" / ")[0].slice(0, 90) : "";
-  const subRest = [ageless ? t("agelessAdult") : age !== null ? t("ageYears", { n: age }) : "", iv.fictional === false || P.gate.real ? "" : t("fictional")].filter(Boolean);
+  const subRest = [ageless ? t("agelessAdult") : age !== null ? t("ageYears", { n: age }) : ""].filter(Boolean);
+  const subOrig = iv.fictional === false || P.gate.real ? "" : t("fictional");   /* the origin mark (« personnage fictif »), never cut either (addendum to review 6, a) */
   { const sub = $("#charSub"); sub.removeAttribute("data-ipmark"); sub.removeAttribute("title");
     if (P.group) sub.textContent = P.group.members.map(p => (m.presets[p] || {}).label || p).join(" · ");
     else { sub.textContent = ""; let first = true; const piece = (cls, txt) => { const e = document.createElement("span"); e.className = cls; e.textContent = (first ? "" : " · ") + txt; first = false; sub.appendChild(e); };
       if (ipMark) { piece("cs-mark", ipMark); sub.setAttribute("data-ipmark", ""); }
       if (subSum) piece("cs-sum", subSum);
       if (subRest.length) piece("cs-rest", subRest.join(" · "));
+      if (subOrig) piece("cs-orig", subOrig);
       if (sub.textContent) sub.title = sub.textContent; } }   /* the whole line in the tooltip, the summary being cut first */
   $("#charSub").removeAttribute("data-t");
   const ph = $("#portrait"), pi = primaryImage(P.pid), tag = $("#portraitTag");

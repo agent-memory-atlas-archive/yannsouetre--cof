@@ -79,6 +79,22 @@ const HOME = { fr: "Accueil", en: "Home", de: "Start", es: "Inicio", ja: "ホー
       check(s.text.startsWith(s.mark) && s.text.includes("Graphiste indépendante"), `licence mark, ${k}, ${w} px: the line's text unchanged (mark · summary · age), for the tooltip and the readers`);
       await ctx.close();
     }
+    /* addendum to review 6 (a): the origin mark « personnage fictif » is never cut either — a fictional, original character with a long
+       summary: at 1400 px the summary shrinks first; at 390 px the line stays hidden as before (or, shown, whole) */
+    { const f = mk("fic", { original: true, franchise: null, based_on: null });
+      for (const [w, h] of [[1400, 900], [390, 844]]) {
+        const ctx = await browser.newContext({ viewport: { width: w, height: h }, colorScheme: "dark", locale: "fr-FR" }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
+        const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+        await p.goto(BASE + "player/?lang=fr"); await p.waitForTimeout(400); await p.setInputFiles("#fileOpen", f);
+        await p.waitForFunction(() => window.__player && window.__player.P.cof, null, { timeout: 60000 }); await p.waitForTimeout(500);
+        if (await p.$("#dlgSetup.on")) { await p.click("#btnSuDemo"); await p.waitForTimeout(700); }
+        const s = await p.evaluate(() => { const sub = document.getElementById("charSub"), o = sub.querySelector(".cs-orig"), sm = sub.querySelector(".cs-sum"); const vis = e => !!e && e.offsetParent !== null && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().width > 0;
+          const r = o && o.getBoundingClientRect(), sr = sub.getBoundingClientRect();
+          return { orig: o ? o.textContent : "", vis: vis(o), whole: !!o && o.scrollWidth <= Math.ceil(r.width) + 1 && r.right <= Math.ceil(sr.right) + 1, sumCut: !!sm && sm.scrollWidth > sm.clientWidth + 1, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }; });
+        if (process.env.HDR_DEBUG) await p.screenshot({ path: path.join(process.env.HDR_DEBUG, `hdr-fictif-${w}.png`) });
+        if (w === 1400) check(s.orig.replace(/^ · /, "") === "personnage fictif" && s.vis && s.whole && s.sumCut && s.sw <= s.cw, `origin mark, 1400 px: « personnage fictif » whole, the summary cut first ` + JSON.stringify(s));
+        else check((!s.vis || s.whole) && s.sw <= s.cw, `origin mark, 390 px: never cut (hidden with the line, as before, or whole) ` + JSON.stringify(s));
+        await ctx.close(); } }
     fs.rmSync(W, { recursive: true, force: true }); }
   check(errors.length === 0, "no page error" + (errors.length ? " — " + errors.slice(0, 3).join(" | ") : ""));
   await browser.close(); server.close(); console.log(ok ? "ALL OK" : "SOME CHECKS FAILED"); process.exit(ok ? 0 : 1);
