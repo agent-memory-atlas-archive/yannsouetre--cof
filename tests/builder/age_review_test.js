@@ -287,6 +287,26 @@ const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
     check(ph.every(v => v.age === 18 && v.al && !v.nw), "P4 « Adulte » chosen on the default: the photos keep their age, now confirmed " + JSON.stringify(ph)); await close(p);
   }
 
+  /* ======================= P5 — no default for a real person ======================= */
+  if (want("P5")) {
+    const LINE = "Personne réelle : aucun choix par défaut. Choisissez « Adulte » si c'est le cas.";
+    let p = await newPage(); await named(p, "Iris Vale"); await p.evaluate(() => { S.identities[S.defaultIdentity].fictional = false; }); await presets(p);
+    let s = await seg(p, "default"); let pr = await p.evaluate(() => JSON.parse(JSON.stringify(S.presets.default)));
+    check(s.on === "minor" && s.dis.length === 0 && s.lines.includes(LINE) && pr.age_override === undefined, "P5 a real person: no « Adulte » by default — « Mineur », its line « " + LINE + " » " + JSON.stringify(s.lines));
+    await p.click("#btnAddPreset"); await p.waitForTimeout(250); await p.selectOption('#presetList .variant[data-pid="preset2"] [data-pk="extends"]', ""); await p.waitForTimeout(250);
+    s = await seg(p, "preset2"); check(s.on === "minor" && s.lines.includes(LINE), "P5 a real person's new preset (no parent): « Mineur », the same line " + JSON.stringify(s.lines));
+    await p.evaluate(() => { (S._fold = S._fold || {})["p:default"] = false; renderPresets(); }); await click(p, "default", "adult"); s = await seg(p, "default");
+    check(s.on === "adult" && !s.lines.includes(LINE) && await p.evaluate(() => S.presets.default._ageless === true && !S.presets.default._ageNew), "P5 « Adulte » chosen by the author: his declaration, the line gone");
+    const dt = await (async () => { await p.evaluate(() => { confirmWrite("cof"); }); await p.waitForTimeout(500); return dlgText(p); })();
+    check(dt && !/par défaut/.test(dt.b), "P5 nothing to recall: the author chose"); await answer(p, "Annuler");
+    await close(p);
+    p = await newPage(); await p.evaluate(() => setMode("easy")); await p.fill("#e_name", "Iris Vale"); await p.dispatchEvent("#e_name", "input"); await p.evaluate(() => { S.identities[S.defaultIdentity].fictional = false; renderEasy(); });
+    await p.setInputFiles("#e_file", { name: "lina.png", mimeType: "image/png", buffer: PNG }); await p.waitForTimeout(900);
+    const ez = await p.evaluate(() => ({ on: ([...document.querySelectorAll("#e_agelessSlot [data-agecls]")].find(b => b.getAttribute("aria-checked") === "true") || {}).dataset?.agecls, lines: [...document.querySelectorAll("#e_agelessSlot [data-agelines] p")].map(x => x.textContent), ages: Object.values(S.elements.appearance?.variants || {}).map(v => v.age) }));
+    check(ez.on === "minor" && ez.lines.includes(LINE) && ez.ages.every(a => a === undefined), "P5 Mode simple, a real person's photo: no default age, « Mineur », the line " + JSON.stringify(ez));
+    await close(p);
+  }
+
   if (PL) await close(PL);
   check(errors.length === 0, "no page error " + JSON.stringify(errors.slice(0, 3)));
   await browser.close(); server.close();
