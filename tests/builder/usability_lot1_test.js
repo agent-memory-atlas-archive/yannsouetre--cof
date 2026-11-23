@@ -65,6 +65,21 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   }
   /* </item7> */
 
+  /* <item9> */
+  if (want("H")) {
+    for (const w of [1400, 1440, 1600]) for (const lang of ["fr", "en", "de", "es", "zh", "ja"]) {
+      const p = await newPage("/builder/?nowelcome", w);
+      const r = await p.evaluate(l => { setLang(l); setMode("advanced"); go("identity"); const I = S.identities[S.defaultIdentity]; I.name = "Iris Vale-Montgomery"; renderIdentities(); try { runChecks() } catch (e) { }
+        const sc = document.getElementById("hdrScore"); if (sc) sc.textContent = sc.textContent.replace("—", "100/100 (complète)");
+        const h = document.querySelector("header"), hr = h.getBoundingClientRect(); const vis = [...h.children].filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && getComputedStyle(e).display !== "none"; });
+        const first = vis[0].getBoundingClientRect(); const lines = vis.filter(e => e.getBoundingClientRect().top >= first.bottom - 2).map(e => e.id || e.tagName);
+        const out = vis.filter(e => e.getBoundingClientRect().right > innerWidth + 0.5).map(e => e.id || e.tagName);
+        const sp = document.querySelector("header h1 span"); return { lines, out, h: hr.height, ai: !!document.getElementById("btnAiSet").getBoundingClientRect().width, ver: (sp && sp.textContent) || "" }; }, lang);
+      check(!r.lines.length && !r.out.length && r.h < 64 && r.ai && /1\.2\.3\.1/.test(r.ver), `9 ${w} px, ${lang}: the header is on one line (${Math.round(r.h)} px), nothing past the edge, « ⚙ » visible, the version text kept ` + JSON.stringify([r.lines, r.out]));
+      await p.context().close();
+    }
+  }
+  /* </item9> */
   check(!errors.length, "no page error " + JSON.stringify(errors.slice(0, 3)));
   await browser.close(); server.close();
   console.log(`${nOk} ok, ${nFail} fail`); process.exit(ok ? 0 : 1);

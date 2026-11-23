@@ -393,3 +393,4 @@ node tests/builder/usability_lot1_test.js [repo-root] [work-dir] [G5,G6,S,H]
 G5: guided mode, a double click on the shape leaves the age card open (its « Valider » waits 500 ms, the focus on its title).
 G6: « -3 » then « Valider »: the refusal once, under the field, gone when the field is emptied.
 S: the build refusal in six languages.
+H: the advanced header on one line at 1400, 1440 and 1600 px in six languages.
