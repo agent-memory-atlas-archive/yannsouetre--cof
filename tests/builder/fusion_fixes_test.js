@@ -26,6 +26,8 @@
        × Construire, « Exporter le .cof », « Ouvrir dans le player » (its buildBlob) × every combination of the window's boxes: after each
        toggle, the per-preset line, the backstage line, the « Aucun preset écrit n'est « Adulte » » row and « Avec : » are compared with
        the file actually written (fixtures-fusion/window_facts.py: lists, ages, the validator's backstage warnings).
+   F4 (review 6 F-4): sequences where the locked row appears (or goes) after a box was changed, in both orders — untick « intimate » then
+       tick « personnels », the reverse, back and forth, and a row that unlocks again: the window at confirmation is the file written.
    Review 6 (scenarios in fixtures-fusion/review6_scenarios.js, files read by fixtures-fusion/file_facts.py):
    RB (R-B, whole elements): a variant derived from a nude one leaves with it (all « Mineur », and the « tout public » purge of an adult);
        a nude psyche node of a character with no adult preset is not written at all, text included; a node that carries a nude variant's
@@ -38,7 +40,7 @@
    C1 (review 6 F-1): review 5's character with no adult preset (mode minor): the PNG card and SOUL.md + IDENTITY.md are written and hold
        nothing nude, intimate or explicit (they were refused since item 7's safety net).
    L6 (R-B, F-6): for every preset of the test characters, the lists shown in the Presets step are the lists written.
-   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6,RB,L6,RA,RC,C1]. Exit code 1 on any failure. */
+   Usage: node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [sections: W2,X3,X3H,D4,P5,M7,F6,F4,RB,L6,RA,RC,C1]. Exit code 1 on any failure. */
 "use strict";
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
 const { chromium } = require("playwright");
@@ -372,6 +374,32 @@ o.close()`, src, noage]);
       await p0.context().close();
     }
     console.log(`info F6: ${nWin} windows compared with their files`);
+  }
+
+  if (want("F4")) {
+    const PNG64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+    const R6 = require(path.join(__dirname, "fixtures-fusion", "review6_scenarios.js"));
+    const SET = R6.H + `go("presets");P.default.label="Base";presetAgeChoose("default","adult");mem("moment","Journal",8,{visibility:"personal"},0);mem("moment","Atelier",25);mem("moment","Nuit",26,{explicit:"intimate"},false,true);mem("moment","Bain",27,{},1,true);psy("Calme");psy("Peau",{},4,true);psy("Trouble",{risk:"inappropriate"});psy("Rage",{risk:"dangerous"});renderPresets();return presetAgeState("default").cls`;
+    const SEQS = { "intimate>personal": ["intimate", "personal"], "personal>intimate": ["personal", "intimate"], "intimate>personal>intimate": ["intimate", "personal", "intimate"], "personal>intimate>personal (unlocks)": ["personal", "intimate", "personal"], "intimate>personal>personal (unlocks)": ["intimate", "personal", "personal"] };
+    for (const [name, seq] of Object.entries(SEQS)) for (const writer of ["cof", "part"]) {
+      const p = await newPage("?nowelcome"); await p.evaluate(() => { setMode("advanced"); go("identity"); const I = S.identities[S.defaultIdentity] || S.identities[newIdentity()]; I.name = "Iris Vale"; renderIdentities(); });
+      await p.evaluate(`((b64)=>{${SET}})(${JSON.stringify(PNG64)})`);
+      await p.evaluate(w => { window.__dl.length = 0; go("build"); if (w === "cof") document.getElementById("btnBuild").click(); else exportPresets(["default"], "X"); }, writer);
+      let d = null; for (let i = 0; i < 4; i++) { d = await waitDlg(p); if (!d || /Le fichier contiendra/.test(d.body)) break; await confirm(p); await p.waitForTimeout(300); }
+      for (const id of seq) { await p.evaluate(id => { const c = document.querySelector(`#dlg.on [data-wkeep="${id}"]`); if (c) c.click(); }, id); await p.waitForTimeout(250); }
+      const W = await p.evaluate(() => { const b = document.querySelector("#dlg.on .dbody"); const vis = e => !e.hidden && !e.closest("[hidden]"); const r = b.querySelector('[data-witem="minoronly"]'); const bs = b.querySelector("[data-wbackstage]");
+        const avec = ((b.querySelector("[data-wcontains]") || {}).textContent || "").split("Avec :")[1] || "";
+        return { row: r && vis(r) ? +((r.textContent.match(/(\d+) souvenir/) || [0, 1])[1]) : null, young: [...b.querySelectorAll("[data-wyoung]")].map(li => +((li.textContent.match(/\) : (\d+) /) || [])[1] || 0)), backstage: bs && vis(bs) ? +((bs.textContent.match(/^(\d+)/) || [])[1] || 0) : 0, avecHidden: /souvenirs explicites/.test(avec) }; });
+      await confirm(p); await settle(p);
+      const f = await saveBlob(p, path.join(WORK, `f4-${writer}-${Object.keys(SEQS).indexOf(name)}.cof`));
+      const F = f ? JSON.parse(spawnSync(process.env.PYTHON || "python3", [path.join(__dirname, "fixtures-fusion", "window_facts.py"), f, path.join(ROOT, "cli")], { encoding: "utf8" }).stdout || "{}") : null;
+      const labels = f ? (() => { const m = readM(f); return [].concat(...Object.values(m.elements || {}).map(e => Object.values(e.variants || {}).map(v => v.label))); })() : [];
+      const minorP = F ? Object.values(F.presets).filter(x => x.minor) : [];
+      const ok = F && F.valid && W.backstage === F.backstage && W.avecHidden === (F.explicit || F.intimate) && minorP.every(x => (W.young[0] || 0) === x.outside)
+        && (W.row === null ? true : !labels.some(l => /^(Nuit|Bain|Peau)$/.test(l)) && W.row === 3);
+      check(ok, `F4 ${name}, ${writer}: the window at confirmation is the file written ` + JSON.stringify({ W, F, labels }));
+      await p.context().close();
+    }
   }
 
   /* ---------- review 6: a driver for the reviewer's scenarios ---------- */

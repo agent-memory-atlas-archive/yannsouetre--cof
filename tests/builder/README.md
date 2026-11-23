@@ -408,7 +408,7 @@ H: the advanced header on one line at 1400, 1440 and 1600 px in six languages.
 ## Corrections after the merge of the rights audit (lot 1, « a screen says what the file contains »)
 
 ```
-COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [W2,X3,X3H,D4,P5,M7,F6,RB,L6,RA,RC,C1]
+COF_REL_CLI=<a 1.2.2 cli folder> node tests/builder/fusion_fixes_test.js [repo-root] [work-dir] [W2,X3,X3H,D4,P5,M7,F6,F4,RB,L6,RA,RC,C1]
 ```
 
 W2: « Le fichier contiendra : » names memories and a psyche only when the file holds them (a new character with nothing, memories only,
@@ -437,3 +437,4 @@ RA (review 6, R-A): two characters — the adult's content written, none of the 
 RC (review 6, R-C, m-5): a node with a nude variant's picture, unmarked — an error in the Checks (images kept and re-encoded), nothing
 written; marked, written and valid; an intimate variant in a second character's « Mineur » preset — said by the Checks.
 C1 (review 6 F-1): the PNG card and SOUL.md of review 5's « Mineur » character are written, nothing intimate inside.
+F4 (review 6 F-4): box sequences where the locked row appears or goes after a box changed — the window at confirmation is the file.
