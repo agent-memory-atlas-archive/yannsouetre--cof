@@ -1,0 +1,165 @@
+#!/usr/bin/env node
+/* Builder — the fixes after the independent review of « Adulte | Mineur » (lot 1 of 1.2.3.1, hard rule 1: nothing intimate, nude or
+   sexual with a minor character; the age is declared by the author and put in front of him; the lowest age wins; a screen says what the
+   file contains). One section per principle or finding of the review; each built file is read by the three readers.
+   P1  the screen tells how the file will be read: many states (the review's eight, B1–B3, P1 « constat B », memories, psyche pictures,
+       inheritance, creation modes) — the state the Presets step shows = what `cof validate`'s preset_age (this CLI and the released
+       1.2.2 one) and the player's gate read from the built file.
+   P2  a « Mineur » chosen by the author is never written as a file that reads « adult »; the nude check treats « Mineur » as a minor's.
+   P3  an untouched « Adulte » default is put in front of the author before every write, in every mode (Mode simple included).
+   P4  a photo's default age is part of the default; « Mineur » takes it away.
+   P5  no default for a real person.
+   M1  a preset detached from a minor parent keeps « Mineur ».       M2  typed ages (negative, decimal comma, unreadable; keys and paste).
+   M3  one term per notion in the builder.
+   Usage: node tests/builder/age_review_test.js [repo-root] [work-dir] [sections, e.g. P1,P2]. Exit code 1 on any failure.
+   COF_REL_CLI: the released 1.2.2 command line (`git archive 9b60962 cli`); skipped with a line when absent. */
+"use strict";
+const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), { spawnSync } = require("child_process");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+const OWN_WORK = !process.argv[3];
+const WORK = path.resolve(process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "cof-agereview-")));
+fs.mkdirSync(WORK, { recursive: true });
+process.on("exit", () => { if (OWN_WORK && !process.env.KEEP) try { fs.rmSync(WORK, { recursive: true, force: true }); } catch (e) { } });
+const ONLY = process.argv[4] ? process.argv[4].split(",") : null;
+const want = k => !ONLY || ONLY.includes(k);
+const REL_CLI = process.env.COF_REL_CLI || "";
+let ok = true, nOk = 0, nFail = 0;
+const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); if (cond) nOk++; else nFail++; ok = ok && !!cond; };
+const py = (args, cwd) => spawnSync(process.env.PYTHON || "python3", args, { encoding: "utf8", cwd: cwd || path.join(ROOT, "cli") });
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
+const PNG64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", PNG = Buffer.from(PNG64, "base64");
+/* what each reader says of each preset of a built file: [age, "adult" | "minor"] — this CLI, the released 1.2.2 CLI */
+const READ = `import sys, json, zipfile
+sys.path.insert(0, sys.argv[2])
+from cof_cli.model import preset_age
+m = json.loads(zipfile.ZipFile(sys.argv[1]).read("manifest.json"))
+print(json.dumps({p: preset_age(m, p) for p in m.get("presets", {})}))`;
+const cliRead = (f, cliDir) => { const r = spawnSync(process.env.PYTHON || "python3", ["-c", READ, f, cliDir], { encoding: "utf8" }); try { return JSON.parse(r.stdout); } catch (e) { return { _err: r.stderr.slice(-300) }; } };
+const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); const BASE = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch(); const errors = [];
+  const newPage = async (q, o) => {
+    const ctx = await browser.newContext({ viewport: (o && o.vp) || { width: 1400, height: 900 }, locale: (o && o.locale) || "fr-FR" });
+    await ctx.route(/^https?:\/\/(?!localhost)/, r => r.abort());
+    if (o && o.player) await ctx.addInitScript(() => { try { sessionStorage.setItem("cof-player-demo", "1"); localStorage.setItem("cof-lang", "fr"); } catch (e) { } });
+    const page = await ctx.newPage(); page.dialogs = [];
+    page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => { page.dialogs.push(d.message()); d.accept().catch(() => {}); });
+    await page.addInitScript(() => { window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });
+    await page.goto(BASE + (q === undefined ? "/builder/?nowelcome" : q)); await page.waitForTimeout(600); return page;
+  };
+  const close = p => p.context().close();
+  const presets = async page => { await page.evaluate(() => { if (MODE !== "advanced") setMode("advanced"); go("presets"); }); await page.waitForTimeout(200); };
+  const named = (page, n) => page.evaluate(n => { setMode("advanced"); go("identity"); const I = S.identities[S.defaultIdentity] || S.identities[newIdentity()]; I.name = n; renderIdentities(); }, n);
+  const seg = (page, pid) => page.evaluate(pid => { const d = document.querySelector(`#presetList .variant[data-pid="${pid}"]`); const g = d && d.querySelector("[data-ageseg]"); if (!g) return null;
+    const B = [...g.querySelectorAll("[data-agecls]")]; return { on: (B.find(b => b.getAttribute("aria-checked") === "true") || {}).dataset?.agecls, dis: B.filter(b => b.disabled).map(b => b.dataset.agecls), lines: [...d.querySelectorAll("[data-agelines] p")].map(p => p.textContent) }; }, pid);
+  const click = async (page, pid, c) => { await page.click(`#presetList .variant[data-pid="${pid}"] [data-ageseg] [data-agecls="${c}"]`); await page.waitForTimeout(200); };
+  const typeAge = async (page, pid, v) => { const sel = `#presetList .variant[data-pid="${pid}"] [data-pk="age_override"]`; await page.fill(sel, v); await page.dispatchEvent(sel, "change"); await page.waitForTimeout(200); };
+  const errs = page => page.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
+  const dlgText = page => page.evaluate(() => { const d = document.querySelector("#dlg.on"); return d ? { h: (d.querySelector("h3") || {}).textContent || "", b: (d.querySelector(".dbody") || {}).textContent || "" } : null; });
+  const answer = (page, label) => page.evaluate(l => { const b = [...document.querySelectorAll("#dlg.on .dbtns button")].find(x => x.textContent.trim() === l) || (l === "primary" ? document.querySelector("#dlg.on .dbtns .primary") : null); if (b) { b.click(); return true; } return false; }, label);
+  const grab = async (page, out) => { await page.waitForFunction(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"), null, { timeout: 90000 });
+    const b64 = await page.evaluate(async () => { const b = window.__dl.filter(x => x.type === "application/vnd.cof.character+zip").pop(); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); });
+    fs.writeFileSync(out, Buffer.from(b64, "base64")); return out; };
+  /* « Construire »: every window before writing answered with its primary button; the windows seen are returned */
+  const build = async (page, out) => { const seen = [];
+    await page.evaluate(() => { window.__dl.length = 0; if (MODE !== "advanced") setMode("advanced"); go("build"); document.getElementById("btnBuild").click(); });
+    for (let i = 0; i < 120; i++) { const h = await page.evaluate(() => { const d = document.querySelector("#dlg.on"); if (!d) return null; const r = { h: (d.querySelector("h3") || {}).textContent || "", b: (d.querySelector(".dbody") || {}).textContent || "" }; const b = d.querySelector(".dbtns .primary"); if (b) b.click(); return r; });
+      if (h) { seen.push(h); if (h.h === "Construire le .cof ?") break; }
+      if (await page.evaluate(() => window.__dl.some(b => b.type === "application/vnd.cof.character+zip"))) break; await page.waitForTimeout(250); }
+    await grab(page, out); return seen; };
+  const memPic = (page, age, o) => page.evaluate(([age, b64, o]) => { memNew("moment"); const vid = Object.keys(S.memories).pop(); const m = S.memories[vid]; m.label = o.label || "Atelier"; m.node.gist.fr = "Un après-midi à l'atelier.";
+    if (o.pic !== false) { const p = `elements/memories/${vid}/a.png`; S.memFiles.set(p, new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: "image/png" })); m.media = [{ id: "mm-" + vid, path: p, mediaType: "image/png", name: "a.png" }]; m.node.who = [{ identity: "self", shown: true }]; }
+    if (o.when !== undefined) m.node.when = { age: { value: o.when } }; if (age !== null) m.age = age; if (o.nude) { m.nudity = true; m.node.explicit = "nudity"; } if (o.preset) S.memPresets[o.preset] = [...(S.memPresets[o.preset] || []), vid];
+    renderMemories(); return vid; }, [age, PNG64, o || {}]);
+  const psyPic = (page, age, o) => page.evaluate(([age, b64, o]) => { const vid = psyNew("value"); const n = S.psyche[vid]; n.label = o.label || "Patience"; n.node.gist = { fr: "La patience avant tout." };
+    const p = `elements/psyche/${vid}/a.png`; S.memFiles.set(p, new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: "image/png" })); n.media = [{ id: "pm-" + vid, path: p, mediaType: "image/png", name: "a.png" }]; n.node.who = [{ identity: "self", shown: true }]; n.age = age; if (o.nude) n.nudity = true; renderPsyche(); return vid; }, [age, PNG64, o || {}]);
+  const pstate = (page, pid) => page.evaluate(pid => { const s = presetAgeState(pid); return s && { cls: s.cls, lock: s.lock, def: s.def, noage: s.noage, file: s.file }; }, pid);
+
+  /* one player page reads every built file: the gate of each preset (adult / minor / unknown age) */
+  let PL = null;
+  const playerGate = async f => { if (!PL) PL = await newPage("/player/?lang=fr", { player: true });
+    await PL.setInputFiles("#fileOpen", f); await PL.waitForFunction(() => window.__player.P.cof && window.__player.P.gate && !window.__player.P.busy, null, { timeout: 60000 }); await PL.waitForTimeout(300);
+    return PL.evaluate(() => { const out = {}; for (const pid of Object.keys(window.__player.P.cof.manifest.presets || {})) { const g = window.__player.gateFor(pid); out[pid] = { adult: !!g.adult, minor: !!g.minor, unknown: !!g.ageUnknown, age: g.age }; } return out; }); };
+  /* the screen of every preset vs the three readers of the built file */
+  const compare = async (label, page, out, expect) => {
+    await presets(page); const pids = await page.evaluate(() => Object.keys(S.presets)); const screen = {};
+    for (const pid of pids) { const s = await seg(page, pid); screen[pid] = s && s.on; }
+    const seen = await build(page, out);
+    const wt = cliRead(out, path.join(ROOT, "cli")), rel = REL_CLI && fs.existsSync(path.join(REL_CLI, "cof_cli")) ? cliRead(out, REL_CLI) : null, pg = await playerGate(out);
+    const rows = pids.map(pid => ({ pid, screen: screen[pid], cli: cls(wt[pid]), rel: rel ? cls(rel[pid]) : "-", player: pg[pid] ? (pg[pid].adult ? "adult" : "minor") : "?", age: wt[pid] }));
+    const same = rows.every(r => r.screen === r.cli && r.screen === r.player && (!rel || r.screen === r.rel));
+    const exp = !expect || rows.every(r => !(r.pid in expect) || expect[r.pid] === r.screen);
+    check(same && exp, `P1 ${label}: screen = this CLI = 1.2.2 CLI = player ` + rows.map(r => `${r.pid}: ${r.screen}/${r.cli}/${r.rel}/${r.player} (${r.age})`).join(" | ") + (exp ? "" : "  expected " + JSON.stringify(expect)));
+    return { rows, seen };
+  };
+  if (!REL_CLI || !fs.existsSync(path.join(REL_CLI, "cof_cli"))) console.log("skip the released 1.2.2 CLI is absent (COF_REL_CLI): compared with this CLI and the player only");
+
+  /* ======================= P1 — the screen tells how the file will be read ======================= */
+  if (want("P1")) {
+    const W = [
+      ["untouched default", async p => {}, { default: "adult" }],
+      ["« Adulte » chosen", async p => { await click(p, "default", "minor"); await click(p, "default", "adult"); }, { default: "adult" }],
+      ["« Mineur » chosen", async p => { await click(p, "default", "minor"); }, { default: "minor" }],
+      ["34 typed", async p => { await typeAge(p, "default", "34"); }, { default: "adult" }],
+      ["child of an adult, « Mineur » clicked (asks for an age)", async p => { await p.click("#btnAddPreset"); await p.waitForTimeout(250); await click(p, "preset2", "minor"); }, { default: "adult", preset2: "adult" }],
+      ["child of « Mineur »", async p => { await click(p, "default", "minor"); await p.click("#btnAddPreset"); await p.waitForTimeout(250); }, { default: "minor", preset2: "minor" }],
+      ["child of « Mineur », « Adulte » clicked", async p => { await click(p, "default", "minor"); await p.click("#btnAddPreset"); await p.waitForTimeout(250); await click(p, "preset2", "adult"); }, { default: "minor", preset2: "adult" }],
+      ["child of a typed 15, « Adulte » clicked (N6)", async p => { await typeAge(p, "default", "15"); await p.click("#btnAddPreset"); await p.waitForTimeout(250); await click(p, "preset2", "adult"); }, { default: "minor", preset2: "adult" }],
+      ["« constat B »: 34 typed + a memory picture of the character at 12", async p => { await typeAge(p, "default", "34"); await memPic(p, 12, { when: 12 }); }, { default: "minor" }],
+      ["default + a memory picture at 12", async p => { await memPic(p, 12, { when: 12 }); }, { default: "minor" }],
+      ["default + a psyche node picture at 12", async p => { await psyPic(p, 12); }, { default: "minor" }],
+      ["inheritance: parent 34, child lists its own memory picture at 12", async p => { await typeAge(p, "default", "34"); await p.click("#btnAddPreset"); await p.waitForTimeout(250); await memPic(p, 12, { when: 12, preset: "preset2" }); await p.evaluate(() => { S.memPresets.default = []; }); }, { default: "adult", preset2: "minor" }],
+      ["default + a memory picture at 30", async p => { await memPic(p, 30, { when: 30 }); }, { default: "adult" }],
+      ["« Mineur » + a memory at 30 + preset age 15 typed (the way out of P2)", async p => { await click(p, "default", "minor"); await memPic(p, 30, { when: 30, pic: false }); await typeAge(p, "default", "15"); }, { default: "minor" }],
+    ];
+    for (const [label, fn, expect] of W) {
+      const p = await newPage(); await named(p, "Iris Vale"); await presets(p); await fn(p); await presets(p);
+      const e = await errs(p); if (e.length) { check(false, `P1 ${label}: unexpected Checks errors ${JSON.stringify(e.slice(0, 2))}`); await close(p); continue; }
+      const out = path.join(WORK, "p1-" + label.replace(/[^a-z0-9]+/gi, "-").slice(0, 40) + ".cof"); await compare(label, p, out, expect); fs.unlinkSync(out); await close(p);
+    }
+    /* the reason, in a few words and no number; the lowest age wins over a typed adult age */
+    { const p = await newPage(); await named(p, "Iris Vale"); await presets(p); await typeAge(p, "default", "34"); await memPic(p, 12, { when: 12 }); await presets(p);
+      let s = await seg(p, "default");
+      check(s.on === "minor" && s.dis.join() === "adult" && s.lines.includes("une image d'un souvenir montre le personnage mineur : l'âge le plus bas l'emporte") && !s.lines.join(" ").match(/\b1[0-7]\b/), "P1 a memory picture under 18 in an adult preset: « Mineur », locked, « une image d'un souvenir montre le personnage mineur : l'âge le plus bas l'emporte » " + JSON.stringify(s));
+      await p.evaluate(() => { S.memories = {}; S.memPresets = {}; }); await psyPic(p, 12); await presets(p); s = await seg(p, "default");
+      check(s.on === "minor" && s.dis.join() === "adult" && s.lines.includes("une image de la psyché montre le personnage mineur : l'âge le plus bas l'emporte"), "P1 a psyche picture under 18: « Mineur », locked, its reason " + JSON.stringify(s.lines));
+      check(await p.evaluate(() => presetYoung("default")), "P1 … and the builder treats it as a minor's preset (presetYoung, the flagged-conversation filter)");
+      await close(p); }
+    /* creation modes: Mode simple (photo, its default), card import, random draw, guided */
+    { const p = await newPage(); await p.evaluate(() => setMode("easy")); await p.fill("#e_name", "Lina Moreau"); await p.dispatchEvent("#e_name", "input");
+      await p.setInputFiles("#e_file", { name: "lina.png", mimeType: "image/png", buffer: PNG }); await p.waitForTimeout(900);
+      const out = path.join(WORK, "p1-easy.cof"); await compare("Mode simple, a photo, untouched default", p, out, { default: "adult" }); fs.unlinkSync(out); await close(p); }
+    { const p = await newPage(); await p.evaluate(() => setMode("advanced"));
+      const b64 = Buffer.from(JSON.stringify({ spec: "chara_card_v2", spec_version: "2.0", data: { name: "Ember", description: "An ancient dragon who guards the northern pass.", personality: "proud", scenario: "", first_mes: "Who climbs my mountain?", mes_example: "", tags: [], creator: "x", character_version: "1", extensions: {} } })).toString("base64");
+      await p.evaluate(async b64 => { const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], "card.json", { type: "application/json" }); await importCardFile(f); }, b64); await p.waitForTimeout(600);
+      await p.evaluate(() => { const I = S.identities[S.defaultIdentity]; I.ip = "original"; S._originFor = null; });
+      const e = await errs(p); if (e.length) console.log("info card import errors: " + JSON.stringify(e.slice(0, 2)));
+      if (!e.length) { const out = path.join(WORK, "p1-card.cof"); await compare("card import without an age", p, out, { default: "minor" }); fs.unlinkSync(out); }
+      else check(await pstate(p, "default").then(s => s.cls === "minor"), "P1 card import without an age: « Mineur » (not built: " + e[0].slice(0, 80) + ")");
+      await close(p); }
+    { const q = await newPage("/builder/"); await q.evaluate(() => { if (!welcomeIsOn()) welcomeOpen(0); welcomeGo("create"); }); await q.click("#welcome [data-whow=random]"); await q.click("#welcome [data-wstart]"); await q.waitForTimeout(150);
+      await q.fill("[data-arnd=seed]", "4242"); await q.click("#welcome [data-astart]"); await q.waitForSelector("#welcome [data-afinish]:not([disabled])", { timeout: 40000 }); await q.click("#welcome [data-afinish]");
+      await q.waitForFunction(() => !welcomeIsOn() && !document.getElementById("busy").classList.contains("on"), null, { timeout: 60000 }); await q.waitForTimeout(500);
+      const e = await errs(q);
+      if (!e.length) { const out = path.join(WORK, "p1-rnd.cof"); await compare("random draw", q, out, { default: "adult" }); fs.unlinkSync(out); }
+      else check(false, "P1 random draw: Checks errors " + JSON.stringify(e.slice(0, 2)));
+      await close(q); }
+    { const g = await newPage("/builder/?guide"); await g.fill("#gq_name", "Iris Vale"); await g.press("#gq_name", "Enter"); await g.waitForTimeout(250); await g.click('#welcome .gcur [data-gch="human"]'); await g.waitForTimeout(250);
+      await g.click("#welcome .gcur [data-gok]"); await g.waitForTimeout(250);
+      await g.evaluate(async b64 => { const vid = addVariant("appearance", { kind: "face", label: "Visage", _guided: true }); gSlot("appearance", vid); await onFiles("appearance", vid, variants("appearance")[vid], "image", [new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], "face.png", { type: "image/png" })]); gImgAges(); }, PNG64);
+      await g.evaluate(() => gOpenAdvanced("presets")); await g.waitForTimeout(400);
+      const e = (await errs(g)).filter(m => !/aucune image/.test(m));
+      if (!e.length) { const out = path.join(WORK, "p1-guided.cof"); await compare("guided mode, a photo under the default", g, out, { default: "adult" }); fs.unlinkSync(out); }
+      else check(false, "P1 guided: Checks errors " + JSON.stringify(e.slice(0, 2)));
+      await close(g); }
+  }
+
+  if (PL) await close(PL);
+  check(errors.length === 0, "no page error " + JSON.stringify(errors.slice(0, 3)));
+  await browser.close(); server.close();
+  console.log(`age_review: ${nOk} ok, ${nFail} failed`); console.log(ok ? "age_review: all checks passed" : "age_review: FAILURES"); process.exit(ok ? 0 : 1);
+})().catch(e => { console.log("FAIL exception " + (e && e.stack || e)); process.exit(1); });
