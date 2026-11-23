@@ -425,6 +425,36 @@ const SHORT = "déclaré « Adulte » par défaut";
     }
   }
 
+  /* ======================= E: the card exports, said once (merge of the rights audit, 2.e) ======================= */
+  /* (1) a card's picture imported in the builder is LicenseRef-Unknown: the PNG card carries it — its window says so once, in the .cof
+     window's words; SOUL.md carries no picture — not said. (2) a preset typed 15 listing an intimate variant: the PNG card and SOUL.md are
+     refused once, by the last gate's sentence, before any window (never a window promising « un fond neutre » then a refusal).
+*/
+  if (want("E")) {
+    const UNK = /fichiers? venus? d'une carte ou d'un fichier sans licence part(?:ent)? sous une licence inconnue \(LicenseRef-Unknown\)/g;
+    const CARD = path.join(ROOT, "tests", "fixtures", "platform-import", "caitools-card.png");
+    const card = async p => { await p.evaluate(() => setMode("advanced")); const cb64 = fs.readFileSync(CARD).toString("base64");
+      p.evaluate(async b64 => { const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], "caitools-card.png", { type: "image/png" }); await importCardFile(f); }, cb64).catch(() => {});
+      for (let i = 0; i < 40 && !(await p.evaluate(() => S.assets.length)); i++) await p.waitForTimeout(300); await p.waitForTimeout(800);
+      for (let i = 0; i < 4; i++) { if (await p.$("#dlg.on")) { await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(500); } }
+      await p.evaluate(() => { for (const v of Object.values(variants("appearance"))) if (v.age === undefined || v.age === null || v.age === "") { v.age = 30; v.age_basis = "apparent"; } go("presets"); });
+      await p.evaluate(() => { const b = document.querySelector('#presetList [data-agecls="adult"]'); if (b) b.click(); }); await p.waitForTimeout(500);
+      for (let i = 0; i < 3; i++) { if (await p.$("#dlg.on")) { await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(400); } } p.dialogs.length = 0; };
+    for (const [w, n] of [["png", 1], ["soul", 0], ["cof", 1]]) {
+      const p = await newPage(); await card(p); await fireK(p, w); const d = await waitDlg(p);
+      const k = d ? (d.b.match(UNK) || []).length : -1;
+      check(k === n, `E imported card, ${w}: the window says the unknown licence ${n} time(s) (${k})`);
+      if (d) { await press(p, "ok"); await settle(p); check((await blobs(p)).length > 0 && !p.dialogs.length, `E imported card, ${w}: written, no other message ${JSON.stringify(p.dialogs)}`); }
+      await close(p);
+    }
+    for (const w of ["png", "soul"]) {
+      let p = await newPage(); await window_minorI(p, 15); await fireK(p, w); await p.waitForTimeout(2000); const d = await dlgOpen(p); await settle(p);
+      const rf = p.dialogs.filter(x => /^Rien n'a été écrit\. Preset default : déclinaison intime appearance\.\w+ \(« ⁨?Intime⁩? »\) dans un preset de moins de 18 ans \(âge 15\) — interdit\./.test(x));
+      check(!(d && d.h) && p.dialogs.length === 1 && rf.length === 1 && !(await blobs(p)).length, `E preset 15 listing an intimate variant, ${w}: refused once, before any window, nothing written — ${JSON.stringify(p.dialogs.map(x => x.slice(0, 160)))}${d && d.h ? " window « " + d.h + " »" : ""}`);
+      await close(p);
+    }
+  }
+
   /* ======================= 2. the walker ======================= */
   if (want("W")) {
     let combos = 0, writes = 0;
