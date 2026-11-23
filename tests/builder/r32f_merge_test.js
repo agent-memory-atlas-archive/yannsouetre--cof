@@ -143,10 +143,10 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
       check(line.length === 1 && line[0].sev === "minor" && line[0].msg.includes(`(${mark}) vient de « ${lname} »`) && !line[0].msg.includes("Original Trente"), `${tag}: step 7 says where the licence mark comes from, minor: ${JSON.stringify(line).slice(0, 300)}`);
       /* r32-H: each character's form shows its OWN file's mark (M1 wrote the merged mark into the default character's form; the build now
          reads every card) — the licensed character's form says it, the original's stays original */
-      check((mark === "non original" ? r.state[lname].ip === "franchise" : /Zorbland Chronicles/.test(r.state[lname].franchise)) && r.state["Original Trente"].ip === "original" && !String(r.state["Original Trente"].franchise || "").trim(), `${tag}: the licensed character's form shows its mark, the original's stays original ${JSON.stringify(r.state)}`);
+      check((mark.startsWith("non original") ? r.state[lname].ip === "franchise" : /Zorbland Chronicles/.test(r.state[lname].franchise)) && r.state["Original Trente"].ip === "original" && !String(r.state["Original Trente"].franchise || "").trim(), `${tag}: the licensed character's form shows its mark, the original's stays original ${JSON.stringify(r.state)}`);
       if (!r.out) continue;
       const ip = manifestOf(r.out).tags.ip;
-      check(mark === "non original" ? ip.original === false : ip.franchise === "Zorbland Chronicles", `${tag}: the built file carries the licence mark ${JSON.stringify(ip)}`);
+      check(mark.startsWith("non original") ? ip.original === false : ip.franchise === "Zorbland Chronicles", `${tag}: the built file carries the licence mark ${JSON.stringify(ip)}`);
       validates(tag, r.out);
       const b = await blocks(r.out);
       check(b[lname] === alone[lname], `${tag}: the player refuses the licensed character with the same sentence as alone « ${String(b[lname]).slice(0, 120)} »`);

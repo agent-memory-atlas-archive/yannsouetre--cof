@@ -268,13 +268,15 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
       if (top && field !== top[0]) diffs.push(name + ": field " + field + " ≠ " + top[0]);
       const o = await build(page, path.join(WORK, "rt-out.cof"), true);
       if (!o) { diffs.push(name + ": build refused " + (alerts.slice(-1)[0] || "").slice(0, 160)); await page.close(); continue; }
+      const v1 = validate(o), rel = process.env.COF_REL_CLI && fs.existsSync(path.join(process.env.COF_REL_CLI, "cof_cli")) ? py(["-m", "cof_cli.cli", "validate", o], process.env.COF_REL_CLI) : null;
+      if (v1.status !== 0 || (rel && rel.status !== 0)) diffs.push(name + ": rebuilt file refused — this CLI " + v1.status + (rel ? ", 1.2.2 CLI " + rel.status : "") + " " + ((v1.stdout + (rel ? rel.stdout : "")).match(/ERROR.*$/m) || [""])[0]);
       const a = pick(src), b = pick(manifestOf(o));
       const lostLic = Object.entries(a.lic).filter(([k, v]) => k in b.lic && b.lic[k] !== v);
       if (lostLic.length || a.consent !== b.consent || a.origin !== b.origin) diffs.push(name + ": " + JSON.stringify({ lostLic, consent: a.consent !== b.consent ? [a.consent, b.consent] : undefined, origin: a.origin !== b.origin ? [a.origin, b.origin] : undefined }));
       else same++;
       await page.close();
     }
-    check(same === files.length && !diffs.length, `n° 3: ${same} of ${files.length} examples and samples rebuilt unchanged keep every licence, consent and origin; the field shows the file's own default ` + JSON.stringify(diffs));
+    check(same === files.length && !diffs.length, `n° 3: ${same} of ${files.length} examples and samples rebuilt unchanged keep every licence, consent and origin, and validate with this CLI${process.env.COF_REL_CLI ? " and the released 1.2.2 CLI" : ""}; the field shows the file's own default ` + JSON.stringify(diffs));
   }
 
   // ======== n° 5 / n° 6 — non original, no work named; « original » with a work typed ======================================
