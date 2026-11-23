@@ -45,6 +45,7 @@ const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
   const newPage = async (q, o) => {
     const ctx = await browser.newContext({ viewport: (o && o.vp) || { width: 1400, height: 900 }, locale: (o && o.locale) || "fr-FR" });
     await ctx.route(/^https?:\/\/(?!localhost)/, r => r.abort());
+    if (o && o.clip) await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
     if (o && o.player) await ctx.addInitScript(() => { try { sessionStorage.setItem("cof-player-demo", "1"); localStorage.setItem("cof-lang", "fr"); } catch (e) { } });
     const page = await ctx.newPage(); page.dialogs = [];
     page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => { page.dialogs.push(d.message()); d.accept().catch(() => {}); });
@@ -328,6 +329,50 @@ const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
     /* unchanged: an untouched child of an adult parent made a root takes the default (adult_minor_test) */
     p = await newPage(); await named(p, "Iris Vale"); await presets(p); await p.click("#btnAddPreset"); await p.waitForTimeout(250); await detach(p, "preset2");
     st = await pstate(p, "preset2"); check(st.cls === "adult" && st.def, "M1 unchanged: the untouched child of an adult preset, detached, is « Adulte » by default (recalled before writing)"); await close(p);
+  }
+
+  /* ======================= M2 — typed ages: real key events and paste ======================= */
+  if (want("M2")) {
+    const NEG = "Âge refusé : un âge ne peut pas être négatif.", BAD = "Âge illisible : saisissez un nombre, par exemple 34 ou 34,5.";
+    const keys = async (p, sel, v) => { await p.fill(sel, ""); await p.focus(sel); await p.keyboard.type(v, { delay: 20 }); await p.dispatchEvent(sel, "change"); await p.waitForTimeout(250); };
+    const paste = async (p, sel, v) => { await p.fill(sel, ""); await p.focus(sel); await p.evaluate(v => navigator.clipboard.writeText(v), v); await p.keyboard.press("Control+V"); await p.dispatchEvent(sel, "change"); await p.waitForTimeout(250); };
+    const msg = (p, sel) => p.evaluate(sel => { const el = document.querySelector(sel); const m = el && el.nextElementSibling; return m && m.hasAttribute("data-ageerr") ? m.textContent : ""; }, sel);
+    const fieldCase = async (label, p, sel, read) => {
+      await keys(p, sel, "17,9"); let a = await read(); check(a === 17.9 && !(await msg(p, sel)), `M2 ${label}: « 17,9 » typed key by key is 17.9 (never 179) ` + JSON.stringify(a));
+      await keys(p, sel, "-3"); a = await read(); check(a === undefined && (await msg(p, sel)) === NEG, `M2 ${label}: « -3 » refused with « ${NEG} », no age kept ` + JSON.stringify(a));
+      await keys(p, sel, "dix-sept"); a = await read(); check(a === undefined && (await msg(p, sel)) === BAD, `M2 ${label}: an unreadable age refused with « ${BAD} », never an adult age ` + JSON.stringify(a));
+      await paste(p, sel, "17,9"); a = await read(); check(a === 17.9 && !(await msg(p, sel)), `M2 ${label}: « 17,9 » pasted is 17.9 ` + JSON.stringify(a));
+      await paste(p, sel, "1e1"); a = await read(); check(a === undefined && (await msg(p, sel)) === BAD, `M2 ${label}: « 1e1 » pasted refused ` + JSON.stringify(a));
+    };
+    let p = await newPage(undefined, { clip: true }); await named(p, "Iris Vale"); await presets(p);
+    const PSEL = '#presetList .variant[data-pid="default"] [data-pk="age_override"]';
+    await fieldCase("preset age", p, PSEL, () => p.evaluate(() => S.presets.default.age_override));
+    await keys(p, PSEL, "17,9"); let s = await seg(p, "default"); check(s.on === "minor" && s.dis.join() === "adult", "M2 preset 17,9: « Mineur », locked");
+    await keys(p, PSEL, ""); await close(p);
+    /* a picture's age: a variant (step 2), a memory's picture, a psyche node's picture */
+    p = await newPage(undefined, { clip: true }); await named(p, "Iris Vale");
+    const fv = await p.evaluate(() => { const vid = addVariant("appearance", { kind: "face", label: "Visage" }); go("elements"); curCat = "appearance"; (S._fold = S._fold || {})["v:appearance:" + vid] = false; renderTabs(); renderPanel(); return vid; }); await p.waitForTimeout(300);
+    await fieldCase("a variant's represented age", p, '#elPanel [data-k="age"]', () => p.evaluate(vid => variants("appearance")[vid].age, fv));
+    const mv = await memPic(p, 30, { when: 30 }); await p.evaluate(vid => { S.memories[vid]._otherAge = true; go("memories"); renderMemories(); }, mv); await p.waitForTimeout(300);
+    if (await p.$(`#memList [data-mk="age"]`)) await fieldCase("a memory picture's age", p, '#memList [data-mk="age"]', () => p.evaluate(vid => S.memories[vid].age, mv));
+    else check(false, "M2 the memory picture's age field was not found");
+    const nv = await psyPic(p, 30); await p.evaluate(() => { go("psyche"); renderPsyche(); }); await p.waitForTimeout(300);
+    if (await p.$(`[data-pim="age"]`)) await fieldCase("a psyche picture's age", p, '[data-pim="age"]', () => p.evaluate(vid => S.psyche[vid].age, nv));
+    else check(false, "M2 the psyche picture's age field was not found");
+    await close(p);
+    /* Mode simple */
+    p = await newPage(undefined, { clip: true }); await p.evaluate(() => setMode("easy")); await p.fill("#e_name", "Iris Vale"); await p.dispatchEvent("#e_name", "input");
+    await p.setInputFiles("#e_file", { name: "lina.png", mimeType: "image/png", buffer: PNG }); await p.waitForTimeout(900);
+    await fieldCase("Mode simple photos' age", p, "#e_age", () => p.evaluate(() => Object.values(S.elements.appearance.variants)[0].age));
+    await close(p);
+    /* guided card */
+    const g = await newPage("/builder/?guide", { clip: true }); await g.fill("#gq_name", "Iris Vale"); await g.press("#gq_name", "Enter"); await g.waitForTimeout(250); await g.click('#welcome .gcur [data-gch="human"]'); await g.waitForTimeout(250);
+    await fieldCase("guided age card", g, "#gq_age", () => g.evaluate(() => G.age === "" ? undefined : Number(G.age)));
+    await keys(g, "#gq_age", "-3"); await g.click("#welcome .gcur [data-gok]"); await g.waitForTimeout(300);
+    check(await g.evaluate(() => document.querySelector("#welcome .gcur")?.dataset.gcur === "age") && /un âge ne peut pas être négatif/.test(await g.textContent("#welcome")), "M2 guided: « Valider » with « -3 » is refused with its message, the card stays");
+    await keys(g, "#gq_age", "17,9"); await g.click("#welcome .gcur [data-gok]"); await g.waitForTimeout(300);
+    check(await g.evaluate(() => presetAgeState("default").cls === "minor"), "M2 guided: « 17,9 » validated → « Mineur »");
+    await close(g);
   }
 
   if (PL) await close(PL);
