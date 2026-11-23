@@ -54,6 +54,7 @@ def conv(vid, label, lines, tags, extra_v=None, extra_n=None):
         if "memories" in sl: sl["memories"] = list(sl["memories"]) + [vid]
 conv("evf", "The kitten at the vet", ["The vet says we cannot tell the kitten's sex yet.", "Then we wait.", "We wait, and we name it later."], ["sillytavern", "imported", "mentions:sexual"])
 conv("evp", "The orchard", ["The orchard needs pruning before the frost.", "Can I help?", "Bring the ladder, then."], ["sillytavern", "imported"])
+conv("evi", "The sketches", ["Show me your sketches.", "Tell me the naked truth about them.", "They are not finished."], ["imported"])   # review of lot 1, F2: no flag, no mark, an intimate word
 conv("evx", "A marked conversation", ["The light on the river was lovely.", "It was.", "Let us walk back."], ["imported"], {"nudity": True}, {"explicit": "nudity"})
 exec(code)
 json.dump(m, open(os.path.join(d, "manifest.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -94,7 +95,7 @@ const server = http.createServer((q, r) => {
 });
 
 const EN = {
-  flag: "Flagged at import: this conversation mentions sexual content.", exp: "This conversation is marked explicit.",
+  flag: "Flagged at import: this conversation mentions sexual content.", exp: "This conversation is marked explicit.", intim: "This conversation has words that look intimate.",
   minor: "This preset is a minor's: it cannot be resumed here.", unknown: "The age of this preset is not known, so it is treated as a minor's: it cannot be resumed here.",
   group: "A participant is a minor or of unknown age, so the whole conversation is treated as with a minor: it cannot be resumed here.",
 };
@@ -142,6 +143,7 @@ const EN = {
     assert.ok(f && f.disabled && f.why === EN.flag + " " + EN.minor && f.whyVisible && f.describedBy, vp.width + " flagged, minor: " + JSON.stringify(f));
     assert.ok(x && x.disabled && x.why === EN.exp + " " + EN.minor && x.whyVisible, vp.width + " explicit, minor: " + JSON.stringify(x));
     assert.ok(p && !p.disabled && p.why === null, vp.width + " plain, minor: resumable " + JSON.stringify(p));
+    { const i = item(L, /sketches/); assert.ok(i && i.disabled && i.why === EN.intim + " " + EN.minor && i.whyVisible, vp.width + " intimate words, minor (review of lot 1, F2): " + JSON.stringify(i)); }
     ok(`minor's preset (${vp.width} px): the flagged conversation and the explicit one listed, disabled, the reason written under each (visible); the plain one resumable`);
     if (vp.width === 1400) {
       await page.click("#resList [data-res][disabled]", { force: true }).catch(() => {}); await page.waitForTimeout(200);
