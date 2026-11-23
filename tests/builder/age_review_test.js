@@ -57,7 +57,7 @@ const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
   const seg = (page, pid) => page.evaluate(pid => { const d = document.querySelector(`#presetList .variant[data-pid="${pid}"]`); const g = d && d.querySelector("[data-ageseg]"); if (!g) return null;
     const B = [...g.querySelectorAll("[data-agecls]")]; return { on: (B.find(b => b.getAttribute("aria-checked") === "true") || {}).dataset?.agecls, dis: B.filter(b => b.disabled).map(b => b.dataset.agecls), lines: [...d.querySelectorAll("[data-agelines] p")].map(p => p.textContent) }; }, pid);
   const click = async (page, pid, c) => { await page.click(`#presetList .variant[data-pid="${pid}"] [data-ageseg] [data-agecls="${c}"]`); await page.waitForTimeout(200); };
-  const typeAge = async (page, pid, v) => { const sel = `#presetList .variant[data-pid="${pid}"] [data-pk="age_override"]`; await page.fill(sel, v); await page.dispatchEvent(sel, "change"); await page.waitForTimeout(200); };
+  const typeAge = async (page, pid, v) => { const sel = `#presetList .variant[data-pid="${pid}"] [data-pk="age_override"]`; await page.fill(sel, v); await page.dispatchEvent(sel, "change"); await page.waitForTimeout(250); await page.evaluate(() => { const b = document.querySelector("#dlg.on .dbtns button"); if (b) b.click(); }); await page.waitForTimeout(100); };   /* a question after the age (memories after it): its first answer, as adult_minor_test */
   const errs = page => page.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
   const dlgText = page => page.evaluate(() => { const d = document.querySelector("#dlg.on"); return d ? { h: (d.querySelector("h3") || {}).textContent || "", b: (d.querySelector(".dbody") || {}).textContent || "" } : null; });
   const answer = (page, label) => page.evaluate(l => { const b = [...document.querySelectorAll("#dlg.on .dbtns button")].find(x => x.textContent.trim() === l) || (l === "primary" ? document.querySelector("#dlg.on .dbtns .primary") : null); if (b) { b.click(); return true; } return false; }, label);
@@ -156,6 +156,40 @@ const cls = a => (a !== null && a !== undefined && a >= 18 ? "adult" : "minor");
       if (!e.length) { const out = path.join(WORK, "p1-guided.cof"); await compare("guided mode, a photo under the default", g, out, { default: "adult" }); fs.unlinkSync(out); }
       else check(false, "P1 guided: Checks errors " + JSON.stringify(e.slice(0, 2)));
       await close(g); }
+  }
+
+  /* ======================= P2 — a « Mineur » chosen by the author never reads « adult » ======================= */
+  if (want("P2")) {
+    const READS = l => `« Mineur », sans âge saisi : ${l} porte l'âge 30, le fichier serait donc lu « Adulte ». Saisissez l'âge du preset (moins de 18 ans) ou corrigez cet élément.`;
+    const refusedBuild = async p => { p.dialogs.length = 0; await p.evaluate(() => { window.__dl.length = 0; go("build"); document.getElementById("btnBuild").click(); });
+      for (let i = 0; i < 20 && !p.dialogs.some(d => /^Corrigez d'abord/.test(d)); i++) { await p.waitForTimeout(250); await p.evaluate(() => { const b = document.querySelector("#dlg.on .dbtns .primary"); if (b && !/Construire/.test(document.querySelector("#dlg.on h3")?.textContent || "")) b.click(); }); }
+      return p.dialogs.some(d => /^Corrigez d'abord/.test(d)) && await p.evaluate(() => !window.__dl.some(b => b.type === "application/vnd.cof.character+zip")); };
+    /* B3 as the review did it: « Mineur », an ordinary memory lived at 30, a nude posture photo */
+    let p = await newPage(); await named(p, "Iris Vale"); await presets(p); await click(p, "default", "minor");
+    await memPic(p, 30, { when: 30, pic: false, label: "Bureau" });
+    await p.evaluate(async b64 => { const pv = addVariant("posture", { kind: "photo", label: "Pose" }); variants("posture")[pv].nudity = true; S.presets.default.slots.posture = [pv];
+      await onFiles("posture", pv, variants("posture")[pv], "image", [new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], "pose.png", { type: "image/png" })]); }, PNG64);
+    await presets(p); let s = await seg(p, "default"); let e = await errs(p);
+    check(s.on === "minor" && s.lines.includes(READS("le souvenir « ⁨Bureau⁩ »")), "P2 B3: the screen stays « Mineur » and says the memory would make the file read « Adulte », and the way out " + JSON.stringify(s.lines));
+    check(e.some(m => m === "Preset default : " + READS("le souvenir « ⁨Bureau⁩ »")), "P2 B3: the Checks refuse it, naming the memory " + JSON.stringify(e.filter(m => /Mineur/.test(m))));
+    check(e.some(m => /preset « Mineur », sans âge déclaré : il applique ou propose un élément nu ou intime \(posture\./.test(m)), "P2 B3: the nude check treats « Mineur » as a minor's whatever age the memory carries (the « known age » no longer counts memories)");
+    check(await refusedBuild(p), "P2 B3: « Construire » is refused, nothing written");
+    await p.evaluate(() => { S.presets.default.slots.posture = []; }); await presets(p);
+    await typeAge(p, "default", "15"); e = await errs(p);
+    check(!e.some(m => /le fichier serait donc lu « Adulte »/.test(m)) && (await seg(p, "default")).on === "minor", "P2 the way out: the preset's age typed under 18 — no refusal, « Mineur »");
+    await typeAge(p, "default", ""); await click(p, "default", "adult"); e = await errs(p);
+    check(!e.some(m => /le fichier serait donc lu « Adulte »/.test(m)) && (await seg(p, "default")).on === "adult", "P2 « Adulte » chosen instead: no refusal " + JSON.stringify([await seg(p, "default"), await dlgText(p), p.dialogs.slice(-2), e.slice(0, 2)]));
+    await close(p);
+    /* the same through inheritance, and with a psyche picture */
+    p = await newPage(); await named(p, "Iris Vale"); await presets(p); await click(p, "default", "minor"); await p.click("#btnAddPreset"); await p.waitForTimeout(250);
+    await memPic(p, 30, { when: 30, label: "Bureau", preset: "preset2" }); await p.evaluate(() => { S.memPresets.default = []; }); await presets(p);
+    e = await errs(p); s = await seg(p, "preset2");
+    check(s.on === "minor" && e.some(m => m === "Preset preset2 : " + READS("le souvenir « ⁨Bureau⁩ »")), "P2 a child of « Mineur » listing an adult memory picture: refused " + JSON.stringify(e.slice(0, 2)));
+    await close(p);
+    p = await newPage(); await named(p, "Iris Vale"); await presets(p); await click(p, "default", "minor"); await psyPic(p, 30, { label: "Patience" }); await presets(p);
+    e = await errs(p);
+    check(e.some(m => m === "Preset default : " + READS("le nœud de psyché « ⁨Patience⁩ »")), "P2 a psyche picture at 30 in « Mineur »: refused, the node named " + JSON.stringify(e.slice(0, 2)));
+    await close(p);
   }
 
   if (PL) await close(PL);
