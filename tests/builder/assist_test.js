@@ -289,10 +289,10 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   await mock(p, real);
   /* « D'après une source » (1.2.3): the declaration « réelle non publique » cannot be reached from a source — only « publique » or « fictif » */
   const ro = await automatic(p, "Ma voisine Jeanne Exemple, restauratrice à Nantes.", { images: true, answer: [/Oui — personne réelle publique/] });
-  const rs = await p.evaluate(() => ({ fic: S.identities[S.defaultIdentity].fictional, pub: !!S.identities[S.defaultIdentity].public_figure, gen: S.assets.filter(a => /trained/.test(a.digitalSourceType || "")).length, imp: S.perms.allowImpersonationOfRealPerson, creal: $("#c_real").value }));
+  const rs = await p.evaluate(() => ({ fic: S.identities[S.defaultIdentity].fictional, pub: !!S.identities[S.defaultIdentity].public_figure, gen: S.assets.filter(a => /trained/.test(a.digitalSourceType || "")).length, imp: S.perms.allowImpersonationOfRealPerson, creal: $("#c_real").value, centered: consentForm().entered }));
   check(!ro.btns.some(b => /non publique/.test(b)) && ro.btns.some(b => /personne réelle publique/.test(b)), "real person from a source: the question offers « publique » and « fictif », never « non publique » (" + ro.btns.join(" | ") + ")");
   check(rs.fic === false && rs.imp === false && rs.gen === 0, "real person: asked, the identity marked real, no impersonation right, no generated likeness (even with « générer les images »)");
-  check(/Personne réelle/.test(ro.consent || "") && rs.creal === "no", "real person: the builder's consent window, the consent fields of the Rights step left for the user");
+  check(/Personne réelle/.test(ro.consent || "") && !rs.centered, "real person: the builder's consent window, the consent fields of the Rights step left for the user (audit n° 2 of lot 1 of 1.2.3.1: « Personne réelle représentée ? » now follows « Fictif ? » — nothing entered in the consent form)");
   iss = await issues(p);
   check(iss.some(i => /aucune image générée à sa ressemblance/.test(i)), "real person (public, the answer given): the Checks say no generated likeness");
   await p.close(); await p.ctx.close();

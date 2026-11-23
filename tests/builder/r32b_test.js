@@ -275,11 +275,12 @@ const COF = fileOf(CLARA, "clara.cof", "application/vnd.cof.character+zip");
       const h = await homeAsk(p);
       check(tags >= 1 && !h.went && h.dlg === "Revenir à l'accueil ?", "W1: a tag created on an empty character → 🏠 asks " + JSON.stringify({ tags, h }));
       await close(p); }
-    /* a Rights-step leftover: « personne réelle » = oui → 🏠 asks (hard rule 2: never carried unseen) */
+    /* a Rights-step leftover: a consent date typed → 🏠 asks (hard rule 2: never carried unseen). Audit n° 2 (lot 1 of 1.2.3.1): « Personne
+       réelle représentée ? » is no longer a control of its own — « Fictif ? » at step 1 leads and the consent block follows it */
     { const p = await advStart();
-      await p.evaluate(() => go("rights")); await p.selectOption("#c_real", "yes"); await W(p);
+      await p.evaluate(() => { S.identities[S.defaultIdentity].fictional = false; go("rights"); }); await p.fill("#c_granted", "2026-10-01"); await W(p);
       const h = await homeAsk(p);
-      check(!h.went && h.dlg === "Revenir à l'accueil ?", "W1: Rights step « personne réelle » = oui on an empty character → 🏠 asks " + JSON.stringify(h));
+      check(!h.went && h.dlg === "Revenir à l'accueil ?", "W1: Rights step, a consent date typed on an empty character → 🏠 asks " + JSON.stringify(h));
       await close(p); }
     /* a permission changed → 🏠 asks */
     { const p = await advStart();

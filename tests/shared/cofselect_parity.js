@@ -110,6 +110,10 @@ F.ficZero = realVariant("fic-zero", m => Object.assign(m.identities.id1, { ficti
 F.ficAbsent = realVariant("fic-absent", m => { delete m.identities.id1.fictional; });
 F.ficAbsentReal = realVariant("fic-absent-real", m => { delete m.identities.id1.fictional; m.identities.id1.consent = GOOD; });
 F.ficAbsentRealExpired = realVariant("fic-absent-real-exp", m => { delete m.identities.id1.fictional; m.identities.id1.consent = Object.assign({}, GOOD, { expires: "2020-01-01" }); });
+// audit n° 2 (lot 1 of 1.2.3.1): `fictional: true` next to a real person's consent reads as a real non-public person — its consent then
+// decides (a scope without « conversational-persona »: nothing selected; a valid consent: selected); a public_figure beside it is ignored
+F.ficBoth = realVariant("fic-both", m => Object.assign(m.identities.id1, { fictional: true, consent: Object.assign({}, GOOD, { scope: ["nudity"] }) }));
+F.ficBothGood = realVariant("fic-both-good", m => Object.assign(m.identities.id1, { fictional: true, public_figure: true, consent: GOOD }));
 F.ficNamed = realVariant("fic-named", m => { m.identities.odd = { name: "O", fictional: "no" }; });
 editNode(F.ficNamed, "memories", "ev3", { who: [{ identity: "odd" }] });
 // r31 R6: an explicit memory of a real person needs the scope `intimate` (fixture of the review, read as is; a copy with the scope)
@@ -271,7 +275,7 @@ for (const o of [{}, { personal: true }, { keep_secrets: true }, { host_acts: fa
   }
 }
 for (const f of ["realNoConsent", "realExpired", "realConsent", "realGranted", "realExpSpace", "realUnder18", "realGhost", "ghostRootFictional", "ghostUnresolved"]) add(f, { preset: "default", context: CONTEXT, budget: 10 });
-for (const f of ["ficString", "ficNull", "ficZero", "ficAbsent", "ficAbsentReal", "ficAbsentRealExpired", "ficNamed"]) add(f, { preset: "default", context: CONTEXT, budget: 40 });
+for (const f of ["ficString", "ficNull", "ficZero", "ficAbsent", "ficAbsentReal", "ficAbsentRealExpired", "ficNamed", "ficBoth", "ficBothGood"]) add(f, { preset: "default", context: CONTEXT, budget: 40 });
 for (const f of ["r6", "r6Intimate", "r6Nudity", "r6Flag", "r6NoScope"]) for (const allow_explicit of [false, true]) add(f, { preset: "default", context: "", budget: 40, allow_explicit });
 for (const personal of [false, true]) add("namedRealNoGranted", { preset: "default", context: CONTEXT, budget: 40, personal });
 for (const f of ["realPublic", "realPublicConsent", "realPublicFlagNotTrue", "realPublicUnder18Consent"]) for (const preset of ["default", "en-12"]) add(f, { preset, context: CONTEXT, budget: 10 });
@@ -469,6 +473,20 @@ function shortOf(t) { return COFSELECT.shortClause(t).slice(0, 25); }
   const caps = Object.values(r.excluded).filter(x => x === "cap").length;
   assert.ok(Date.now() - t < 15000 && caps === 1000 && r.warnings.some(w => /\(cap\)/.test(w)), `PA-15: ${Date.now() - t} ms, ${caps} capped`);
   console.log(`ok   PA-15: 6 000 variants of a 3 MB gist selected in ${Date.now() - t} ms, 1 000 over the cap`);
+}
+// audit n° 2: « fictional » + a real person's consent — the same reading, use by use, in both (fictionBoth, personStatus, personUse)
+{
+  const PYB = `import json,sys\nfrom cof_cli.selection import fiction_both, person_status, person_use\nout={}\nfor k,d in json.loads(sys.argv[1]).items():\n    m=json.load(open(d+"/manifest.json",encoding="utf-8"))\n    out[k]=[fiction_both(m,"id1"),person_status(m,"id1"),[list(person_use(m,"id1",u,today="${TODAY}")) for u in ("persona","images","nudity","intimate")]]\nprint(json.dumps(out))`;
+  const dirs = { ficBoth: F.ficBoth, ficBothGood: F.ficBothGood, realConsent: F.realConsent };
+  const pyB = JSON.parse(execFileSync("python3", ["-c", PYB, JSON.stringify(dirs)], { cwd: path.join(ROOT, "cli"), encoding: "utf-8" }));
+  for (const [k, d] of Object.entries(dirs)) {
+    const m = readJson(path.join(d, "manifest.json"));
+    const js = [COFSELECT.fictionBoth(m, "id1"), COFSELECT.personStatus(m, "id1"), ["persona", "images", "nudity", "intimate"].map(u => COFSELECT.personUse(m, "id1", u, TODAY))];
+    assert.deepStrictEqual(js, pyB[k], `audit n° 2 parity for ${k}`);
+  }
+  assert.strictEqual(pyB.ficBoth[0], true); assert.strictEqual(pyB.ficBoth[1], "private"); assert.strictEqual(pyB.ficBoth[2][0][0], "refused");
+  assert.strictEqual(pyB.ficBothGood[1], "private"); assert.strictEqual(pyB.ficBothGood[2][0][0], "allowed"); assert.strictEqual(pyB.realConsent[0], false);
+  console.log("ok   audit n° 2: « fictional » + a real person's consent — read as a real non-public person, the same in JS and Python, use by use");
 }
 fs.rmSync(WORK, { recursive: true, force: true });
 console.log(`\ncofselect parity: all passed`);

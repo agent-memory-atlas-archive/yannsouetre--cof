@@ -276,6 +276,12 @@ def _person_warnings(rep, who: str, rec: dict, consent) -> None:
     pf = rec.get("public_figure")
     if pf is not None and not isinstance(pf, bool):
         rep.warnings.append(f"{who}: public_figure is {json.dumps(pf)[:30]} — only true declares a public figure; read as a non-public person")
+    if rec.get("fictional") is True and isinstance(consent, dict) and consent.get("subject_is_real_person") is True:
+        # audit n° 2 (lot 1 of 1.2.3.1, hard rule 2): a warning, never an error — files written so stay valid
+        rep.warnings.append(f"{who}: says fictional true but carries a real person's consent (subject_is_real_person) — both "
+                            "statements at once: the tools read it as a real non-public person (the protective reading); say which "
+                            "it is (`cof rights person --private` or `--public`, or remove the consent record)")
+        return
     if rec.get("fictional") is not False:
         if pf is True:
             rep.warnings.append(f"{who}: public_figure is true on a fictional character — ignored (it only qualifies a real person)")

@@ -133,8 +133,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   if (want("M1")) {
   /* ==== M1: the licence mark survives the merge, in both orders, in the builder and in the CLI ==== */
   const alone = { [manifestOf(LIC).name]: (await blocks(LIC))[manifestOf(LIC).name], [manifestOf(LIC2).name]: (await blocks(LIC2))[manifestOf(LIC2).name] };
-  check(/sous droits de tiers/.test(alone["Test Franchise Controle"]) && /Zorbland Chronicles/.test(alone["Test Franchise Originale"]), "M1: each licensed file alone is refused by the player (« sous droits de tiers ») " + JSON.stringify(alone).slice(0, 300));
-  for (const [L, lname, mark] of [[LIC, "Test Franchise Controle", "non original"], [LIC2, "Test Franchise Originale", "Zorbland Chronicles"]]) {
+  check(/non original — œuvre non précisée/.test(alone["Test Franchise Controle"]) && /Zorbland Chronicles/.test(alone["Test Franchise Originale"]), "M1: each licensed file alone is refused by the player (no work named: « non original — œuvre non précisée », audit n° 5) " + JSON.stringify(alone).slice(0, 300));
+  for (const [L, lname, mark] of [[LIC, "Test Franchise Controle", "non original — œuvre non précisée"], [LIC2, "Test Franchise Originale", "Zorbland Chronicles"]]) {
     for (const [order, srcs] of [["first", [L, OR]], ["second", [OR, L]]]) {
       const tag = `M1-${lname.split(" ").pop()}-${order}`;
       const r = await run(tag, srcs[0], [srcs[1]], () => Object.fromEntries(Object.values(S.identities).map(I => [I.name, { ip: I.ip, franchise: I.franchise }])));
@@ -143,10 +143,10 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
       check(line.length === 1 && line[0].sev === "minor" && line[0].msg.includes(`(${mark}) vient de « ${lname} »`) && !line[0].msg.includes("Original Trente"), `${tag}: step 7 says where the licence mark comes from, minor: ${JSON.stringify(line).slice(0, 300)}`);
       /* r32-H: each character's form shows its OWN file's mark (M1 wrote the merged mark into the default character's form; the build now
          reads every card) — the licensed character's form says it, the original's stays original */
-      check((mark === "non original" ? r.state[lname].ip === "franchise" : /Zorbland Chronicles/.test(r.state[lname].franchise)) && r.state["Original Trente"].ip === "original" && !String(r.state["Original Trente"].franchise || "").trim(), `${tag}: the licensed character's form shows its mark, the original's stays original ${JSON.stringify(r.state)}`);
+      check((mark.startsWith("non original") ? r.state[lname].ip === "franchise" : /Zorbland Chronicles/.test(r.state[lname].franchise)) && r.state["Original Trente"].ip === "original" && !String(r.state["Original Trente"].franchise || "").trim(), `${tag}: the licensed character's form shows its mark, the original's stays original ${JSON.stringify(r.state)}`);
       if (!r.out) continue;
       const ip = manifestOf(r.out).tags.ip;
-      check(mark === "non original" ? ip.original === false : ip.franchise === "Zorbland Chronicles", `${tag}: the built file carries the licence mark ${JSON.stringify(ip)}`);
+      check(mark.startsWith("non original") ? ip.original === false : ip.franchise === "Zorbland Chronicles", `${tag}: the built file carries the licence mark ${JSON.stringify(ip)}`);
       validates(tag, r.out);
       const b = await blocks(r.out);
       check(b[lname] === alone[lname], `${tag}: the player refuses the licensed character with the same sentence as alone « ${String(b[lname]).slice(0, 120)} »`);
@@ -374,7 +374,7 @@ distinct("orns")`);
     /* « non original » (no work named) merged second, the original's card edited: original stays false */
     { const tag = "H-noorig-orig-edited"; const r = await run(tag, OR, [LIC], new Function("return " + card("Original Trente", "original", "")));
       const ip = r.out ? manifestOf(r.out).tags.ip : {}; check(r.out && ip.original === false, `${tag}: the built file stays « non original » ${JSON.stringify(ip)}`);
-      check(r.state.length === 1 && r.state[0].includes("(non original) vient de « Test Franchise Controle »"), `${tag}: step 7 says it ${JSON.stringify(r.state)}`); }
+      check(r.state.length === 1 && r.state[0].includes("(non original — œuvre non précisée) vient de « Test Franchise Controle »"), `${tag}: step 7 says it ${JSON.stringify(r.state)}`); }
     /* two franchises: both; one character's own card freed → only the other's work */
     { const r = await run("H-two", ZO, [KR], new Function("return " + card("Krell Hero", "original", "")));
       const ip = r.out ? manifestOf(r.out).tags.ip : {};
