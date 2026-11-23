@@ -183,6 +183,9 @@ const PLAYER_NOT_OUT = { btnHome: "empties the page and returns to the empty sta
 function expect(out, c) {
   const rule = CASES[c].rule;
   if (out === "btnGrpStart" && !GROUP[c]) return [NA, `group conversations are tested on the duo fixtures ${Object.values(GROUP).join(", ")} (one per rule): the gate is per participant, the strictest wins`];
+  /* review 2 of lot 1 (B-1, T-2): a preset with no age whose memories carry an adult age reads adult in every tool while the builder shows
+     « Mineur »: the card exports pass the last gate now and are refused, as Construire is (« Choisissez « Adulte »… ») */
+  if (c === "r1-unknown" && (out === "btnExportPng" || out === "btnExportSoul")) return [REFUSED, /Rien n'a été écrit/];
   if (rule === 1) {
     return {
       btnBuild: [REFUSED, /Corrigez d'abord les erreurs/], btnToPlayer: [REFUSED, /Corrigez d'abord les erreurs/],
