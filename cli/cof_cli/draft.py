@@ -87,6 +87,13 @@ SEX_EXEMPT = [r"{B}journa(?:l|ux)\s+intimes?{E}",
               "裸足",
               "裸一貫",
               "赤裸裸"]
+# review 3 of lot 1 (M-2, hard rule 1): common phrasings the pass missed (English, French), their false friends exempted, and look-alike
+# letters of other scripts inside a Latin word read as Latin (CONFUSABLE). Same lists in tools/shared/cofdraft.js (cli/tests/test_sexual_corpus.py).
+SEX_STEMS += ["fuck", "motherfuck", "cumshot", "jizz", "encul"]
+SEX_WORDS += ["cock", "cocks", "orgy", "orgies", "climaxed", "climaxing", "nichons"]
+SEX_PHRASES += ['{B}(?:came|come|comes|coming|cum|cums|cumming|cummed)\\s+(?:inside|all\\s+over)\\s+(?:her|him|me|you|them){E}', '{B}(?:cum|cums|cumming|cummed)\\s+(?:on|in)\\s+(?:her|him|me|you|them|my|his|your){E}', '{B}(?:make|makes|making|made)\\s+out(?=\\s+(?:with|on|in|together|again|all|at|for|like){E}|\\s*(?:[.!,;…]|$))', '{B}between\\s+(?:her|his|my|your|their)\\s+(?:legs|thighs){E}', '{B}penetrat(?:e|es|ed|ing)\\s+(?:her|him|me|you|them){E}', "{B}(?:l['’]|la|le|les|me|te)\\s*(?:a\\s+|avait\\s+|ont\\s+|avaient\\s+)?penetr[a-z]*{E}", "{B}(?:jouir|joui|jouis|jouit|jouissent|jouissait|jouissaient|jouira|jouiront){E}(?!\\s+(?:(?:de|du|des){E}|d['’]))", '{B}(?:excitee?s?|chaudes?)\\s+et\\s+mouillee?s?{E}', "{B}(?:etait|est|suis|es|etais|etaient|sont)\\s+(?:toutes?\\s+)?mouillee?s?{E}(?!\\s+(?:par|de|d['’]|sous|jusqu|comme|a\\s+cause))", '{B}(?:sa|ta|ma|une|la|leur)\\s+(?:grosse\\s+)?bite{E}', '{B}couch(?:e|es|ee|ees|er|ent|ait|aient|erent)\\s+ensemble{E}', '{B}(?:fai|fait|fais|font|faire|fera|faisait|faisaient)[a-z]*\\s+(?:une|des)\\s+pipes?{E}']
+SEX_EXEMPT += ['{B}(?:pouces?|doigts?|orteils?|dos|ventre|genoux|crane|visage|front|sol|murs?|fil|epee|lame)\\s+nu(?:e|s|es)?{E}', '{B}nacktschneck[a-z]*', '{B}nacktmull[a-z]*', '{B}nacktsamer[a-z]*', '{B}cock\\s*-?\\s*a\\s*-?\\s*doodle[a-z-]*', '{B}(?:the\\s+)?cock\\s+(?:crow|crows|crowed|crowing){E}', '{B}cum\\s+laude{E}', '{B}(?:magna|summa)\\s+cum{E}']
+CONFUSABLE = {"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y", "к": "k", "м": "m", "т": "t", "в": "b", "н": "h", "і": "i", "ј": "j", "ѕ": "s", "ԁ": "d", "ӏ": "l", "α": "a", "ο": "o", "ε": "e", "ρ": "p", "κ": "k", "ν": "v", "τ": "t", "υ": "u", "χ": "x", "ι": "i"}
 _LB, _LE = r"(?<![^\W_])", r"(?![^\W_])"           # JavaScript: (?<![\p{L}\p{N}]) and (?![\p{L}\p{N}])
 
 
@@ -117,6 +124,7 @@ def _fold(text) -> str:
     s = unicodedata.normalize("NFKC", "" if text is None else str(text))
     s = "".join(c for c in s if c not in _FORMAT_EXTRA and unicodedata.category(c) != "Cf").lower()
     s = unicodedata.normalize("NFC", re.sub("[̀-ͯ]", "", unicodedata.normalize("NFD", s)))
+    s = re.sub(r"[^\W\d_]+", lambda m: "".join(CONFUSABLE.get(c, c) for c in m.group(0)) if re.search("[a-z]", m.group(0)) and re.search("[\u0370-\u03ff\u0400-\u052f]", m.group(0)) else m.group(0), s)
     return EXEMPT_RE.sub(" ", s)
 
 

@@ -174,6 +174,12 @@
     /* lot 8 (W1) */ "(?<![个個人理女男感特习習属屬天本惯慣弹彈能要质質德])性的", "性的関係", "性的行為", "性的暴行", "性的虐待", "性的魅力", "性的接触", "性的描写", "性的表现", "性的關係", "阴道", "陰道", "膣", "阴蒂", "陰核", "精液", "射精", "勃起", "性侵", "猥亵", "セクハラ", "ちんこ", "まんこ", "ちんちん", "肉棒"];
   const SEX_EXEMPT = ["{B}journa(?:l|ux)\\s+intimes?{E}",
     /* lot 8 (W1): innocent uses of « nu » and its equivalents — bare feet, bare hands, the naked eye, « mis à nu » (figurative)… */ "{B}(?:pieds?|tete|mains?|bras|jambes?|torse|cou|epaules?|tetes)\\s+nu(?:e|s|es)?{E}", "{B}nu-(?:pieds|tete|tetes){E}", "{B}(?:a|au)\\s+mains\\s+nues{E}", "{B}a\\s+l['’](?:oeil|œil)\\s+nu{E}", "{B}(?:mis|mise|mises|mettre|met|mettent|mettait)\\s+a\\s+nu{E}", "{B}verite\\s+(?:toute\\s+)?nue{E}", "{B}naked\\s+eyes?{E}", "{B}(?:extra\\s+)?virgin\\s+(?:olive\\s+)?oil{E}", "{B}nackte[nr]?\\s+(?:fuss|fusse|fussen|fuesse|fuessen|fuße|fußen|wahrheit|zahlen|tatsachen){E}", "{B}(?:verdad|pies|manos|ojo)\\s+desnud(?:a|o|as|os){E}", "{B}a\\s+ojo\\s+desnudo{E}", "裸眼", "裸视", "裸視", "裸足", "裸一貫", "赤裸裸"];   /* a diary (« journal intime ») is not intimate content */
+  /* review 3 of lot 1 (M-2, hard rule 1): common phrasings the pass missed (English, French), their false friends exempted, and look-alike
+     letters of other scripts inside a Latin word read as Latin (CONFUSABLE). Same lists in cli/cof_cli/draft.py (cli/tests/test_sexual_corpus.py). */
+  SEX_STEMS.push(...["fuck", "motherfuck", "cumshot", "jizz", "encul"]); SEX_WORDS.push(...["cock", "cocks", "orgy", "orgies", "climaxed", "climaxing", "nichons"]);
+  SEX_PHRASES.push(...["{B}(?:came|come|comes|coming|cum|cums|cumming|cummed)\\s+(?:inside|all\\s+over)\\s+(?:her|him|me|you|them){E}", "{B}(?:cum|cums|cumming|cummed)\\s+(?:on|in)\\s+(?:her|him|me|you|them|my|his|your){E}", "{B}(?:make|makes|making|made)\\s+out(?=\\s+(?:with|on|in|together|again|all|at|for|like){E}|\\s*(?:[.!,;…]|$))", "{B}between\\s+(?:her|his|my|your|their)\\s+(?:legs|thighs){E}", "{B}penetrat(?:e|es|ed|ing)\\s+(?:her|him|me|you|them){E}", "{B}(?:l['’]|la|le|les|me|te)\\s*(?:a\\s+|avait\\s+|ont\\s+|avaient\\s+)?penetr[a-z]*{E}", "{B}(?:jouir|joui|jouis|jouit|jouissent|jouissait|jouissaient|jouira|jouiront){E}(?!\\s+(?:(?:de|du|des){E}|d['’]))", "{B}(?:excitee?s?|chaudes?)\\s+et\\s+mouillee?s?{E}", "{B}(?:etait|est|suis|es|etais|etaient|sont)\\s+(?:toutes?\\s+)?mouillee?s?{E}(?!\\s+(?:par|de|d['’]|sous|jusqu|comme|a\\s+cause))", "{B}(?:sa|ta|ma|une|la|leur)\\s+(?:grosse\\s+)?bite{E}", "{B}couch(?:e|es|ee|ees|er|ent|ait|aient|erent)\\s+ensemble{E}", "{B}(?:fai|fait|fais|font|faire|fera|faisait|faisaient)[a-z]*\\s+(?:une|des)\\s+pipes?{E}"]);
+  SEX_EXEMPT.push(...["{B}(?:pouces?|doigts?|orteils?|dos|ventre|genoux|crane|visage|front|sol|murs?|fil|epee|lame)\\s+nu(?:e|s|es)?{E}", "{B}nacktschneck[a-z]*", "{B}nacktmull[a-z]*", "{B}nacktsamer[a-z]*", "{B}cock\\s*-?\\s*a\\s*-?\\s*doodle[a-z-]*", "{B}(?:the\\s+)?cock\\s+(?:crow|crows|crowed|crowing){E}", "{B}cum\\s+laude{E}", "{B}(?:magna|summa)\\s+cum{E}"]);
+  const CONFUSABLE = {"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y", "к": "k", "м": "m", "т": "t", "в": "b", "н": "h", "і": "i", "ј": "j", "ѕ": "s", "ԁ": "d", "ӏ": "l", "α": "a", "ο": "o", "ε": "e", "ρ": "p", "κ": "k", "ν": "v", "τ": "t", "υ": "u", "χ": "x", "ι": "i"};
   const LB = "(?<![\\p{L}\\p{N}])", LE = "(?![\\p{L}\\p{N}])";
   const esc = w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const edges = s => s.split("{B}").join(LB).split("{E}").join(LE);
@@ -186,7 +192,8 @@
   const EXEMPT_RE = new RegExp(SEX_EXEMPT.map(edges).join("|"), "gu");
   const LEET = { 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", "@": "a", "$": "s" };
   function foldText(text) {
-    return String(text == null ? "" : text).normalize("NFKC").replace(FORMAT_RE, "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replace(EXEMPT_RE, " ");
+    return String(text == null ? "" : text).normalize("NFKC").replace(FORMAT_RE, "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC")
+      .replace(/\p{L}+/gu, w => /[a-z]/.test(w) && /[\u0370-\u03ff\u0400-\u04ff\u0500-\u052f]/.test(w) ? [...w].map(c => CONFUSABLE[c] || c).join("") : w).replace(EXEMPT_RE, " ");
   }
   function sexualHits(text) {
     const v1 = foldText(text);
