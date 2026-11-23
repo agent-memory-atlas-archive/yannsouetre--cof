@@ -199,7 +199,7 @@ const readM = f => JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", 
       const ev2 = f ? JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", "import sys,zipfile;sys.stdout.write(zipfile.ZipFile(sys.argv[1]).read('elements/memories/ev2/memory.json').decode())", f], { encoding: "utf8" }).stdout || "{}") : {};
       const cites = JSON.stringify(ev2.what || []).includes("appearance/x1");
       const v1 = f ? VAL(f, path.join(ROOT, "cli")) : { ok: false }, v2 = f && REL_CLI ? VAL(f, REL_CLI) : { ok: !REL_CLI };
-      const said = /1 élément intime ou nu cité par un souvenir gardé : laissé hors du fichier et la référence retirée — jamais pour un preset « Mineur » ou sans âge\./.test(body);
+      const said = /Aucun preset écrit n'est « Adulte » : 1 souvenir, image ou conversation nu, intime ou explicite n'est pas écrit\. Pour le garder, déclarez un preset « Adulte »\./.test(body);   /* review 6 R-B: the element leaves whole, said by the one minor-only line (it was a line of its own) */
       if (minor) check(!hasX1 && !cites && said && v1.ok && v2.ok && /3 éléments gardés parce qu'un souvenir gardé les cite\./.test(body), `X3 hard rule: « ${pid} » (12) alone, the guitar marked nude — not in the file, the memory's reference removed, the window says so, both command lines validate ` + JSON.stringify({ hasX1, cites, said, v1: v1.out }));
       else check(hasX1 && cites && !said && v1.ok && v2.ok && /3 éléments gardés parce qu'un souvenir gardé les cite\./.test(body), `X3 hard rule: « ${pid} » (adult) alone, the guitar marked nude — kept as any cited element, both command lines validate ` + JSON.stringify({ hasX1, cites, v1: v1.out }));
       await p.context().close();

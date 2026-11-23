@@ -84,6 +84,8 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   w = await checks(/want1/); check(!w.some(l => /sans âge|without an age/.test(l)), "checks: the age clears it");
   /* nudity: an adult is needed (set 12 to see the error, 30 for the file) */
   await show("want1"); await page.evaluate(() => { const c = document.querySelector('#psyList .variant[data-vid="want1"] [data-pim=nudity]'); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); S.psyche.want1.age = 12; });
+  /* addendum to review 6 (b): the box opens the « Nudité sans parties génitales » window, as a variant's does — confirmed */
+  await page.waitForSelector("#dlg.on .dbtns .primary"); check(await page.evaluate(() => /nœud de psyché/.test(document.querySelector("#dlg.on").innerText)), "the psyche « nudité » box opens the nudity window naming the node's picture"); await page.click("#dlg.on .dbtns .primary"); await page.waitForFunction(() => S.psyche.want1.nudity === true);
   w = await checks(/want1/); check(w.some(l => /nudité|nudity/.test(l)), "checks: nudity with the character under 18 is an error");
   await page.evaluate(() => { S.psyche.want1.age = 30; });
   /* a second node with ordinary images and no nudity, for the purge */
