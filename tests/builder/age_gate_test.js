@@ -232,6 +232,33 @@ const SHORT = "déclaré « Adulte » par défaut";
     if (PL) await PL.context().close();
   }
 
+  /* ======================= M-1, M-5, M-3 ======================= */
+  if (want("M")) {
+    for (const theme of ["dark", "light"]) {
+      const p = await newPage(); await p.evaluate(th => { document.documentElement.dataset.theme = th; }, theme); await named(p); await p.evaluate(() => { go("presets"); presetAgeChoose("default", "minor"); renderPresets(); }); await personal(p, 30);
+      await start(p, "cof"); await setBoxes(p, { personal: true });
+      const st = await p.evaluate(() => { const b = document.querySelector('#dlg.on .dbtns button.primary[data-v="true"]'); const cs = getComputedStyle(b); return { dis: b.disabled, op: Number(cs.opacity), cur: cs.cursor }; });
+      check(st.dis && st.op <= 0.5 && st.cur === "not-allowed", `M-1 (${theme}): the disabled « Confirmer » looks disabled ` + JSON.stringify(st));
+      if (theme === "dark") {
+        /* M-5: « Confirmer » forced, the last gate refuses — the Build step's boxes are as before the window (as a cancel leaves them) */
+        const before = await p.evaluate(() => ({ d: !!document.getElementById("b_mem_droppers")?.checked, purge: S._purge || null }));
+        await p.evaluate(() => { const b = document.querySelector('#dlg.on .dbtns button.primary[data-v="true"]'); b.disabled = false; b.click(); }); await settle(p);
+        const after = await p.evaluate(() => ({ d: !!document.getElementById("b_mem_droppers")?.checked, purge: S._purge || null, dl: window.__dl.length }));
+        check(p.dialogs.some(x => /^Rien n'a été écrit/.test(x)) && after.dl === 0 && after.d === before.d && after.purge === before.purge, "M-5 a refusal by the last gate leaves the Build step's boxes as they were before the window " + JSON.stringify({ before, after }));
+      }
+      await close(p);
+    }
+    /* M-3: the optional adult age of « Personnage mineur ? » */
+    const p = await newPage(); await named(p);
+    const ask = async v => { await p.evaluate(() => { window.__aq = adultQuestion("« 15 ans »", { withAge: true }); }); await p.waitForTimeout(300);
+      await p.fill("#dlg.on [data-minage]", ""); await p.focus("#dlg.on [data-minage]"); await p.keyboard.type(v); await p.evaluate(() => [...document.querySelectorAll("#dlg.on .dbtns button")].find(b => b.textContent.trim() === "Le personnage est adulte").click()); await p.waitForTimeout(300);
+      const r = await p.evaluate(async () => { const d = document.querySelector("#dlg.on"); if (d) { const e = (d.querySelector(".aerr") || {}).textContent || ""; [...d.querySelectorAll(".dbtns button")].find(b => b.textContent.trim() === "Annuler").click(); await window.__aq; return { err: e }; } return { res: await window.__aq }; }); return r; };
+    let r = await ask("34,5"); check(r.res && r.res.age === 34, "M-3 « 34,5 » read as 34.5 (then the whole years: 34) " + JSON.stringify(r));
+    r = await ask("17,9"); check(r.err && /moins de 18 ans n'est pas adulte/.test(r.err), "M-3 « 17,9 » is 17.9, under 18: refused (never 179) " + JSON.stringify(r));
+    r = await ask("-3"); check(r.err === "Âge refusé : un âge ne peut pas être négatif.", "M-3 « -3 » refused with the parser's message " + JSON.stringify(r));
+    await close(p);
+  }
+
   /* ======================= 2. the walker ======================= */
   if (want("W")) {
     let combos = 0, writes = 0;
