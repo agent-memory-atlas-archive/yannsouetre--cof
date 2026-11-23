@@ -383,3 +383,11 @@ gate refuses a manifest whose minor preset lists one (the left-out switched off)
 age_gate_test.js section R4 (fourth review of lot 1): F-1, an export's « keep » choices apply to its file and never change the Build
 step's boxes; m-4, nothing left to undo after a successful write; m-5, the export recall names the exported presets only and says where
 an inherited « Adulte » by default comes from.
+
+## Usability pass of lot 1 (the owner's test notebook)
+
+```
+node tests/builder/usability_lot1_test.js [repo-root] [work-dir] [G5,G6,S,H]
+```
+
+G5: guided mode, a double click on the shape leaves the age card open (its « Valider » waits 500 ms, the focus on its title).

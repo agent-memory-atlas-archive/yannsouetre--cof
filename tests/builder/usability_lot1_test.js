@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+/* Builder — usability defects found by running every step of the owner's test notebook on lot 1 (items 5, 6, 7 and 9).
+   5. Guided mode: the shape list validates on its click and the age card's « Valider » appeared under the pointer — a double click
+      validated the age card unseen. Now « Valider » is enabled 500 ms after the card appears and the focus goes to its title.
+   6. Guided mode, age « -3 » then « Valider »: the refusal once, under the field, gone as soon as the entry is corrected.
+   7. The refusal of a build when a Check fails says « Corrigez d'abord les erreurs (étape 7 · Contrôles) : … » (six languages).
+   9. The advanced header stays on one line at 1400 px (and 1440, 1600) in the six languages, the version text giving way, nothing removed.
+   Usage: node tests/builder/usability_lot1_test.js [repo-root] [work-dir] [sections: G5,G6,S,H]. Exit code 1 on any failure. */
+"use strict";
+const fs = require("fs"), path = require("path"), http = require("http");
+const { chromium } = require("playwright");
+const ROOT = path.resolve(process.argv[2] || path.join(__dirname, "..", ".."));
+const ONLY = process.argv[4] ? process.argv[4].split(",") : null; const want = k => !ONLY || ONLY.includes(k);
+let ok = true, nOk = 0, nFail = 0;
+const check = (c, msg) => { console.log((c ? "ok   " : "FAIL ") + msg); if (c) nOk++; else nFail++; ok = ok && !!c; };
+const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
+const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(fs.readFileSync(f)); } catch (e) { s.writeHead(404); s.end(); } });
+
+(async () => {
+  await new Promise(r => server.listen(0, r)); const BASE = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch(); const errors = [];
+  const newPage = async (q, w) => { const ctx = await browser.newContext({ viewport: { width: w || 1400, height: 900 }, locale: "fr-FR" }); await ctx.route(/^https?:\/\/(?!localhost)/, r => r.abort());
+    const page = await ctx.newPage(); page.on("pageerror", e => errors.push(e.message)); page.on("dialog", d => d.accept().catch(() => {}));
+    await page.goto(BASE + (q || "/builder/?nowelcome")); await page.waitForTimeout(600); return page; };
+  const cur = p => p.evaluate(() => (document.querySelector("#welcome .gcur") || {}).dataset?.gcur || null);
+  const toShape = async () => { const g = await newPage("/builder/?guide"); await g.fill("#gq_name", "Iris Vale"); await g.press("#gq_name", "Enter"); await g.waitForTimeout(300); return g; };
+
+  /* <item5> */
+  if (want("G5")) {
+    /* 5: the double click on the shape option */
+    for (const shape of ["human"]) {
+      const g = await toShape(); check(await cur(g) === "aud", `5 (${shape}): « Ce personnage est… » is the current card`);
+      await g.dblclick(`#welcome .gcur [data-gch="${shape}"]`); await g.waitForTimeout(100);
+      const st = await g.evaluate(() => ({ cur: (document.querySelector("#welcome .gcur") || {}).dataset?.gcur, dis: !!document.querySelector('#welcome .gcur[data-gcur="age"] [data-gok]')?.disabled, focus: document.activeElement?.id, answered: !!(gAns()||{}).age }));
+      check(st.cur === "age" && !st.answered && st.dis && st.focus === "gq_ageL", `5 (${shape}): after a double click on the shape the age card is open, not validated, « Valider » not yet enabled, the focus on its title ` + JSON.stringify(st));
+      await g.click('#welcome .gcur [data-gok]', { force: true, timeout: 300 }).catch(() => {}); await g.waitForTimeout(50);   /* the trap: a click that lands on « Valider » right after */
+      check(await cur(g) === "age", `5 (${shape}): a click on « Valider » right after the card appeared does not validate it`);
+      await g.keyboard.press("Enter"); await g.waitForTimeout(50); check(await cur(g) === "age", `5 (${shape}): Enter within the first moment does not validate it either`);
+      await g.waitForTimeout(600); check(await g.evaluate(() => { const b = document.querySelector('#welcome .gcur[data-gcur="age"] [data-gok]'); return !!b && !b.disabled; }), `5 (${shape}): « Valider » enabled after 500 ms`);
+      await g.click('#welcome .gcur [data-gok]', { timeout: 3000 }).catch(() => {}); await g.waitForTimeout(300); check(await cur(g) !== "age", `5 (${shape}): then « Valider » validates the card`);
+      await g.context().close();
+    }
+  }
+  /* </item5> */
+
+
+  check(!errors.length, "no page error " + JSON.stringify(errors.slice(0, 3)));
+  await browser.close(); server.close();
+  console.log(`${nOk} ok, ${nFail} fail`); process.exit(ok ? 0 : 1);
+})().catch(e => { console.error(e); process.exit(1); });
