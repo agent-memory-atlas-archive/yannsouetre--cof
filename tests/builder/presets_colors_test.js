@@ -139,6 +139,24 @@ o.close()`, f2, f3]);
     await p.context().close();
   }
 
+  /* ---- RC (review 7, item 3): the R-C line of the Checks carries « Marquer « nudité » » — one click (and the author's declaration in the
+     window) marks the element, the error goes ---- */
+  {
+    const mk = require("./fixtures-fusion/png.js"); const px = mk(200, 10, 10);
+    const p = await page();
+    await p.evaluate(async ([H, px]) => { await eval(`(async()=>{${H};await base();const png=()=>new Blob([Uint8Array.from(atob("${px}"),c=>c.charCodeAt(0))],{type:"image/png"});
+      const v=mem("Plage",{nude:true,age:30});const m=S.memories[v];m.node.who=[{identity:"self",shown:true}];const pth="elements/memories/"+v+"/a.png";S.memFiles.set(pth,png());m.media=[{id:"mm-"+v,path:pth,mediaType:"image/png",age:30}];
+      const n=psyNew("value");const N=S.psyche[n];N.label="Rêve";N.node.gist={fr:"TXT-Rêve."};N.node.when={age:{value:30}};N.age=30;N.node.who=[{identity:"self",shown:true}];const q="elements/psyche/"+n+"/a.png";S.memFiles.set(q,png());N.media=[{id:"pm-"+n,path:q,mediaType:"image/png",age:30}]})()`); }, [H, px]);
+    await p.evaluate(async () => { await picHashWait(); go("checks"); document.getElementById("btnRunChecks").click(); }); await p.waitForTimeout(900);
+    const line = await p.evaluate(() => { const li = [...document.querySelectorAll("#issueList li.err")].find(x => /utilise une image qui montre de la nudité/.test(x.textContent) && x.querySelector("[data-nudefix]")); return li ? { txt: li.textContent, btn: li.querySelector("[data-nudefix]").textContent } : null; });
+    check(line && line.btn === "Marquer « nudité »" && /^✖ psyche\.val1 \(« .Rêve. »\) utilise une image/.test(line.txt), "RC the Checks' line carries « Marquer « nudité » » " + JSON.stringify(line));
+    await p.click("#issueList [data-nudefix]"); await p.waitForSelector("#dlg.on .dbtns .primary", { timeout: 10000 });
+    const win = await p.evaluate(() => document.querySelector("#dlg.on").innerText); await p.click("#dlg.on .dbtns .primary"); await p.waitForTimeout(500);
+    const after = await p.evaluate(() => ({ nud: S.psyche.val1.nudity, err: runChecks().filter(i => i.code === "pic-nude-unmarked").length, shown: [...document.querySelectorAll("#issueList [data-nudefix]")].length }));
+    check(/L'image de ce nœud de psyché montre de la nudité/.test(win) && after.nud === true && after.err === 0 && after.shown === 0, "RC one click and the author's declaration in the window: the node is marked, the error is gone " + JSON.stringify(after));
+    await p.context().close();
+  }
+
   /* ---- B: 40 memories, 12 red (2 in a period), 5 orange ---- */
   {
     const p = await page();

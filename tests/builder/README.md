@@ -454,7 +454,8 @@ B: 40 memories, 12 red (2 inside a period, which shows « 🚫 2 ») and 5 orang
 counts, never names; the Checks name three then « et 2 autres »; each « Les décocher » in one step; the list written equals the items
 shown ticked. FA (review 7): its own list names red ones — one grouped warning, no error; « Construire » writes, the « Mineur »
 preset lists none, both command lines OK; a file from disk whose « Mineur » preset names one: the same. FB (review 7): typed 15 or 12, the red ones lived after that age are in the
-library, red, clickable; the count follows. C: card B5, one memory — its named line, in the warning colour. D: a red psyche node. SEG (owner, 23 Nov.): the
+library, red, clickable; the count follows. RC (review 7): the R-C line's « Marquer « nudité » » marks the node in one click
+(the window confirmed); the error goes. C: card B5, one memory — its named line, in the warning colour. D: a red psyche node. SEG (owner, 23 Nov.): the
 « Adulte | Mineur » control's two segments are symmetric, the selected one in the player's calmer green (dark and light; Presets step
 and Mode simple), readable.
 L: the new strings in five languages.
