@@ -88,6 +88,8 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}☀-➿←-⇿■-◿]/u;
   check(await p.evaluate(() => !document.querySelector("#ico-send,#ico-stop")), "the send and stop symbols are gone from the sprite");
   /* owner's test of 23 Nov. (P1): « Transparent | Immersive », two symmetric segments; the « ? » its own round button just to the right; the
      selected segment in the header's « Integrate as a memory » green, readable — dark and light */
+  /* owner, 23 Nov. (correction): the disabled « Intégrer en souvenir » green in dark (#16302b, text #b9d9d0), a pale mint in light (#bfeee2, text #0f4f44) */
+  const WANTBG = { dark: "rgb(22, 48, 43)", light: "rgb(191, 238, 226)" }, WANTINK = { dark: "rgb(185, 217, 208)", light: "rgb(15, 79, 68)" };
   for (const [S_, scheme] of [[{ p }, "dark"], [L, "light"]]) { const q = S_.p;
     for (const mode of ["transparent", "immersive"]) { await q.click(`#modeSeg [data-mode=${mode}]`); await q.waitForTimeout(150);
       const g = await q.evaluate(() => { const seg = document.getElementById("modeSeg"), B = [...seg.querySelectorAll("[data-mode]")], info = document.getElementById("modeInfo"), lived = document.getElementById("btnLived");
@@ -95,9 +97,9 @@ const EMOJI = /[\u{1F300}-\u{1FAFF}☀-➿←-⇿■-◿]/u;
         const lum = c => { const m = c.match(/[\d.]+/g).slice(0, 3).map(Number).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
         const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
         return { w: B.map(b => Math.round(r(b).width)), pad: B.map(b => cs(b).paddingLeft + "/" + cs(b).paddingRight), rad: [cs(B[0]).borderTopLeftRadius, cs(B[1]).borderTopRightRadius], inSeg: seg.contains(info),
-          infoRight: Math.round(r(info).left - r(seg).right), round: cs(info).borderRadius, infoW: Math.round(r(info).width), infoH: Math.round(r(info).height), bg: cs(on).backgroundColor, ink: cs(on).color, lived: cs(lived).backgroundColor, contrast: ratio(cs(on).backgroundColor, cs(on).color) }; });
-      check(g.w[0] === g.w[1] && g.pad[0] === g.pad[1] && g.rad[0] === g.rad[1] && parseFloat(g.rad[0]) > 100 && !g.inSeg && g.infoRight >= 2 && g.infoRight <= 10 && g.round === "50%" && g.infoW === g.infoH && g.bg === g.lived && g.contrast >= 4.5,
-        `${scheme}, ${mode} selected: the two segments have the same width, padding and rounded end; the « ? » round, just to the right, outside the pill; the selected green = « Integrate as a memory » (${g.bg}), contrast ${g.contrast.toFixed(1)} ` + JSON.stringify(g)); } }
+          infoRight: Math.round(r(info).left - r(seg).right), round: cs(info).borderRadius, infoW: Math.round(r(info).width), infoH: Math.round(r(info).height), bg: cs(on).backgroundColor, ink: cs(on).color, w8: [cs(on).fontWeight, cs(B.find(b => b !== on)).fontWeight, cs(B.find(b => b !== on)).backgroundColor], contrast: ratio(cs(on).backgroundColor, cs(on).color) }; });
+      check(g.w[0] === g.w[1] && g.pad[0] === g.pad[1] && g.rad[0] === g.rad[1] && parseFloat(g.rad[0]) > 100 && !g.inSeg && g.infoRight >= 2 && g.infoRight <= 10 && g.round === "50%" && g.infoW === g.infoH && g.bg === WANTBG[scheme] && g.ink === WANTINK[scheme] && g.w8[0] === "600" && g.w8[1] === "400" && g.w8[2] === "rgba(0, 0, 0, 0)" && g.contrast >= 4.5,
+        `${scheme}, ${mode} selected: the two segments have the same width, padding and rounded end; the « ? » round, just to the right, outside the pill; the selected segment a calm green, bold, the other transparent (${g.bg} / ${g.ink}), contrast ${g.contrast.toFixed(1)} ` + JSON.stringify(g)); } }
   { const M = await open("light", 390, 844);   // the phone: the header's emoji buttons keep their height (the drawn icons' line-height:0 flattened them)
     const hs = await M.p.evaluate(() => ["btnHome", "btnOpen", "btnSettings", "btnLived", "btnTheme"].map(id => Math.round(document.getElementById(id).getBoundingClientRect().height)));
     check(hs.every(h => h >= 26), "390 px: the header's emoji buttons are not flattened (heights " + hs.join(", ") + " px)"); await M.ctx.close(); }

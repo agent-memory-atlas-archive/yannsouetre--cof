@@ -21,6 +21,7 @@
 --display:"COF Display","Segoe UI",system-ui,sans-serif;--body:"COF Sans","Segoe UI",system-ui,sans-serif;--mono:"COF Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--shade:rgba(10,12,14,.45)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0d1312;--panel:#18201f;--ink:#eef3f1;--muted:#93a39e;--line:#2a3533;--accent:#4cc2a8;--accent-ink:#05201b;--chip:#222b29;--offer:#a98ae8;--warn:#e0a54a;--major:#ff8a3d;--err:#f07a72;--ok:#6cc47a;--shade:rgba(0,0,0,.6)}}
 :root[data-theme=dark]{--bg:#0d1312;--panel:#18201f;--ink:#eef3f1;--muted:#93a39e;--line:#2a3533;--accent:#4cc2a8;--accent-ink:#05201b;--chip:#222b29;--offer:#a98ae8;--warn:#e0a54a;--major:#ff8a3d;--err:#f07a72;--ok:#6cc47a;--shade:rgba(0,0,0,.6)}
+:root{--seg-on-bg:#bfeee2;--seg-on-bd:#8fd3c2;--seg-on-ink:#0f4f44}:root[data-theme=dark]{--seg-on-bg:#16302b;--seg-on-bd:#2a4a43;--seg-on-ink:#b9d9d0}@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--seg-on-bg:#16302b;--seg-on-bd:#2a4a43;--seg-on-ink:#b9d9d0}}   /* owner, 23 Nov.: the selected segment of a two-position choice — calm: the disabled « Intégrer en souvenir » green in dark, a pale mint in light */
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--body);overflow-x:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -82,11 +83,11 @@ label.l{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
 /* lot 1 (E35, owner's review of 22 Nov.): the dialogue's mode chosen under the input — two positions, the buttons' style; « Custom » is no
    position: when the settings match neither mode, neither is pressed and the hint says so */
 /* owner's test of 23 Nov. (P1): two symmetric segments — same width, same rounded end, same padding whichever is selected; the « ? » is its own
-   round button just to the right; the selected segment takes the header's « Intégrer en souvenir » green (--teal on #05201b, both themes) */
+   round button just to the right; the selected segment a calm green (--seg-on-*: the disabled « Intégrer en souvenir » green in dark, pale mint in light) */
 .modewrap{display:inline-flex;align-items:center;gap:6px}
 .modeseg{display:inline-grid;grid-template-columns:1fr 1fr;align-items:stretch;border:1px solid var(--line);border-radius:999px;overflow:hidden;font-size:12.5px;background:transparent}
-.modeseg button{background:transparent;color:var(--ink);border:0;padding:4px 12px;font:inherit;font-weight:600;cursor:pointer;min-height:0;text-align:center}.modeseg button:first-of-type{border-radius:999px 0 0 999px}.modeseg button:last-of-type{border-radius:0 999px 999px 0;box-shadow:inset 1px 0 0 var(--line)}
-.modeseg button[aria-checked=true]{background:var(--teal);color:#05201b;box-shadow:none}
+.modeseg button{background:transparent;color:var(--ink);border:0;padding:4px 12px;font:inherit;font-weight:400;cursor:pointer;min-height:0;text-align:center}.modeseg button:first-of-type{border-radius:999px 0 0 999px}.modeseg button:last-of-type{border-radius:0 999px 999px 0;box-shadow:inset 1px 0 0 var(--line)}
+.modeseg button[aria-checked=true]{background:var(--seg-on-bg);color:var(--seg-on-ink);box-shadow:inset 0 0 0 1px var(--seg-on-bd);font-weight:600}
 .modeinfo{width:24px;height:24px;flex:0 0 24px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--muted);font:inherit;font-size:12.5px;font-weight:700;padding:0;cursor:pointer;min-height:0}.modeinfo:hover{border-color:var(--teal)}.modeinfo:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 @media (max-width:1200px){.acts .modewrap{order:9}}   /* where the row is short (a phone, or the panel open on a small screen) the choice goes last, on its own line if needed: the buttons keep theirs */
 .modeseg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
