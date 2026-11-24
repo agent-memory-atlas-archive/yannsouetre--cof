@@ -157,6 +157,46 @@ o.close()`, f2, f3]);
     await p.context().close();
   }
 
+  /* ---- M4 (review 7, item 4): small truths ---- */
+  {
+    const mk = require("./fixtures-fusion/png.js"); const PX = [mk(200, 10, 10), mk(10, 200, 10), mk(10, 10, 200)];
+    const V = `const PX=${JSON.stringify(PX)};const png=i=>new Blob([Uint8Array.from(atob(PX[i]),c=>c.charCodeAt(0))],{type:"image/png"});
+      const vari=(init,i,age)=>{const vid=addVariant("appearance",init);const v=variants("appearance")[vid];if(i!=null){const id="a-"+vid,pth="elements/appearance/"+vid+"/v.png";S.files.set(pth,png(i));S.assets.push({id,path:pth,role:"view",mediaType:"image/png",bytes:100,sha256:""});v.images=[id];v.age=age||30}return vid};`;
+    /* m-1: two characters — the adult's nude memory is written, the « Mineur » one's explicit memory is not: tags.content « nudity » only */
+    let p = await page();
+    await p.evaluate(async ([H, V]) => { await eval(`(async()=>{${H};${V};await base();mem("Plage",{nude:true});
+      const b=newIdentity({name:"Bea Lund"});S.curId=b;go("presets");document.getElementById("btnAddPreset").click();const k=Object.keys(S.presets).pop();S.presets[k].label="Bea";await presetAgeChoose(k,"minor");
+      const n=mem("Nuit",{nude:true,age:30});S.memories[n].node.explicit="intimate";S.memories[n].node.who=[{identity:"self",shown:true}];S.curId=S.defaultIdentity;renderPresets()})()`); }, [H, V]);
+    const f1 = path.join(WORK, "m1.cof"); const g1 = await (async () => { await p.evaluate(() => { window.__dl.length = 0; go("build"); document.getElementById("btnBuild").click(); });
+      for (let k = 0; k < 5; k++) { const ok_ = await p.waitForSelector('#dlg.on .dbtns button.primary', { timeout: 8000 }).then(() => true, () => false); if (!ok_) break; await p.click('#dlg.on .dbtns button.primary'); await p.waitForTimeout(500); }
+      const b64 = await p.waitForFunction(() => window.__dl.some(b => /zip/.test(b.type)), null, { timeout: 30000 }).then(() => p.evaluate(async () => { const b = window.__dl.find(x => /zip/.test(x.type)); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }), () => null);
+      if (b64) fs.writeFileSync(f1, Buffer.from(b64, "base64")); return !!b64; })();
+    const m1 = g1 ? MAN(f1) : null;
+    check(m1 && JSON.stringify(m1.tags.content) === JSON.stringify(["nudity"]) && Object.values(m1.elements.memories.variants).map(x => x.label).join() === "Plage", "M4 m-1 several characters: tags.content declares only what is written (« nudity », no « sexual » from the unwritten explicit memory) " + JSON.stringify(m1 && m1.tags.content));
+    await p.context().close();
+    /* m-2: a nude variant and its derived variant — the purge counts 2 */
+    p = await page();
+    const c2 = await p.evaluate(async ([H, V]) => { return await eval(`(async()=>{${H};${V};await base();const a=vari({kind:"clothing",label:"NuOutfit",nudity:true},0);const d=vari({kind:"clothing",label:"Dérivée"},1);variants("appearance")[d].derives_from=a;S.presets.default.slots={appearance:[a,d]};
+      const P=await writePlan("cof");const it=P.items.find(i=>i.id==="intimate");return {count:it.count,note:it.note}})()`); }, [H, V]);
+    check(/^2 déclinaisons, 0 souvenir$/.test(c2.count) && /Purge « tout public » : 2 déclinaisons intimes ou nues retirées/.test(c2.note), "M4 m-2 a nude variant and its derived one: the purge counts 2 " + JSON.stringify(c2));
+    await p.context().close();
+    /* note: « {n} images à réencoder » counts the pictures of written elements only (a « Mineur »-only character: its nude variant is not written) */
+    p = await page();
+    const c3 = await p.evaluate(async ([H, V]) => { return await eval(`(async()=>{${H};${V};await base();await presetAgeChoose("default","minor");const a=vari({kind:"clothing",label:"NuOutfit",nudity:true},0);const b=vari({kind:"clothing",label:"Manteau"},1);S.presets.default.slots={appearance:[b]};
+      document.getElementById("b_maxside").value="1024";const P=await writePlan("cof");return P.lines.filter(l=>/image/.test(l))})()`); }, [H, V]);
+    check(c3.length === 1 && /^1 image à réencoder|^1 image à réduire/.test(c3[0]), "M4 the images line counts only pictures of written elements (1, not 2) " + JSON.stringify(c3));
+    await p.context().close();
+    /* note: the Checks' refusal comes before the « Éléments en coulisses » window */
+    p = await page(); const alerts = []; p.on("dialog", d => alerts.push(d.message()));
+    await p.evaluate(async ([H, V]) => { await eval(`(async()=>{${H};${V};await base();const a=vari({kind:"clothing",label:"Coulisse"},0);S.presets.default.slots={};
+      const n=psyNew("value");S.psyche[n].label="Rêve";const q="elements/psyche/"+n+"/a.png";S.memFiles.set(q,png(0));S.psyche[n].media=[{id:"pm-"+n,path:q,mediaType:"image/png",age:30}];S.psyche[n].age=30;
+      const v=mem("Plage",{nude:true,age:30});const pth="elements/memories/"+v+"/a.png";S.memFiles.set(pth,png(0));S.memories[v].media=[{id:"mm-"+v,path:pth,mediaType:"image/png",age:30}];await picHashWait()})()`); }, [H, V]);
+    await p.evaluate(() => { go("build"); document.getElementById("btnBuild").click(); }); await p.waitForTimeout(1500);
+    const bs = await p.evaluate(() => { const d = document.querySelector("#dlg.on"); return d ? (d.querySelector("h3") || {}).textContent : null; });
+    check(alerts.some(a => /Corrigez d'abord les erreurs/.test(a)) && bs !== "Éléments en coulisses", "M4 the Checks' refusal comes first, not after « Éléments en coulisses » " + JSON.stringify({ alerts: alerts.map(a => a.slice(0, 80)), bs }));
+    await p.context().close();
+  }
+
   /* ---- B: 40 memories, 12 red (2 in a period), 5 orange ---- */
   {
     const p = await page();
