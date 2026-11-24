@@ -25,6 +25,11 @@ const RED12 = "12 souvenirs cochés nus, intimes, explicites ou signalés ne peu
 const REDPSY1 = "1 nœud de psyché coché nu ou à risque ne peut pas être rattaché à un preset « Mineur » : affiché en rouge, il n'est pas écrit.";
 const OR5 = "5 souvenirs cochés portent un âge supérieur à celui du preset : affichés en orange. Choisissez « Adulte » si c'est le cas, saisissez l'âge du preset, ou décochez-les.";
 const TIP = "Coché, mais jamais écrit dans un preset « Mineur ».";
+const WARN1 = "Preset « ⁨Base⁩ » (« Mineur ») : 1 souvenir ou nœud de psyché coché n'est pas écrit (nu, intime, explicite, signalé ou à risque). Décochez-le à l'étape Presets (« Les décocher ») pour ne plus voir cet avertissement.";
+const { spawnSync } = require("child_process"); const os = require("os");
+const VAL = (f, dir) => { const r = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "validate", f], { encoding: "utf8", cwd: dir }); return (r.stdout || "") + (r.stderr || ""); };
+const MAN = f => JSON.parse(spawnSync("python3", ["-c", "import sys,zipfile;sys.stdout.write(zipfile.ZipFile(sys.argv[1]).read('manifest.json').decode())", f], { encoding: "utf8" }).stdout);
+const WORK = fs.mkdtempSync(path.join(os.tmpdir(), "cof-pc-")), REL_CLI = process.env.COF_REL_CLI || "";
 /* page helpers: H is evaluated before each scenario */
 const H = `const mem=(label,o)=>{memNew(o&&o.period?"period":"moment");const vid=Object.keys(S.memories).pop();const m=S.memories[vid];m.label=label;m.node.gist.fr="TXT-"+label+".";o=o||{};if(o.age){m.node.when={age:{value:o.age}};m.age=o.age}if(o.nude)m.nudity=true;if(o.in)m.node.links=[{type:"part-of",to:"memories/"+o.in}];return vid};
   const base=async()=>{setMode("advanced");S.identities[S.defaultIdentity].name="Inès Morel";S.presets.default.label="Base";await presetAgeChoose("default","adult")};`;
@@ -34,6 +39,7 @@ const H = `const mem=(label,o)=>{memNew(o&&o.period?"period":"moment");const vid
   const browser = await chromium.launch(); const errors = [];
   const page = async () => { const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, colorScheme: "dark" }); await ctx.route(/^https?:\/\/(?!localhost)/, rt => rt.abort());
     const p = await ctx.newPage(); p.on("pageerror", e => errors.push(e.message)); p.on("dialog", d => d.accept().catch(() => {}));
+    await p.addInitScript(() => { window.__dl = []; const oc = URL.createObjectURL.bind(URL); URL.createObjectURL = b => { window.__dl.push(b); return oc(b); }; HTMLAnchorElement.prototype.click = function () {}; });
     await p.goto(BASE + "builder/?lang=fr&nowelcome"); await p.waitForFunction(() => typeof presetAgeChoose === "function" && S.presets && S.presets.default); await p.waitForTimeout(400); return p; };
   const show = p => p.evaluate(() => { go("presets"); S._fold = S._fold || {}; S._fold["pf:default:memories"] = false; S._fold["pf:default:psyche"] = false; S._memPerOnly = false; renderPresets(); });
   /* every row of the two libraries, all pages (the page shows them by pages of a few dozen): the same chips the card draws */
@@ -67,14 +73,56 @@ const H = `const mem=(label,o)=>{memNew(o&&o.period?"period":"moment");const vid
     await p.evaluate(() => { const b = document.querySelector("#dlg.on .dbtns button"); b && b.click(); }); await p.waitForTimeout(200);
     await show(p);
     await click(p, chipSel("Gare de nuit")); c = await chips(p);
-    const yl = await p.evaluate(() => runChecks().filter(i => i.code === "young-list-named").length);
-    check(c["Gare de nuit"].state === "none" && c["Plage"].state === "red" && yl === 1, "A a click on another memory keeps the red one (it was dropped silently); the preset's own list now names it: the Checks say so, as before this change " + JSON.stringify([c["Gare de nuit"].state, c["Plage"].state]));
+    const yl = await p.evaluate(() => { const C = runChecks(); return { err: C.filter(i => i.sev === "error").map(i => i.msg), warn: C.filter(i => i.code === "young-left-out").map(i => i.sev + " " + i.msg) }; });
+    check(c["Gare de nuit"].state === "none" && c["Plage"].state === "red" && !yl.err.length && yl.warn.length === 1 && yl.warn[0] === "major " + WARN1, "A a click on another memory keeps the red one (it was dropped silently); its own list now names it: one grouped warning, no error (review 7 F-A) " + JSON.stringify(yl));
     await p.evaluate(() => presetAgeChoose("default", "adult")); await show(p); c = await chips(p); L = await lines(p);
     check(c["Plage"].state === "def" && !L.lines.some(l => l.k === "data-agered"), "A back to « Adulte »: an ordinary ticked memory, no red line " + JSON.stringify(c["Plage"]));
     await p.evaluate(() => presetAgeChoose("default", "minor")); await show(p);
     await click(p, chipSel("Plage")); c = await chips(p); L = await lines(p);
     check(c["Plage"].state === "none" && c["Plage"].dis && !L.lines.some(l => l.k === "data-agered") && !L.btns.length, "A a click on the red memory unticks it: neutral look, the line goes " + JSON.stringify([c["Plage"], L.lines.map(l => l.k)]));
     await p.context().close();
+  }
+
+  /* ---- FA (review 7 F-A): the author's own list names red ones — « Construire » writes, the « Mineur » preset lists none of them, both
+     command lines say OK; the same file reopened from disk with its « Mineur » preset naming one: the same warning, the same file ---- */
+  {
+    const grab = async (p, out) => { await p.evaluate(() => { window.__dl.length = 0; go("build"); document.getElementById("btnBuild").click(); });
+      for (let k = 0; k < 5; k++) { const ok_ = await p.waitForSelector('#dlg.on .dbtns button.primary', { timeout: 8000 }).then(() => true, () => false); if (!ok_) break; await p.click('#dlg.on .dbtns button.primary'); await p.waitForTimeout(500); }
+      const b64 = await p.waitForFunction(() => window.__dl.some(b => /zip/.test(b.type)), null, { timeout: 30000 }).then(() => p.evaluate(async () => { const b = window.__dl.find(x => /zip/.test(x.type)); const u = new Uint8Array(await b.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }), () => null);
+      if (!b64) return null; fs.writeFileSync(out, Buffer.from(b64, "base64")); return out; };
+    const verdict = f => [["this CLI", path.join(ROOT, "cli")]].concat(REL_CLI ? [["1.2.2", REL_CLI]] : []).map(([nm, dir]) => nm + ":" + (/^OK/m.test(VAL(f, dir)) && !/ERROR/.test(VAL(f, dir)) ? "OK" : "KO"));
+    const p = await page();
+    await p.evaluate(async H => { await eval(`(async()=>{${H};await base();mem("Café du port");mem("Nuit",{nude:true});mem("Plage",{nude:true});S.memPresets.default=Object.keys(S.memories)})()`); }, H);
+    await p.evaluate(() => presetAgeChoose("default", "minor")); await show(p);
+    const C = await p.evaluate(() => runChecks().map(i => [i.sev, i.code, i.msg]));
+    const W = C.filter(c => c[1] === "young-left-out");
+    check(!C.some(c => c[0] === "error") && W.length === 1 && W[0][2] === "Preset « ⁨Base⁩ » (« Mineur ») : 2 souvenirs ou nœuds de psyché cochés ne sont pas écrits (nus, intimes, explicites, signalés ou à risque). Décochez-les à l'étape Presets (« Les décocher ») pour ne plus voir cet avertissement.", "FA its own list names 2 red memories: one grouped warning with its count, no error " + JSON.stringify(W.length ? W : C.filter(c => c[0] === "error")));
+    const f1 = await grab(p, path.join(WORK, "fa.cof")); const m1 = f1 ? MAN(f1) : null;
+    const lab = (m, v) => ((m.elements.memories || {}).variants || {})[v]?.label || v;
+    const l1 = m1 ? ((m1.presets.default.slots || {}).memories || []).map(v => lab(m1, v)) : null; const v1 = f1 ? verdict(f1) : [];
+    check(m1 && l1.join() === "Café du port" && v1.every(x => /OK$/.test(x)), "FA « Construire » writes; the « Mineur » preset lists none of the red ones; both command lines OK " + JSON.stringify({ l1, v1 }));
+    await p.context().close();
+    /* a file from disk whose « Mineur » preset names such a memory (made from an adult build, then the preset typed 15) */
+    const q = await page();
+    await q.evaluate(async H => { await eval(`(async()=>{${H};await base();mem("Café du port");mem("Nuit",{nude:true})})()`); }, H);
+    const f2 = await grab(q, path.join(WORK, "adult.cof")); await q.context().close();
+    const f3 = path.join(WORK, "disk.cof"); spawnSync("python3", ["-c", `import sys,zipfile,json
+src,dst=sys.argv[1],sys.argv[2];z=zipfile.ZipFile(src);m=json.loads(z.read('manifest.json'))
+for p in m['presets'].values():
+    p['age_override']={'value':15,'unit':'years','basis':'declared'}
+    p.setdefault('slots',{})['memories']=list(m['elements']['memories']['variants'].keys())
+o=zipfile.ZipFile(dst,'w',zipfile.ZIP_DEFLATED)
+for i in z.infolist():
+    d=z.read(i.filename)
+    if i.filename=='manifest.json': d=json.dumps(m).encode()
+    o.writestr(i,d)
+o.close()`, f2, f3]);
+    const r = await page(); await r.setInputFiles("#fileOpen", f3); await r.waitForFunction(() => S.loadedManifest, null, { timeout: 60000 }); await r.waitForTimeout(800);
+    await r.evaluate(() => { for (const d of document.querySelectorAll("#dlg.on .dbtns button.primary")) d.click(); });
+    const C2 = await r.evaluate(() => runChecks().map(i => [i.sev, i.code, i.msg]));
+    const f4 = await grab(r, path.join(WORK, "disk-rebuilt.cof")); const m4 = f4 ? MAN(f4) : null; const l4 = m4 ? Object.values(m4.presets).map(p_ => ((p_.slots || {}).memories || []).map(v => lab(m4, v))) : null; const v4 = f4 ? verdict(f4) : [];
+    check(!C2.some(c => c[0] === "error") && C2.filter(c => c[1] === "young-left-out").length === 1 && m4 && JSON.stringify(l4) === JSON.stringify([["Café du port"]]) && v4.every(x => /OK$/.test(x)), "FA a file from disk whose « Mineur » preset names a nude memory: the same warning, no error; rebuilt, the preset lists only « Café du port »; both command lines OK " + JSON.stringify({ err: C2.filter(c => c[0] === "error"), l4, v4 }));
+    await r.context().close();
   }
 
   /* ---- B: 40 memories, 12 red (2 in a period), 5 orange ---- */

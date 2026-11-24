@@ -112,15 +112,21 @@ const WRITERS = ["cof", "part:young", "part:both"];
     console.log(`info walker: ${nWin} windows, ${nWritten} files written and validated`);
   }
 
-  /* ======================= N: the author's own list names it — an error naming it, nothing written ======================= */
+  /* ======================= N: the author's own list names it — review 7 F-A: one grouped warning with its count, never an error;
+     « Construire » writes; the written « Jeune » does not list it; both command lines say OK ======================= */
   if (want("N")) {
     for (const [kname, kind] of Object.entries(KINDS)) { if (kind === "mem:flag") continue;   /* a flag is the import's, not the author's choice: left out, as before (FLAG_YOUNG_LINE) */
       const p = await newPage(); const { vid, cat } = await setup(p, 15, kind);
       await p.evaluate(([vid, cat]) => { (cat === "memories" ? S.memPresets : S.psyPresets).young = [vid]; renderPresets(); }, [vid, cat]);
-      const E = await p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
-      check(E.some(x => /Preset young : sa liste nomme « ⁨?Nœud|Preset young : sa liste nomme « ⁨?Nuit/.test(x) && x.includes(`(${cat}.${vid})`) && /jamais dans un preset « Mineur »/.test(x)), `N ${kname} named by « Jeune »'s own list: an error naming it — ` + (E.find(x => /sa liste nomme/.test(x)) || JSON.stringify(E.slice(0, 2))));
-      await start(p, "cof"); await p.waitForTimeout(800); const d = await dlgOpen(p); if (d && d.h) await press(p, "Annuler"); await settle(p);
-      check(!(await blob(p)), `N ${kname}: « Construire » writes nothing`);
+      const C = await p.evaluate(() => runChecks().map(i => [i.sev, i.code, i.msg]));
+      const W = C.filter(c => c[1] === "young-left-out");
+      check(!C.some(c => c[0] === "error") && W.length === 1 && W[0][0] === "major" && /^Preset « ⁨?Jeune⁩? » \(« Mineur »\) : 1 souvenir ou nœud de psyché coché n'est pas écrit \(nu, intime, explicite, signalé ou à risque\)\. Décochez-le à l'étape Presets \(« Les décocher »\) pour ne plus voir cet avertissement\.$/.test(W[0][2]), `N ${kname} named by « Jeune »'s own list: no error, one grouped warning — ` + JSON.stringify(W.length ? W[0] : C.filter(c => c[0] === "error").slice(0, 2)));
+      await start(p, "cof"); await p.waitForTimeout(800); for (let k = 0; k < 4; k++) { const d = await dlgOpen(p); if (!d || !d.h) break; await press(p, "ok"); await p.waitForTimeout(400); } await settle(p);
+      const b64 = await blob(p); let okF = false, why = "nothing written " + JSON.stringify(p.dialogs.slice(-1));
+      if (b64) { const f = path.join(WORK, "n.cof"); fs.writeFileSync(f, Buffer.from(b64, "base64")); const m = readM(f); const yl = ((m.presets.young || {}).slots || {})[cat] || [];
+        const vs = [["this CLI", path.join(ROOT, "cli")]].concat(REL_CLI ? [["1.2.2", REL_CLI]] : []).map(([nm, dir]) => [nm, VAL(f, dir)]);
+        okF = !yl.includes(vid) && vs.every(([, v]) => /^OK/m.test(v) && !/ERROR/.test(v)); why = JSON.stringify({ young: yl, val: vs.map(([nm, v]) => nm + ":" + v.split("\n")[0]) }); fs.unlinkSync(f); }
+      check(okF, `N ${kname}: « Construire » writes; « Jeune » does not list it; both command lines OK ` + why);
       await p.context().close();
     }
   }
