@@ -47,7 +47,7 @@ _SPEAKER_MAX = 80
 MAX_AVATAR = 5 * 1024 * 1024
 EARLIEST = datetime(2020, 1, 1, tzinfo=timezone.utc)    # before Character.AI: not a real date
 
-PLATFORM = {"character.ai": "Character.AI", "sillytavern": "SillyTavern", "oobabooga": "Oobabooga"}
+PLATFORM = {"character.ai": "Character.AI", "personatext": "PersonaText", "sillytavern": "SillyTavern", "oobabooga": "Oobabooga"}
 
 
 class ImportStop(Exception):
@@ -91,6 +91,7 @@ class Chat:
     group_key: str = ""                        # the export the chat came from (order links stay inside one export)
     export_year: int | None = None             # the year of the export instant, when a tool wrote it on the messages
     ordered: bool = False                      # the export gives the order of its chats
+    exporter: str = ""                         # the exporting tool's own version, when the file states it (PersonaText)
 
 
 @dataclass
@@ -101,6 +102,7 @@ class Character:
     avatar: bytes | None = None
     avatar_type: str = ""                      # image/png, image/webp, image/jpeg
     source_file: str = ""
+    exporter: str = ""                         # the exporting tool's own version, when the file states it (PersonaText)
 
     @property
     def name(self) -> str:
@@ -255,6 +257,31 @@ def _first_line_obj(text: str):
     return None
 
 
+def pt_platform(ext) -> str | None:
+    """Where a PersonaText file's character lives: `character.ai` (their Character.AI exporter), `personatext` (an export of
+    PersonaText's own « AI Characters »), or None (not a PersonaText file). Nothing else of the file is required here: the
+    reader says what is missing (parse_personatext)."""
+    if not isinstance(ext, dict):
+        return None
+    if ext.get("source") == "character.ai" or "character_ai" in ext:
+        return "character.ai"
+    if ext.get("source") == "personatext":
+        return "personatext"
+    return None
+
+
+def pt_exporter(ext) -> str:
+    """`extensions.export.exporter_version` as the file states it (no list of known versions), else ""."""
+    v = (ext.get("export") or {}).get("exporter_version") if isinstance(ext, dict) and isinstance(ext.get("export"), dict) else None
+    if not isinstance(v, (str, int, float)) or isinstance(v, bool):
+        return ""
+    return re.sub(r"[^A-Za-z0-9_.+\-]", "", str(v))[:40]       # a version token only: it goes into a heading-free line and a YAML front matter
+
+
+def pt_label(ev: str) -> str:
+    return f"exporter {ev}" if ev else "exporter version not stated"
+
+
 def sniff_obj(obj) -> str | None:
     """The format of a parsed JSON value, or None."""
     if isinstance(obj, dict):
@@ -265,8 +292,8 @@ def sniff_obj(obj) -> str | None:
         data = obj.get("data")
         if obj.get("spec") in ("chara_card_v2", "chara_card_v3") and isinstance(data, dict):
             ext = data.get("extensions") or {}
-            if isinstance(ext, dict) and (ext.get("source") == "character.ai" or "character_ai" in ext):
-                return "personatext"           # a Character.AI card (PersonaText); a chat_history from another tool stays the 1.0 path
+            if pt_platform(ext):
+                return "personatext"           # a PersonaText file (a Character.AI card, or one of PersonaText's own characters); a chat_history from another tool stays the 1.0 path
             return "card-json"
         tool = ((obj.get("metadata") or {}).get("tool") or {}) if isinstance(obj.get("metadata"), dict) else {}
         if isinstance(tool, dict) and str(tool.get("name", "")).lower() == "cai tools":
@@ -671,23 +698,34 @@ def parse_personatext(obj: dict, rep: Report, where: str, raw: bytes | None) -> 
     data = obj.get("data") or {}
     ext = data.get("extensions") or {}
     hist = ext.get("chat_history") if isinstance(ext, dict) else None
-    char = Character(card=obj, fmt="personatext", source_file=where)
+    plat, ev = pt_platform(ext) or "character.ai", pt_exporter(ext)
+    char = Character(card=obj, fmt="personatext", platform=plat, source_file=where, exporter=ev)
+    if ev and rep.lines and rep.lines[-1] == f"{where}: personatext":
+        rep.lines[-1] += f" ({pt_label(ev)})"
+    lead = f"{where}: PersonaText file ({pt_label(ev)})"
+    if not isinstance(hist, list):              # the structure the reader needs is missing: said, never read as a plain card in silence
+        rep.alerts.append(f"{lead} without the conversation list it should carry (data.extensions.chat_history): only the card is read")
     url = ext.get("avatar_data_url") if isinstance(ext, dict) else None
-    if isinstance(url, str) and url:
+    bad = None
+    if url is not None and not (isinstance(url, str) and url):
+        bad = "not a data URL"
+    elif isinstance(url, str) and url:
         m = re.fullmatch(r"data:(image/(?:webp|png|jpeg));base64,([A-Za-z0-9+/=\s]+)", url, re.S)
         if not m:
-            rep.alerts.append(f"{where}: avatar data URL not understood, left out")
+            bad = "data URL not understood"
         else:
             try:
                 img = base64.b64decode(m.group(2), validate=False)
                 if len(img) > MAX_AVATAR:
-                    rep.alerts.append(f"{where}: avatar larger than {MAX_AVATAR // 2**20} MB, left out")
+                    bad = f"larger than {MAX_AVATAR // 2**20} MB"
                 elif _image_ok(img, m.group(1)):
                     char.avatar, char.avatar_type = img, m.group(1)
                 else:
-                    rep.alerts.append(f"{where}: avatar is not the image it claims to be, left out")
+                    bad = "not the image it claims to be"
             except (binascii.Error, ValueError):
-                rep.alerts.append(f"{where}: avatar data URL not decodable, left out")
+                bad = "data URL not decodable"
+    if bad:
+        rep.alerts.append(f"{lead}: portrait unreadable (data.extensions.avatar_data_url: {bad}), left out")
     chat = None
     if isinstance(hist, list) and hist:
         msgs, source = _messages_from_list(hist, rep, char.name or None)
@@ -696,11 +734,17 @@ def parse_personatext(obj: dict, rep: Report, where: str, raw: bytes | None) -> 
             if m.speaker in ("user", "assistant", "You", "Character") or m.speaker == name:
                 m.speaker = "You" if m.is_user else name
         if msgs:
-            chat = Chat(messages=msgs, fmt="personatext", character=char.name, speaker_source=source, source_file=where, raw=raw, raw_name=Path(where).name)
+            chat = Chat(messages=msgs, fmt="personatext", platform=plat, character=char.name, speaker_source=source, source_file=where, raw=raw, raw_name=Path(where).name, exporter=ev)
             settle_dates(chat, rep)
             if not chat.dated:
                 rep.count("PersonaText chats without timestamps (the page-reading fallback loses them)")
     return char, chat
+
+
+def source_entry(x) -> str:
+    """The `provenance.source` entry of a file read (RFC 0006 § 3.5: import:<platform>/<format>), with the exporter's own version
+    when the file states it: « import:personatext/personatext (exporter 2.1) »; the transcript's front matter repeats it."""
+    return f"import:{x.platform}/{x.fmt}" + (f" (exporter {x.exporter})" if getattr(x, "exporter", "") else "")
 
 
 def _image_ok(b: bytes, mt: str) -> bool:
@@ -1391,9 +1435,9 @@ def plan_character(char: Character, chats: list, opts: Options) -> Plan:
                          "or import without the avatar: --no-avatar. Nothing written.", 3)
     sources = []
     if char.fmt != "from-chat":
-        sources.append(f"import:{char.platform}/{char.fmt}")
+        sources.append(source_entry(char))
     if not opts.no_chats:
-        sources += [f"import:{ch.platform}/{ch.fmt}" for ch in chats]
+        sources += [source_entry(ch) for ch in chats]
     texts = [m.text for ch in chats for m in ch.messages][:5000]
     dl, dc = detect_lang(texts), detect_lang(card_texts(card))
     chat_lang = opts.lang or dl or "en"
@@ -1562,7 +1606,7 @@ def write_character(pl: Plan, opts: Options, rep: Report) -> Path:
                 d = work / "elements" / "memories" / vid
                 d.mkdir(parents=True, exist_ok=True)
                 (d / "memory.json").write_text(json.dumps(node, ensure_ascii=False, indent=2) + "\n", "utf-8")
-                parts = transcript_parts(ch, name, persona, f"import:{ch.platform}/{ch.fmt}")
+                parts = transcript_parts(ch, name, persona, source_entry(ch))
                 media = []
                 for pi, text in enumerate(parts, 1):
                     fn = f"chat-{k}.md" if len(parts) == 1 else f"chat-{k}.part-{pi}.md"

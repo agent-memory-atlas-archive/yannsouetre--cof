@@ -390,6 +390,47 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(r.note === "Ce personnage n'a pas de nom : indiquez-le dans « Nom du personnage »." && r.fe === r.note && r.inName && r.focus === "name", "D7: a nameless card is refused with a sentence, next to the name field, which gets the focus " + JSON.stringify(r));
     check(page.errors.length === 0, "D7: no page error " + page.errors.join(" | ")); await page.context().close(); }
 
+  /* 9. PersonaText's own « AI Characters » exports (lot 1, 24 Nov.): extensions.source "personatext", no character_ai block — read as a
+     PersonaText file (conversation, portrait), the exporter's version next to the name and in the source trace, the same as cof import;
+     a file whose structure is missing says so in one line; a Character.AI one unchanged */
+  {
+    const OWN = path.join(FX, "personatext-own-site.personatext.json");
+    const page = await newPage("en");
+    await drop(page, [OWN]);
+    const row = await page.evaluate(() => [...document.querySelectorAll("#files li")].map(li => li.textContent.replace(/\s+/g, " ").trim()));
+    const st = await page.evaluate(() => { const S = window.cofImport.ST; return { av: !!S.avatar, type: S.avatarType, n: S.mine.length, m: S.mine[0] && S.mine[0].messages.length, plat: S.mine[0] && S.mine[0].platform, who: S.mine[0] && S.mine[0].messages.map(x => x.speaker).join(","), pass: !!S.chatFlags }; });
+    check(row.length === 1 && /PersonaText/.test(row[0]) && /personatext-own-site\.personatext\.json · exporter 2\.3\.1/.test(row[0]), "PT own site: one row, « PersonaText », the exporter's version next to the name " + JSON.stringify(row));
+    check(st.av && st.type === "image/png" && st.n === 1 && st.m === 4 && st.plat === "personatext" && st.who === "Odile Varenne,You,Odile Varenne,You" && st.pass, "PT own site: portrait, one conversation of 4 messages, speakers from role, the content pass ran " + JSON.stringify(st));
+    await page.fill("#age", "41");
+    const d = await download(page, "#dlMine", "pt-own.cof"); const m = JSON.parse(zread(d.out, "manifest.json"));
+    check(validate(d.out).status === 0 && JSON.stringify(m.provenance.source) === JSON.stringify(["import:personatext/personatext (exporter 2.3.1)"]) && m.tags.manual.includes("imported-personatext") && (m.preset_tags || []).some(t => t.facet === "source" && t.id === "personatext" && t.label === "PersonaText"), "PT own site: valid, the source trace records the exporter's version, tag and facet PersonaText " + JSON.stringify([m.provenance.source, m.preset_tags]));
+    const vs = Object.values(m.elements.memories.variants); const mo = vs.find(v => v.kind === "moment"); const md = zread(d.out, m.assets.find(a => mo.media.includes(a.id)).path);
+    check(vs.length === 2 && /^source: import:personatext\/personatext \(exporter 2\.3\.1\)$/m.test(md) && /^messages: 4$/m.test(md) && m.assets.some(a => a.path === "elements/appearance/f1/head.front.png"), "PT own site: one period and one moment, the transcript repeats the source, the portrait written");
+    /* parity with cof import on the same file */
+    const co = path.join(WORK, "pt-own-cli"); const r = py(["-m", "cof_cli.cli", "import", OWN, "-o", co, "--age", "41"]);
+    const mc = JSON.parse(fs.readFileSync(path.join(co, "manifest.json"), "utf8")); const mdc = fs.readFileSync(path.join(co, "elements/memories/ev1/chat-1.md"), "utf8");
+    const body = x => x.split("\n---\n").slice(1).join("\n---\n").trim();
+    check(r.status === 0 && /personatext-own-site\.personatext\.json: personatext \(exporter 2\.3\.1\)/.test(r.stdout) && JSON.stringify(mc.provenance.source) === JSON.stringify(m.provenance.source) && JSON.stringify(mc.preset_tags) === JSON.stringify(m.preset_tags) && body(mdc) === body(md), "PT own site: cof import says the same version, the same source trace, facets and transcript as the page");
+    check(page.errors.length === 0, "PT own site: no page error " + page.errors.join(" | ")); await page.context().close();
+    /* the structure is missing: said in one line naming the exporter's version (no list of known versions) */
+    const o = JSON.parse(fs.readFileSync(OWN, "utf8")); delete o.data.extensions.chat_history; o.data.extensions.avatar_data_url = "data:image/png;base64,AAAA"; o.data.extensions.export.exporter_version = "9.9";
+    const bad = path.join(WORK, "broken.personatext.json"); fs.writeFileSync(bad, JSON.stringify(o));
+    for (const [lang, A, B] of [["en", "broken.personatext.json : PersonaText file (exporter 9.9) without the conversation list it should carry (data.extensions.chat_history): only the card is read", "broken.personatext.json : PersonaText file (exporter 9.9): portrait unreadable (data.extensions.avatar_data_url), left out"],
+                                ["fr", "broken.personatext.json : fichier PersonaText (exportateur 9.9) sans la liste de conversation attendue (data.extensions.chat_history) : seule la carte est lue", "broken.personatext.json : fichier PersonaText (exportateur 9.9) : portrait illisible (data.extensions.avatar_data_url), laissé de côté"]]) {
+      const p2 = await newPage(lang); await drop(p2, [bad]);
+      const rows = await p2.evaluate(() => [...document.querySelectorAll("#files li")].map(li => li.textContent.replace(/\s+/g, " ").trim()));
+      const s2 = await p2.evaluate(() => ({ card: !!window.cofImport.ST.card, av: !!window.cofImport.ST.avatar, chats: window.cofImport.ST.chats.length }));
+      check(rows.some(x => x.endsWith(A)) && rows.some(x => x.endsWith(B)) && s2.card && !s2.av && !s2.chats, `PT structure missing (${lang}): one line for the conversation list, one for the portrait, each naming the exporter's version; the card is read ` + JSON.stringify(rows));
+      check(p2.errors.length === 0, "PT structure missing: no page error " + p2.errors.join(" | ")); await p2.context().close();
+    }
+    /* a Character.AI file through PersonaText: unchanged */
+    const p3 = await newPage("en"); await drop(p3, [path.join(FX, "wren.personatext.json")]); await p3.fill("#age", "34");
+    const rows3 = await p3.evaluate(() => [...document.querySelectorAll("#files li")].map(li => li.textContent.replace(/\s+/g, " ").trim()));
+    const d3 = await download(p3, "#dlMine", "pt-cai.cof"); const m3 = JSON.parse(zread(d3.out, "manifest.json"));
+    check(validate(d3.out).status === 0 && rows3.length === 1 && !/exporter/.test(rows3[0]) && JSON.stringify(m3.provenance.source) === JSON.stringify(["import:character.ai/personatext"]) && m3.tags.manual.includes("imported-character-ai"), "PT source « character.ai »: unchanged (no version shown, import:character.ai/personatext) " + JSON.stringify([rows3, m3.provenance.source]));
+    await p3.context().close();
+  }
+
   await browser.close(); server.close();
   console.log(ok ? "\nALL OK" : "\nFAILURES"); process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(e); process.exit(1); });

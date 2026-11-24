@@ -772,3 +772,60 @@ def test_hunt_names_macos_zips_swapped_speakers_and_flat_official_export(tmp_pat
     assert cof("import", of, "-o", tmp_path / "of", "--no-avatar").returncode == 0
     names = sorted(json.loads((d / "manifest.json").read_text("utf-8"))["name"] for d in (tmp_path / "of").iterdir() if d.is_dir())
     assert names == ["Mira", "Wren"]
+
+
+# ---- PersonaText's own « AI Characters » exports (lot 1, 24 Nov.): extensions.source "personatext", no character_ai block
+
+PT_OWN = FX / "personatext-own-site.personatext.json"
+
+
+def test_personatext_own_site_export_is_read_with_its_conversation_portrait_and_exporter(tmp_path):
+    obj = json.loads(PT_OWN.read_text("utf-8"))
+    assert PI.sniff_obj(obj) == "personatext" and "character_ai" not in obj["data"]["extensions"]
+    out = tmp_path / "o"
+    r = cof("import", PT_OWN, "-o", out, "--age", "41")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "personatext-own-site.personatext.json: personatext (exporter 2.3.1)" in r.stdout          # shown next to the file's name
+    valid(out)
+    m = manifest(out)
+    assert m["provenance"]["source"] == ["import:personatext/personatext (exporter 2.3.1)"]          # recorded in the source trace
+    assert "imported-personatext" in m["tags"]["manual"] and {"id": "personatext", "label": "PersonaText", "facet": "source", "presets": ["default"]} in m["preset_tags"]
+    assert (out / "elements/appearance/f1/head.front.png").is_file()                                   # the portrait
+    n = assert_personal_chat(out, "ev1")
+    assert n["when"] == {"date": "2026-10-03"} and "PersonaText" in node(out, "ep1")["gist"]["en"]
+    md = (out / "elements/memories/ev1/chat-1.md").read_text("utf-8")
+    assert "source: import:personatext/personatext (exporter 2.3.1)" in md and "messages: 4" in md
+    assert "## 1 · Odile Varenne · 2026-10-03T18:02:11Z" in md and "## 2 · You · 2026-10-03T18:03:40Z" in md   # speakers from role, dates from timestamp
+    card = json.loads((out / "elements/personality/p1/card.json").read_text("utf-8"))["data"]
+    assert "chat_history" not in card["extensions"] and "avatar_data_url" not in card["extensions"]
+
+
+def test_personatext_structure_missing_is_said_with_the_exporter_version(tmp_path):
+    obj = json.loads(PT_OWN.read_text("utf-8"))
+    ext = obj["data"]["extensions"]
+    del ext["chat_history"]; ext["avatar_data_url"] = "data:image/png;base64,AAAA"; ext["export"]["exporter_version"] = "9.9"
+    src = tmp_path / "broken.personatext.json"; src.write_text(json.dumps(obj), "utf-8")
+    out = tmp_path / "o"
+    r = cof("import", src, "-o", out)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "broken.personatext.json: PersonaText file (exporter 9.9) without the conversation list it should carry (data.extensions.chat_history): only the card is read" in r.stdout
+    assert "broken.personatext.json: PersonaText file (exporter 9.9): portrait unreadable (data.extensions.avatar_data_url: not the image it claims to be), left out" in r.stdout
+    assert manifest(out)["provenance"]["source"] == ["import:personatext/personatext (exporter 9.9)"] and not (out / "elements/memories").exists()
+    del ext["export"]                                                                                    # no version stated: said so
+    src.write_text(json.dumps(obj), "utf-8")
+    r = cof("import", src, "-o", tmp_path / "o2")
+    assert "PersonaText file (exporter version not stated) without the conversation list" in r.stdout
+    cai = _pt_card()                                                                                     # source character.ai, no chat_history: said too
+    (tmp_path / "c.personatext.json").write_text(json.dumps(cai), "utf-8")
+    r = cof("import", tmp_path / "c.personatext.json", "-o", tmp_path / "o3")
+    assert "c.personatext.json: PersonaText file (exporter version not stated) without the conversation list" in r.stdout
+
+
+def test_personatext_character_ai_file_unchanged(tmp_path):
+    out = tmp_path / "w"
+    r = cof("import", FX / "wren.personatext.json", "-o", out, "--age", "Wren Calloway=34")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "wren.personatext.json: personatext\n" in r.stdout + "\n" and "PersonaText file" not in r.stdout
+    m = manifest(out)
+    assert m["provenance"]["source"] == ["import:character.ai/personatext"] and "imported-character-ai" in m["tags"]["manual"]
+    assert "source: import:character.ai/personatext\n" in (out / "elements/memories/ev1/chat-1.md").read_text("utf-8")

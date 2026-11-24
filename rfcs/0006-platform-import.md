@@ -96,7 +96,7 @@ When the export says who speaks (`is_user`, `src.is_human`, `role`), `speaker_so
 
 ### 3.5 Provenance
 
-`provenance.source` gains one entry per file read: `import:<platform>/<format>`. Platform: `character.ai` when the file says so (CAI Tools, PersonaText), else the tool (`sillytavern`). Formats of the reference implementation: `caitools-card-png`, `caitools-card-json`, `caitools-tavern-chat`, `caitools-tavern-history`, `caitools-histories-json`, `personatext`, `sillytavern-jsonl`, `oobabooga-json`, `official-zip`; a plain Character Card given together with chats is `import:card/card-png` or `import:card/card-json`. A transcript's own front matter repeats its source.
+`provenance.source` gains one entry per file read: `import:<platform>/<format>`. Platform: `character.ai` when the file says so (CAI Tools, PersonaText), else the tool (`sillytavern`; `personatext` for an export of PersonaText's own characters, `extensions.source: "personatext"`). When the file states its exporter's version (`extensions.export.exporter_version`), the entry carries it: `import:personatext/personatext (exporter 2.3.1)`. Formats of the reference implementation: `caitools-card-png`, `caitools-card-json`, `caitools-tavern-chat`, `caitools-tavern-history`, `caitools-histories-json`, `personatext`, `sillytavern-jsonl`, `oobabooga-json`, `official-zip`; a plain Character Card given together with chats is `import:card/card-png` or `import:card/card-json`. A transcript's own front matter repeats its source.
 
 ### 3.6 Content flags
 
