@@ -46,7 +46,7 @@ const H = `const mem=(label,o)=>{memNew(o&&o.period?"period":"moment");const vid
   const chips = p => p.evaluate(() => { const d = document.createElement("div"); d.innerHTML = memSubChips("default", memRowsOffered("default").map(r => r.key)) + psySubChips("default", Object.keys(S.psyche)); document.querySelector("#presetList .variant[data-pid=default]").appendChild(d); d.hidden = false;
     const out = Object.fromEntries([...d.querySelectorAll("[data-mrow], [data-prow]")].map(b => {
     const v = b.dataset.prow || b.dataset.mslot; const lab = (S.memories[v] || S.psyche[v] || {}).label || v;
-    return [lab, { state: b.dataset.state, dis: b.disabled, title: b.title, st: b.querySelector(".st").textContent, warn: b.hasAttribute("data-agewarn"), redn: +(b.querySelector("[data-redn]") || { dataset: {} }).dataset.redn || 0, orn: +(b.querySelector("[data-orn]") || { dataset: {} }).dataset.orn || 0, color: getComputedStyle(b).color, key: b.dataset.mslot || b.dataset.prow }]; })); d.remove(); return out; });
+    return [lab, { state: b.dataset.state, dis: b.disabled, title: b.title, st: b.querySelector(".st").textContent, warn: b.hasAttribute("data-agewarn"), redn: +(b.querySelector("[data-redn]") || { dataset: {} }).dataset.redn || 0, orn: +(b.querySelector("[data-orn]") || { dataset: {} }).dataset.orn || 0, color: getComputedStyle(b).color, deco: getComputedStyle(b).textDecorationLine, key: b.dataset.mslot || b.dataset.prow }]; })); d.remove(); return out; });
   const lines = p => p.evaluate(() => { const box = document.querySelector('#presetList .variant[data-pid="default"] [data-agelines]'); const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
     const rgb = c => { const d = document.createElement("i"); d.style.color = c; document.body.appendChild(d); const r = getComputedStyle(d).color; d.remove(); return r; };
     return { lines: [...box.querySelectorAll("p")].map(x => ({ k: [...x.attributes].map(a => a.name).find(n => n.startsWith("data-age") || n === "data-nhyoung"), text: x.textContent, color: getComputedStyle(x).color, before: getComputedStyle(x, "::before").content })),
@@ -60,7 +60,7 @@ const H = `const mem=(label,o)=>{memNew(o&&o.period?"period":"moment");const vid
     await p.evaluate(async H => { await eval(`(async()=>{${H};await base();mem("Café du port");mem("Plage",{nude:true});mem("Gare de nuit")})()`); }, H);
     await p.evaluate(() => presetAgeChoose("default", "minor")); await show(p);
     let c = await chips(p), L = await lines(p);
-    check(c["Plage"] && c["Plage"].state === "red" && !c["Plage"].dis && c["Plage"].title === TIP && c["Plage"].st === "🚫" && c["Plage"].color === L.err, "A « Mineur »: the nude memory ticked by the author is red (🚫, its tooltip, clickable), not shown unticked " + JSON.stringify(c["Plage"]));
+    check(c["Plage"] && c["Plage"].state === "red" && !c["Plage"].dis && c["Plage"].title === TIP && c["Plage"].st === "🚫" && c["Plage"].color === L.err && c["Plage"].deco === "none", "A « Mineur »: the nude memory ticked by the author is red (🚫, its tooltip, clickable), its title not struck through (owner, 24 Nov.), not shown unticked " + JSON.stringify(c["Plage"]));
     const red = L.lines.find(l => l.k === "data-agered");
     check(red && red.text === RED1 && red.color === L.err && /🚫/.test(red.before) && L.btns.some(b => b.kind === "red" && b.text === "Les décocher"), "A one red line under the control, singular, red with its sign, and « Les décocher » " + JSON.stringify(L));
     const w = await p.evaluate(() => ({ written: memPresetList("default").list.map(v => S.memories[v].label), raw: memPresetList("default", true).list.map(v => S.memories[v].label) }));
@@ -260,7 +260,7 @@ o.close()`, f2, f3]);
     await p.evaluate(async H => { await eval(`(async()=>{${H};await base();for(const [l,nu] of [["Franchise",false],["Corps libre",true],["Curiosité",false]]){const v=psyNew("value");S.psyche[v].label=l;S.psyche[v].node.gist={fr:"TXT-"+l+"."};if(nu)S.psyche[v].nudity=true}})()`); }, H);
     await p.evaluate(() => presetAgeChoose("default", "minor")); await show(p);
     let c = await chips(p), L = await lines(p);
-    check(c["Corps libre"] && c["Corps libre"].state === "red" && !c["Corps libre"].dis && c["Corps libre"].title === TIP, "D a nude psyche node ticked: red, clickable, its tooltip " + JSON.stringify(c["Corps libre"]));
+    check(c["Corps libre"] && c["Corps libre"].state === "red" && !c["Corps libre"].dis && c["Corps libre"].title === TIP && c["Corps libre"].st === "🚫" && c["Corps libre"].deco === "none", "D a nude psyche node ticked: red, clickable, its tooltip, 🚫, not struck through (owner, 24 Nov.) " + JSON.stringify(c["Corps libre"]));
     check((L.lines.find(l => l.k === "data-agered") || {}).text === REDPSY1, "D the line names a node " + JSON.stringify(L.lines));
     await click(p, chipSel("Franchise")); c = await chips(p);
     check(c["Franchise"].state === "none" && c["Corps libre"].state === "red", "D another click keeps the red node");
