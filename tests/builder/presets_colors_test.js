@@ -197,6 +197,16 @@ o.close()`, f2, f3]);
     await p.context().close();
   }
 
+  /* ---- FC: the age typed and the step drawn in one go (one task): the step reads the new age, not a cached one ---- */
+  {
+    const p = await page();
+    await p.evaluate(async H => { await eval(`(async()=>{${H};await base();mem("Café",{age:25});mem("Plage",{age:27,nude:true})})()`); }, H);
+    const r = await p.evaluate(() => { presetAgeChoose("default", "minor"); ageTouched("default"); S.presets.default.age_override = 15; delete S.presets.default._ageless; S.presets.default._ageBasis = "declared"; go("presets"); S._fold = S._fold || {}; S._fold["pf:default:memories"] = false; S._memPerOnly = false; renderPresets();
+      const card = document.querySelector('#presetList .variant[data-pid="default"]'); return { red: [...card.querySelectorAll('[data-mslot][data-state="red"]')].map(b => S.memories[b.dataset.mslot].label), line: !!card.querySelector("[data-agered]") }; });
+    check(r.red.join() === "Plage" && r.line, "FC the age typed and the step drawn in the same task: « Plage » red, the red line shown " + JSON.stringify(r));
+    await p.context().close();
+  }
+
   /* ---- B: 40 memories, 12 red (2 in a period), 5 orange ---- */
   {
     const p = await page();
