@@ -901,6 +901,12 @@ def extract_presets(src: Path, dst: Path, pids: list[str], tags: list[str] | Non
         for iid, ident in out["identities"].items():
             if ident.get("default_preset") and ident["default_preset"] not in sel:
                 ident.pop("default_preset")
+        # review of the r35 merge (B-3, hard rule 2): the root rights.consent is the source's default character's — it leaves with that
+        # character, never lands on another one (which would then read « fictional + a real person's consent »)
+        src_def = m.get("default_identity") or next(iter(m["identities"]), None)
+        if src_def not in out["identities"] and isinstance(out.get("rights"), dict) and out["rights"].get("consent") is not None:
+            only_c = next(iter(out["identities"].values())).get("consent") if len(out["identities"]) == 1 else None
+            out["rights"]["consent"] = only_c if only_c else None
     out["assets"] = []
     for a in m.get("assets", []):
         if a["id"] in keep_assets or a.get("source") in keep_assets:
@@ -908,10 +914,16 @@ def extract_presets(src: Path, dst: Path, pids: list[str], tags: list[str] | Non
             for fld in ("path", "transcript"):
                 if a.get(fld) and (src / a[fld]).is_file():
                     copy_rel(src, a[fld], dst)
+    # a consent's proof file travels with its record only (review of the r35 merge, B-3): the proofs of the consents that stay behind stay behind
+    def _proofs(mm):
+        cs = [(mm.get("rights") or {}).get("consent")] + [(i or {}).get("consent") for i in (mm.get("identities") or {}).values()]
+        return {pf.get("path") for c in cs if isinstance(c, dict) for pf in (c.get("proof") or []) if isinstance(pf, dict) and pf.get("path")}
+    left_behind = _proofs(m) - _proofs(out)
     for d in ("rights",):
         if (src / d).is_dir():
             shutil.copytree(src / d, dst / d, dirs_exist_ok=True,           # never version control nor OS debris (H28)
-                            ignore=lambda _dir, names: [n for n in names if ignored_kind(n) or ignored_kind(n + "/x")])
+                            ignore=lambda _dir, names: [n for n in names if ignored_kind(n) or ignored_kind(n + "/x")
+                                                        or (Path(_dir) / n).relative_to(src).as_posix() in left_behind])
     out["id"] = ulid_like()
     tag = ("#tags=" + "+".join(tags)) if tags else f"#preset={pids[0]}"
     out.setdefault("provenance", {})["source"] = list(dict.fromkeys((m.get("provenance", {}).get("source") or []) + [f"cof:{m.get('id')}{tag}"]))
