@@ -125,6 +125,20 @@ o.close()`, f2, f3]);
     await r.context().close();
   }
 
+  /* ---- FB (review 7 F-B): with a typed age, everything the red line counts is in the library, red — even lived after that age ---- */
+  for (const typedAge of [15, 12]) {
+    const p = await page();
+    await p.evaluate(async H => { await eval(`(async()=>{${H};await base();mem("Café",{age:25});mem("Plage",{age:27,nude:true});mem("Gare",{age:26});mem("Nuit",{age:26,nude:true});mem("Chat",{age:28,nude:true})})()`); }, H);
+    await p.evaluate(a => { presetAgeChoose("default", "minor"); ageTouched("default"); S.presets.default.age_override = a; delete S.presets.default._ageless; S.presets.default._ageBasis = "declared"; }, typedAge); await show(p);
+    const v = await p.evaluate(() => { const card = document.querySelector('#presetList .variant[data-pid="default"]'); const vis = [...card.querySelectorAll("[data-mslot]")].filter(b => b.getClientRects().length).map(b => [(S.memories[b.dataset.mslot] || {}).label || b.dataset.mslot, b.dataset.state, b.disabled]);
+      const line = (card.querySelector("[data-agered]") || {}).textContent || ""; return { vis, line, n: +((/^(\d+) souvenir/.exec(line) || [])[1] || 0) }; });
+    const reds = v.vis.filter(x => x[1] === "red");
+    check(v.n === 3 && reds.length === 3 && reds.every(x => !x[2]) && ["Plage", "Nuit", "Chat"].every(l => reds.some(x => x[0] === l)), `FB typed ${typedAge}: the red line counts 3 and the 3 are in the library, red and clickable (lived at 26 to 28) ` + JSON.stringify(v));
+    await click(p, chipSel("Plage")); const after = await p.evaluate(() => { const card = document.querySelector('#presetList .variant[data-pid="default"]'); return { line: (card.querySelector("[data-agered]") || {}).textContent || "", plage: [...card.querySelectorAll("[data-mslot]")].filter(b => (S.memories[b.dataset.mslot] || {}).label === "Plage").map(b => b.dataset.state + (b.getClientRects().length ? "" : "(hidden)")) }; });
+    check(/^2 souvenirs/.test(after.line) && !after.plage.some(x => x === "red"), `FB typed ${typedAge}: a click on one unticks it, the count follows (2) ` + JSON.stringify(after));
+    await p.context().close();
+  }
+
   /* ---- B: 40 memories, 12 red (2 in a period), 5 orange ---- */
   {
     const p = await page();
