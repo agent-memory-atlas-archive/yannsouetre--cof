@@ -1251,18 +1251,24 @@ def test_merge_keeps_memories_whole(tmp_path):
 
 
 def test_extract_preset_of_a_cast_relabels_the_departed(tmp_path):
-    """`extract --preset` / `--tag` on a cast file: the characters no kept preset owns leave the file, their relations are
-    dropped and the `who` entries naming them become plain persons — as `extract --identity` already did."""
+    """`extract --preset` / `--tag` on a cast file: the characters no kept preset owns leave the file and their relations are
+    dropped. Review of the r35 merge (C5; this test asserted the old behaviour): a character a kept memory NAMES keeps a minimal identity
+    record (name, fictional, rights, morphology.class — no preset, no content), as the builder's « Exporter le .cof » does, so the `who`
+    entries naming it stay references to it; the others become plain persons — as `extract --identity` still does."""
     from cof_cli.ops import extract_presets
     D = ROOT / "spec/examples/11-duo-clara-martien"
     for pid in ("default", "m1-default"):
         out = tmp_path / pid; extract_presets(D, out, [pid])
         rep = Report(); validate_dir(out, rep); assert rep.ok, (pid, rep.errors)
         m = json.loads((out / "manifest.json").read_text("utf-8"))
-        assert len(m["identities"]) == 1
+        owners = {p.get("identity") or m.get("default_identity") for p in m["presets"].values()}
+        assert len(owners) == 1
+        cited = set(m["identities"]) - owners
+        for i in cited:
+            assert set(m["identities"][i]) <= {"name", "fictional", "public_figure", "morphology", "consent", "rights"}, m["identities"][i]
         for v in m["elements"].get("memories", {}).get("variants", {}).values():
             n = json.loads((out / v["memory"]).read_text("utf-8"))
-            assert all(w.get("identity") in (None, "self") for w in n.get("who") or [])
+            assert all(w.get("identity") in (None, "self") or w.get("identity") in cited for w in n.get("who") or [])
 
 
 def test_memory_add_cli_is_atomic_and_rejects_odd_ages(tmp_path):
