@@ -20,12 +20,12 @@ const check = (cond, msg) => { console.log((cond ? "ok   " : "FAIL ") + msg); if
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
 const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(ROOT)) { s.writeHead(403); return s.end(); } try { if (fs.statSync(f).isDirectory()) f = path.join(f, "index.html"); const b = fs.readFileSync(f); s.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); s.end(b); } catch (e) { s.writeHead(404); s.end(); } });
 
-const RED1 = "1 souvenir coché nu, intime, explicite ou signalé ne peut pas être rattaché à un preset « Mineur » : affiché en rouge, il n'est pas écrit.";
-const RED12 = "12 souvenirs cochés nus, intimes, explicites ou signalés ne peuvent pas être rattachés à un preset « Mineur » : affichés en rouge, ils ne sont pas écrits.";
-const REDPSY1 = "1 nœud de psyché coché nu ou à risque ne peut pas être rattaché à un preset « Mineur » : affiché en rouge, il n'est pas écrit.";
+const RED1 = "1 souvenir coché nu, intime, explicite ou signalé ne peut pas être rattaché à un preset « Mineur » : affiché en rouge, il n'y est pas écrit.";
+const RED12 = "12 souvenirs cochés nus, intimes, explicites ou signalés ne peuvent pas être rattachés à un preset « Mineur » : affichés en rouge, ils n'y sont pas écrits.";
+const REDPSY1 = "1 nœud de psyché coché nu ou à risque ne peut pas être rattaché à un preset « Mineur » : affiché en rouge, il n'y est pas écrit.";
 const OR5 = "5 souvenirs cochés portent un âge supérieur à celui du preset : affichés en orange. Choisissez « Adulte » si c'est le cas, saisissez l'âge du preset, ou décochez-les.";
 const TIP = "Coché, mais jamais écrit dans un preset « Mineur ».";
-const WARN1 = "Preset « ⁨Base⁩ » (« Mineur ») : 1 souvenir ou nœud de psyché coché n'est pas écrit (nu, intime, explicite, signalé ou à risque). Décochez-le à l'étape Presets (« Les décocher ») pour ne plus voir cet avertissement.";
+const WARN1 = "Preset « ⁨Base⁩ » (« Mineur ») : 1 souvenir ou nœud de psyché coché n'est pas écrit dans ce preset (nu, intime, explicite, signalé ou à risque). Décochez-le à l'étape Presets (« Les décocher ») pour ne plus voir cet avertissement.";
 const { spawnSync } = require("child_process"); const os = require("os");
 const VAL = (f, dir) => { const r = spawnSync(process.env.PYTHON || "python3", ["-m", "cof_cli.cli", "validate", f], { encoding: "utf8", cwd: dir }); return (r.stdout || "") + (r.stderr || ""); };
 const MAN = f => JSON.parse(spawnSync("python3", ["-c", "import sys,zipfile;sys.stdout.write(zipfile.ZipFile(sys.argv[1]).read('manifest.json').decode())", f], { encoding: "utf8" }).stdout);
@@ -96,7 +96,7 @@ const H = `const mem=(label,o)=>{memNew(o&&o.period?"period":"moment");const vid
     await p.evaluate(() => presetAgeChoose("default", "minor")); await show(p);
     const C = await p.evaluate(() => runChecks().map(i => [i.sev, i.code, i.msg]));
     const W = C.filter(c => c[1] === "young-left-out");
-    check(!C.some(c => c[0] === "error") && W.length === 1 && W[0][2] === "Preset « ⁨Base⁩ » (« Mineur ») : 2 souvenirs ou nœuds de psyché cochés ne sont pas écrits (nus, intimes, explicites, signalés ou à risque). Décochez-les à l'étape Presets (« Les décocher ») pour ne plus voir cet avertissement.", "FA its own list names 2 red memories: one grouped warning with its count, no error " + JSON.stringify(W.length ? W : C.filter(c => c[0] === "error")));
+    check(!C.some(c => c[0] === "error") && W.length === 1 && W[0][2] === "Preset « ⁨Base⁩ » (« Mineur ») : 2 souvenirs ou nœuds de psyché cochés ne sont pas écrits dans ce preset (nus, intimes, explicites, signalés ou à risque). Décochez-les à l'étape Presets (« Les décocher ») pour ne plus voir cet avertissement.", "FA its own list names 2 red memories: one grouped warning with its count, no error " + JSON.stringify(W.length ? W : C.filter(c => c[0] === "error")));
     const f1 = await grab(p, path.join(WORK, "fa.cof")); const m1 = f1 ? MAN(f1) : null;
     const lab = (m, v) => ((m.elements.memories || {}).variants || {})[v]?.label || v;
     const l1 = m1 ? ((m1.presets.default.slots || {}).memories || []).map(v => lab(m1, v)) : null; const v1 = f1 ? verdict(f1) : [];
@@ -295,7 +295,7 @@ o.close()`, f2, f3]);
       "{n} moment(s) coché(s) jamais écrit(s) dans un preset « Mineur »", "{n} moment(s) coché(s) avec un âge adulte : ce preset serait lu « Adulte »", "Nœud nu ou à risque : jamais rangé dans un preset « Mineur »."].flatMap(k => ["en", "de", "es", "zh", "ja"].filter(l => !(I18N[l] && I18N[l][k])).map(l => l + ":" + k.slice(0, 30))));
     check(!miss.length, "L the new strings in en, de, es, zh, ja " + miss.join(", "));
     const en = await p.evaluate(() => { setLang("en"); return [t(AGE_RED_MEM_N), t("Les décocher")]; });
-    check(en[0] === "{n} ticked nude, intimate, explicit or flagged memories cannot be attached to a “Minor” preset: shown in red, they are not written." && en[1] === "Untick them", "L English " + JSON.stringify(en));
+    check(en[0] === "{n} ticked nude, intimate, explicit or flagged memories cannot be attached to a “Minor” preset: shown in red, they are not written in that preset." && en[1] === "Untick them", "L English " + JSON.stringify(en));
     await p.context().close();
   }
 
