@@ -363,6 +363,16 @@ def cmd_import(a):
             if isinstance(pr_, dict) and "age_override" not in pr_ and (str(m_.get("name") or "").strip().lower() in ages):
                 pr_["age_override"] = {"value": 18, "unit": "years", "basis": "declared"}
                 mp_.write_text(json.dumps(m_, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    if not getattr(a, "adult", False) and ages:          # review of the r35 merge (C1): --age N is the user's declaration — written as the
+        from .model import default_preset_id as _dp, preset_age as _pa     # preset's age even with no avatar to carry it (it wrote no age, and said nothing)
+        for d in dests:
+            mp_ = d / "manifest.json"; m_ = json.loads(mp_.read_text("utf-8")); pid_ = _dp(m_)
+            pr_ = (m_.get("presets") or {}).get(pid_) if pid_ else None
+            v_ = ages.get(str(m_.get("name") or "").strip().lower(), ages.get("") if len(dests) == 1 else None)
+            if isinstance(pr_, dict) and "age_override" not in pr_ and isinstance(v_, (int, float)) and _pa(m_, pid_) is None:
+                pr_["age_override"] = {"value": v_, "unit": "years", "basis": "declared"}
+                mp_.write_text(json.dumps(m_, ensure_ascii=False, indent=2) + "\n", "utf-8")
+                print(f"NOTE   --age {v_:g}: written as the declared age of preset {pid_} (no avatar carries it)")
     for d in dests:
         if (why := _declare_ageless(a, d, d in there)):
             for d2 in dests:
