@@ -355,13 +355,17 @@ def cmd_import(a):
         print(f"ERROR  {e} — nothing written", file=sys.stderr)
         return 1
     worst, out_json = 0, []
-    if getattr(a, "adult", False) and len(dests) > 1:   # L5: a character without an avatar got no age at write time (« no face, no age »): declared here
-        from .model import default_preset_id as _dp
-        for d in dests:
+    if getattr(a, "adult", False):   # L5: a character without an avatar got no age at write time (« no face, no age »): declared here —
+        from .model import default_preset_id as _dp, preset_age as _pa     # one character too (re-check « final 2 », F-2: as the import page's
+        for d in dests:                                                   # « Adulte, sans âge précis », with or without a portrait)
             mp_ = d / "manifest.json"; m_ = json.loads(mp_.read_text("utf-8")); pid_ = _dp(m_)
             pr_ = (m_.get("presets") or {}).get(pid_) if pid_ else None
-            if isinstance(pr_, dict) and "age_override" not in pr_ and (str(m_.get("name") or "").strip().lower() in ages):
+            mine = str(m_.get("name") or "").strip().lower() in ages if len(dests) > 1 else ("" in ages and _pa(m_, pid_) is None)
+            if isinstance(pr_, dict) and "age_override" not in pr_ and mine:
                 pr_["age_override"] = {"value": 18, "unit": "years", "basis": "declared"}
+                pt_ = m_.setdefault("preset_tags", [])                    # the explorer's age facet, as the page writes it (made « adult » below)
+                if not any(isinstance(t_, dict) and t_.get("facet") == "age" for t_ in pt_):
+                    pt_.insert(0, {"id": "age-18", "label": "18", "facet": "age", "presets": [pid_]})
                 mp_.write_text(json.dumps(m_, ensure_ascii=False, indent=2) + "\n", "utf-8")
     if not getattr(a, "adult", False) and ages:          # review of the r35 merge (C1): --age N is the user's declaration — written as the
         from .model import default_preset_id as _dp, preset_age as _pa     # preset's age even with no avatar to carry it (it wrote no age, and said nothing)
@@ -382,7 +386,7 @@ def cmd_import(a):
     age_warn = {pl.dest: _age_signal_warning(a, pl.age, describing_texts(pl.card)) for pl in plans}   # D15: the one list (agesignals.DESCRIBING)
     for d in dests:
         _declare_public(a, d)
-        flagged = _keep_flagged_from_young(d, drop_unlisted=True)        # hard rule 1 (1.2.3.1): after every age declaration (--adult comes after the write)
+        flagged = _keep_flagged_from_young(d, drop_unlisted=True, hint=_flagged_hint(a))   # hard rule 1 (1.2.3.1): after every age declaration (--adult comes after the write)
         rep.alerts += flagged
         r = Report()
         manifest = validate_dir(d, r, recompute=True)
@@ -420,7 +424,18 @@ def cmd_import(a):
     return worst
 
 
-def _keep_flagged_from_young(d: Path, drop_unlisted: bool = False) -> list[str]:
+def _flagged_hint(a) -> str:
+    """How to keep a flagged conversation that is not written — never naming an option the user just used (re-check « final 2 », F-2):
+    nothing given → --adult or --age; --age N (under 18) → --adult or an adult age; --adult (a character whose card states its own age
+    under 18) → no option to suggest."""
+    if getattr(a, "adult", False):
+        return ""
+    if getattr(a, "age", None):
+        return " Use --adult, or an age of 18 or more, to keep them."
+    return " Use --adult, or --age with an adult age, to keep them."
+
+
+def _keep_flagged_from_young(d: Path, drop_unlisted: bool = False, hint: str = " Use --adult, or --age with an adult age, to keep them.") -> list[str]:
     """Hard rule 1 (1.2.3.1): the conversations the import flagged as mentioning sexual content (memories.SEXUAL_MENTION_TAG) are
     taken out of the memory lists of the presets of a minor or of unknown age of folder `d` (edited in place); one line per
     character says how many and how to correct a wrong flag. Used by `cof import` and `cof merge`.
@@ -440,8 +455,7 @@ def _keep_flagged_from_young(d: Path, drop_unlisted: bool = False) -> list[str]:
         gone = sorted({v for _, v in pairs} - listed)
         if gone:
             _drop_memory_variants(d, m, gone)
-            out.append(f"{len(gone)} conversation(s) flagged as mentioning sexual content not written: no preset is adult (hard rule 1). "
-                       "Use --adult, or --age with an adult age, to keep them.")
+            out.append(f"{len(gone)} conversation(s) flagged as mentioning sexual content not written: no preset is adult (hard rule 1).{hint}")
             pairs = [(p, v) for p, v in pairs if v not in gone]
     mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
     return out + (flagged_young_line(m, pairs) if pairs else [])
