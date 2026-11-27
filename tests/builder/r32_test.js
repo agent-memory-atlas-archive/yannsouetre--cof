@@ -292,7 +292,8 @@ with zipfile.ZipFile(dst, "w") as z:
       await p.evaluate(() => { window.__prev = S.loadedManifest; }); await p.setInputFiles("#fileOpen", f);
       await p.waitForFunction(() => S.loadedManifest !== window.__prev && !document.getElementById("busy").classList.contains("on"), null, { timeout: 120000 }); await p.waitForTimeout(400);
       const L = await p.evaluate(() => runChecks().filter(i => i.code === "consent-not-kept").map(i => i.sev + "|" + i.msg));
-      check(L.length === 1 && /^major\|Seconde Personne : le consentement écrit sur ce personnage n'est pas repris à la reconstruction/.test(L[0]), "C1: a second character's own consent, which the single form cannot hold, is said under « À relire » " + JSON.stringify(L));
+      /* final check (F-1; this test asserted the old behaviour): since 07d666b every character's consent is written back — no line says it is lost */
+      check(L.length === 0, "C1: a second character's own consent is kept at the rebuild — no « … n'est pas repris à la reconstruction » line " + JSON.stringify(L));
       await close(p); }
   }
 
