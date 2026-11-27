@@ -83,7 +83,9 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     const fm = await write(p, [pm[0]], "real-part-martien"), FM = fm ? facts(fm) : {};
     check(fm && FM.ids && same((FM.ids.martien || {}).consent || FM.root, CONS) && FM.proof.includes("rights/consent-proof.pdf"), "« Exporter le .cof » of the Martian's preset (form on Clara): his consent and proof travel with him " + JSON.stringify(FM));
     const fc = await write(p, [pc[0]], "real-part-clara"), FC = fc ? facts(fc) : {};
-    check(fc && !FC.proof.includes("rights/consent-proof.pdf"), "« Exporter le .cof » of Clara's preset: the Martian's proof file does not travel without his record " + JSON.stringify(FC));
+    /* lot 2 (4.a), with F-3 here: the Martian, named by a kept memory, keeps his identity record — so his consent and its proof travel with it */
+    check(fc && (FC.ids.martien ? same(FC.ids.martien.consent, CONS) && FC.ids.martien.fictional === false && FC.proof.includes("rights/consent-proof.pdf") : !FC.proof.includes("rights/consent-proof.pdf")),
+      "« Exporter le .cof » of Clara's preset: the Martian's proof travels only with his record (lot 2: his cited record keeps his consent as recorded) " + JSON.stringify(FC));
     await p.context().close(); }
 
   { const p = await open(REAL);
