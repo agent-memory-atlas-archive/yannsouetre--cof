@@ -322,7 +322,7 @@ def _summary_text(data: dict) -> str:
     character's name, `{{user}}` « the user », any other `{{…}}` dropped — at most 300 characters."""
     d = data.get("description") if isinstance(data.get("description"), str) else ""
     name = data.get("name") if isinstance(data.get("name"), str) and data.get("name").strip() else "the character"
-    d = re.sub(r"\{\{\s*char\s*\}\}|<BOT>", name, d, flags=re.I)
+    d = re.sub(r"\{\{\s*char\s*\}\}|<BOT>", lambda _m: name, d, flags=re.I)   # final check (m-2): the name is text, never a replacement template (« \\e », « \\1 », « \\g<0> »)
     d = re.sub(r"\{\{\s*user\s*\}\}|<USER>", "the user", d, flags=re.I)
     d = re.sub(r"\{\{[^{}]{0,80}\}\}", "", d)
     return re.sub(r"[ \t]{2,}", " ", d).strip()[:300]
