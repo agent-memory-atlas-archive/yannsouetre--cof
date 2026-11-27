@@ -339,6 +339,13 @@ def card_to_cof_dir(card: dict, dest: Path, *, png: bytes | None = None, age: in
     if removed is not None:
         removed.extend(gone)
     data = card.get("data", {})
+    if isinstance(data, dict):                                # final check (m-3): what the import page writes too
+        if "extensions" in data and not isinstance(data["extensions"], dict):
+            data["extensions"] = {}                           # « extensions » as a list (any non-object) is read as missing: only the card is read
+        exp = data.get("extensions", {}).get("export")
+        if isinstance(exp, dict) and "exporter_version" in exp:
+            from .platform_import import pt_exporter
+            exp["exporter_version"] = pt_exporter(data["extensions"])   # the version token as recorded, not a 2 MB string the compression guard refuses
     dest.mkdir(parents=True, exist_ok=True)
     pdir = dest / "elements" / "personality" / "p1"
     pdir.mkdir(parents=True, exist_ok=True)
