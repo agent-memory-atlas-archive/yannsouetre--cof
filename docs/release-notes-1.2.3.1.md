@@ -38,6 +38,7 @@ Thank you to the people who tried 1.2.3 in its first days and told us what went 
 
 - `cof validate` now refuses a face, body, character sheet or reference set without an age when the character is human-shaped, even when no preset uses it (it was a warning); the builder says the same in its Checks. A picture stored in a `description` variant gets a warning. The published examples and the files of 1.2.3 are unaffected.
 - `cof validate` applies a real person's rules to a file that says both « fictional » and a real person's consent, as every other tool reads it (the contradiction itself stays a warning).
+- **`cof validate` is stricter about consent proofs, and may refuse a folder an older `cof merge` wrote.** A real person's consent whose proof names a file the folder does not hold is now an error (the format counts proofs as files of the character). The `cof merge` of 1.2.2 and 1.2.3 kept the consent record but not its proof file, so a folder it wrote for a real person with a proof file is now refused, with « … missing file rights/… — the proof of a real person's consent is not in the file — put the file back at that path, or merge again with cof-cli 1.2.3.1 or later ». To repair: copy the proof file back to the path the message names, or run the merge again with this version, which copies the proofs.
 - `cof extract` says which psyche nodes it leaves out (`--verbose` lists them).
 - When a character is given an adult age but its description suggests a minor (for example « a 16-year-old »), `cof draft build` and the builder's Checks now say so, as `cof import --age` already did. It is a warning, never a refusal; the memories are not read for it. The builder says it once per character (not once per preset) and has a box to narrow it to the description and the personality in case of false alerts.
 - `cli/README.md`, the PyPI page, is now in English; the French text is `cli/README.fr.md`.
@@ -51,6 +52,6 @@ Thank you to the people who tried 1.2.3 in its first days and told us what went 
 
 - **The pages**, nothing to install: the [player](https://yannsouetre.github.io/cof/player/), the [builder](https://yannsouetre.github.io/cof/builder/), the [explorer](https://yannsouetre.github.io/cof/viewer/) and the [import page](https://yannsouetre.github.io/cof/import/). Reload them once if your browser kept the old version.
 - **The command line**: `pip install --upgrade cof-cli` (version 1.2.3.1).
-- Files written with 1.2.3 open unchanged; nothing to convert.
+- Files written with 1.2.3 open unchanged; nothing to convert — except a folder the 1.2.2 or 1.2.3 `cof merge` wrote for a real person with a proof file (see « The command line and the validator »).
 
 Full history: `CHANGELOG.md`. Feedback: GitHub issues.

@@ -536,7 +536,8 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True, _schema: boo
     for _w, _c in _crecs:
         for _k, _pf in enumerate((_c.get("proof") or []) if isinstance(_c, dict) and isinstance(_c.get("proof"), list) else []):
             if isinstance(_pf, dict) and isinstance(_pf.get("path"), str) and _pf["path"] and not _pf.get("uri") and not (src / _pf["path"]).is_file():
-                rep.errors.append(f"{_w}.proof[{_k}]: missing file {_pf['path']} — the proof of a real person's consent is not in the file")
+                rep.errors.append(f"{_w}.proof[{_k}]: missing file {_pf['path']} — the proof of a real person's consent is not in the file "
+                                  "— put the file back at that path, or merge again with cof-cli 1.2.3.1 or later")   # re-check « final 2 »: the repair named (folders the 1.2.2 / 1.2.3 cof merge wrote)
 
     # asset ids unique, files present
     seen = set()
