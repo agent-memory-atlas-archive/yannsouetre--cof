@@ -169,6 +169,7 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
     ip_srcs: list[tuple[str, dict | None]] = []          # (the source's default character's name, its tags.ip) — M1
     content_srcs: list = []                               # each source's tags.content — M6
     in_sources: dict[str, int] = {}                       # output identity → number of sources that held it, when more than one — M9
+    cited_out: list[str] = []                             # output identities made from a minimal cited record (re-check « final 2 », F-1)
     for n, src in enumerate(sources):
         m = json.loads((src / "manifest.json").read_text("utf-8"))
         cof_versions.append(m.get("cof"))
@@ -179,6 +180,9 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
         src_default = m.get("default_identity") or next(iter(src_ids))
         for iid, ident in src_ids.items():
             key = _ident_key(m, ident)
+            cited = _is_cited_record(m, iid, src_ids)
+            if cited:                                    # F-1: a minimal record (`cof extract --preset`, the builder's one-preset export) is
+                key = ("\0cited",) + key                # never taken for a full character here; it is joined to its full character below
             if key in ids_by_key:
                 id_map[iid] = ids_by_key[key]
                 in_sources[ids_by_key[key]] = in_sources.get(ids_by_key[key], 1) + 1    # M9: unified by name — said
@@ -193,6 +197,8 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
                 _copy_proofs(src, dst, ident.get("consent"), prefix)   # final check (F-4, hard rule 2): the proof files its consent names travel with it
                 out["identities"][new_iid] = ident; ids_by_key[key] = new_iid; id_map[iid] = new_iid
                 fresh.append(new_iid)
+                if cited:
+                    cited_out.append(new_iid)
         if n == 0 and isinstance(out.get("rights"), dict):   # the root copy of the first file's default character: the same files
             _copy_proofs(src, dst, out["rights"].get("consent"), prefix)
             rc, dc = out["rights"].get("consent"), (out["identities"].get(id_map.get(src_default)) or {}).get("consent")
@@ -313,6 +319,8 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
                 tid = _free_id(tg["id"], prefix, {x["id"] for x in tl})
                 tl.append({**tg, "id": tid, "presets": pres})
     out["assets"] = list({a["id"]: a for a in taken_assets.values()}.values())
+    _join_cited_records(dst, out, cited_out, notes)
+    _share_media_once(out, notes)
     declared = [(k, v) for v in cof_versions if (k := _cof_minor(v))]
     if _cof_minor(out.get("cof")) and declared:           # the highest version a source declares (numeric major.minor): what it uses stays defined
         out["cof"] = max(declared)[1]
@@ -349,6 +357,118 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
     _relocate_files(dst, out)
     (dst / "manifest.json").write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", "utf-8")
     return out
+
+
+def _is_cited_record(m: dict, iid: str, src_ids: dict) -> bool:
+    """A minimal record of a character a kept memory names (ops._cited_record, the builder's « Exporter le .cof » of one preset): in a
+    file of several characters, it owns no preset and no element, and holds nothing but its name and rights."""
+    from .model import variant_owner
+    if len(src_ids) < 2 or not (m.get("identities") or {}).get(iid):
+        return False
+    if any(preset_owner(m, p) == iid for p in (m.get("presets") or {})):
+        return False
+    if any(variant_owner(m, c, v) == iid for c, e in (m.get("elements") or {}).items() for v in ((e or {}).get("variants") or {})):
+        return False
+    return set(src_ids[iid]) <= {"name", "fictional", "public_figure", "morphology", "consent", "rights"}
+
+
+def _join_cited_records(dst: Path, out: dict, cited: list[str], notes: list[str]) -> None:
+    """Re-check « final 2 », F-1: when merging, a minimal cited record and the full character it stands for (same name, same morphology
+    class, same real or fictional status) are one person — the full record is kept, the minimal one goes, every reference follows (`who`,
+    `about`, links, relations). Two minimal records of one person with no full one are one too. One consent per person: identical records
+    are one; a record only the minimal one carries is kept on the full character (never dropped); when both differ, the full character's
+    is kept and a line says so (a proof file nothing names any more goes with the record)."""
+    if not cited:
+        return
+    I = out.get("identities") or {}
+    k3 = lambda i: (lambda k: (k[0], k[2], k[3]))(_ident_key(out, I[i]))
+    full = [i for i in I if i not in cited]
+    join: dict[str, str] = {}
+    for c in cited:
+        tgt = next((f for f in full if k3(f) == k3(c)), None) or next((x for x in cited if x not in join and x != c and cited.index(x) < cited.index(c) and k3(x) == k3(c)), None)
+        if tgt:
+            join[c] = tgt
+    if not join:
+        return
+    strip = lambda c: json.dumps({k: ([{kk: vv for kk, vv in p.items() if kk != "path"} if isinstance(p, dict) else p for p in v] if k == "proof" else v)
+                                  for k, v in (c or {}).items()}, sort_keys=True)
+    dropped_proofs = set()
+    for c, tgt in join.items():
+        rec, T = I.pop(c), I[tgt]
+        cm, ct = rec.get("consent"), T.get("consent")
+        if cm is not None and ct is None:
+            T["consent"] = cm
+        elif cm is not None and strip(cm) != strip(ct):
+            notes.append(f"{(T.get('name') or tgt)!r}: two different consent records in the sources — the one of the full character is kept "
+                         f"(granted {ct.get('granted') if isinstance(ct, dict) else '?'}); the other (granted {cm.get('granted') if isinstance(cm, dict) else '?'}) is not written")
+            dropped_proofs |= {p.get("path") for p in cm.get("proof") or [] if isinstance(p, dict) and p.get("path")}
+        elif cm is not None:
+            dropped_proofs |= {p.get("path") for p in cm.get("proof") or [] if isinstance(p, dict) and p.get("path")}
+        if rec.get("rights") is not None and T.get("rights") is None:
+            T["rights"] = rec["rights"]                  # a restriction recorded on the person is never lost
+    for c in list(join):                                 # a chain (minimal → minimal → full) ends on the full record
+        while join[c] in join:
+            join[c] = join[join[c]]
+    for c, tgt in list(join.items()):                    # the full record takes back the id the minimal one held (« martien », not « m1-martien »)
+        if c not in I and tgt in I and re.sub(r"^m\d+-", "", tgt) == c and c not in join.values():
+            I[c] = I.pop(tgt)
+            join = {k: (c if v == tgt else v) for k, v in join.items()}
+            join[tgt] = c
+            del join[c]
+    if out.get("default_identity") in join:
+        out["default_identity"] = join[out["default_identity"]]
+    refs = {f"identities/{c}": f"identities/{t}" for c, t in join.items()}
+    for ident in I.values():
+        for r in ident.get("relations") or []:
+            if isinstance(r, dict) and r.get("to") in join:
+                r["to"] = join[r["to"]]
+    for p in (out.get("presets") or {}).values():
+        if isinstance(p, dict) and p.get("identity") in join:
+            p["identity"] = join[p["identity"]]
+    for cat, e in (out.get("elements") or {}).items():
+        for v in ((e or {}).get("variants") or {}).values():
+            if v.get("identity") in join:
+                v["identity"] = join[v["identity"]]
+            fld = {"memories": "memory", "psyche": "node"}.get(cat)
+            rel = v.get(fld) if fld else None
+            if not isinstance(rel, str) or not (dst / rel).is_file():
+                continue
+            node = json.loads((dst / rel).read_text("utf-8")); before = json.dumps(node, sort_keys=True)
+            for w in node.get("who") or []:
+                if isinstance(w, dict) and w.get("identity") in join:
+                    w["identity"] = join[w["identity"]]
+            if isinstance(node.get("about"), dict) and node["about"].get("identity") in join:
+                node["about"]["identity"] = join[node["about"]["identity"]]
+            for ln in node.get("links") or []:
+                if isinstance(ln, dict) and ln.get("to") in refs:
+                    ln["to"] = refs[ln["to"]]
+            if json.dumps(node, sort_keys=True) != before:
+                (dst / rel).write_text(json.dumps(node, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    named = {p.get("path") for c in [(out.get("rights") or {}).get("consent")] + [i.get("consent") for i in I.values()]
+             if isinstance(c, dict) for p in c.get("proof") or [] if isinstance(p, dict)}
+    for rel in dropped_proofs - named:
+        try:
+            safe_rel(rel)
+        except Exception:
+            continue
+        if (dst / rel).is_file():
+            (dst / rel).unlink()
+
+
+def _share_media_once(out: dict, notes: list[str]) -> None:
+    """Re-check « final 2 », F-1: a memory one source borrowed from another character's memory (`media_from`, example 11's « Ma première
+    soirée sur Terre ») comes out of `cof extract` with its own copy of the media; merged back beside the memory it borrowed from, the same
+    files would belong to two characters (refused). It borrows them again (`media_from`), as in the file it came from."""
+    from .model import variant_owner
+    V = ((out.get("elements") or {}).get("memories") or {}).get("variants") or {}
+    for b, vb in V.items():
+        if not vb.get("media") or vb.get("media_from"):
+            continue
+        a = next((a for a, va in V.items() if a != b and not va.get("media_from") and va.get("media") and set(va["media"]) == set(vb["media"])
+                  and variant_owner(out, "memories", a) != variant_owner(out, "memories", b) and list(V).index(a) < list(V).index(b)), None)
+        if a:
+            vb.pop("media"); vb["media_from"] = f"memories/{a}"
+            notes.append(f"memories.{b} uses the same files as memories.{a}, of another character: it borrows them (media_from), as in its source file")
 
 
 def _relocate_files(dst: Path, out: dict) -> None:
