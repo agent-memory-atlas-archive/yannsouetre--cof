@@ -53,7 +53,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
   /* « Adulte » without an age: the page's own control (lot 1: the box « Adulte, sans âge précis »; lot 2: « Ce preset est… Adulte ») */
   const declareAdult = p => p.evaluate(() => { const a = document.getElementById("adult"); if (a) { if (!a.checked) a.click(); return "box"; } const b = document.querySelector('#ageSeg [data-agecls="adult"]'); if (b) b.click(); return "seg"; });
   const isLot1 = await (async () => { const p = await newPage(); const r = await p.evaluate(() => !!document.getElementById("adult")); await p.context().close(); return r; })();
-  for (const k of ["flag_own", "flag_cai"]) for (const age of ["15", "30", "", "adult"]) for (const noav of [false, true]) {
+  for (const k of ["flag_own", "flag_cai"]) for (const age of ["15", "17", "30", "", "adult"]) for (const noav of [false, true]) {
     const tag = `${k}, ${age === "adult" ? "« Adulte, sans âge précis »" : age ? "typed " + age : "no age"}, ${noav ? "without" : "with"} the avatar`;
     if (age === "" && !noav) continue;                          // a face needs its age: refused, as before (the existing suites)
     const p = await newPage();
@@ -64,6 +64,7 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     await p.waitForTimeout(250);
     const line = await p.evaluate(() => { const e = document.getElementById("ageFlag"); return e && !e.hidden ? e.textContent : null; });
     const cfl = await p.evaluate(() => (document.querySelector("[data-chatflags]") || {}).textContent || "");
+    const btn = await p.evaluate(() => document.getElementById("dlMine").textContent);
     let f = null; try { f = await download(p, `${k}-${age || "none"}-${noav ? "noav" : "av"}.cof`); } catch (e) { f = null; }
     const F = f ? facts(f) : null, adult = age === "adult" || age === "30";
     const flagged = F ? Object.values(F.moments).filter(t => t.includes("mentions:sexual")).length : -1;
@@ -71,6 +72,11 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
                       : flagged === 0 && !F.kitten && Object.keys(F.moments).length === 0 && /Aucun preset écrit n'est « Adulte » : 1 souvenir, image ou conversation nu, intime ou explicite n'est pas écrit\./.test(line || "") && /sexuel \(non écrit dans le fichier\)/.test(cfl))
       && (age === "15" || age === "30" ? F.age === Number(age) : true) && valid(f, path.join(ROOT, "cli")) === "OK" && (!REL || valid(f, REL) === "OK"),
       `${tag}: ${adult ? "the conversation written, flagged" : "the conversation not written, the line shown"}; age ${F && F.age}; both command lines validate — line « ${line} » · « ${cfl} »`);
+    /* re-check « final 2 », m-1: the button and the note after the download speak of conversations only when one is written */
+    const note = await p.evaluate(() => (document.getElementById("dlNote") || {}).textContent || "");
+    check(f && (adult ? btn === "Télécharger mon .cof (avec mes conversations — à garder pour moi)" && /Gardez-le pour vous : il contient vos conversations\./.test(note)
+                      : btn === "Télécharger mon .cof" && !/conversations/.test(btn) && !/il contient vos conversations/.test(note) && /Celui-ci peut se partager : aucune conversation dedans\./.test(note)),
+      `${tag}: button « ${btn} », note « ${note} »`);
     await p.context().close();
   }
   check(!errors.length, "no page error " + JSON.stringify(errors));
