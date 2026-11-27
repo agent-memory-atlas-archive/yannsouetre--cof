@@ -354,6 +354,10 @@ def cmd_import(a):
             _remove_written(d, d in there)
         print(f"ERROR  {e} — nothing written", file=sys.stderr)
         return 1
+    for pl in plans:                                     # m-2 (re-check « final 2 »): what was not written, said once per character
+        if pl.withheld:
+            rep.alerts.append(f"{pl.name}: {len(pl.withheld)} conversation(s) flagged as mentioning sexual content not written: no preset is adult "
+                              f"(hard rule 1).{_flagged_hint(a)}")
     worst, out_json = 0, []
     if getattr(a, "adult", False):   # L5: a character without an avatar got no age at write time (« no face, no age »): declared here —
         from .model import default_preset_id as _dp, preset_age as _pa     # one character too (re-check « final 2 », F-2: as the import page's

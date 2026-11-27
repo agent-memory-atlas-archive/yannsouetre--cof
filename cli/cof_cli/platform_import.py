@@ -1403,6 +1403,12 @@ class Plan:
     dest: Path | None = None
     card_lang: str = "en"
     chat_lang: str = "en"
+    withheld: list = field(default_factory=list)   # flagged conversations not written: no adult age (hard rule 1; re-check « final 2 », m-2)
+
+
+def chat_mentions_sexual(ch, opts: Options) -> bool:
+    """The keyword pass over one conversation (its messages; its source file when kept): the flag write_character writes on its node."""
+    return bool(content_pass([("", x.text) for x in ch.messages] + ([("", ch.raw.decode("utf-8", "replace"))] if opts.keep_source and ch.raw else []))["sexual"])
 
 
 def plan_character(char: Character, chats: list, opts: Options) -> Plan:
@@ -1423,12 +1429,17 @@ def plan_character(char: Character, chats: list, opts: Options) -> Plan:
                         m.speaker = name            # the user's lines become the character's, under its name
             ch.speaker_source = "swapped"
     flags = content_pass([(f"{name}: card", x) for x in card_texts(card)])
-    chat_flags = content_pass([(f"{name}: chat {k}, message {i}", m.text) for k, ch in enumerate(chats, 1) for i, m in enumerate(ch.messages, 1)]
-                              + [(f"{name}: chat {k}, source file", ch.raw.decode("utf-8", "replace")) for k, ch in enumerate(chats, 1)
-                                 if opts.keep_source and ch.raw]) \
+    age = _age_for(opts, name)
+    # hard rule 1 (re-check « final 2 », m-2): with no adult age declared (none, or under 18), a flagged conversation is not written at all —
+    # decided here, before the write, as the import page does: no node, no transcript, no period for it, not counted in what is written
+    adult = isinstance(age, (int, float)) and not isinstance(age, bool) and age >= 18
+    withheld = [ch for ch in chats if chat_mentions_sexual(ch, opts)] if not opts.no_chats and not adult else []
+    pass_on = lambda cs: content_pass([(f"{name}: chat {k}, message {i}", m.text) for k, ch in enumerate(chats, 1) if ch in cs for i, m in enumerate(ch.messages, 1)]
+                                      + [(f"{name}: chat {k}, source file", ch.raw.decode("utf-8", "replace")) for k, ch in enumerate(chats, 1)
+                                         if ch in cs and opts.keep_source and ch.raw])
+    chat_flags = pass_on([ch for ch in chats if ch not in withheld]) \
         if not opts.no_chats else {"sexual": 0, "violence": 0}   # --keep-source copies swipes too: they are read (hunt CLI-4)
     avatar = None if opts.no_avatar else char.avatar
-    age = _age_for(opts, name)
     if avatar and age is None:
         raise ImportStop(f"{name}: the avatar needs an age (COF requires one for every face). Give it with --age N "
                          f"(declared; --age {_q(name + '=N')} when several characters), add --apparent for an apparent age, "
@@ -1437,7 +1448,7 @@ def plan_character(char: Character, chats: list, opts: Options) -> Plan:
     if char.fmt != "from-chat":
         sources.append(source_entry(char))
     if not opts.no_chats:
-        sources += [source_entry(ch) for ch in chats]
+        sources += [source_entry(ch) for ch in chats if ch not in withheld]
     texts = [m.text for ch in chats for m in ch.messages][:5000]
     dl, dc = detect_lang(texts), detect_lang(card_texts(card))
     chat_lang = opts.lang or dl or "en"
@@ -1448,7 +1459,8 @@ def plan_character(char: Character, chats: list, opts: Options) -> Plan:
         raise ImportStop(f"{name}: a face under 18 cannot be tagged sexual or nudity (COF's age rule). Check the age (--age) or the "
                          "content (--content); nothing was written.", 2)
     return Plan(char=char, chats=chats, card=card, name=name, flags=flags, chat_flags=chat_flags, avatar=avatar, age=age,
-                basis="apparent" if opts.apparent else "declared", sources=_uniq(sources), card_lang=card_lang, chat_lang=chat_lang)
+                basis="apparent" if opts.apparent else "declared", sources=_uniq(sources), card_lang=card_lang, chat_lang=chat_lang,
+                withheld=withheld)
 
 
 _RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
@@ -1482,6 +1494,7 @@ def write_character(pl: Plan, opts: Options, rep: Report) -> Path:
     """One COF folder from a checked plan: the character (RFC 0006 § 3.1) one personal period per platform and one personal moment per chat, part-of it (§ 3.2-3.4).
     Built in a temporary folder, moved into place at the end."""
     char, chats, name, avatar, av_val, basis = pl.char, pl.chats, pl.name, pl.avatar, pl.age, pl.basis
+    written = [ch for ch in chats if ch not in pl.withheld]      # m-2: a withheld conversation leaves nothing (keeps its number, « Chat k »)
     if char.avatar and opts.no_avatar:
         rep.alerts.append(f"{name}: avatar left out on request (--no-avatar)")
     tmp = Path(tempfile.mkdtemp(prefix="cof-import-"))
@@ -1544,18 +1557,21 @@ def write_character(pl: Plan, opts: Options, rep: Report) -> Path:
         if creator:
             m["metadata"]["dc:creator"] = [creator]
         n_msgs = 0
-        if chats and not opts.no_chats:
+        if written and not opts.no_chats:
             V = m["elements"].setdefault("memories", {}).setdefault("variants", {})
             slots = m["presets"]["default"]["slots"].setdefault("memories", [])
             prev = None
-            default_persona = next((c.persona for c in chats if c.persona), None)
+            default_persona = next((c.persona for c in written if c.persona), None)
             # RFC 0006 § 3.2: one period per platform (« Conversations on Character.AI »), each conversation a moment
             # linked `part-of` it — an undated moment needs no date to sit in its period
             periods = {}
-            for ch in chats:
+            for ch in written:
                 periods.setdefault(ch.platform, []).append(ch)
             pid_of = {}
+            prev_k = 0
             for k, ch in enumerate(chats, 1):
+                if ch in pl.withheld:
+                    continue
                 if ch.platform not in pid_of:
                     grp = periods[ch.platform]
                     pid = f"ep{len(pid_of) + 1}"
@@ -1601,7 +1617,7 @@ def write_character(pl: Plan, opts: Options, rep: Report) -> Path:
                 links = [{"to": f"memories/{pid_of[ch.platform]}", "type": "part-of"}]
                 # § 3.2: `after` only between consecutive undated chats of one export that gives their order
                 if prev is not None and not ch.dated and not prev.dated and ch.ordered and prev.ordered and ch.group_key == prev.group_key:
-                    links.append({"to": f"memories/ev{k - 1}", "type": "after"})
+                    links.append({"to": f"memories/ev{prev_k}", "type": "after"})
                 node["links"] = links
                 d = work / "elements" / "memories" / vid
                 d.mkdir(parents=True, exist_ok=True)
@@ -1631,7 +1647,7 @@ def write_character(pl: Plan, opts: Options, rep: Report) -> Path:
                         rep.count("source files not kept (an export file that may hold account data: only the transcript is written)")
                 V[vid] = {"kind": "moment", "label": label, "memory": f"elements/memories/{vid}/memory.json", "media": media}
                 slots.append(vid)
-                prev = ch
+                prev, prev_k = ch, k
                 n_msgs += len(ch.messages)
                 if ch.speaker_source != "platform":
                     how = {"names": "from the names", "swapped": "the export had you and the character swapped — the card's greeting was yours; turned back"}.get(ch.speaker_source, "greeting first, then turns")
@@ -1646,7 +1662,8 @@ def write_character(pl: Plan, opts: Options, rep: Report) -> Path:
         how = lambda given, v, unsure: f"{v} ({'given' if given else 'not detected — set it' if unsure else 'detected'})"
         rep.lines.append(f"{name}: languages — card {how(opts.card_lang, pl.card_lang, unsure_card)}"
                          + (f", conversations {how(opts.lang, lang, unsure_chat)}" if n_msgs else "") + " (--card-lang / --lang to change)")
-        rep.lines.append(f"{name}: {len(chats) if not opts.no_chats else 0} chat(s), {n_msgs} message(s)"
+        rep.lines.append(f"{name}: {len(written) if not opts.no_chats else 0} chat(s), {n_msgs} message(s)"
+                         + (f" written; {len(pl.withheld)} flagged conversation(s) not written (see CHECK)" if pl.withheld else "")
                          + (f", avatar kept (age {av_val}, {basis})" if avatar else (", no avatar in the export" if not char.avatar else "")))
         dest = pl.dest
         if dest.exists():
