@@ -102,6 +102,31 @@ for n in z.namelist():
             if od != d: same = False
 print(json.dumps({"outside": len([r for r in refs if r in have and r not in used]), "same": same}))`;
 const KNOWN = /ERROR\s+memories\.\w+: who: unknown identity [\w-]+/;
+/* r35 (4.a): the identities of an exported file that no preset uses — each must equal the original's record (name, fictional, consent, rights,
+   relations to characters still in the file), own nothing (no variant, memory or node attributed to it), and carry no content flag */
+const IDFACTS = `import json,sys,zipfile
+z=zipfile.ZipFile(sys.argv[1]);m=json.loads(z.read("manifest.json"))
+src=sys.argv[2]
+if src.endswith(".cof"): o=json.loads(zipfile.ZipFile(src).read("manifest.json"))
+else: o=json.load(open(src+"/manifest.json",encoding="utf-8"))
+ids=m.get("identities") or {};oids=o.get("identities") or {}
+used={p.get("identity") or m.get("default_identity") for p in (m.get("presets") or {}).values()}
+cited=[i for i in ids if i not in used]
+def owned(i):
+    for c,e in (m.get("elements") or {}).items():
+        for v in (e.get("variants") or {}).values():
+            if v.get("identity")==i: return True
+    return False
+same=True
+for i in cited:
+    a,b=ids[i],oids.get(i) or {}
+    for k in ("name","fictional","consent","public_figure"):
+        if a.get(k)!=b.get(k): same=False
+    ra=(a.get("rights") or {}).get("permissions"); rb=(b.get("rights") or {}).get("permissions") or (None if b.get("rights") else (o.get("rights") or {}).get("permissions"))
+    if ra is not None and rb is not None and ra!=rb: same=False
+    if ra is None and rb is not None and i!=m.get("default_identity"): same=False
+minimal=all(set(ids[i])<={"name","fictional","public_figure","morphology","consent","rights"} and set((ids[i].get("morphology") or {}))=={"class"} for i in cited)
+print(json.dumps({"cited":len(cited),"same":same,"minimal":minimal,"contentless":all(not owned(i) and ((ids[i].get("tags") or {}).get("content") in (None,["none"])) for i in cited)}))`;
 const readM = f => JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", READ, f], { encoding: "utf8" }).stdout);
 
 (async () => {
@@ -176,7 +201,12 @@ const readM = f => JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", 
         const facts = f ? JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", CITED, f, file], { encoding: "utf8" }).stdout || "{}") : {};
         table.push({ name, pid, cur: v1.ok, rel: v2.ok, kept, dropped, err: v1.ok ? v2.out : v1.out, facts });
         check(String(facts.outside || 0) === kept && facts.same === true, `X3 ${name} « ${pid} »: the window says ${kept} element(s) kept, the file holds ${facts.outside} cited element(s) outside the preset's lists; every kept memory and node says what it said in the original file`);
-        if (!(v1.ok && v2.ok) && KNOWN.test(v1.out + v2.out) && !(v1.out + v2.out).replace(new RegExp(KNOWN.source, "g"), "").match(/ERROR/)) { table[table.length - 1].known = true; console.log(`LOG  X3 ${name} « ${pid} » exported alone: refused by both command lines for a memory's « who » naming the other character, not exported (owner's decision, not this item's fix) — ${v1.out}`); continue; }
+        /* merge of lot 1 into lot 2 (r35, item 4.a): no exception any more — a memory's « who » naming the other character keeps that
+           character's identity record (its rights as recorded, no content), and the window says it in one line */
+        if (KNOWN.test(v1.out + v2.out)) table[table.length - 1].known = true;
+        { const ci = (lines.join("\n").match(/(\d+) personnages? cités? par un souvenir gardé : fiche d'identité gardée, sans contenu\./) || [])[1] || "0";
+          const idf = f ? JSON.parse(spawnSync(process.env.PYTHON || "python3", ["-c", IDFACTS, f, file], { encoding: "utf8" }).stdout || "{}") : {};
+          check(String(idf.cited || 0) === ci && idf.same === true && idf.contentless === true && idf.minimal === true, `X3 ${name} « ${pid} »: the window says ${ci} cited character(s); the file holds ${idf.cited} identity record(s) with no preset, each with the name, « fictional », consent and rights of the original file, and nothing else (review of the r35 merge, C5: morphology.class only, the schema requires it) ` + JSON.stringify(idf)); }
         check(v1.ok && v2.ok, `X3 ${name} « ${pid} » exported alone: valid with this CLI${REL_CLI ? " and the released 1.2.2 CLI" : ""}${kept !== "0" ? `, ${kept} element(s) kept` : ""}${dropped ? ", " + dropped : ""}${v1.ok && v2.ok ? "" : " — " + (v1.out || v2.out)}`);
       }
       await p.context().close();

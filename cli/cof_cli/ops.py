@@ -937,6 +937,17 @@ def extract_presets(src: Path, dst: Path, pids: list[str], tags: list[str] | Non
         if prune_orphan_contradictions(dst, out):
             (dst / "manifest.json").write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", "utf-8")
     if cast_cleanup and m.get("identities") and set(out.get("identities") or {}) < set(m["identities"]):
+        # review of the r35 merge (C5): a character named by a kept memory or node (`who`, `about.identity`) keeps a minimal identity record,
+        # as the builder's « Exporter le .cof » writes it — name, fictional (and public_figure), its rights as recorded (consent, permissions),
+        # morphology.class (required by the schema) — and no content; it was dropped and the `who` rewritten as a plain person
+        cited = _cited_identities(dst, out, m)
+        if cited:
+            for i in cited:
+                out["identities"][i] = _cited_record(m, i)
+                for pf in (out["identities"][i].get("consent") or {}).get("proof") or []:     # its consent's proof travels with it
+                    if isinstance(pf, dict) and pf.get("path") and (src / pf["path"]).is_file() and not (dst / pf["path"]).exists():
+                        copy_rel(src, pf["path"], dst)
+            (dst / "manifest.json").write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", "utf-8")
         from .cast import drop_foreign_relations
         drop_foreign_relations(out)
         (dst / "manifest.json").write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n", "utf-8")
@@ -947,6 +958,44 @@ def extract_presets(src: Path, dst: Path, pids: list[str], tags: list[str] | Non
         relabel_departed_identities(dst, json.loads((dst / "manifest.json").read_text("utf-8")), m["identities"])
         out = json.loads((dst / "manifest.json").read_text("utf-8"))
     return out
+
+
+def _cited_identities(dst: Path, out: dict, m: dict) -> list[str]:
+    """The characters of the source `m` that a kept memory or psyche node of `dst` names (`who[].identity`, `about.identity`) and that
+    are not in the extract `out`."""
+    kept, ids, found = set(out.get("identities") or {}), m.get("identities") or {}, []
+    E = out.get("elements") or {}
+    for cat, fld in (("memories", "memory"), ("psyche", "node")):
+        for v in ((E.get(cat) or {}).get("variants") or {}).values():
+            rel = v.get(fld)
+            try:
+                node = json.loads((dst / rel).read_text("utf-8")) if rel else {}
+            except (OSError, ValueError):
+                continue
+            refs = [w.get("identity") for w in node.get("who") or [] if isinstance(w, dict)]
+            if isinstance(node.get("about"), dict):
+                refs.append(node["about"].get("identity"))
+            for i in refs:
+                if isinstance(i, str) and i != "self" and i in ids and i not in kept and i not in found:
+                    found.append(i)
+    return found
+
+
+def _cited_record(m: dict, iid: str) -> dict:
+    """The minimal record of a cited character (see extract_presets): its rights exactly as recorded, nothing of its content."""
+    src = (m.get("identities") or {}).get(iid) or {}
+    rec = {"name": src.get("name") or iid, "fictional": src.get("fictional")}
+    if src.get("public_figure") is not None:
+        rec["public_figure"] = src["public_figure"]
+    rec["morphology"] = {"class": ((src.get("morphology") or {}).get("class")) or "human"}
+    consent = src.get("consent")
+    if consent is None and iid == (m.get("default_identity") or next(iter(m.get("identities") or {}), None)):
+        consent = (m.get("rights") or {}).get("consent")          # the default character's consent may live in rights.consent only
+    if consent is not None:
+        rec["consent"] = consent
+    if src.get("rights") is not None:
+        rec["rights"] = src["rights"]
+    return rec
 
 
 def strip_intimate(dst: Path) -> list[str]:

@@ -52,10 +52,13 @@ def test_extract_another_characters_preset_leaves_the_root_consent_behind(tmp_pa
     out = tmp_path / "x"
     assert main(["extract", str(d), "--preset", _martien_preset(d), "-o", str(out)]) == 0
     m, rep = _check(out)
-    assert set(m.get("identities") or {}) == {"martien"}, m.get("identities")
+    assert "martien" in (m.get("identities") or {}) and m.get("default_identity") == "martien", m.get("identities")
     assert not (m.get("rights") or {}).get("consent"), (m.get("rights") or {}).get("consent")
+    assert not (m["identities"]["martien"].get("consent")), "the Martian never receives Clara's consent"
     assert not any("fictional true but carries a real person's consent" in w for w in rep.warnings), rep.warnings
-    assert not (out / "rights" / "consent-proof.pdf").exists(), "the proof of a consent that stays behind stays behind"
+    # lot 2 (review of the r35 merge, C5): Clara, named by a kept memory, keeps a minimal record WITH her consent — so its proof travels
+    cl = (m.get("identities") or {}).get("clara-mercier")
+    assert (out / "rights" / "consent-proof.pdf").exists() == bool(cl and cl.get("consent")), "a proof travels only with its record"
     assert not rep.errors, rep.errors
 
 
@@ -64,7 +67,7 @@ def test_extract_identity_of_the_other_character_too(tmp_path):
     out = tmp_path / "x"
     assert main(["extract", str(d), "--identity", "martien", "-o", str(out)]) == 0
     m, rep = _check(out)
-    assert not (m.get("rights") or {}).get("consent") and not (out / "rights" / "consent-proof.pdf").exists()
+    assert not (m.get("rights") or {}).get("consent") and not (out / "rights" / "consent-proof.pdf").exists()   # --identity: no cited record (lot 2, C5 is --preset)
     assert not any("real person's consent" in w for w in rep.warnings), rep.warnings
 
 
