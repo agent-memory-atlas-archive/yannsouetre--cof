@@ -530,6 +530,14 @@ def validate_dir(src: Path, rep: Report, *, recompute: bool = True, _schema: boo
                 if cd is None or cd < _d.today().isoformat()[:len(cd)]:
                     rep.warnings.append(f"{who}: {rp} — the consent expired ({exp_}) — every export, `cof select` and the player refuse it until a new consent is recorded")
 
+    # final check (F-4, hard rule 2): a consent's proofs are assets of the file (SPEC § 9.2) — a proof that names a file the container
+    # does not hold is a missing file, as a missing asset is (a `uri` proof stays outside the container)
+    _crecs = [("rights.consent", (manifest.get("rights") or {}).get("consent"))] + [(f"identities.{i}.consent", (I or {}).get("consent")) for i, I in (manifest.get("identities") or {}).items() if isinstance(I, dict)]
+    for _w, _c in _crecs:
+        for _k, _pf in enumerate((_c.get("proof") or []) if isinstance(_c, dict) and isinstance(_c.get("proof"), list) else []):
+            if isinstance(_pf, dict) and isinstance(_pf.get("path"), str) and _pf["path"] and not _pf.get("uri") and not (src / _pf["path"]).is_file():
+                rep.errors.append(f"{_w}.proof[{_k}]: missing file {_pf['path']} — the proof of a real person's consent is not in the file")
+
     # asset ids unique, files present
     seen = set()
     for a in manifest.get("assets", []):

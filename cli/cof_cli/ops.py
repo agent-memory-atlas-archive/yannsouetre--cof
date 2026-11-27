@@ -132,6 +132,28 @@ def merge_ip(ips: list) -> dict | None:
     return out
 
 
+def _copy_proofs(src: Path, dst: Path, consent, prefix: str) -> None:
+    """Final check (F-4, hard rule 2): copy into `dst` every proof file a consent record names (`proof[].path`, under `rights/` by
+    convention). A path another source already wrote with other bytes gets the source's prefix, and the record follows the rename —
+    a consent is never written without the proof it names, and two people's proofs never overwrite each other."""
+    if not isinstance(consent, dict):
+        return
+    for pf in consent.get("proof") or []:
+        rel = pf.get("path") if isinstance(pf, dict) else None
+        if not isinstance(rel, str) or not rel or Path(rel).is_absolute() or ".." in Path(rel).parts or "\\" in rel:
+            continue
+        f = src / rel
+        if not f.is_file():
+            continue
+        data, tgt = f.read_bytes(), dst / rel
+        if tgt.is_file() and tgt.read_bytes() != data:
+            q = Path(rel)
+            rel = str(q.with_name(f"{prefix}-{q.name}")).replace("\\", "/")
+            pf["path"], tgt = rel, dst / rel
+        tgt.parent.mkdir(parents=True, exist_ok=True)
+        tgt.write_bytes(data)
+
+
 def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -> dict:
     """Merge character directories. Same (name, nickname) ⇒ same identity; else additional identities.
     `notes` receives one line per thing the merge decided that the user should know (r32-F)."""
@@ -168,8 +190,14 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
                     ident["rights"] = {"permissions": m["rights"]["permissions"]}
                 if iid == src_default and not ident.get("consent") and (m.get("rights") or {}).get("consent"):
                     ident["consent"] = m["rights"]["consent"]
+                _copy_proofs(src, dst, ident.get("consent"), prefix)   # final check (F-4, hard rule 2): the proof files its consent names travel with it
                 out["identities"][new_iid] = ident; ids_by_key[key] = new_iid; id_map[iid] = new_iid
                 fresh.append(new_iid)
+        if n == 0 and isinstance(out.get("rights"), dict):   # the root copy of the first file's default character: the same files
+            _copy_proofs(src, dst, out["rights"].get("consent"), prefix)
+            rc, dc = out["rights"].get("consent"), (out["identities"].get(id_map.get(src_default)) or {}).get("consent")
+            if isinstance(rc, dict) and isinstance(dc, dict) and rc != dc and json.dumps({k: v for k, v in rc.items() if k != "proof"}, sort_keys=True) == json.dumps({k: v for k, v in dc.items() if k != "proof"}, sort_keys=True):
+                out["rights"]["consent"] = json.loads(json.dumps(dc))   # one record, renamed the same way
         for new_iid in fresh:                            # RFC 0003 § 3: a relation names another character of ITS file — it follows that file's identity map (r32-F M3)
             for r in out["identities"][new_iid].get("relations") or []:
                 if isinstance(r, dict) and isinstance(r.get("to"), str) and r["to"] in id_map:
