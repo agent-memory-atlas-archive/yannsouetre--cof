@@ -382,7 +382,7 @@ def cmd_import(a):
     age_warn = {pl.dest: _age_signal_warning(a, pl.age, describing_texts(pl.card)) for pl in plans}   # D15: the one list (agesignals.DESCRIBING)
     for d in dests:
         _declare_public(a, d)
-        flagged = _keep_flagged_from_young(d)        # hard rule 1 (1.2.3.1): after every age declaration (--adult comes after the write)
+        flagged = _keep_flagged_from_young(d, drop_unlisted=True)        # hard rule 1 (1.2.3.1): after every age declaration (--adult comes after the write)
         rep.alerts += flagged
         r = Report()
         manifest = validate_dir(d, r, recompute=True)
@@ -420,20 +420,31 @@ def cmd_import(a):
     return worst
 
 
-def _keep_flagged_from_young(d: Path) -> list[str]:
+def _keep_flagged_from_young(d: Path, drop_unlisted: bool = False) -> list[str]:
     """Hard rule 1 (1.2.3.1): the conversations the import flagged as mentioning sexual content (memories.SEXUAL_MENTION_TAG) are
     taken out of the memory lists of the presets of a minor or of unknown age of folder `d` (edited in place); one line per
-    character says how many and how to correct a wrong flag. Used by `cof import` and `cof merge`."""
-    from .memories import load_nodes
-    from .ops import flagged_young_line, unlist_flagged_from_young
+    character says how many and how to correct a wrong flag. Used by `cof import` and `cof merge`.
+    `drop_unlisted` (`cof import`, review of the r35 merge, C2): a flagged conversation that no preset lists any more — its character
+    has no adult preset — is not written at all (node, transcript, the assets only it used), as the builder and the import page do
+    (lot 1, review 6 R-A); one line says so and how to keep it."""
+    from .memories import load_nodes, preset_memories
+    from .ops import flagged_young_line, unlist_flagged_from_young, _drop_memory_variants
     mp = d / "manifest.json"
     m = json.loads(mp.read_text("utf-8"))
     pairs = unlist_flagged_from_young(m, load_nodes(d, m))
     if not pairs:
         return []
+    out = []
+    if drop_unlisted:
+        listed = {v for p in (m.get("presets") or {}) for v in preset_memories(m, p)}
+        gone = sorted({v for _, v in pairs} - listed)
+        if gone:
+            _drop_memory_variants(d, m, gone)
+            out.append(f"{len(gone)} conversation(s) flagged as mentioning sexual content not written: no preset is adult (hard rule 1). "
+                       "Use --adult, or --age with an adult age, to keep them.")
+            pairs = [(p, v) for p, v in pairs if v not in gone]
     mp.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
-    return flagged_young_line(m, pairs)
-
+    return out + (flagged_young_line(m, pairs) if pairs else [])
 
 def _embodiment_check(manifest: dict | None) -> str | None:
     """ED-07: an imported character of unknown origin (tags.ip.original false) whose avatarPermission is not `everyone` is

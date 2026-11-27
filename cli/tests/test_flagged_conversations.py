@@ -1,8 +1,8 @@
 """Hard rule 1 (1.2.3.1): imported conversations that the import's keyword pass flags as mentioning sexual content.
 
 The flag is written on the conversation's memory node, as the tag `mentions:sexual` (memories.SEXUAL_MENTION_TAG; never `explicit`).
-- `cof import`: the flagged conversation carries the tag; a preset of unknown age (or a minor's) does not list it, one line says how
-  many and how to correct; `--adult` (an age declared after the write) keeps it listed; an unflagged one is listed as before.
+- `cof import`: the flagged conversation carries the tag; with no adult preset (unknown age, a minor's) it is not written at all, one
+  line says so (review of the r35 merge, C2); `--adult` (an age declared after the write) keeps it listed; an unflagged one is listed as before.
 - `cof merge` and `cof extract`: a preset of a minor or of unknown age never lists a flagged conversation in what they write.
 - `cof validate`: an error when such a preset lists one (as an explicit memory there) — the adult preset is unchanged; removing the
   tag makes the file valid again; `cof pack --force` does not override it.
@@ -66,17 +66,25 @@ def _import(tmp: Path, capsys, *extra) -> tuple[Path, str]:
 
 # ---- cof import ------------------------------------------------------------------------------------------------------------
 
-def test_import_flags_the_conversation_and_an_unknown_age_preset_does_not_list_it(tmp_path, capsys):
+def test_import_flags_the_conversation_and_an_unknown_age_preset_does_not_write_it(tmp_path, capsys):
+    # review of the r35 merge (C2): with no adult preset the flagged conversation is not written at all (node, transcript), as the
+    # builder and the import page do (lot 1, review 6 R-A); it was kept in the file in no preset (1.2.3.1). One line says it.
     out, text = _import(tmp_path, capsys)
-    assert SEXUAL_MENTION_TAG in _node(out, "ev1")["tags"] and "explicit" not in _node(out, "ev1"), "flag written on the node, never explicit"
+    V = json.loads((out / "manifest.json").read_text("utf-8"))["elements"]["memories"]["variants"]
+    assert "ev1" not in V and not (out / "elements" / "memories" / "ev1").exists(), V
     assert SEXUAL_MENTION_TAG not in (_node(out, "ev2").get("tags") or []), "an unflagged conversation carries no tag"
-    assert "ev1" not in _slots(out) and "ev2" in _slots(out) and "ep1" in _slots(out), _slots(out)
-    lines = [x for x in text.splitlines() if "mentioning sexual content are not listed" in x]
-    assert len(lines) == 1, text
-    assert ("1 conversation(s) mentioning sexual content are not listed in the presets of “Wren Calloway” that are a minor's or have no age in the file (treated as a minor). "   # review of lot 1, M4
-            "If the flag is wrong, remove it on the conversation concerned") in lines[0] and "mentions:sexual" in lines[0] and "(ev1)" in lines[0]
+    assert "ev2" in _slots(out) and "ep1" in _slots(out), _slots(out)
+    lines = [x for x in text.splitlines() if "flagged as mentioning sexual content not written" in x]
+    assert len(lines) == 1 and "1 conversation(s) flagged as mentioning sexual content not written: no preset is adult (hard rule 1). Use --adult, or --age with an adult age, to keep them." in lines[0], text
+    assert "mentioning sexual content are not listed" not in text
     rep = Report(); validate_dir(out, rep)
     assert not rep.errors, rep.errors
+
+
+def test_import_with_an_adult_age_writes_the_flag(tmp_path, capsys):
+    out, text = _import(tmp_path, capsys, "--age", "30")
+    assert SEXUAL_MENTION_TAG in _node(out, "ev1")["tags"] and "explicit" not in _node(out, "ev1"), "flag written on the node, never explicit"
+    assert "ev1" in _slots(out) and "flagged as mentioning sexual content not written" not in text
 
 
 def test_import_adult_keeps_the_flagged_conversation_listed(tmp_path, capsys):
@@ -97,9 +105,9 @@ def test_import_adult_keeps_the_flagged_conversation_listed(tmp_path, capsys):
 
 
 def test_removing_the_flag_brings_the_conversation_back(tmp_path, capsys):
-    out, _ = _import(tmp_path, capsys)
+    out, _ = _import(tmp_path, capsys, "--age", "30")
     m = json.loads((out / "manifest.json").read_text("utf-8"))
-    m["presets"]["default"]["slots"]["memories"].append("ev1")       # the author lists it again in the unknown-age preset…
+    del m["presets"]["default"]["age_override"]                      # the author removes the age: the preset lists the flagged conversation…
     (out / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2), "utf-8")
     rep = Report(); validate_dir(out, rep)
     assert any("memories.ev1, a conversation flagged as mentioning sexual content" in e and "no age in the file" in e for e in rep.errors), rep.errors   # review of lot 1, M4
