@@ -20,7 +20,7 @@
   "kicker": "COF · オープンフォーマット"
  },
  "lede": "AIキャラクターを形づくるすべて、つまり性格、外見、声、3D、モーション、エージェントスキル、記憶、心理を、<b>権利と同意の情報を組み込んだうえで</b>ひとつにまとめるオープンなファイルフォーマットです。同じファイルを、チャットアプリ、画像生成ツール、ComfyUI、ゲームエンジン、エージェントで開けます。",
- "status": "<b>現在：1.2.3.1</b>、2026年11月29日——1.2.3 のアップデート：builder がブラウザーの言語で開くようになり、最初の利用者から報告された不具合を修正し、player も落ち着いた表示になりました（<a href=\"https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.3.1.md\">ノート</a>）。それ以前：1.2.3、11月22日——<a href=\"player/\">player</a>：ご自身の AI で <code>.cof</code> のキャラクターと話し、体験したことを残せます。builder はご自身の AI でキャラクターの下書きを作れます（シンプルモード／詳細モード）（<a href=\"https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.3.md\">ノート</a>）；1.2.2、11月15日——builder がモデル化しないものもすべて保持、<code>cof-cli</code> のエージェントホスト；1.2.1、11月8日——Character.AI インポート；1.2、11月8日——心理；1.1、10月30日——記憶；1.0、10月17日。すべての 1.x ファイルは有効なままで、すべての 1.x ツールで読めます。",
+ "status": "<b>現在：1.2.3.1</b>、2026年11月28日——1.2.3 のアップデート：builder がブラウザーの言語で開くようになり、最初の利用者から報告された不具合を修正し、player も落ち着いた表示になりました（<a href=\"https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.3.1.md\">ノート</a>）。それ以前：1.2.3、11月22日——<a href=\"player/\">player</a>：ご自身の AI で <code>.cof</code> のキャラクターと話し、体験したことを残せます。builder はご自身の AI でキャラクターの下書きを作れます（シンプルモード／詳細モード）（<a href=\"https://github.com/yannsouetre/cof/blob/main/docs/release-notes-1.2.3.md\">ノート</a>）；1.2.2、11月15日——builder がモデル化しないものもすべて保持、<code>cof-cli</code> のエージェントホスト；1.2.1、11月8日——Character.AI インポート；1.2、11月8日——心理；1.1、10月30日——記憶；1.0、10月17日。すべての 1.x ファイルは有効なままで、すべての 1.x ツールで読めます。",
  "cta": {
   "explore": ".cofを見てみる →",
   "talk": "キャラクターと話す",

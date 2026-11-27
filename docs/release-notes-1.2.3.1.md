@@ -1,4 +1,4 @@
-# COF 1.2.3.1 — release notes (29 November 2026)
+# COF 1.2.3.1 — release notes (28 November 2026)
 
 **An update of 1.2.3: fixes and a calmer player.** Tools only, no change to the format — a 1.2.3.1 tool reads and writes the files a 1.2.3 tool does (one exception: `cof validate` now refuses a real person's consent whose proof file is missing — see « The command line and the validator »), and `cof: "1.2"` stays what a file declares.
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.3.1 — 2026-11-29 (an update of 1.2.3: the first users' fixes, a calmer player)
+## 1.2.3.1 — 2026-11-28 (an update of 1.2.3: the first users' fixes, a calmer player)
 
 **Fixes reported by the first users, and a calmer player.** An update of 1.2.3, tooling only, no change to the format: a 1.2.3.1 tool reads and writes the files a 1.2.3 tool does, except that `cof validate` now refuses a real person's consent whose proof file is missing (see below).
 
