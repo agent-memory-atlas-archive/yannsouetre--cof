@@ -171,10 +171,14 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
     in_sources: dict[str, int] = {}                       # output identity → number of sources that held it, when more than one — M9
     cited_out: list[str] = []                             # output identities made from a minimal cited record (re-check « final 2 », F-1)
     join_said: dict[str, str] = {}                        # output identity → what its join with a cited record brought (re-check « final 3 », F-1)
+    origins: list[set] = []                               # per source: its id and the files it was extracted from (`cof:<id>` in provenance)
+    mem_src: dict[str, int] = {}                          # output memory → the source it came from
     for n, src in enumerate(sources):
         m = json.loads((src / "manifest.json").read_text("utf-8"))
         cof_versions.append(m.get("cof"))
         prefix = f"m{n}"
+        origins.append(({str(m.get("id"))} | {x[4:].split("#")[0] for x in ((m.get("provenance") or {}).get("source") or []) if isinstance(x, str) and x.startswith("cof:")},
+                        {str(i.get("name") or "").strip().lower() for i in (m.get("identities") or {}).values() if isinstance(i, dict)}))
         # identities of this file
         src_ids = m.get("identities") or {m.get("default_identity") or _slug(m.get("name")): {k: m.get(k) for k in ("name", "nickname", "summary", "fictional", "public_figure", "morphology") if m.get(k) is not None}}
         id_map, fresh = {}, []
@@ -234,6 +238,8 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
                     nv["identity"] = id_map.get(nv["identity"], nv["identity"])
                 _copy_variant_files(src, dst, nv, prefix)
                 out["elements"].setdefault(cat, {"variants": {}})["variants"][new_vid] = nv
+                if cat == "memories":
+                    mem_src[new_vid] = n
         ref_map = {f"{c}/{v0}": f"{c}/{v1}" for (c, v0), v1 in vid_map.items() if v0 != v1}   # qualified refs of this file's renamed variants
         for (cat, vid0), vid1 in vid_map.items():   # fix derives_from after renames: THIS file's elements only (r32-F M2 — another
             v = out["elements"][cat]["variants"][vid1]   # character's `p2` must never follow this file's rename of its own `p1`)
@@ -321,7 +327,7 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
                 tl.append({**tg, "id": tid, "presets": pres})
     out["assets"] = list({a["id"]: a for a in taken_assets.values()}.values())
     _join_cited_records(dst, out, cited_out, notes, in_sources, join_said)
-    _share_media_once(out, notes)
+    _share_media_once(out, notes, mem_src, origins)
     declared = [(k, v) for v in cof_versions if (k := _cof_minor(v))]
     if _cof_minor(out.get("cof")) and declared:           # the highest version a source declares (numeric major.minor): what it uses stays defined
         out["cof"] = max(declared)[1]
@@ -474,7 +480,7 @@ def _join_cited_records(dst: Path, out: dict, cited: list[str], notes: list[str]
             (dst / rel).unlink()
 
 
-def _share_media_once(out: dict, notes: list[str]) -> None:
+def _share_media_once(out: dict, notes: list[str], mem_src: dict | None = None, origins: list | None = None) -> None:
     """Re-check « final 2 », F-1: a memory one source borrowed from another character's memory (`media_from`, example 11's « Ma première
     soirée sur Terre ») comes out of `cof extract` with its own copy of the media; merged back beside the memory it borrowed from, the same
     files would belong to two characters (refused). It borrows them again (`media_from`), as in the file it came from."""
@@ -487,7 +493,18 @@ def _share_media_once(out: dict, notes: list[str]) -> None:
                   and variant_owner(out, "memories", a) != variant_owner(out, "memories", b) and list(V).index(a) < list(V).index(b)), None)
         if a:
             vb.pop("media"); vb["media_from"] = f"memories/{a}"
-            notes.append(f"memories.{b} uses the same files as memories.{a}, of another character: it borrows them (media_from), as in its source file")
+            sa, sb = (mem_src or {}).get(a), (mem_src or {}).get(b)
+            # re-check « final 3 », m-1: « as in its source file » only for two extracts of one original file (a shared origin) that each
+            # still know the other character (the record a kept memory cites); otherwise the plain fact
+            nm0 = lambda v: str(((out.get("identities") or {}).get(variant_owner(out, "memories", v)) or {}).get("name") or "").strip().lower()
+            one_file = (sa is not None and sb is not None and sa != sb and bool(origins[sa][0] & origins[sb][0])
+                        and nm0(b) in origins[sa][1] and nm0(a) in origins[sb][1])
+            if one_file:
+                notes.append(f"memories.{b} uses the same files as memories.{a}, of another character: it borrows them (media_from), as in its source file")
+            else:
+                nm = lambda v: ((out.get("identities") or {}).get(variant_owner(out, "memories", v)) or {}).get("name") or variant_owner(out, "memories", v)
+                notes.append(f"memories.{a} ({nm(a)!r}) and memories.{b} ({nm(b)!r}), memories of two characters from two different sources, hold identical "
+                             f"files: memories.{b} now borrows them from memories.{a} (media_from)")
 
 
 def _relocate_files(dst: Path, out: dict) -> None:
