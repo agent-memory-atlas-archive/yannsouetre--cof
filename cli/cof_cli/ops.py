@@ -170,6 +170,7 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
     content_srcs: list = []                               # each source's tags.content — M6
     in_sources: dict[str, int] = {}                       # output identity → number of sources that held it, when more than one — M9
     cited_out: list[str] = []                             # output identities made from a minimal cited record (re-check « final 2 », F-1)
+    join_said: dict[str, str] = {}                        # output identity → what its join with a cited record brought (re-check « final 3 », F-1)
     for n, src in enumerate(sources):
         m = json.loads((src / "manifest.json").read_text("utf-8"))
         cof_versions.append(m.get("cof"))
@@ -319,7 +320,7 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
                 tid = _free_id(tg["id"], prefix, {x["id"] for x in tl})
                 tl.append({**tg, "id": tid, "presets": pres})
     out["assets"] = list({a["id"]: a for a in taken_assets.values()}.values())
-    _join_cited_records(dst, out, cited_out, notes)
+    _join_cited_records(dst, out, cited_out, notes, in_sources, join_said)
     _share_media_once(out, notes)
     declared = [(k, v) for v in cof_versions if (k := _cof_minor(v))]
     if _cof_minor(out.get("cof")) and declared:           # the highest version a source declares (numeric major.minor): what it uses stays defined
@@ -342,7 +343,7 @@ def merge_dirs(sources: list[Path], dst: Path, notes: list[str] | None = None) -
             np_ = sum(1 for pid in out["presets"] if preset_owner(out, pid) == iid)
             nm_ = sum(1 for vid in mems if variant_owner(out, "memories", vid) == iid)
             notes.append(f"{(out['identities'][iid].get('name') or iid)!r} is in {k} sources: merged as one character ({np_} preset{'s' if np_ != 1 else ''}, "
-                         f"{nm_} memor{'ies' if nm_ != 1 else 'y'})")
+                         f"{nm_} memor{'ies' if nm_ != 1 else 'y'})" + join_said.get(iid, ""))
     out["id"] = ulid_like()
     di = out["identities"][out["default_identity"]]
     for k in ("name", "nickname", "summary", "fictional", "public_figure", "morphology"):
@@ -372,17 +373,23 @@ def _is_cited_record(m: dict, iid: str, src_ids: dict) -> bool:
     return set(src_ids[iid]) <= {"name", "fictional", "public_figure", "morphology", "consent", "rights"}
 
 
-def _join_cited_records(dst: Path, out: dict, cited: list[str], notes: list[str]) -> None:
+def _join_cited_records(dst: Path, out: dict, cited: list[str], notes: list[str], in_sources: dict | None = None, said: dict | None = None) -> None:
     """Re-check « final 2 », F-1: when merging, a minimal cited record and the full character it stands for (same name, same morphology
     class, same real or fictional status) are one person — the full record is kept, the minimal one goes, every reference follows (`who`,
     `about`, links, relations). Two minimal records of one person with no full one are one too. One consent per person: identical records
     are one; a record only the minimal one carries is kept on the full character (never dropped); when both differ, the full character's
-    is kept and a line says so (a proof file nothing names any more goes with the record)."""
+    is kept and a line says so (a proof file nothing names any more goes with the record).
+    Re-check « final 3 »: every join is announced (`in_sources`: « … is in N sources: merged as one character », with what the kept
+    character received in `said`)."""
+    in_sources = in_sources if in_sources is not None else {}
+    said = said if said is not None else {}
     if not cited:
         return
     I = out.get("identities") or {}
     k3 = lambda i: (lambda k: (k[0], k[2], k[3]))(_ident_key(out, I[i]))
     full = [i for i in I if i not in cited]
+    strip = lambda c: json.dumps({k: ([{kk: vv for kk, vv in p.items() if kk != "path"} if isinstance(p, dict) else p for p in v] if k == "proof" else v)
+                                  for k, v in (c or {}).items()}, sort_keys=True)
     join: dict[str, str] = {}
     for c in cited:
         tgt = next((f for f in full if k3(f) == k3(c)), None) or next((x for x in cited if x not in join and x != c and cited.index(x) < cited.index(c) and k3(x) == k3(c)), None)
@@ -390,17 +397,18 @@ def _join_cited_records(dst: Path, out: dict, cited: list[str], notes: list[str]
             join[c] = tgt
     if not join:
         return
-    strip = lambda c: json.dumps({k: ([{kk: vv for kk, vv in p.items() if kk != "path"} if isinstance(p, dict) else p for p in v] if k == "proof" else v)
-                                  for k, v in (c or {}).items()}, sort_keys=True)
-    dropped_proofs = set()
+    dropped_proofs, differ, brought = set(), [], {}
     for c, tgt in join.items():
         rec, T = I.pop(c), I[tgt]
+        in_sources[tgt] = in_sources.pop(tgt, 1) + in_sources.pop(c, 1)
         cm, ct = rec.get("consent"), T.get("consent")
         if cm is not None and ct is None:
             T["consent"] = cm
+            pf = ", ".join(p["path"] for p in cm.get("proof") or [] if isinstance(p, dict) and p.get("path"))
+            brought[tgt] = (f"; its consent (granted {cm.get('granted') or '?'}{', with its proof ' + pf if pf else ''}) comes from the record "
+                            "of it that another source cites")
         elif cm is not None and strip(cm) != strip(ct):
-            notes.append(f"{(T.get('name') or tgt)!r}: two different consent records in the sources — the one of the full character is kept "
-                         f"(granted {ct.get('granted') if isinstance(ct, dict) else '?'}); the other (granted {cm.get('granted') if isinstance(cm, dict) else '?'}) is not written")
+            differ.append((tgt, cm, ct))
             dropped_proofs |= {p.get("path") for p in cm.get("proof") or [] if isinstance(p, dict) and p.get("path")}
         elif cm is not None:
             dropped_proofs |= {p.get("path") for p in cm.get("proof") or [] if isinstance(p, dict) and p.get("path")}
@@ -415,6 +423,17 @@ def _join_cited_records(dst: Path, out: dict, cited: list[str], notes: list[str]
             join = {k: (c if v == tgt else v) for k, v in join.items()}
             join[tgt] = c
             del join[c]
+    fin = lambda i: join.get(i, i)
+    for i in list(in_sources):
+        if fin(i) != i:
+            in_sources[fin(i)] = in_sources.pop(i)
+    for i, txt in brought.items():
+        said[fin(i)] = txt
+    for tgt, cm, ct in differ:
+        t_ = fin(tgt)
+        notes.append(f"{(I[t_].get('name') or t_)!r}: two different consent records in the sources — the one of the full character is kept "
+                     f"(granted {ct.get('granted') if isinstance(ct, dict) else '?'}); the other (granted {cm.get('granted') if isinstance(cm, dict) else '?'}) "
+                     + "is not written")
     if out.get("default_identity") in join:
         out["default_identity"] = join[out["default_identity"]]
     refs = {f"identities/{c}": f"identities/{t}" for c, t in join.items()}
