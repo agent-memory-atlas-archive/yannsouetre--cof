@@ -386,7 +386,8 @@ def _join_cited_records(dst: Path, out: dict, cited: list[str], notes: list[str]
     are one; a record only the minimal one carries is kept on the full character (never dropped); when both differ, the full character's
     is kept and a line says so (a proof file nothing names any more goes with the record).
     Re-check « final 3 »: every join is announced (`in_sources`: « … is in N sources: merged as one character », with what the kept
-    character received in `said`)."""
+    character received in `said`); among several full characters of that name, the one whose consent is the cited record's is chosen;
+    a consent not kept on the joined character is said to be written elsewhere when it is."""
     in_sources = in_sources if in_sources is not None else {}
     said = said if said is not None else {}
     if not cited:
@@ -398,7 +399,10 @@ def _join_cited_records(dst: Path, out: dict, cited: list[str], notes: list[str]
                                   for k, v in (c or {}).items()}, sort_keys=True)
     join: dict[str, str] = {}
     for c in cited:
-        tgt = next((f for f in full if k3(f) == k3(c)), None) or next((x for x in cited if x not in join and x != c and cited.index(x) < cited.index(c) and k3(x) == k3(c)), None)
+        same = [f for f in full if k3(f) == k3(c)]
+        cc = I[c].get("consent")
+        tgt = (next((f for f in same if cc is not None and strip(I[f].get("consent")) == strip(cc)), None) or next(iter(same), None)
+               or next((x for x in cited if x not in join and x != c and cited.index(x) < cited.index(c) and k3(x) == k3(c)), None))
         if tgt:
             join[c] = tgt
     if not join:
@@ -437,9 +441,10 @@ def _join_cited_records(dst: Path, out: dict, cited: list[str], notes: list[str]
         said[fin(i)] = txt
     for tgt, cm, ct in differ:
         t_ = fin(tgt)
+        elsewhere = next((k for k, x in I.items() if k != t_ and strip(x.get("consent")) == strip(cm)), None)
         notes.append(f"{(I[t_].get('name') or t_)!r}: two different consent records in the sources — the one of the full character is kept "
                      f"(granted {ct.get('granted') if isinstance(ct, dict) else '?'}); the other (granted {cm.get('granted') if isinstance(cm, dict) else '?'}) "
-                     + "is not written")
+                     + (f"stays written on {(I[elsewhere].get('name') or elsewhere)!r} ({elsewhere})" if elsewhere else "is not written"))
     if out.get("default_identity") in join:
         out["default_identity"] = join[out["default_identity"]]
     refs = {f"identities/{c}": f"identities/{t}" for c, t in join.items()}
