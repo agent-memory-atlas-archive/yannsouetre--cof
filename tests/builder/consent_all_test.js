@@ -63,6 +63,18 @@ const server = http.createServer((q, s) => { let f = path.join(ROOT, decodeURICo
     check(!L.some(x => /n'est pas repris à la reconstruction/.test(x)) && !L.some(x => /martien.*sans consentement valable/.test(x)), "F-1: no false line about the Martian's consent " + JSON.stringify(L).slice(0, 400));
     await p.context().close(); }
 
+  /* final check (F-2, hard rule 2): a partial consent on the Martian (date cleared, or every scope unselected), the form switched back to
+     Clara — the Checks refuse it naming him, and « Construire » writes no file (cof validate would refuse it) */
+  for (const [how, clear, re] of [["date cleared", 'document.getElementById("c_granted").value = ""', /Consentement de « [^»]*artien[^»]* » : « Accordé le » est vide/],
+                                  ["every scope unselected", 'for (const o of document.getElementById("c_scope").options) o.selected = false', /Consentement de « [^»]*artien[^»]* » : « Portée accordée » est vide/]]) {
+    const p = await open(REAL);
+    await p.evaluate(js => { go("rights"); const ci = document.getElementById("c_identity"); ci.value = "martien"; ci.dispatchEvent(new Event("change")); (new Function(js))();
+      ci.value = "clara-mercier"; ci.dispatchEvent(new Event("change")); }, clear);
+    const L = await p.evaluate(() => runChecks().filter(i => i.sev === "error").map(i => i.msg));
+    const f = await write(p, "build", "real-partial-" + how.split(" ")[0]);
+    check(L.some(x => re.test(x)) && !f, `F-2: ${how} on the Martian, form back on Clara — the Checks refuse it naming him, no file written ${JSON.stringify(L).slice(0, 300)} file=${!!f}`);
+    await p.context().close(); }
+
   { const p = await open(REAL); const f = await write(p, "build", "real-build"); const F = f ? facts(f) : {};
     check(f && same(F.ids.martien.consent, CONS) && F.ids.martien.fictional === false && !F.ids["clara-mercier"].consent && F.proof.includes("rights/consent-proof.pdf") && F.root === null,
       "« Construire »: the Martian's consent written exactly as recorded, the proof file kept and referenced; Clara none; root none " + JSON.stringify(F));
